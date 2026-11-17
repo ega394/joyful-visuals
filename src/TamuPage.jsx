@@ -74,8 +74,10 @@ function maxDateWITA() {
 }
 function fmtDateLong(str) {
   if (!str) return "";
-  var d = new Date(str + "T00:00:00+08:00");
-  return HARI[d.getDay()] + ", " + d.getDate() + " " + BULAN[d.getMonth()] + " " + d.getFullYear();
+  // Tengah hari UTC + pengambil UTC: hari/tanggal tidak bergeser apa pun zona HP
+  // (dulu HP ber-WIB menampilkan 25 November sebagai "Selasa, 24 November").
+  var d = new Date(str + "T12:00:00Z");
+  return HARI[d.getUTCDay()] + ", " + d.getUTCDate() + " " + BULAN[d.getUTCMonth()] + " " + d.getUTCFullYear();
 }
 function sanitize(s) {
   return String(s).replace(/[<>"'&]/g, function(c) {
