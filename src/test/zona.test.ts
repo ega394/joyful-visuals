@@ -117,3 +117,33 @@ describe("salinan CommonJS api/_zona.js", () => {
     expect(mod.exports.epochMulai({ jam: "09:00" })).toBeNaN();
   });
 });
+
+describe("sedang berlangsung tidak turun ke lampau", async () => {
+  // @ts-expect-error — modul JS tanpa berkas tipe
+  const { sudahSelesai, sedangBerlangsung } = await import("../lib/zona.js");
+  const t = (s: string) => Date.parse(s);
+  const ev = { tanggal: "2026-11-16", jam: "09:00", jamSelesai: "12:00" };
+  it("acara dengan jam selesai: berlangsung sampai jam selesai", () => {
+    expect(sedangBerlangsung(ev, t("2026-11-16T08:59:00+08:00"))).toBe(false);
+    expect(sedangBerlangsung(ev, t("2026-11-16T10:30:00+08:00"))).toBe(true);
+    expect(sudahSelesai(ev, t("2026-11-16T10:30:00+08:00"))).toBe(false);
+    expect(sudahSelesai(ev, t("2026-11-16T12:01:00+08:00"))).toBe(true);
+  });
+  it("tanpa jam selesai dianggap dua jam; tanpa jam sampai akhir hari", () => {
+    const duaJam = { tanggal: "2026-11-16", jam: "09:00" };
+    expect(sudahSelesai(duaJam, t("2026-11-16T10:59:00+08:00"))).toBe(false);
+    expect(sudahSelesai(duaJam, t("2026-11-16T11:01:00+08:00"))).toBe(true);
+    const tanpaJam = { tanggal: "2026-11-16", jam: "" };
+    expect(sudahSelesai(tanpaJam, t("2026-11-16T22:00:00+08:00"))).toBe(false);
+    expect(sudahSelesai(tanpaJam, t("2026-11-17T00:01:00+08:00"))).toBe(true);
+  });
+  it("memperhitungkan zona acara (WIB)", () => {
+    const wib = { tanggal: "2026-11-16", jam: "09:00", jamSelesai: "10:00", zona: "WIB" };
+    // 10:30 WITA = 09:30 WIB → masih berlangsung
+    expect(sedangBerlangsung(wib, t("2026-11-16T10:30:00+08:00"))).toBe(true);
+  });
+  it("tanggal kosong tidak dianggap selesai", () => {
+    expect(sudahSelesai({}, Date.now())).toBe(false);
+    expect(sedangBerlangsung({}, Date.now())).toBe(false);
+  });
+});

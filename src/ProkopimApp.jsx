@@ -35,7 +35,7 @@ import { acaraDekat, kunciNomor, penerimaUnik, perubahanMaterial, kanalKehadiran
 import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARSIP, KEJUTAN } from "./lib/nuansa.js";
 import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
 import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN } from "./lib/jejakKehadiran.js";
-import { DAFTAR_ZONA, zonaAcara, zonaPerangkat, jamMenurut, fmtJamZona, fmtJamDuaZona, epochMulai, epochSelesai, urutAcara, waktuBertumpuk, tebakZonaLokasi } from "./lib/zona.js";
+import { DAFTAR_ZONA, zonaAcara, zonaPerangkat, jamMenurut, fmtJamZona, fmtJamDuaZona, epochMulai, epochSelesai, sudahSelesai, sedangBerlangsung, urutAcara, waktuBertumpuk, tebakZonaLokasi } from "./lib/zona.js";
 
 // ═══════════════════════════════════════════════════════
 // PENDAFTARAN AKUN (Register → Menunggu Persetujuan Kabag)
@@ -5798,10 +5798,12 @@ function EventCard({ev}){
   const isPending=ev.alur==="menunggu_kasubbag"||ev.alur==="menunggu_kabag";
   const isDraft=ev.alur==="draft"||ev.alur==="ditolak";
   // Status waktu
-  const nowDt=new Date();
-  const evDt=tglAcara(ev,"00:00");
-  const isPast=ev.alur==="disetujui"&&evDt<nowDt;
-  const isUpcoming=ev.alur==="disetujui"&&evDt>=nowDt;
+  // "Selesai" dihitung dari jam selesai (atau dua jam bila tidak diisi), bukan
+  // jam mulai — dulu acara yang masih berjalan sudah berlabel SELESAI.
+  const nowMs=Date.now();
+  const isPast=ev.alur==="disetujui"&&sudahSelesai(ev,nowMs);
+  const isUpcoming=ev.alur==="disetujui"&&!isPast&&!!ev.tanggal;
+  const isNow=ev.alur==="disetujui"&&sedangBerlangsung(ev,nowMs);
   const borderColor=isPending?"#F59E0B":isDraft?"#94A3B8":ev.alur==="ditolak"?"#EF4444":isToday&&isUpcoming?NAVY:"transparent";
   const cardBg="white";
   const cardOpacity=isPast?0.72:1;
@@ -5827,6 +5829,7 @@ function EventCard({ev}){
           <div style={{display:"flex",alignItems:"center",gap:4,flexWrap:"wrap",marginBottom:5}}>
             <JenisBadge j={ev.jenisKegiatan}/><StatusPill alur={ev.alur} hapus={ev.alurHapus} usulan={ev.alurEdit}/>
             {isPast&&<span style={{fontSize:12,background:"#E2E8F0",color:"#64748B",borderRadius:4,padding:"1px 5px",fontWeight:700,letterSpacing:0.3}}>SELESAI</span>}
+            {isNow&&<span style={{fontSize:12,background:"linear-gradient(90deg,#0A1628,#1B4080)",color:"#C9A84C",borderRadius:4,padding:"1px 6px",fontWeight:800,letterSpacing:0.3,animation:"pulse 2s ease infinite"}}>BERLANGSUNG</span>}
             {isPending&&<span style={{fontSize:12,background:"#FEF3C7",color:"#92400E",borderRadius:4,padding:"1px 5px",fontWeight:700,letterSpacing:0.3}}>DIPROSES</span>}
             {isUpcoming&&!isToday&&<span style={{fontSize:12,background:"#EFF6FF",color:"#1D4ED8",borderRadius:4,padding:"1px 5px",fontWeight:700,letterSpacing:0.3}}>{relativeDate(ev.tanggal)||"AKAN DATANG"}</span>}
             {isToday&&isUpcoming&&<span style={{fontSize:12,background:"linear-gradient(90deg,#0A1628,#1B4080)",color:"#C9A84C",borderRadius:4,padding:"1px 5px",fontWeight:700,letterSpacing:0.3}}>HARI INI</span>}
@@ -5910,10 +5913,11 @@ function GroupedEventList({ evList, isMobile, viewMode, pimpinan }) {
   const jmlHariIni = pimpinan ? evList.filter(diSorotan).length : 0;
   if (pimpinan) evList = evList.filter(e => !diSorotan(e));
   const NAVY = "#0A1628", GOLD = "#C9A84C";
-  const nowStr = new Date().toISOString().slice(0,16).replace("T"," ");
-
-  const upcoming = evList.filter(e => (e.tanggal+" "+e.jam) >= nowStr);
-  const past     = evList.filter(e => (e.tanggal+" "+e.jam) <  nowStr);
+  // Acara yang sedang berlangsung tetap di "akan datang" sampai selesai.
+  // (Dulu tanggal+jam WITA dibandingkan dengan jam UTC.)
+  const nowMs = Date.now();
+  const upcoming = evList.filter(e => !sudahSelesai(e, nowMs));
+  const past     = evList.filter(e => sudahSelesai(e, nowMs));
 
   const renderList = (list) => {
     if (list.length === 0) return null;
@@ -6274,9 +6278,9 @@ function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, 
   const agendaHariIni = events.filter(ev => {
     if (ev.alur !== "disetujui") return false;
     if (ev.tanggal !== todayISO) return false;
-    const evTime = tglAcara(ev,"23:59");
-    // showUnconfirmed: tampilkan semua (lewat & belum), supaya pimpinan lihat gambaran penuh
-    if (!showUnconfirmed && evTime < now) return false;
+    // showUnconfirmed: tampilkan semua (lewat & belum), supaya pimpinan lihat gambaran penuh.
+    // Selain itu sembunyikan yang sudah SELESAI — yang sedang berlangsung tetap tampil.
+    if (!showUnconfirmed && sudahSelesai(ev, now)) return false;
     // Filter khusus pimpinan jika diminta
     if (filterPimpinan === "wakilwalikota") {
       return (ev.untukPimpinan||[]).includes("wakilwalikota") ||
@@ -6419,6 +6423,9 @@ function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, 
                 {/* Badge belum konfirmasi */}
                 {isUnconfirmed(ev)&&<div style={{display:"inline-flex",alignItems:"center",gap:4,background:"rgba(251,191,36,0.2)",border:"1px solid rgba(251,191,36,0.4)",borderRadius:6,padding:"2px 8px",marginBottom:6,fontSize:12,fontWeight:700,color:"#FDE68A",letterSpacing:0.3}}>
                   🔔 BELUM DIKONFIRMASI
+                </div>}
+                {sedangBerlangsung(ev, now) && <div style={{display:"inline-flex",alignItems:"center",gap:5,background:"rgba(201,168,76,0.22)",border:"1px solid rgba(201,168,76,0.55)",borderRadius:6,padding:"2px 8px",marginBottom:6,marginLeft:isUnconfirmed(ev)?6:0,fontSize:12,fontWeight:800,color:"#F5D98B",letterSpacing:0.3,animation:"pulse 2s ease infinite"}}>
+                  ● SEDANG BERLANGSUNG
                 </div>}
                 {/* Baris atas: nama acara + info cuaca/jarak */}
                 <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
@@ -7368,12 +7375,13 @@ function TimelineView({evList}){
   // Waktu nyata (epoch), supaya acara di zona lain dan perangkat di zona
   // mana pun terbandingkan dengan benar.
   const nowMs=Date.now();
-  const sudahMulai=e=>{const t=epochMulai(e);return !Number.isNaN(t)&&t<nowMs;};
 
-  // Pisah upcoming (termasuk sekarang) dan past, sort masing-masing
-  const upcoming=[...evList.filter(e=>!sudahMulai(e))]
+  // Pisah mendatang (termasuk yang SEDANG BERLANGSUNG) dan lampau. Dulu acara
+  // pindah ke "sudah berlalu" begitu jam mulainya lewat, sehingga acara yang
+  // masih berjalan turun ke bawah dan tanda "Berlangsung" tidak pernah tampil.
+  const upcoming=[...evList.filter(e=>!sudahSelesai(e,nowMs))]
     .sort((a,b)=>urutAcara(a,b));
-  const past=[...evList.filter(e=>sudahMulai(e))]
+  const past=[...evList.filter(e=>sudahSelesai(e,nowMs))]
     .sort((a,b)=>urutAcara(b,a)); // terbaru di atas
 
   const fmtTgl=t=>{
@@ -7386,13 +7394,10 @@ function TimelineView({evList}){
   };
 
   const renderCard=(ev,i,arr)=>{
-    const evMs=epochMulai(ev);
-    const isPast=sudahMulai(ev);
-    // Bila jam selesai diketahui, "sedang berlangsung" dihitung dari rentang
-    // sebenarnya. Agenda lama tanpa jam selesai tetap memakai aturan ±60 menit.
-    const isNow=!Number.isNaN(evMs)&&(jamSelesaiValid(ev)
-      ? nowMs>=evMs&&nowMs<=epochSelesai(ev)
-      : Math.abs(evMs-nowMs)<3600000);
+    const isPast=sudahSelesai(ev,nowMs);
+    // Rentang sebenarnya bila jam selesai diketahui; tanpa jam selesai dianggap
+    // dua jam (sama dengan Indikator Kinerja dan Google Calendar).
+    const isNow=sedangBerlangsung(ev,nowMs);
     const isFuture=!isPast&&!isNow;
     const isToday=ev.tanggal===todayStr();
     // Tampilkan pemisah tanggal jika berbeda dari item sebelumnya
@@ -8736,10 +8741,10 @@ export default function App(){
     }else if(filterDate){
       base=base.filter(e=>e.tanggal===filterDate);
     }
-    // Urutkan: yang belum lewat (mulai besok s/d mendatang) duluan, lalu lampau di bawah
-    const nowStr=new Date().toISOString().slice(0,16).replace("T"," ");
-    const upcoming2=base.filter(e=>(e.tanggal+" "+e.jam)>=nowStr).sort((a,b)=>urutAcara(a,b));
-    const past2=base.filter(e=>(e.tanggal+" "+e.jam)<nowStr).sort((a,b)=>urutAcara(b,a));
+    // Urutkan: yang belum selesai (termasuk sedang berlangsung) duluan, lalu lampau di bawah
+    const nowMs=Date.now();
+    const upcoming2=base.filter(e=>!sudahSelesai(e,nowMs)).sort((a,b)=>urutAcara(a,b));
+    const past2=base.filter(e=>sudahSelesai(e,nowMs)).sort((a,b)=>urutAcara(b,a));
     return [...upcoming2,...past2];
   };
   const pendingList=events.filter(e=>{
@@ -9894,14 +9899,16 @@ function PenugasanSayaView({events, user, onOpenEvaluasi, isMobile}){
   const hariIniS=localDateStr(now);
   const allApproved=approved.filter(e=>(e.tanggal||"")>=hariIniS&&!myEvents.includes(e));
   const fmt=t=>{const d=new Date(t);return d.toLocaleDateString("id-ID",{weekday:"short",day:"numeric",month:"short",year:"numeric"});};
-  const upcoming=myEvents.filter(e=>mulai(e)>=now);
-  const past=myEvents.filter(e=>mulai(e)<now);
-  const perluEvaluasi=myEvents.filter(e=>bertugas(e)&&mulai(e)<now&&!(e.evaluasi||{})[user.username]?.submitted);
+  // Tugas yang sedang berjalan tetap di "Akan Datang" sampai acaranya selesai.
+  const selesai=e=>sudahSelesai(e,now);
+  const upcoming=myEvents.filter(e=>!selesai(e));
+  const past=myEvents.filter(selesai);
+  const perluEvaluasi=myEvents.filter(e=>bertugas(e)&&selesai(e)&&!(e.evaluasi||{})[user.username]?.submitted);
 
   const PenCard=({ev,isMyTask})=>{
     const pendamping=isMyTask&&!bertugas(ev);
     const evDt=mulai(ev);
-    const isPast=evDt<now;
+    const isPast=selesai(ev);
     const hoursLeft=(evDt-now)/(1000*60*60);
     // Tanpa jam tidak ada hitung mundur — jam 23:59 hanya batas "sudah lewat".
     const isUrgent=!!ev.jam&&hoursLeft>0&&hoursLeft<=24;
@@ -10935,20 +10942,22 @@ function KabagDashboard({events, user, upd, showT, askConfirm, deleteAndSync, is
   // Dibandingkan sebagai waktu sebenarnya: dulu tanggal+jam setempat dibandingkan
   // dengan jam UTC, sehingga acara yang sudah mulai sampai 8 jam lalu masih
   // terhitung "mendatang". Acara tanpa jam dianggap berlangsung sampai akhir hari.
-  const sudahMulai=e=>tglAcara(e,"23:59")<now;
-  const upcoming=approved.filter(e=>!sudahMulai(e));
-  const riwayat=approved.filter(sudahMulai).reverse();
+  // Yang sedang berlangsung tetap di "Mendatang" sampai selesai.
+  const selesai=e=>sudahSelesai(e,now);
+  const upcoming=approved.filter(e=>!selesai(e));
+  const riwayat=approved.filter(selesai).reverse();
   // Filter riwayat berdasarkan pencarian
   const riwayatFiltered=searchQ.trim()
     ?riwayat.filter(e=>String(e.namaAcara??"").toLowerCase().includes(searchQ.toLowerCase())||String(e.penyelenggara??"").toLowerCase().includes(searchQ.toLowerCase())||(e.tanggal||"").includes(searchQ))
     :riwayat;
 
   const tabs=[
-    {key:"antrian",label:"Antrian",icon:"📋",badge:antrian.length},
-    {key:"jadwal",label:"Jadwal Tayang",icon:"🗓️",badge:0},
-    {key:"usulan",label:"Usulan Ubah",icon:"✏️",badge:usulanPerubahan.length},
-    {key:"batal",label:"Batal Tayang",icon:"🚫",badge:permintaanBatal.length},
-    {key:"riwayat",label:"Riwayat Alur",icon:"🕓",badge:0},
+    // `pendek`: label di HP, supaya kelima tab muat selebar layar tanpa terpotong.
+    {key:"antrian",label:"Antrian",pendek:"Antrian",icon:"📋",badge:antrian.length},
+    {key:"jadwal",label:"Jadwal Tayang",pendek:"Tayang",icon:"🗓️",badge:0},
+    {key:"usulan",label:"Usulan Ubah",pendek:"Usulan",icon:"✏️",badge:usulanPerubahan.length},
+    {key:"batal",label:"Batal Tayang",pendek:"Batal",icon:"🚫",badge:permintaanBatal.length},
+    {key:"riwayat",label:"Riwayat Alur",pendek:"Riwayat",icon:"🕓",badge:0},
   ];
 
   const StatusChip=({alur})=>{
@@ -11136,14 +11145,26 @@ function KabagDashboard({events, user, upd, showT, askConfirm, deleteAndSync, is
       </div>
 
       {/* Sub-tab */}
-      <div style={{background:"white",display:"flex",borderBottom:"1px solid #E2E8F0",padding:"0 12px",flexShrink:0}}>
-        {tabs.map(t=>(
-          <button key={t.key} onClick={()=>setActiveTab(t.key)} style={{flex:1,padding:"12px 6px",border:"none",background:"none",borderBottom:"2.5px solid "+(activeTab===t.key?NAVY:"transparent"),color:activeTab===t.key?NAVY:"#94A3B8",cursor:"pointer",fontSize:13,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:5,transition:"all 0.15s"}}>
-            <span>{t.icon}</span>
-            <span>{t.label}</span>
-            {t.badge>0&&<span style={{background:"#EF4444",color:"white",borderRadius:"50%",width:17,height:17,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:900}}>{t.badge}</span>}
-          </button>
-        ))}
+      {/* HP: lima kolom sama lebar, ikon di atas label pendek — dulu label
+          terlipat dua baris dan tab "Riwayat Alur" terpotong di tepi kanan. */}
+      <div style={{background:"white",display:"flex",borderBottom:"1px solid #E2E8F0",padding:isMobile?"0 4px":"0 12px",flexShrink:0}}>
+        {tabs.map(t=>{
+          const aktif=activeTab===t.key;
+          const badge=t.badge>0&&<span style={{background:"#EF4444",color:"white",borderRadius:9,minWidth:17,height:17,padding:"0 4px",boxSizing:"border-box",display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:900}}>{t.badge}</span>;
+          return isMobile
+            ?<button key={t.key} onClick={()=>setActiveTab(t.key)} aria-label={t.label} style={{flex:"1 1 0",minWidth:0,padding:"9px 2px 8px",border:"none",background:"none",borderBottom:"2.5px solid "+(aktif?NAVY:"transparent"),color:aktif?NAVY:"#94A3B8",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:3,transition:"all 0.15s"}}>
+              <span style={{position:"relative",fontSize:18,lineHeight:1}}>
+                {t.icon}
+                {badge&&<span style={{position:"absolute",top:-6,left:"100%",marginLeft:-6}}>{badge}</span>}
+              </span>
+              <span style={{fontSize:12,fontWeight:aktif?800:600,whiteSpace:"nowrap"}}>{t.pendek}</span>
+            </button>
+            :<button key={t.key} onClick={()=>setActiveTab(t.key)} style={{flex:1,padding:"12px 6px",border:"none",background:"none",borderBottom:"2.5px solid "+(aktif?NAVY:"transparent"),color:aktif?NAVY:"#94A3B8",cursor:"pointer",fontSize:13,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:5,transition:"all 0.15s",whiteSpace:"nowrap"}}>
+              <span>{t.icon}</span>
+              <span>{t.label}</span>
+              {badge}
+            </button>;
+        })}
       </div>
 
       <div style={{padding:isMobile?"12px 14px":"18px 24px"}}>
@@ -12217,9 +12238,10 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
   const today = todayStr();
   // Untuk kasubbag_protokol/kabag: pisahkan antrian vs disetujui
   const isPending = e => e.alur==="menunggu_kasubbag"||e.alur==="menunggu_kabag";
-  const upcoming = myEvs.filter(e=>!isPending(e)&&tglAcara(e)>=now);
+  // Yang sedang berlangsung tetap di "akan datang" sampai selesai.
+  const upcoming = myEvs.filter(e=>!isPending(e)&&e.tanggal&&!sudahSelesai(e,now));
   const pendingApproval = myEvs.filter(e=>isPending(e));
-  const past = myEvs.filter(e=>!isPending(e)&&tglAcara(e)<now).reverse();
+  const past = myEvs.filter(e=>!isPending(e)&&sudahSelesai(e,now)).reverse();
 
   const [expandedId, setExpanded] = React.useState(null);
   useHoldRefresh(expandedId!=null);
