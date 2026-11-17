@@ -25,7 +25,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { epochMulai, urutAcara, tglAcara, jamMulaiLayar, zonaPerangkat, keteranganSetempat } from "./lib/zona.js";
+import { epochMulai, sudahSelesai, urutAcara, tglAcara, jamMulaiLayar, zonaPerangkat, keteranganSetempat } from "./lib/zona.js";
 
 // ── Design Tokens ────────────────────────────────────────────
 const T = {
@@ -427,8 +427,9 @@ function ExecutiveView({ events, role, user, upd, showT, isMobile, setDelegTarge
   }, [events, role]);
 
   const sorted   = [...myEvs].sort((a,b) => urutAcara(a, b));
-  const upcoming = sorted.filter(e => tglAcara(e) >= now);
-  const past     = sorted.filter(e => tglAcara(e) <  now).reverse().slice(0,3);
+  // Yang sedang berlangsung tetap jadi kartu utama ("Sedang berlangsung") sampai selesai.
+  const upcoming = sorted.filter(e => e.tanggal && !sudahSelesai(e, now));
+  const past     = sorted.filter(e => sudahSelesai(e, now)).reverse().slice(0,3);
   const next     = upcoming[0] || null;
   const rest     = upcoming.slice(1);
 
@@ -1450,7 +1451,7 @@ function ManagementCard({ ev, role, upd, showT, now, isMobile }) {
   const [expanded, setExpanded] = useState(false);
   const isToday  = ev.tanggal === localDateStr();
   const evTime   = tglAcara(ev);
-  const isPast   = evTime < now;
+  const isPast   = sudahSelesai(ev, now);
 
   const STATUS_COLORS = {
     draft:              { color:"#64748B", bg:"#F1F5F9", label:"Draft" },

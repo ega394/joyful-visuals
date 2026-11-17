@@ -25,7 +25,7 @@
 // ============================================================
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { urutAcara, tglAcara, jamMulaiLayar, jamSelesaiLayar, zonaPerangkat, keteranganSetempat, fmtJamZona } from "./lib/zona.js";
+import { urutAcara, tglAcara, sudahSelesai,jamMulaiLayar, jamSelesaiLayar, zonaPerangkat, keteranganSetempat, fmtJamZona } from "./lib/zona.js";
 
 // ── Warna tema ───────────────────────────────────────────────
 const NAVY    = "#0A1628";
@@ -216,8 +216,9 @@ export function ZenModeView({ events, role, user, upd, showT, isMobile, setDeleg
     return base.sort((a, b) => urutAcara(a, b));
   }, [events, role]);
 
-  const upcoming = myEvs.filter(e => tglAcara(e) >= now);
-  const past     = myEvs.filter(e => tglAcara(e) <  now).reverse().slice(0, 3);
+  // Yang sedang berlangsung tetap jadi kartu utama sampai selesai.
+  const upcoming = myEvs.filter(e => e.tanggal && !sudahSelesai(e, now));
+  const past     = myEvs.filter(e => sudahSelesai(e, now)).reverse().slice(0, 3);
   const next     = upcoming[0] || null;
   const rest     = upcoming.slice(1);
 
@@ -1256,7 +1257,7 @@ export function MitraView({ events, isMobile }) {
   const filtered = filter === "today"
     ? approved.filter(e => e.tanggal === today)
     : filter === "upcoming"
-      ? approved.filter(e => tglAcara(e) >= now)
+      ? approved.filter(e => e.tanggal && !sudahSelesai(e, now))
       : approved;
 
   return (

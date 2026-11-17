@@ -113,6 +113,32 @@ export function epochSelesai(ev) {
   return jamSelesaiSah(ev) ? a + (menit(ev.jamSelesai) - menit(ev.jam)) * 60000 : a + DURASI_BAWAAN * 60000;
 }
 
+/**
+ * Batas acara dianggap lewat: jam selesai bila diketahui, dua jam sesudah
+ * mulai bila tidak, dan akhir harinya (23.59) bila acara tanpa jam.
+ * NaN bila tanggal kosong.
+ */
+export function epochAkhir(ev) {
+  if (!ev || !ev.tanggal) return NaN;
+  return menit(ev.jam) == null ? epochMulai({ ...ev, jam: "23:59" }) : epochSelesai(ev);
+}
+
+/**
+ * Acara sudah selesai? Dipakai untuk memisah "mendatang" dan "lampau" di
+ * layar: acara yang sedang berlangsung tetap di atas, bukan turun ke lampau.
+ * Tanggal kosong → false.
+ */
+export const sudahSelesai = (ev, kini = Date.now()) => {
+  const t = epochAkhir(ev);
+  return !Number.isNaN(t) && t < +kini;
+};
+
+/** Acara sedang berlangsung: sudah mulai dan belum selesai. */
+export const sedangBerlangsung = (ev, kini = Date.now()) => {
+  const a = epochMulai(ev);
+  return !Number.isNaN(a) && a <= +kini && !sudahSelesai(ev, kini);
+};
+
 /** Menit sejak tengah malam WITA pada `tanggal` acara (bisa < 0 atau ≥ 1440). */
 export function menitWita(ev) {
   const a = epochMulai(ev);
