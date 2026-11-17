@@ -10952,11 +10952,12 @@ function KabagDashboard({events, user, upd, showT, askConfirm, deleteAndSync, is
     :riwayat;
 
   const tabs=[
-    {key:"antrian",label:"Antrian",icon:"📋",badge:antrian.length},
-    {key:"jadwal",label:"Jadwal Tayang",icon:"🗓️",badge:0},
-    {key:"usulan",label:"Usulan Ubah",icon:"✏️",badge:usulanPerubahan.length},
-    {key:"batal",label:"Batal Tayang",icon:"🚫",badge:permintaanBatal.length},
-    {key:"riwayat",label:"Riwayat Alur",icon:"🕓",badge:0},
+    // `pendek`: label di HP, supaya kelima tab muat selebar layar tanpa terpotong.
+    {key:"antrian",label:"Antrian",pendek:"Antrian",icon:"📋",badge:antrian.length},
+    {key:"jadwal",label:"Jadwal Tayang",pendek:"Tayang",icon:"🗓️",badge:0},
+    {key:"usulan",label:"Usulan Ubah",pendek:"Usulan",icon:"✏️",badge:usulanPerubahan.length},
+    {key:"batal",label:"Batal Tayang",pendek:"Batal",icon:"🚫",badge:permintaanBatal.length},
+    {key:"riwayat",label:"Riwayat Alur",pendek:"Riwayat",icon:"🕓",badge:0},
   ];
 
   const StatusChip=({alur})=>{
@@ -11144,14 +11145,26 @@ function KabagDashboard({events, user, upd, showT, askConfirm, deleteAndSync, is
       </div>
 
       {/* Sub-tab */}
-      <div style={{background:"white",display:"flex",borderBottom:"1px solid #E2E8F0",padding:"0 12px",flexShrink:0}}>
-        {tabs.map(t=>(
-          <button key={t.key} onClick={()=>setActiveTab(t.key)} style={{flex:1,padding:"12px 6px",border:"none",background:"none",borderBottom:"2.5px solid "+(activeTab===t.key?NAVY:"transparent"),color:activeTab===t.key?NAVY:"#94A3B8",cursor:"pointer",fontSize:13,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:5,transition:"all 0.15s"}}>
-            <span>{t.icon}</span>
-            <span>{t.label}</span>
-            {t.badge>0&&<span style={{background:"#EF4444",color:"white",borderRadius:"50%",width:17,height:17,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:900}}>{t.badge}</span>}
-          </button>
-        ))}
+      {/* HP: lima kolom sama lebar, ikon di atas label pendek — dulu label
+          terlipat dua baris dan tab "Riwayat Alur" terpotong di tepi kanan. */}
+      <div style={{background:"white",display:"flex",borderBottom:"1px solid #E2E8F0",padding:isMobile?"0 4px":"0 12px",flexShrink:0}}>
+        {tabs.map(t=>{
+          const aktif=activeTab===t.key;
+          const badge=t.badge>0&&<span style={{background:"#EF4444",color:"white",borderRadius:9,minWidth:17,height:17,padding:"0 4px",boxSizing:"border-box",display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:900}}>{t.badge}</span>;
+          return isMobile
+            ?<button key={t.key} onClick={()=>setActiveTab(t.key)} aria-label={t.label} style={{flex:"1 1 0",minWidth:0,padding:"9px 2px 8px",border:"none",background:"none",borderBottom:"2.5px solid "+(aktif?NAVY:"transparent"),color:aktif?NAVY:"#94A3B8",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:3,transition:"all 0.15s"}}>
+              <span style={{position:"relative",fontSize:18,lineHeight:1}}>
+                {t.icon}
+                {badge&&<span style={{position:"absolute",top:-6,left:"100%",marginLeft:-6}}>{badge}</span>}
+              </span>
+              <span style={{fontSize:12,fontWeight:aktif?800:600,whiteSpace:"nowrap"}}>{t.pendek}</span>
+            </button>
+            :<button key={t.key} onClick={()=>setActiveTab(t.key)} style={{flex:1,padding:"12px 6px",border:"none",background:"none",borderBottom:"2.5px solid "+(aktif?NAVY:"transparent"),color:aktif?NAVY:"#94A3B8",cursor:"pointer",fontSize:13,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:5,transition:"all 0.15s",whiteSpace:"nowrap"}}>
+              <span>{t.icon}</span>
+              <span>{t.label}</span>
+              {badge}
+            </button>;
+        })}
       </div>
 
       <div style={{padding:isMobile?"12px 14px":"18px 24px"}}>
