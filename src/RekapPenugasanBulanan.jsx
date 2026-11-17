@@ -194,10 +194,10 @@ export default function RekapPenugasanBulanan({ events, user, isMobile, allUsers
     const periode = periodeLabel;
     const fmtTgl = (d) => {
       try {
-        const x = new Date(d + "T00:00:00+08:00");
+        const x = new Date(d + "T12:00:00Z"); // UTC: tidak bergeser sehari di HP ber-WIB
         const H=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
         const B=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
-        return H[x.getDay()]+", "+x.getDate()+" "+B[x.getMonth()]+" "+x.getFullYear();
+        return H[x.getUTCDay()]+", "+x.getUTCDate()+" "+B[x.getUTCMonth()]+" "+x.getUTCFullYear();
       } catch(_) { return d; }
     };
     const rowsTugas = s.kegiatan.map((ev,i)=>(

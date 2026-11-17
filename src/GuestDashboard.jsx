@@ -45,8 +45,9 @@ function fmtDate(str) {
   if(!str) return "-";
   var HARI  = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
   var BULAN = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Ags","Sep","Okt","Nov","Des"];
-  var d = new Date(str+"T00:00:00+08:00");
-  return HARI[d.getDay()]+", "+d.getDate()+" "+BULAN[d.getMonth()]+" "+d.getFullYear();
+  // Tengah hari UTC + pengambil UTC: tidak bergeser sehari di HP ber-WIB/WIT.
+  var d = new Date(str+"T12:00:00Z");
+  return HARI[d.getUTCDay()]+", "+d.getUTCDate()+" "+BULAN[d.getUTCMonth()]+" "+d.getUTCFullYear();
 }
 function gName(g)     { return g.nama     || g.name         || "–"; }
 function gInstansi(g) { return g.instansi || g.organization || "–"; }

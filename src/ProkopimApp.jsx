@@ -7552,8 +7552,9 @@ function ReportingTamuModal({ user, onClose, cetakOleh, showT }) {
     const HARI  = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
     const BULAN = ["Januari","Februari","Maret","April","Mei","Juni",
                    "Juli","Agustus","September","Oktober","November","Desember"];
-    const d = new Date(str + "T00:00:00+08:00");
-    return HARI[d.getDay()] + ", " + d.getDate() + " " + BULAN[d.getMonth()] + " " + d.getFullYear();
+    // Tengah hari UTC + pengambil UTC: tidak bergeser sehari di HP ber-WIB/WIT.
+    const d = new Date(str + "T12:00:00Z");
+    return HARI[d.getUTCDay()] + ", " + d.getUTCDate() + " " + BULAN[d.getUTCMonth()] + " " + d.getUTCFullYear();
   };
 
   const fmtTs = (str) => {
