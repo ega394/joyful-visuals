@@ -63,6 +63,7 @@ const SUPA_URL = process.env.SUPABASE_URL  || process.env.VITE_SUPABASE_URL;
 // tabelnya langsung. Fallback tetap ada supaya deploy lama tidak mati.
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 const FONNTE   = process.env.FONNTE_TOKEN;
+const SURAT_MAKS = 10 * 1024 * 1024; // batas surat permohonan peminjaman (PDF)
 const VAPID_PUBLIC  = process.env.VAPID_PUBLIC;
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE;
 const VAPID_EMAIL   = process.env.VAPID_EMAIL || "mailto:prokopim@tarakankota.go.id";
@@ -396,6 +397,42 @@ export default async function handler(req, res) {
     return tanganiMasuk(req, res, {
       sbGet, sbPost, sbPatch, sbDelete, verifySession, terbitkanSesi, tabelBelumAda, SUPA_URL, H,
     });
+  }
+
+  // ?op=unggah_surat (publik) → tautan unggah sekali pakai untuk surat
+  // permohonan peminjaman (PDF). Dulu peramban menulis langsung ke bucket
+  // room-documents dengan kunci anon; itu bergantung pada kebijakan storage di
+  // Dashboard dan ditolak ("row violates row-level security policy") begitu
+  // kebijakannya tidak ada. Kini peladen yang memegang kunci layanan menerbitkan
+  // tautan untuk SATU jalur yang ia tentukan sendiri, berlaku 2 jam.
+  if (query.op === "unggah_surat") {
+    if (method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+    const nama = String(body?.nama || "");
+    const ukuran = Number(body?.ukuran || 0);
+    const jenis = String(body?.jenis || "");
+    if (!/\.pdf$/i.test(nama) || (jenis && jenis !== "application/pdf"))
+      return res.status(400).json({ error: "Surat harus berupa berkas PDF." });
+    if (!(ukuran > 0) || ukuran > SURAT_MAKS)
+      return res.status(400).json({ error: "Ukuran surat maksimal 10 MB." });
+    const bersih = nama.replace(/\.pdf$/i, "").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80) || "surat";
+    const jalur = `booking-docs/${Date.now()}_${crypto.randomUUID().slice(0, 8)}_${bersih}.pdf`;
+    try {
+      const r = await fetch(`${SUPA_URL}/storage/v1/object/upload/sign/room-documents/${jalur}`, {
+        method: "POST", headers: H(), body: "{}",
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.url) {
+        console.error("[unggah_surat] gagal menerbitkan tautan:", r.status, JSON.stringify(d).slice(0, 300));
+        return res.status(502).json({ error: "Layanan unggah surat sedang bermasalah. Coba lagi beberapa saat, atau isi Nomor Surat Srikandi saja." });
+      }
+      return res.status(200).json({
+        upload_url: `${SUPA_URL}/storage/v1${d.url}`,
+        public_url: `${SUPA_URL}/storage/v1/object/public/room-documents/${jalur}`,
+      });
+    } catch (e) {
+      console.error("[unggah_surat]", e?.message || e);
+      return res.status(502).json({ error: "Layanan unggah surat sedang bermasalah. Coba lagi beberapa saat." });
+    }
   }
 
   // ?op=survei (publik, tautan pribadi) dan ?op=survei_hasil → _survei.mjs.

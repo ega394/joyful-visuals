@@ -737,13 +737,22 @@ function BookingForm({ rooms, bookings, onSuccess, prefill, onClearPrefill }) {
       let document_path=null;
       if (file) {
         setUpl(true);
-        const SU=import.meta.env.VITE_SUPABASE_URL, SK=import.meta.env.VITE_SUPABASE_ANON_KEY;
-        const path=`booking-docs/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
-        const up=await fetch(`${SU}/storage/v1/object/room-documents/${path}`,{
-          method:"POST",headers:{"apikey":SK,"Authorization":`Bearer ${SK}`,"Content-Type":file.type||"application/pdf"},body:file,
+        // Peladen menerbitkan tautan unggah sekali pakai (api/room-booking
+        // ?op=unggah_surat); peramban tidak lagi menulis ke penyimpanan dengan
+        // kunci publik, yang ditolak kebijakan keamanan Supabase.
+        const t=await fetch("/api/room-booking?op=unggah_surat",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({nama:file.name,ukuran:file.size,jenis:file.type||"application/pdf"}),
         });
-        if(!up.ok) throw new Error("Upload gagal: "+await up.text());
-        document_path=`${SU}/storage/v1/object/public/room-documents/${path}`;
+        const td=await t.json().catch(()=>({}));
+        if(!t.ok||!td.upload_url) throw new Error(td.error||"Surat gagal diunggah. Coba lagi beberapa saat.");
+        const fd=new FormData(); fd.append("cacheControl","3600"); fd.append("",file);
+        const up=await fetch(td.upload_url,{method:"PUT",headers:{"x-upsert":"false"},body:fd});
+        if(!up.ok){
+          console.error("Unggah surat gagal:",up.status,await up.text().catch(()=>""));
+          throw new Error("Surat gagal diunggah. Periksa sambungan internet lalu coba lagi, atau isi Nomor Surat Srikandi saja.");
+        }
+        document_path=td.public_url;
         setUpl(false);
       }
       const r=await fetch("/api/room-booking",{
@@ -910,7 +919,12 @@ function BookingForm({ rooms, bookings, onSuccess, prefill, onClearPrefill }) {
                 </div>
                 <div>
                   <label style={{...lbl,color:"#92400E"}}>Upload Surat (PDF)</label>
-                  <input type="file" accept=".pdf,application/pdf" onChange={e=>setFile(e.target.files?.[0]||null)}
+                  <input type="file" accept=".pdf,application/pdf" onChange={e=>{
+                    const f=e.target.files?.[0]||null;
+                    if(f&&!/\.pdf$/i.test(f.name)){setErr("Surat harus berupa berkas PDF.");e.target.value="";setFile(null);return;}
+                    if(f&&f.size>10*1024*1024){setErr("Ukuran surat maksimal 10 MB. Perkecil berkasnya atau isi Nomor Surat Srikandi saja.");e.target.value="";setFile(null);return;}
+                    setErr("");setFile(f);
+                  }}
                     style={{...inp,padding:"8px 10px",border:`1.5px solid ${YELLOW_BORDER}`,cursor:"pointer"}}/>
                   {file&&<div style={{fontSize:11,color:"#166534",marginTop:4}}>✓ {file.name}</div>}
                 </div>
