@@ -19,6 +19,7 @@
  */
 
 import { imporSegar, ambilAset } from "./imporSegar.js";
+import { sesiFetch } from "../roomAuth.js";
 import urlRegular from "../assets/fonts/arial-regular.ttf?url";
 import urlBold from "../assets/fonts/arial-bold.ttf?url";
 import urlItalic from "../assets/fonts/arial-italic.ttf?url";
@@ -84,10 +85,10 @@ async function siapkanPdfMake() {
 }
 
 const _gambar = {};
-async function gambar(url) {
+async function gambar(url, ambil = fetch) {
   if (url in _gambar) return _gambar[url];
   try {
-    const r = await fetch(url);
+    const r = await ambil(url);
     if (!r.ok) throw new Error(r.status);
     const blob = await r.blob();
     _gambar[url] = await new Promise((ok, gagal) => {
@@ -236,12 +237,20 @@ function keterangan(form) {
   return isi.length ? { stack: isi, fontSize: 10, margin: [0, 0, 0, 0] } : null;
 }
 
+// Tanda tangan dan stempel diambil dari penyimpanan privat lewat peladen
+// (hanya untuk pengguna yang masuk dan berwenang). Selama aset belum diunggah
+// ke bucket `aset-ttd`, dipakai salinan lama di public/ agar generator tetap jalan.
+async function asetTerlindung(nama, cadangan) {
+  const url = `/api/room-booking?op=aset_ttd&nama=${nama}`;
+  return (await gambar(url, sesiFetch)) || (cadangan ? gambar(`${window.location.origin}${cadangan}`) : null);
+}
+
 export async function buatDokumenUndangan(form) {
   const asal = window.location.origin;
   const [garuda, stempel, ttd] = await Promise.all([
     gambar(`${asal}/image001.jpg`),
-    form.jenisTtd === "scan" ? gambar(`${asal}/stempel.png`) : null,
-    form.jenisTtd === "scan" ? gambar(`${asal}/image.jpeg`) : null,
+    form.jenisTtd === "scan" ? asetTerlindung("stempel", "/stempel.png") : null,
+    form.jenisTtd === "scan" ? asetTerlindung("ttd", "/image.jpeg") : null,
   ]);
   const img = { gabungan: form.jenisTtd === "scan" ? await gabungTtd(stempel, ttd) : null };
 
