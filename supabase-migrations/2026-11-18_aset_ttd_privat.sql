@@ -6,7 +6,7 @@
 --
 -- Setelah menjalankan SQL ini, unggah DUA berkas lewat Dashboard Supabase:
 --   Storage → aset-ttd → Upload file
---     tanda-tangan.jpg   (tanda tangan Wali Kota)
+--     tanda-tangan.png   (tanda tangan Wali Kota, latar transparan)
 --     stempel.png        (stempel)
 -- Nama berkas harus persis seperti di atas.
 INSERT INTO storage.buckets (id, name, public)

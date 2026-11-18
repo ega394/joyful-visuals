@@ -405,7 +405,7 @@ export default async function handler(req, res) {
   // pengguna masuk dengan peran pembuat undangan yang mendapat berkasnya.
   if (query.op === "aset_ttd") {
     if (method !== "GET") return res.status(405).json({ error: "Method not allowed" });
-    const BERKAS = { ttd: ["tanda-tangan.jpg", "image/jpeg"], stempel: ["stempel.png", "image/png"] };
+    const BERKAS = { ttd: ["tanda-tangan.png", "image/png"], stempel: ["stempel.png", "image/png"] };
     const pilih = BERKAS[String(query.nama || "")];
     if (!pilih) return res.status(400).json({ error: "Nama aset tidak dikenal." });
     try {
