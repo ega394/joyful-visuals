@@ -46,7 +46,7 @@
 // Aturan PLH sengaja tidak disalin ulang di sini: peramban dan peladen harus
 // memakai pemeriksaan yang sama persis, kalau tidak keduanya bisa berbeda
 // pendapat tentang penetapan yang sah.
-import { periksaPenetapan, plhAktif } from "../src/lib/plh.js";
+import { periksaPenetapan, plhAktif, punyaPeran } from "../src/lib/plh.js";
 import { sinkronSatu } from "./_kalender.mjs";
 import { tanganiMasuk } from "./_masuk.mjs";
 import { tanganiSurvei } from "./_survei.mjs";
@@ -397,6 +397,34 @@ export default async function handler(req, res) {
     return tanganiMasuk(req, res, {
       sbGet, sbPost, sbPatch, sbDelete, verifySession, terbitkanSesi, tabelBelumAda, SUPA_URL, H,
     });
+  }
+
+  // ?op=aset_ttd&nama=ttd|stempel → gambar tanda tangan / stempel Wali Kota untuk
+  // Generator Undangan. Disimpan di bucket PRIVAT `aset-ttd` (tanpa kebijakan
+  // untuk kunci publik), bukan di public/ yang bisa diunduh siapa saja. Hanya
+  // pengguna masuk dengan peran pembuat undangan yang mendapat berkasnya.
+  if (query.op === "aset_ttd") {
+    if (method !== "GET") return res.status(405).json({ error: "Method not allowed" });
+    const BERKAS = { ttd: ["tanda-tangan.jpg", "image/jpeg"], stempel: ["stempel.png", "image/png"] };
+    const pilih = BERKAS[String(query.nama || "")];
+    if (!pilih) return res.status(400).json({ error: "Nama aset tidak dikenal." });
+    try {
+      const u = await verifySession(req);
+      if (!u) return res.status(403).json({ error: "Sesi tidak valid — silakan login ulang." });
+      const lengkap = (await sbGet(`users?username=eq.${encodeURIComponent(u.username)}&select=role,plh_untuk,plh_mulai,plh_selesai`))?.[0] || u;
+      const boleh = ["superadmin", "admin_undangan", "admin_rk", "kabag", "kasubbag_protokol", "kasubbag_komdokpim"].includes(u.role) ||
+        punyaPeran(lengkap, "kabag") || punyaPeran(lengkap, "kasubbag_protokol") || punyaPeran(lengkap, "kasubbag_komdokpim");
+      if (!boleh) return res.status(403).json({ error: "Tidak berwenang." });
+      const r = await fetch(`${SUPA_URL}/storage/v1/object/authenticated/aset-ttd/${pilih[0]}`, { headers: H() });
+      if (r.status === 400 || r.status === 404) return res.status(404).json({ error: "Aset belum diunggah." });
+      if (!r.ok) { console.error("[aset_ttd]", r.status); return res.status(502).json({ error: "Penyimpanan aset bermasalah." }); }
+      res.setHeader("Content-Type", pilih[1]);
+      res.setHeader("Cache-Control", "private, no-store");
+      return res.status(200).send(Buffer.from(await r.arrayBuffer()));
+    } catch (e) {
+      console.error("[aset_ttd]", e?.message || e);
+      return res.status(500).json({ error: "Terjadi kesalahan pada peladen." });
+    }
   }
 
   // ?op=unggah_surat (publik) → tautan unggah sekali pakai untuk surat
