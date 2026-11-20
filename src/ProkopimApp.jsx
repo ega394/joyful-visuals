@@ -35,6 +35,7 @@ import { acaraDekat, kunciNomor, penerimaUnik, perubahanMaterial, kanalKehadiran
 import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARSIP, KEJUTAN } from "./lib/nuansa.js";
 import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
 import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN } from "./lib/jejakKehadiran.js";
+import { daftarkanPush, adaLangganan } from "./lib/push.js";
 import { DAFTAR_ZONA, zonaAcara, zonaPerangkat, jamMenurut, fmtJamZona, fmtJamDuaZona, epochMulai, epochSelesai, sudahSelesai, sedangBerlangsung, urutAcara, waktuBertumpuk, tebakZonaLokasi } from "./lib/zona.js";
 
 // ═══════════════════════════════════════════════════════
@@ -2653,17 +2654,22 @@ function NotifTab({user,showT}){
           // Di APK: cek token FCM yang sudah tersimpan
           const token=localStorage.getItem('fcm_token')||"";
           setFcmToken(token);
-        } else {
-          // Di browser: cek Web Push subscription
-          // iOS fix: cek via serviceWorker.ready, bukan PushManager in window
-          if("serviceWorker" in navigator){
-            navigator.serviceWorker.ready.then(reg=>
-              reg.pushManager?.getSubscription().then(sub=>setSubbed(!!sub))
-            ).catch(()=>{});
-          }
         }
       }catch{}
     })();
+  },[]);
+
+  // Status langganan Web Push: dibaca langsung dari perangkat, TIDAK bergantung
+  // pada impor modul lain (dulu bila impor itu gagal, status tak pernah terbaca
+  // dan tombol tampak "belum diklik"), dan dibaca ulang tiap aplikasi kembali
+  // ke layar.
+  useEffect(()=>{
+    let batal=false;
+    const cek=()=>adaLangganan().then(v=>{if(!batal)setSubbed(v);});
+    cek();
+    const saatTampil=()=>{if(document.visibilityState==="visible")cek();};
+    document.addEventListener("visibilitychange",saatTampil);
+    return()=>{batal=true;document.removeEventListener("visibilitychange",saatTampil);};
   },[]);
 
   // iOS Push Support check (async) — PushManager tidak ada di window di iOS
@@ -2699,8 +2705,11 @@ function NotifTab({user,showT}){
       const perm=await Notification.requestPermission();
       setStatus(perm);
       if(perm!=="granted"){setMsg("Izin ditolak.");setLoading(false);return;}
-      await registerPush(user.username,user.role);
-      setSubbed(true);
+      // Izin sudah diminta di atas (harus dari ketukan ini); di sini tinggal mendaftar.
+      const h=await registerPush(user.username,user.role,{bolehMinta:false});
+      const nyata=await adaLangganan();
+      setSubbed(nyata);
+      if(!h.ok||!nyata){setMsg("Belum berhasil: "+(h.alasan||"perangkat belum terdaftar. Tutup lalu buka lagi aplikasi, kemudian coba kembali."));setLoading(false);return;}
       showT("Notifikasi berhasil diaktifkan ✓");
     }catch(e){setMsg("Gagal: "+e.message);}
     setLoading(false);
@@ -5499,41 +5508,11 @@ function kabarDelegasiWWK(ev){
 }
 
 // ── Daftarkan service worker + subscribe push ──
-async function registerPush(username,role){
-  if(!("serviceWorker" in navigator))return; // iOS fix: jangan cek PushManager di window
-  try{
-    const reg=await navigator.serviceWorker.register("/sw.js");
-    await navigator.serviceWorker.ready;
-    // Ambil VAPID public key dari server
-    const r=await fetch("/api/webpush",{headers:apiHeaders()});
-    if(!r.ok)return;
-    const{publicKey}=await r.json();
-    // Cek apakah sudah subscribe
-    let sub=await reg.pushManager.getSubscription();
-    if(!sub){
-      // Minta izin notifikasi
-      const perm=await Notification.requestPermission();
-      if(perm!=="granted")return;
-      // Subscribe
-      sub=await reg.pushManager.subscribe({
-        userVisibleOnly:true,
-        applicationServerKey:urlBase64ToUint8Array(publicKey)
-      });
-    }
-    // Simpan subscription ke server
-    await sesiFetch("/api/webpush",{
-      method:"POST",
-      headers:apiHeaders(),
-      body:JSON.stringify({action:"subscribe",subscription:sub,username,role})
-    });
-  }catch(e){console.warn("Push register failed:",e);}
-}
-
-function urlBase64ToUint8Array(base64String){
-  const padding="=".repeat((4-base64String.length%4)%4);
-  const base64=(base64String+padding).replace(/-/g,"+").replace(/_/g,"/");
-  const rawData=window.atob(base64);
-  return Uint8Array.from([...rawData].map(c=>c.charCodeAt(0)));
+// Logika ada di lib/push.js. Mengembalikan {ok, alasan}; tidak pernah melempar.
+async function registerPush(username,role,opsi={}){
+  const h=await daftarkanPush({username,role,ambil:(u,o)=>fetch(u,{headers:apiHeaders(),...o}),ambilSesi:sesiFetch,...opsi});
+  if(!h.ok)console.warn("Push register failed:",h.alasan);
+  return h;
 }
 
 // ── PersonilBanner component ──
@@ -8101,6 +8080,14 @@ export default function App(){
   // Pengguna aktif untuk sesiFetch(): endpoint WhatsApp, tamu, arsip Drive, dan
   // newsroom kini menolak permintaan tanpa token sesi.
   useEffect(()=>{setPenggunaSesi(user);},[user]);
+  // Segarkan langganan notifikasi tiap aplikasi dibuka dengan sesi tersimpan
+  // (dulu hanya saat masuk dengan sandi): bila langganan hilang, kuncinya
+  // berganti, atau peladen sudah membuangnya, perangkat didaftarkan ulang
+  // tanpa menunggu pengguna menekan tombol. Tidak pernah meminta izin sendiri.
+  useEffect(()=>{
+    if(!user||typeof Notification==="undefined"||Notification.permission!=="granted")return;
+    registerPush(user.username,user.role,{bolehMinta:false});
+  },[user?.username]);
   // Gerbang kewenangan memakai peran efektif, sehingga PLH ikut berlaku pada
   // seluruh pemeriksaan `role === "..."` tanpa perlu disentuh satu per satu.
   // `user.role` sengaja dibiarkan utuh sebagai peran ASLI — dipakai jejak audit
