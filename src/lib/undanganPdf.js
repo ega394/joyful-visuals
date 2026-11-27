@@ -238,20 +238,27 @@ function keterangan(form) {
 }
 
 // Tanda tangan dan stempel diambil dari penyimpanan privat lewat peladen
-// (hanya untuk pengguna yang masuk dan berwenang). Selama aset belum diunggah
-// ke bucket `aset-ttd`, dipakai salinan lama di public/ agar generator tetap jalan.
-async function asetTerlindung(nama, cadangan) {
+// (hanya untuk pengguna yang masuk dan berwenang — lib/ttdScan.js). Tidak ada
+// lagi salinan di public/. Kegagalan tidak disimpan di tembolok supaya
+// percobaan berikutnya (mis. setelah sinyal pulih) mengambil ulang.
+async function asetTerlindung(nama) {
   const url = `/api/room-booking?op=aset_ttd&nama=${nama}`;
-  return (await gambar(url, sesiFetch)) || (cadangan ? gambar(`${window.location.origin}${cadangan}`) : null);
+  const hasil = await gambar(url, sesiFetch);
+  if (!hasil) delete _gambar[url];
+  return hasil;
 }
 
 export async function buatDokumenUndangan(form) {
   const asal = window.location.origin;
   const [garuda, stempel, ttd] = await Promise.all([
     gambar(`${asal}/image001.jpg`),
-    form.jenisTtd === "scan" ? asetTerlindung("stempel", "/stempel.png") : null,
-    form.jenisTtd === "scan" ? asetTerlindung("ttd", "/image.jpeg") : null,
+    form.jenisTtd === "scan" ? asetTerlindung("stempel") : null,
+    form.jenisTtd === "scan" ? asetTerlindung("ttd") : null,
   ]);
+  // Jangan pernah menghasilkan undangan "scan" tanpa tanda tangan/stempel.
+  if (form.jenisTtd === "scan" && (!stempel || !ttd)) {
+    throw new Error("tanda tangan dan stempel tidak dapat dimuat. Pastikan Anda masuk dengan akun yang berwenang dan sambungan internet stabil, lalu coba lagi (atau pilih TTD Kosong/TTE).");
+  }
   const img = { gabungan: form.jenisTtd === "scan" ? await gabungTtd(stempel, ttd) : null };
 
   const utama = [

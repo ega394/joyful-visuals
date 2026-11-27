@@ -11,6 +11,7 @@ import { buatPdfUndangan, namaBerkasUndangan, sesiDariJam } from "./lib/undangan
 import { PratinjauPdf, JendelaPdf, unduhPdf, cetakPdf } from "./components/PratinjauPdf";
 import { userFetch, adminFetch } from "./roomAuth";
 import { chunkBasi } from "./lib/imporSegar.js";
+import { bolehTtdScan } from "./lib/ttdScan.js";
 
 // ── Tempat acara ──────────────────────────────────────────────
 // Dua ruangan terakhir dikelola layanan Peminjaman Ruangan, jadi ketersediaannya
@@ -85,6 +86,10 @@ const CheckboxToggle = ({ checked, onChange, label }) => (
     <span style={{ fontSize: 13, fontWeight: 700, color: NAVY }}>Sertakan {label}</span>
   </label>
 );
+
+// Konsep tersimpan di perangkat bisa membawa pilihan "scan" dari pengguna lain;
+// yang tidak berwenang dicetak dengan ruang TTD kosong.
+const formCetak = (form, user) => (form.jenisTtd === "scan" && !bolehTtdScan(user) ? { ...form, jenisTtd: "kosong" } : form);
 
 export default function UndanganGenerator({ isMobile, showT, user }) {
   const EMPTY = {
@@ -230,7 +235,7 @@ export default function UndanganGenerator({ isMobile, showT, user }) {
 
   const buatPdf = async () => {
     setLoading(true);
-    try { return await buatPdfUndangan(form); }
+    try { return await buatPdfUndangan(formCetak(form, user)); }
     catch (err) {
       if (chunkBasi(err)) pulihkanSetelahPembaruan();
       else if (showT) showT("Gagal menyusun PDF: " + err.message, "error");
@@ -255,7 +260,7 @@ export default function UndanganGenerator({ isMobile, showT, user }) {
     if (isMobile) return;
     let batal = false;
     const t = setTimeout(async () => {
-      try { const b = await buatPdfUndangan(form); if (!batal) { setPratinjau(b); setPratinjauBasi(false); } }
+      try { const b = await buatPdfUndangan(formCetak(form, user)); if (!batal) { setPratinjau(b); setPratinjauBasi(false); } }
       catch (e) { if (!batal && chunkBasi(e)) setPratinjauBasi(true); /* galat lain: biarkan pratinjau lama */ }
     }, 700);
     return () => { batal = true; clearTimeout(t); };
@@ -511,7 +516,7 @@ export default function UndanganGenerator({ isMobile, showT, user }) {
             <SectionBtn isActive={section === "ttd"} onClick={() => setSection(s => s === "ttd" ? "" : "ttd")} icon="✍️" title="Tanda Tangan" subtitle="Pilih jenis TTD yang akan dicetak"/>
             <SectionBody isActive={section === "ttd"}>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {[["kosong","Kosong","Ruang TTD basah","⬜"], ["scan","Scan","Sisipkan gambar logo lokal","🖊"], ["tte","TTE","Variabel BSrE","🔐"]].map(item => (
+                {[["kosong","Kosong","Ruang TTD basah","⬜"], ...(bolehTtdScan(user) ? [["scan","Scan","Tanda tangan & stempel Wali Kota","🖊"]] : []), ["tte","TTE","Variabel BSrE","🔐"]].map(item => (
                   <button key={item[0]} onClick={() => setForm(p => ({...p, jenisTtd: item[0]}))}
                     style={{ padding:"10px 12px",borderRadius:9,cursor:"pointer",textAlign:"left", border:"1.5px solid "+(form.jenisTtd===item[0]?NAVY:"#E2E8F0"), background:form.jenisTtd===item[0]?"#EEF2FF":"white", display:"flex",alignItems:"center",gap:10 }}>
                     <span style={{ fontSize:20 }}>{item[3]}</span>
@@ -519,6 +524,7 @@ export default function UndanganGenerator({ isMobile, showT, user }) {
                     {form.jenisTtd===item[0]&&<span style={{ marginLeft:"auto",color:NAVY,fontSize:14 }}>✓</span>}
                   </button>
                 ))}
+                {!bolehTtdScan(user) && <div style={{ fontSize:11.5,color:"#64748B",lineHeight:1.5 }}>Tanda tangan scan Wali Kota hanya tersedia bagi Kabag, Kasubbag, staf protokol, Admin RK, dan Admin Undangan.</div>}
               </div>
             </SectionBody>
 

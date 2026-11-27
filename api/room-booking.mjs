@@ -55,6 +55,7 @@ import walog from "./_walog.js";
 import persetujuan from "./_persetujuan.js";
 import { sinkronPostingan, bacaPostingan } from "./_instagram.mjs";
 import { BERITA_TERBIT_SEJAK } from "../src/lib/indikatorKinerja.js";
+import { bolehTtdScan } from "../src/lib/ttdScan.js";
 const { catatWA, hasilFonnte } = walog;
 
 const SUPA_URL = process.env.SUPABASE_URL  || process.env.VITE_SUPABASE_URL;
@@ -412,8 +413,7 @@ export default async function handler(req, res) {
       const u = await verifySession(req);
       if (!u) return res.status(403).json({ error: "Sesi tidak valid — silakan login ulang." });
       const lengkap = (await sbGet(`users?username=eq.${encodeURIComponent(u.username)}&select=role,plh_untuk,plh_mulai,plh_selesai`))?.[0] || u;
-      const boleh = ["superadmin", "admin_undangan", "admin_rk", "kabag", "kasubbag_protokol", "kasubbag_komdokpim"].includes(u.role) ||
-        punyaPeran(lengkap, "kabag") || punyaPeran(lengkap, "kasubbag_protokol") || punyaPeran(lengkap, "kasubbag_komdokpim");
+      const boleh = bolehTtdScan({ ...lengkap, role: lengkap.role || u.role, username: u.username });
       if (!boleh) return res.status(403).json({ error: "Tidak berwenang." });
       const r = await fetch(`${SUPA_URL}/storage/v1/object/authenticated/aset-ttd/${pilih[0]}`, { headers: H() });
       if (r.status === 400 || r.status === 404) return res.status(404).json({ error: "Aset belum diunggah." });
