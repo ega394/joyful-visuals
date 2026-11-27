@@ -128,8 +128,7 @@ function LayarGambar({ blob, nama, judul, subjudul, onTutup }) {
 /** Naskah sambutan di layar penuh. */
 export function PembacaNaskah({ ev, onTutup, showT }) {
   const st = statusNaskah(ev);
-  // Unduh, bagikan, dan DOCX hanya untuk tim protokol yang bertugas (lib/naskah.js);
-  // membaca dan mencetak tetap untuk semua yang boleh melihat naskahnya.
+  // Unduh, bagikan, dan DOCX: siapa pun yang berhak mengakses naskahnya (lib/naskah.js).
   const unduh = bolehUnduhNaskah(getPenggunaSesi(), ev);
   const docx = unduh && ev.sambutanDocx && !String(ev.sambutanDocx).startsWith("blob:")
     ? [{ label: "📝 DOCX", onClick: () => { const a = document.createElement("a"); a.href = ev.sambutanDocx; a.download = ev.sambutanDocxNama || "naskah.docx"; document.body.appendChild(a); a.click(); a.remove(); } }]
@@ -138,8 +137,7 @@ export function PembacaNaskah({ ev, onTutup, showT }) {
   return (
     <PembacaBerkas url={ev.sambutanFile} nama={namaPdf(ev)} jenis="pdf"
       judul={bukanFinal ? "Naskah Sambutan · " + LABEL_STATUS[st] : "Naskah Sambutan"}
-      subjudul={ev.namaAcara} tambahan={docx} showT={showT} onTutup={onTutup}
-      unduh={unduh} ketUnduh="Unduh & bagikan khusus tim protokol yang bertugas." />
+      subjudul={ev.namaAcara} tambahan={docx} showT={showT} onTutup={onTutup} unduh={unduh} />
   );
 }
 

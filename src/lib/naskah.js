@@ -60,16 +60,35 @@ export function timNaskah(user, ev) {
   return !!(ev && ev.sambutanPenyusun && ev.sambutanPenyusun === user.username);
 }
 
+// Yang selalu dapat mengakses naskah final (beserta PLH jabatan-jabatan ini).
+const PERAN_AKSES_FINAL = ["walikota", "wakilwalikota", "ajudan_walikota", "ajudan_wakilwalikota", "kabag", "kasubbag_protokol", "kasubbag_komdokpim", "superadmin"];
+
 /**
- * Boleh melihat berkas naskah? Naskah yang disahkan (dan naskah lama) terlihat
- * oleh semua yang melihat agendanya; draf, yang sedang diperiksa, dan yang
- * perlu perbaikan hanya oleh tim naskah. Ini pembatasan tampilan, bukan
- * pengamanan berkas: peladen belum menyaring isi agenda per peran.
+ * Boleh mengakses naskah FINAL (disahkan, atau naskah lama)? Wali Kota, Wakil
+ * Wali Kota, para ajudan, Kabag, para Kasubbag (termasuk PLH), dan staf yang
+ * bertugas pada acara itu. Penyusun naskah itu dan pengesah yang ditunjuk
+ * Kabag juga tetap dapat membukanya.
+ */
+export function aksesNaskahFinal(user, ev) {
+  if (!user) return false;
+  if (PERAN_AKSES_FINAL.includes(user.role)) return true;
+  if (["kabag", "kasubbag_protokol", "kasubbag_komdokpim"].some((r) => punyaPeran(user, r))) return true;
+  if (ev && (ev.personil || []).includes(user.username)) return true;          // staf yang bertugas
+  if (ev && ev.sambutanPenyusun && ev.sambutanPenyusun === user.username) return true;
+  return user.can_sahkan_naskah === true;
+}
+
+/**
+ * Boleh melihat berkas naskah?
+ *   - final (disahkan / naskah lama): lihat aksesNaskahFinal
+ *   - draf, sedang diperiksa, perlu perbaikan: hanya tim naskah
+ * Ini pembatasan tampilan, bukan pengamanan berkas: peladen belum menyaring isi
+ * agenda per peran.
  */
 export function naskahTerlihat(ev, user) {
   const s = statusNaskah(ev);
   if (s === STATUS.KOSONG) return false;
-  if (s === STATUS.SAH || s === STATUS.LAMA) return true;
+  if (s === STATUS.SAH || s === STATUS.LAMA) return aksesNaskahFinal(user, ev);
   return timNaskah(user, ev);
 }
 
@@ -95,20 +114,9 @@ export function bolehKelola(user, ev) {
   return !!(ev && ev.sambutanPenyusun && ev.sambutanPenyusun === user.username);
 }
 
-// Peran tim protokol yang dapat ditugaskan pada agenda (lihat ASSIGN_ROLES).
-const PERAN_PROTOKOL = ["staf", "pramu_tamu", "admin_rk", "kasubbag_protokol"];
-
-/**
- * Boleh MENGUNDUH dan MEMBAGIKAN berkas naskah? Naskah final dibagikan hanya
- * kepada pihak internal yang mewakili Wali Kota, dan yang mendistribusikannya
- * adalah tim protokol yang bertugas. Jadi: personil protokol yang ditugaskan
- * pada agenda itu, Kasubbag Protokol (koordinator), dan Kabag (termasuk PLH
- * keduanya). Membaca dan mencetak tetap terbuka bagi yang boleh melihat.
- */
+/** Unduh & bagikan: siapa pun yang boleh mengakses naskahnya. */
 export function bolehUnduhNaskah(user, ev) {
-  if (!user) return false;
-  if (user.role === "superadmin" || punyaPeran(user, "kabag") || punyaPeran(user, "kasubbag_protokol")) return true;
-  return !!(ev && (ev.personil || []).includes(user.username) && PERAN_PROTOKOL.includes(user.role));
+  return naskahTerlihat(ev, user);
 }
 
 /** Catatan pemeriksaan yang sedang berlaku (putaran "dikembalikan" terakhir). */
