@@ -141,6 +141,43 @@ export function PembacaNaskah({ ev, onTutup, showT }) {
   );
 }
 
+/**
+ * Jenis berkas untuk pembaca: dari jenis data-URL bila ada, selain itu dari
+ * nama berkas (atau jalur URL-nya).
+ */
+export const jenisBerkas = (nama, url) => {
+  const u = String(url || "");
+  if (u.startsWith("data:image/")) return "gambar";
+  if (u.startsWith("data:application/pdf")) return "pdf";
+  return jenisLampiran(nama || u.split("?")[0]);
+};
+
+/**
+ * Tombol pembuka berkas (mis. undangan) di pembaca layar penuh dengan tombol
+ * Kembali — pengganti <a target="_blank"> yang di PWA melempar pengguna keluar
+ * aplikasi. Berkas yang tidak dapat ditampilkan (bukan PDF/gambar) dibuka
+ * seperti biasa.
+ */
+export function TombolBerkas({ url, nama, judul, subjudul, style, children, onBuka, ariaLabel, showT }) {
+  const [buka, setBuka] = useState(false);
+  if (!url) return null;
+  const jenis = jenisBerkas(nama, url);
+  const klik = (e) => {
+    e.stopPropagation();
+    if (onBuka) onBuka();
+    if (jenis === "lain") { window.open(url, "_blank", "noopener"); return; }
+    setBuka(true);
+  };
+  return (
+    <>
+      <button type="button" onClick={klik} aria-label={ariaLabel} style={{ fontFamily: "inherit", cursor: "pointer", ...style }}>{children}</button>
+      {buka && createPortal(
+        <PembacaBerkas url={url} nama={nama || "berkas"} jenis={jenis} judul={judul} subjudul={subjudul} showT={showT} onTutup={() => setBuka(false)} />,
+        document.body)}
+    </>
+  );
+}
+
 /** Jenis berkas lampiran menurut namanya: pdf | gambar | lain. */
 export const jenisLampiran = (nama) => {
   const n = String(nama || "").toLowerCase();

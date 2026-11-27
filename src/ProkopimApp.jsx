@@ -37,7 +37,8 @@ import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARS
 import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
 import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN } from "./lib/jejakKehadiran.js";
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
-import { TombolNaskah } from "./components/NaskahSambutan.jsx";
+import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas } from "./components/NaskahSambutan.jsx";
+import { createPortal } from "react-dom";
 import { AlurNaskah, KotakNaskahMasuk } from "./components/PemeriksaanNaskah.jsx";
 import { naskahTerlihat, timNaskah, patchNaskahBaru, patchBatalSah, ringkasCatatan, statusNaskah } from "./lib/naskah.js";
 import { DAFTAR_ZONA, zonaAcara, zonaPerangkat, jamMenurut, fmtJamZona, fmtJamDuaZona, epochMulai, epochSelesai, sudahSelesai, sedangBerlangsung, urutAcara, waktuBertumpuk, tebakZonaLokasi } from "./lib/zona.js";
@@ -1111,14 +1112,14 @@ function DiffUsulan({ev,rapat}){
               <span style={{color:"#0F172A",fontWeight:700,wordBreak:"break-word"}}>{d.ke}</span>
               {/* Pergantian dokumen tidak boleh disetujui tanpa melihat isinya. */}
               {d.key==="undanganNama"&&<span style={{display:"flex",gap:8,marginTop:4}}>
-                {ev.undanganFile&&<a href={ev.undanganFile} target="_blank" rel="noopener noreferrer"
-                  style={{fontSize:12,fontWeight:700,color:"#64748B",textDecoration:"none",border:"1px solid #E2E8F0",borderRadius:6,padding:"2px 8px"}}>
+                {ev.undanganFile&&<TombolBerkas url={ev.undanganFile} nama={ev.undanganNama} judul="Berkas undangan lama" subjudul={ev.namaAcara}
+                  style={{fontSize:12,fontWeight:700,color:"#64748B",background:"white",border:"1px solid #E2E8F0",borderRadius:6,padding:"2px 8px"}}>
                   Buka berkas lama
-                </a>}
-                {(ev.usulanEdit||{}).undanganFile&&<a href={ev.usulanEdit.undanganFile} target="_blank" rel="noopener noreferrer"
-                  style={{fontSize:12,fontWeight:700,color:"#1D4ED8",textDecoration:"none",border:"1px solid #BFDBFE",background:"#EFF6FF",borderRadius:6,padding:"2px 8px"}}>
+                </TombolBerkas>}
+                {(ev.usulanEdit||{}).undanganFile&&<TombolBerkas url={ev.usulanEdit.undanganFile} nama={ev.usulanEdit.undanganNama} judul="Berkas undangan usulan" subjudul={ev.namaAcara}
+                  style={{fontSize:12,fontWeight:700,color:"#1D4ED8",border:"1px solid #BFDBFE",background:"#EFF6FF",borderRadius:6,padding:"2px 8px"}}>
                   Buka berkas usulan
-                </a>}
+                </TombolBerkas>}
               </span>}
             </div>
           </div>
@@ -1526,20 +1527,10 @@ function DelegateModal({label,onConfirm,onCancel}){
 }
 
 // ==================== PDF/IMAGE VIEWER MODAL ====================
+// Pratinjau berkas (undangan) di pembaca layar penuh yang sama dengan naskah:
+// pdf.js, panah Kembali, dan tombol Kembali perangkat menutupnya.
 function FileViewModal({file,nama,onClose}){
-  const isImg=nama&&(nama.match(/\.(jpg|jpeg|png|gif|webp)$/i)||file?.startsWith("data:image"));
-  return <div style={{position:"fixed",inset:0,zIndex:8500,background:"rgba(0,0,0,0.88)",display:"flex",flexDirection:"column"}} onClick={onClose}>
-    <div style={{background:NAVY,padding:"11px 16px",display:"flex",alignItems:"center",gap:10}} onClick={e=>e.stopPropagation()}>
-      <span style={{color:"white",fontSize:14,fontWeight:700,flex:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{nama}</span>
-      <button onClick={onClose} style={{background:"rgba(255,255,255,0.15)",border:"none",borderRadius:7,color:"white",padding:"6px 12px",cursor:"pointer",fontSize:13,fontWeight:700}}>Tutup</button>
-    </div>
-    <div style={{flex:1,overflow:"auto",display:"flex",alignItems:"center",justifyContent:"center",padding:16}} onClick={e=>e.stopPropagation()}>
-      {isImg?<img src={file} alt={nama} style={{maxWidth:"100%",maxHeight:"80vh",borderRadius:8,boxShadow:"0 4px 24px rgba(0,0,0,0.5)"}}/>:<iframe src={file} title={nama} style={{width:"100%",height:"80vh",border:"none",borderRadius:8}}/>}
-    </div>
-    <div style={{background:NAVY,padding:"10px 16px"}} onClick={e=>e.stopPropagation()}>
-      <a href={file} download={nama} style={{display:"block",padding:"11px",borderRadius:9,background:GOLD,color:NAVY,textAlign:"center",fontSize:14,fontWeight:700,textDecoration:"none"}}>Unduh File</a>
-    </div>
-  </div>;
+  return createPortal(<PembacaBerkas url={file} nama={nama||"berkas"} jenis={jenisBerkas(nama,file)} judul={nama||"Berkas"} onTutup={onClose}/>,document.body);
 }
 
 // ==================== UNDANGAN UPLOAD ====================
@@ -3581,11 +3572,11 @@ function DaftarPeriksa({ ev, tahap, events, onBerubah }) {
 
       {adaUndangan && (
         <div style={{ display:"flex", gap:7, marginBottom:9, flexWrap:"wrap" }}>
-          <a href={ev.undanganFile} target="_blank" rel="noopener noreferrer"
-            onClick={() => setCentang(p => new Set(p).add("undangan"))}
+          <TombolBerkas url={ev.undanganFile} nama={ev.undanganNama} judul="Berkas Undangan" subjudul={ev.namaAcara}
+            onBuka={() => setCentang(p => new Set(p).add("undangan"))}
             style={{ flex:1, minWidth:130, padding:"8px", borderRadius:8, border:"none",
-              background:"#0284c7", color:"white", textDecoration:"none", textAlign:"center",
-              fontSize:12, fontWeight:700 }}>📄 Lihat Undangan</a>
+              background:"#0284c7", color:"white", textAlign:"center",
+              fontSize:12, fontWeight:700 }}>📄 Lihat Undangan</TombolBerkas>
           <a href={ev.undanganFile} download={ev.undanganNama || "undangan"}
             style={{ flex:1, minWidth:105, padding:"8px", borderRadius:8, border:"1.5px solid #0284c7",
               background:"white", color:"#0284c7", textDecoration:"none", textAlign:"center",
@@ -4061,9 +4052,9 @@ function MitraKerjaView({events,isMobile}){
             ))}
             {timList.length===0&&hadirList.length===0&&<div style={{fontSize:13,color:"#CBD5E1",fontStyle:"italic",marginBottom:8}}>Belum ada data kehadiran & penugasan</div>}
             {(ev.undanganFile||ev.sambutanFile)&&<div style={{display:"flex",gap:6,marginTop:10,flexWrap:"wrap"}}>
-              {ev.undanganFile&&<a href={ev.undanganFile} target="_blank" rel="noopener noreferrer"
-                style={{display:"flex",alignItems:"center",gap:5,padding:"7px 12px",borderRadius:8,background:"#EFF6FF",border:"1.5px solid #BFDBFE",color:"#1D4ED8",textDecoration:"none",fontSize:12,fontWeight:700}}>
-                📄 Undangan</a>}
+              {ev.undanganFile&&<TombolBerkas url={ev.undanganFile} nama={ev.undanganNama} judul="Berkas Undangan" subjudul={ev.namaAcara}
+                style={{display:"flex",alignItems:"center",gap:5,padding:"7px 12px",borderRadius:8,background:"#EFF6FF",border:"1.5px solid #BFDBFE",color:"#1D4ED8",fontSize:12,fontWeight:700}}>
+                📄 Undangan</TombolBerkas>}
               <TombolNaskah ev={ev} varian="chip"/>
             </div>}
           </div>}
@@ -6985,12 +6976,12 @@ function ExpandedDetail({ev,hariEv}){
         </div>
         <div style={{display:"flex",gap:7,marginTop:8,flexWrap:"wrap"}}>
           {/* Tombol Undangan — muncul jika file tersedia */}
-          {ev.undanganFile&&<a href={ev.undanganFile} target="_blank" rel="noopener noreferrer"
+          {ev.undanganFile&&<TombolBerkas url={ev.undanganFile} nama={ev.undanganNama} judul="Berkas Undangan" subjudul={ev.namaAcara} showT={showT}
             style={{display:"flex",alignItems:"center",justifyContent:"center",gap:5,padding:"9px 13px",borderRadius:9,
               border:"1.5px solid #BFDBFE",background:"#EFF6FF",color:"#1D4ED8",
-              textDecoration:"none",fontSize:12,fontWeight:700,flexShrink:0}}>
+              fontSize:12,fontWeight:700,flexShrink:0}}>
             📄 Undangan
-          </a>}
+          </TombolBerkas>}
           {/* Naskah: acara bersambutan sudah punya barisnya sendiri (SambutanBlock) —
               di sini hanya untuk jenis lain yang kebetulan melampirkan naskah. */}
           {!needsSambutan(ev)&&<TombolNaskah ev={ev} varian="baris" showT={showT} jarak={{flexBasis:"100%"}}/>}
@@ -11525,7 +11516,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
         </div>
         {exp&&<div style={{borderTop:"1px solid #ECFDF5",padding:"12px 16px",background:"#FAFFFC"}}>
           {ev.undanganFile&&<div style={{display:"flex",gap:7,marginBottom:10}}>
-            <a href={ev.undanganFile} target="_blank" rel="noopener noreferrer" style={{flex:1,padding:"7px",borderRadius:8,border:"1.5px solid #0284c7",background:"white",color:"#0284c7",textDecoration:"none",textAlign:"center",fontSize:12,fontWeight:700}}>👁 Lihat Undangan</a>
+            <TombolBerkas url={ev.undanganFile} nama={ev.undanganNama} judul="Berkas Undangan" subjudul={ev.namaAcara} style={{flex:1,padding:"7px",borderRadius:8,border:"1.5px solid #0284c7",background:"white",color:"#0284c7",textAlign:"center",fontSize:12,fontWeight:700}}>👁 Lihat Undangan</TombolBerkas>
             <a href={ev.undanganFile} download={ev.undanganNama||"undangan"} style={{flex:1,padding:"7px",borderRadius:8,border:"none",background:"#0284c7",color:"white",textDecoration:"none",textAlign:"center",fontSize:12,fontWeight:700}}>⬇ Unduh</a>
           </div>}
           {personilList.length>0&&<><div style={{fontSize:13,fontWeight:800,color:"#475569",textTransform:"uppercase",letterSpacing:1,marginBottom:8}}>Personil Bertugas</div>
