@@ -806,7 +806,7 @@ function ExecutiveMiniCard({ ev, role, now, isPast }) {
   return (
     <div style={{
       background:"white", borderRadius:14, marginBottom:8,
-      padding:"12px 14px", display:"flex", alignItems:"center", gap:12,
+      padding:"12px 14px", display:"flex", alignItems:"center", gap:12, flexWrap:"wrap",
       opacity: isPast ? 0.55 : 1,
       border:`1px solid ${urgent && !isPast ? "#FDE68A" : "#F1F5F9"}`,
       boxShadow:"0 1px 4px rgba(10,22,40,0.05)",
@@ -836,7 +836,6 @@ function ExecutiveMiniCard({ ev, role, now, isPast }) {
         <div style={{ fontSize:11, color:T.slate, marginTop:2 }}>
           {ev.lokasi || ev.penyelenggara || "—"}
         </div>
-        <TombolNaskah ev={ev} varian="chip" jarak={{ marginTop:4 }} />
       </div>
       {st && !isPast && (
         <span style={{ background:stBg, color:stColor, borderRadius:20,
@@ -844,6 +843,8 @@ function ExecutiveMiniCard({ ev, role, now, isPast }) {
           {stText}
         </span>
       )}
+      {/* Naskah di barisnya sendiri, sejajar judul: kolom judul terlalu sempit di HP. */}
+      <TombolNaskah ev={ev} varian="chip" jarak={{ flexBasis:"100%", paddingLeft:60, marginTop:-4 }} />
     </div>
   );
 }

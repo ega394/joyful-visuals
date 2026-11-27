@@ -176,15 +176,15 @@ export function TombolNaskah({ ev, varian = "baris", showT, gelap = false, jarak
     return bungkus(
       <>
         <button type="button" onClick={klik} aria-label="Buka naskah sambutan"
-          style={{ background: "none", border: "none", padding: "8px 2px", margin: "-8px 0", cursor: "pointer", display: "inline-flex", alignItems: "center", fontFamily: "inherit" }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px 4px 9px", borderRadius: 999,
+          style={{ background: "none", border: "none", padding: "8px 2px", margin: "-8px 0", cursor: "pointer", display: "inline-flex", alignItems: "center", fontFamily: "inherit", maxWidth: "100%", minWidth: 0 }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px 4px 9px", borderRadius: 999, maxWidth: "100%", minWidth: 0, boxSizing: "border-box",
             border: gelap ? "1px solid rgba(255,255,255,.3)" : "1px solid #CBD5E1",
             background: gelap ? "rgba(255,255,255,.1)" : "white",
-            color: gelap ? "rgba(255,255,255,.92)" : "#334155", fontSize: 12, fontWeight: 600, lineHeight: 1.2 }}>
-            <span style={{ color: gelap ? "#E8C86A" : UNGU, display: "inline-flex" }}><IkonBerkas ukuran={14} /></span>
-            Naskah
-            {tahap && <span style={{ color: gelap ? "#F5D98B" : WARNA_STATUS[tahap], fontWeight: 700 }}>· {SINGKAT_STATUS[tahap]}</span>}
-            <span style={{ color: gelap ? "rgba(255,255,255,.55)" : "#94A3B8", display: "inline-flex" }}><Panah ukuran={12} /></span>
+            color: gelap ? "rgba(255,255,255,.92)" : "#334155", fontSize: 12, fontWeight: 600, lineHeight: 1.2, whiteSpace: "nowrap" }}>
+            <span style={{ color: gelap ? "#E8C86A" : UNGU, display: "inline-flex", flexShrink: 0 }}><IkonBerkas ukuran={14} /></span>
+            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>Naskah sambutan</span>
+            {tahap && <span style={{ color: gelap ? "#F5D98B" : WARNA_STATUS[tahap], fontWeight: 700, flexShrink: 0 }}>· {SINGKAT_STATUS[tahap]}</span>}
+            <span style={{ color: gelap ? "rgba(255,255,255,.55)" : "#94A3B8", display: "inline-flex", flexShrink: 0 }}><Panah ukuran={12} /></span>
           </span>
         </button>
         {pembaca}
