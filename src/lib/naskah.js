@@ -95,6 +95,22 @@ export function bolehKelola(user, ev) {
   return !!(ev && ev.sambutanPenyusun && ev.sambutanPenyusun === user.username);
 }
 
+// Peran tim protokol yang dapat ditugaskan pada agenda (lihat ASSIGN_ROLES).
+const PERAN_PROTOKOL = ["staf", "pramu_tamu", "admin_rk", "kasubbag_protokol"];
+
+/**
+ * Boleh MENGUNDUH dan MEMBAGIKAN berkas naskah? Naskah final dibagikan hanya
+ * kepada pihak internal yang mewakili Wali Kota, dan yang mendistribusikannya
+ * adalah tim protokol yang bertugas. Jadi: personil protokol yang ditugaskan
+ * pada agenda itu, Kasubbag Protokol (koordinator), dan Kabag (termasuk PLH
+ * keduanya). Membaca dan mencetak tetap terbuka bagi yang boleh melihat.
+ */
+export function bolehUnduhNaskah(user, ev) {
+  if (!user) return false;
+  if (user.role === "superadmin" || punyaPeran(user, "kabag") || punyaPeran(user, "kasubbag_protokol")) return true;
+  return !!(ev && (ev.personil || []).includes(user.username) && PERAN_PROTOKOL.includes(user.role));
+}
+
 /** Catatan pemeriksaan yang sedang berlaku (putaran "dikembalikan" terakhir). */
 export function catatanAktif(ev) {
   const r = (ev && ev.sambutanRiwayat) || [];

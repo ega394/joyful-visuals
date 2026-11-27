@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  statusNaskah, naskahTerlihat, timNaskah, bolehPeriksa, bolehPutuskan, bolehKelola, catatanAktif, poinBelumSelesai,
+  statusNaskah, naskahTerlihat, timNaskah, bolehPeriksa, bolehPutuskan, bolehKelola, bolehUnduhNaskah, catatanAktif, poinBelumSelesai,
   periksaLampiran, bersihkanPoin, patchNaskahBaru, patchAjukan, patchKembalikan, patchSahkan, patchBatalSah,
   patchTandaiPoin, ringkasCatatan,
   // @ts-expect-error — modul JS tanpa berkas tipe
@@ -77,6 +77,27 @@ describe("pengesah yang diberi wewenang Kabag", () => {
     expect(bolehPutuskan(kabag, ev({ sambutanPenyusun: "nanda" }))).toBe(true);
     expect(bolehPutuskan(kabag, ev({ sambutanPenyusun: "kabag" }))).toBe(false);
     expect(bolehPutuskan(staf, ev({ sambutanPenyusun: "nanda" }))).toBe(false);
+  });
+});
+
+describe("unduh & bagikan naskah: hanya tim protokol yang bertugas", () => {
+  const e = ev({ sambutanSah: true, personil: ["fajar", "nanda", "ajudan_wk"] });
+  it("personil protokol yang ditugaskan, Kasubbag Protokol, dan Kabag boleh", () => {
+    expect(bolehUnduhNaskah(staf, e)).toBe(true);                 // fajar, staf bertugas
+    expect(bolehUnduhNaskah(protokol, e)).toBe(true);             // Kasubbag Protokol
+    expect(bolehUnduhNaskah(kabag, e)).toBe(true);
+  });
+  it("staf yang tidak ditugaskan, timkom, pimpinan, dan ajudan tidak boleh", () => {
+    expect(bolehUnduhNaskah(U("staf", "rina"), e)).toBe(false);
+    expect(bolehUnduhNaskah(timkom, e)).toBe(false);              // nanda: bertugas tapi bukan tim protokol
+    expect(bolehUnduhNaskah(wk, e)).toBe(false);
+    expect(bolehUnduhNaskah(U("ajudan_walikota", "ajudan_wk"), e)).toBe(false);
+    expect(bolehUnduhNaskah(komdok, e)).toBe(false);
+    expect(bolehUnduhNaskah(null, e)).toBe(false);
+  });
+  it("PLH Kasubbag Protokol ikut boleh", () => {
+    const plh = U("staf", "dewi", { plh_untuk: "kasubbag_protokol", plh_mulai: "2000-01-01", plh_selesai: "2999-12-31" });
+    expect(bolehUnduhNaskah(plh, e)).toBe(true);
   });
 });
 

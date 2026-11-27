@@ -22,7 +22,7 @@ import { createPortal } from "react-dom";
 import { JendelaPdf, BilahAtas } from "./PratinjauPdf.jsx";
 import { useTombolKembali } from "../lib/kembali.js";
 import { getPenggunaSesi } from "../roomAuth.js";
-import { statusNaskah, naskahTerlihat, timNaskah, STATUS, LABEL_STATUS } from "../lib/naskah.js";
+import { statusNaskah, naskahTerlihat, timNaskah, bolehUnduhNaskah, STATUS, LABEL_STATUS } from "../lib/naskah.js";
 
 const UNGU = "#6D28D9";
 
@@ -46,7 +46,7 @@ const namaPdf = (ev) => {
  * Layar penuh pembaca berkas: PDF (pdf.js) atau gambar. Berkas lain (mis. Word)
  * tidak bisa ditampilkan di peramban, jadi diunduh langsung oleh pemanggil.
  */
-export function PembacaBerkas({ url, nama, judul, subjudul, jenis = "pdf", tambahan = [], onTutup, showT }) {
+export function PembacaBerkas({ url, nama, judul, subjudul, jenis = "pdf", tambahan = [], onTutup, showT, unduh = true, ketUnduh = "" }) {
   const [blob, setBlob] = useState(null);
   const [galat, setGalat] = useState("");
   const [ulang, setUlang] = useState(0);
@@ -76,7 +76,7 @@ export function PembacaBerkas({ url, nama, judul, subjudul, jenis = "pdf", tamba
   if (blob && jenis === "pdf") {
     return pembungkus(
       <JendelaPdf blob={blob} nama={nama} judul={judul} subjudul={subjudul}
-        tambahan={tambahan} diHp={diHp} showT={showT} onTutup={onTutup} kelolaRiwayat={false} />
+        tambahan={tambahan} diHp={diHp} showT={showT} onTutup={onTutup} kelolaRiwayat={false} unduh={unduh} ketUnduh={ketUnduh} />
     );
   }
   if (blob && jenis === "gambar") {
@@ -128,14 +128,18 @@ function LayarGambar({ blob, nama, judul, subjudul, onTutup }) {
 /** Naskah sambutan di layar penuh. */
 export function PembacaNaskah({ ev, onTutup, showT }) {
   const st = statusNaskah(ev);
-  const docx = ev.sambutanDocx && !String(ev.sambutanDocx).startsWith("blob:")
+  // Unduh, bagikan, dan DOCX hanya untuk tim protokol yang bertugas (lib/naskah.js);
+  // membaca dan mencetak tetap untuk semua yang boleh melihat naskahnya.
+  const unduh = bolehUnduhNaskah(getPenggunaSesi(), ev);
+  const docx = unduh && ev.sambutanDocx && !String(ev.sambutanDocx).startsWith("blob:")
     ? [{ label: "📝 DOCX", onClick: () => { const a = document.createElement("a"); a.href = ev.sambutanDocx; a.download = ev.sambutanDocxNama || "naskah.docx"; document.body.appendChild(a); a.click(); a.remove(); } }]
     : [];
   const bukanFinal = st !== STATUS.SAH && st !== STATUS.LAMA;
   return (
     <PembacaBerkas url={ev.sambutanFile} nama={namaPdf(ev)} jenis="pdf"
       judul={bukanFinal ? "Naskah Sambutan · " + LABEL_STATUS[st] : "Naskah Sambutan"}
-      subjudul={ev.namaAcara} tambahan={docx} showT={showT} onTutup={onTutup} />
+      subjudul={ev.namaAcara} tambahan={docx} showT={showT} onTutup={onTutup}
+      unduh={unduh} ketUnduh="Unduh & bagikan khusus tim protokol yang bertugas." />
   );
 }
 
