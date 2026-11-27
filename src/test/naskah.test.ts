@@ -40,13 +40,13 @@ describe("siapa boleh melihat berkas naskah", () => {
       expect(naskahTerlihat(e, null)).toBe(false);
     }
   });
-  it("disahkan: Wali Kota, Wakil, ajudan, Kabag, para Kasubbag, dan staf bertugas", () => {
+  it("disahkan: Wali Kota, Wakil, ajudan, Kabag, para Kasubbag, Admin RK, dan staf bertugas", () => {
     const e = ev({ sambutanSah: true, sambutanStatus: "sah", personil: ["fajar"] });
-    for (const u of [wk, U("wakilwalikota"), ajudan, U("ajudan_wakilwalikota"), kabag, protokol, komdok, staf]) expect(naskahTerlihat(e, u)).toBe(true);
+    for (const u of [wk, U("wakilwalikota"), ajudan, U("ajudan_wakilwalikota"), kabag, protokol, komdok, U("admin_rk"), staf]) expect(naskahTerlihat(e, u)).toBe(true);
   });
   it("disahkan: staf yang tidak bertugas, timkom lain, admin, walpri, dan mitra TIDAK", () => {
     const e = ev({ sambutanSah: true, sambutanStatus: "sah", personil: ["fajar"], sambutanPenyusun: "nanda" });
-    for (const u of [U("staf", "rina"), U("timkom", "agus"), U("admin_rk"), U("admin_undangan"), U("walpri"), U("mitra_kerja"), U("pramu_tamu", "sri"), null])
+    for (const u of [U("staf", "rina"), U("timkom", "agus"), U("admin_undangan"), U("walpri"), U("mitra_kerja"), U("pramu_tamu", "sri"), null])
       expect(naskahTerlihat(e, u)).toBe(false);
   });
   it("disahkan: penyusun naskah itu dan pengesah yang ditunjuk tetap bisa membuka", () => {
@@ -99,7 +99,8 @@ describe("unduh & bagikan naskah", () => {
   it("siapa pun yang boleh mengakses naskahnya boleh mengunduh", () => {
     const e = ev({ sambutanSah: true, personil: ["fajar"] });
     for (const u of [wk, ajudan, kabag, protokol, komdok, staf]) expect(bolehUnduhNaskah(u, e)).toBe(true);
-    for (const u of [U("staf", "rina"), U("admin_rk"), null]) expect(bolehUnduhNaskah(u, e)).toBe(false);
+    expect(bolehUnduhNaskah(U("admin_rk"), e)).toBe(true);
+    for (const u of [U("staf", "rina"), U("admin_undangan"), null]) expect(bolehUnduhNaskah(u, e)).toBe(false);
   });
 });
 
