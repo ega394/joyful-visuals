@@ -1609,7 +1609,7 @@ function SambutanBlock({ev,pimpinan,canUpload,canHapus,canBatalSah,onBatalSah,on
     const adaAksi=canUpload||(canBatalSah&&ev.sambutanSah)||canHapus;
     return <div>
       <TombolNaskah ev={ev} varian="baris"/>
-      {adaAksi&&<div style={{display:"flex",gap:14,flexWrap:"wrap",marginTop:4,paddingLeft:2}}>
+      {adaAksi&&<div style={{display:"flex",gap:16,flexWrap:"wrap",marginTop:2,paddingLeft:56}}>
         {canUpload&&<><button onClick={()=>{if(ref.current)ref.current.click();}} style={{...aksi,fontSize:12.5,color:"#475569"}}>Ganti berkas</button><input ref={ref} type="file" accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" onChange={e=>{handleFile(e.target.files[0]);e.target.value="";}} style={{display:"none"}}/></>}
         {canBatalSah&&ev.sambutanSah&&<button onClick={onBatalSah} style={{...aksi,fontSize:12.5,color:"#B45309"}}>Batalkan pengesahan</button>}
         {(canUpload||canHapus)&&<button onClick={onRemove} style={{...aksi,fontSize:12.5,color:"#DC2626"}}>Hapus</button>}
