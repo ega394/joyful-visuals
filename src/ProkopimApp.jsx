@@ -1726,6 +1726,9 @@ function SambutanBlock({ev,pimpinan,canUpload,canHapus,canBatalSah,onBatalSah,on
   }
   // Bagi pimpinan cukup kabar bahwa naskah sedang disiapkan; "belum diupload"
   // adalah urusan tim.
+  // Naskah final ada, tetapi pengguna ini tidak termasuk yang berhak mengaksesnya.
+  const stN=statusNaskah(ev);
+  if(stN==="sah"||stN==="lama")return <div style={{padding:"9px 12px",background:"#F1F5F9",borderRadius:8,fontSize:12,color:"#475569",fontWeight:600,lineHeight:1.5}}>🔒 Naskah final hanya dapat diakses pimpinan, ajudan, Kabag, para Kasubbag, Admin RK, dan staf yang bertugas.</div>;
   return <div style={{padding:"9px 12px",background:"#FEF9C3",borderRadius:8,fontSize:12,color:"#92400E",fontWeight:600}}>{ev.sambutanFile||pimpinan?"⏳ Naskah sambutan sedang disiapkan tim":"⏳ Naskah sambutan belum diupload"}</div>;
 }
 // ==================== AI MODAL ====================

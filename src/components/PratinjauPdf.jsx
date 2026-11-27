@@ -133,9 +133,11 @@ const tombol = (utama) => ({
  *   judul / subjudul : teks di bilah atas (bawaan: nama berkas)
  *   tambahan         : tombol ekstra di bilah bawah [{label, onClick}]
  *   kelolaRiwayat    : false bila pemanggil sudah memasang useTombolKembali sendiri
+ *   unduh            : false menyembunyikan Unduh & Bagikan (Cetak tetap ada);
+ *                      ketUnduh menjelaskan alasannya di tempat tombol itu
  */
-export function JendelaPdf({ blob, nama, judul, subjudul, tambahan = [], onTutup, diHp, showT, kelolaRiwayat = true }) {
-  const bagikan = bisaBagikan(blob, nama);
+export function JendelaPdf({ blob, nama, judul, subjudul, tambahan = [], onTutup, diHp, showT, kelolaRiwayat = true, unduh = true, ketUnduh = "" }) {
+  const bagikan = unduh && bisaBagikan(blob, nama);
   useTombolKembali(onTutup, kelolaRiwayat);
   useEffect(() => {
     const esc = (e) => { if (e.key === "Escape") onTutup(); };
@@ -153,7 +155,9 @@ export function JendelaPdf({ blob, nama, judul, subjudul, tambahan = [], onTutup
         <PratinjauPdf blob={blob} latar="#3B3E41" jarak={diHp ? 10 : 18} />
       </div>
       <div style={{ display: "flex", gap: 8, padding: "10px 12px", paddingBottom: "max(10px, env(safe-area-inset-bottom))", background: "#0A1628", flexShrink: 0 }}>
-        <button style={tombol(true)} onClick={() => { unduhPdf(blob, nama); showT?.("PDF diunduh", "ok"); }}>⬇ Unduh</button>
+        {unduh
+          ? <button style={tombol(true)} onClick={() => { unduhPdf(blob, nama); showT?.("PDF diunduh", "ok"); }}>⬇ Unduh</button>
+          : ketUnduh && <div style={{ flex: "2 1 0", alignSelf: "center", color: "rgba(255,255,255,.65)", fontSize: 12, lineHeight: 1.35 }}>{ketUnduh}</div>}
         {bagikan && (
           <button style={tombol(false)} onClick={() => bagikanPdf(blob, nama).catch((e) => { if (e?.name !== "AbortError") showT?.("Gagal membagikan: " + e.message, "error"); })}>
             📤 Bagikan
