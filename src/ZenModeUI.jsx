@@ -25,6 +25,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { TombolNaskah } from "./components/NaskahSambutan.jsx";
 import { epochMulai, sudahSelesai, urutAcara, tglAcara, jamMulaiLayar, zonaPerangkat, keteranganSetempat } from "./lib/zona.js";
 
 // ── Design Tokens ────────────────────────────────────────────
@@ -651,30 +652,9 @@ function ExecutiveHeroCard({ ev, role, isVIP, isMobile, upd, showT, setDelegTarg
           </div>
         )}
 
-        {/* Naskah sambutan */}
+        {/* Naskah sambutan — satu baris, buka di pembaca layar penuh */}
         {ev.sambutanFile && (
-          <div style={{
-            background:T.greenBg, border:`1.5px solid #6EE7B7`,
-            borderRadius:14, padding:"12px 14px", marginBottom:16,
-          }}>
-            <div style={{ fontSize:11, fontWeight:800, color:T.green,
-              marginBottom:10, display:"flex", alignItems:"center", gap:6 }}>
-              📄 Naskah Sambutan Tersedia
-            </div>
-            <div style={{ display:"flex", gap:8 }}>
-              <button
-                onClick={() => window.open(ev.sambutanFile, "_blank")}
-                style={btnStyle({ bg:T.green, color:"white", flex:1 })}>
-                Baca Naskah
-              </button>
-              <a href={ev.sambutanFile} download={ev.sambutanNama}
-                style={{ ...btnStyle({ bg:"white", color:T.green, flex:1 }),
-                  border:`1.5px solid ${T.green}`, textDecoration:"none",
-                  display:"flex", alignItems:"center", justifyContent:"center" }}>
-                Unduh PDF
-              </a>
-            </div>
-          </div>
+          <div style={{ marginBottom:16 }}><TombolNaskah ev={ev} varian="baris" showT={showT} /></div>
         )}
 
         {/* ── KONFIRMASI KEHADIRAN — hanya VIP, sangat premium ── */}
@@ -807,6 +787,7 @@ function KonfirmasiCard({ ev, role, statusKey, upd, showT, setDelegTarget, isMob
       </div>
       <div style={{ fontSize:15, fontWeight:800, color:T.navy, lineHeight:1.3, marginBottom:4 }}>{ev.namaAcara}</div>
       {ev.lokasi && <div style={{ fontSize:12.5, color:T.slate, marginBottom:2 }}>📍 {ev.lokasi}</div>}
+      {ev.sambutanFile && <div style={{ margin:"4px 0 0" }}><TombolNaskah ev={ev} varian="chip" showT={showT} /></div>}
       <KehadiranSection
         ev={ev} role={role} statusKey={statusKey} byKey={statusKey + "_by"}
         st={ev[statusKey]} upd={upd} showT={showT} setDelegTarget={setDelegTarget} isMobile={isMobile}
@@ -857,6 +838,7 @@ function ExecutiveMiniCard({ ev, role, now, isPast }) {
         <div style={{ fontSize:11, color:T.slate, marginTop:2 }}>
           {ev.lokasi || ev.penyelenggara || "—"}
         </div>
+        {ev.sambutanFile && <div style={{ marginTop:4 }}><TombolNaskah ev={ev} varian="chip" /></div>}
       </div>
       {st && !isPast && (
         <span style={{ background:stBg, color:stColor, borderRadius:20,
@@ -1120,6 +1102,10 @@ function OperationalCard({ ev, role, isAjudan, isWK, pimLabel, upd, showT, now, 
               {pimLabel}: {stText}
             </span>
           )}
+          {/* Naskah: pil tenang saat kartu tertutup; saat dibuka, barisnya ada di panel. */}
+          {ev.sambutanFile && (compact || !expanded) && (
+            <div style={{ marginTop:6 }}><TombolNaskah ev={ev} varian="chip" showT={showT} /></div>
+          )}
         </div>
         {!compact && (
           <div style={{ color:"#CBD5E1", fontSize:11,
@@ -1218,21 +1204,7 @@ function OperationalCard({ ev, role, isAjudan, isWK, pimLabel, upd, showT, now, 
             )}
 
             {/* Naskah sambutan */}
-            {ev.sambutanFile && (
-              <div style={{ display:"flex", gap:8 }}>
-                <button onClick={() => window.open(ev.sambutanFile, "_blank")}
-                  style={btnStyle({ bg:"white", color:T.green, flex:1,
-                    border:`1.5px solid ${T.green}` })}>
-                  📄 Baca Naskah
-                </button>
-                <a href={ev.sambutanFile} download={ev.sambutanNama}
-                  style={{ ...btnStyle({ bg:T.green, color:"white", flex:1 }),
-                    textDecoration:"none", display:"flex",
-                    alignItems:"center", justifyContent:"center" }}>
-                  ⬇ Unduh
-                </a>
-              </div>
-            )}
+            {ev.sambutanFile && <TombolNaskah ev={ev} varian="baris" showT={showT} />}
 
             {/* Arahan pimpinan */}
             {ev.catatanPimpinan && (

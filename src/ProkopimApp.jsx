@@ -36,6 +36,7 @@ import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARS
 import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
 import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN } from "./lib/jejakKehadiran.js";
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
+import { TombolNaskah } from "./components/NaskahSambutan.jsx";
 import { DAFTAR_ZONA, zonaAcara, zonaPerangkat, jamMenurut, fmtJamZona, fmtJamDuaZona, epochMulai, epochSelesai, sudahSelesai, sedangBerlangsung, urutAcara, waktuBertumpuk, tebakZonaLokasi } from "./lib/zona.js";
 
 // ═══════════════════════════════════════════════════════
@@ -1535,7 +1536,6 @@ function SambutanBlock({ev,pimpinan,canUpload,canHapus,canBatalSah,onBatalSah,on
   const[progress,setProgress]=React.useState("");
   const[pdfPreview,setPdfPreview]=React.useState(null);
   const[errMsg,setErrMsg]=React.useState("");
-  const[viewPdf,setViewPdf]=React.useState(false);
   const[drag,setDrag]=React.useState(false);
   // Naskah yang sudah diproses tapi BELUM dicatat ke agenda — menunggu
   // konfirmasi "Simpan Naskah" dari pengunggah.
@@ -1601,45 +1601,20 @@ function SambutanBlock({ev,pimpinan,canUpload,canHapus,canBatalSah,onBatalSah,on
   const handleDrop=e=>{e.preventDefault();setDrag(false);handleFile(e.dataTransfer.files[0]);};
 
   if(ev.sambutanFile){
-    const previewUrl=pdfPreview||ev.sambutanFile;
-    const isPdfDirect=!ev.sambutanDocxNama;
-    return <>
-      {viewPdf&&<div style={{position:"fixed",inset:0,zIndex:8500,background:"rgba(0,0,0,0.92)",display:"flex",flexDirection:"column"}}>
-        <div style={{background:NAVY_,padding:"11px 16px",display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
-          <span style={{color:"white",fontWeight:700,fontSize:13,flex:1}}>{"📄 "+ev.sambutanNama}</span>
-          {ev.sambutanDocx&&<a href={ev.sambutanDocx} download={ev.sambutanDocxNama||"naskah.docx"} style={{padding:"6px 12px",borderRadius:7,background:GOLD_,color:NAVY_,textDecoration:"none",fontSize:13,fontWeight:700}}>⬇ DOCX Asli</a>}
-          <a href={ev.sambutanFile} download={ev.sambutanNama} style={{padding:"6px 12px",borderRadius:7,background:"white",color:NAVY_,textDecoration:"none",fontSize:13,fontWeight:700}}>⬇ PDF</a>
-          <button onClick={()=>setViewPdf(false)} style={{padding:"6px 12px",borderRadius:7,background:"rgba(255,255,255,0.15)",border:"none",color:"white",cursor:"pointer",fontSize:12,fontWeight:700}}>✕ Tutup</button>
-        </div>
-        <div style={{flex:1,overflow:"hidden",background:"#1a1a2e",display:"flex",alignItems:"stretch"}}>
-          <iframe src={previewUrl+"#toolbar=1&navpanes=0"} title="Naskah Sambutan" style={{width:"100%",border:"none"}}/>
-        </div>
+    // Satu baris yang membuka pembaca layar penuh. Unduh, bagikan, cetak, dan DOCX
+    // asli ada DI DALAM pembaca — tidak lagi diulang di kartu ini. Tindakan
+    // pengelolaan (ganti/hapus/batalkan pengesahan) hanya untuk yang berwenang,
+    // sebagai tautan teks yang tenang.
+    const aksi={background:"none",border:"none",padding:"8px 2px",cursor:"pointer",fontSize:12.5,fontWeight:600,fontFamily:"inherit"};
+    const adaAksi=canUpload||(canBatalSah&&ev.sambutanSah)||canHapus;
+    return <div>
+      <TombolNaskah ev={ev} varian="baris"/>
+      {adaAksi&&<div style={{display:"flex",gap:14,flexWrap:"wrap",marginTop:4,paddingLeft:2}}>
+        {canUpload&&<><button onClick={()=>{if(ref.current)ref.current.click();}} style={{...aksi,fontSize:12.5,color:"#475569"}}>Ganti berkas</button><input ref={ref} type="file" accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" onChange={e=>{handleFile(e.target.files[0]);e.target.value="";}} style={{display:"none"}}/></>}
+        {canBatalSah&&ev.sambutanSah&&<button onClick={onBatalSah} style={{...aksi,fontSize:12.5,color:"#B45309"}}>Batalkan pengesahan</button>}
+        {(canUpload||canHapus)&&<button onClick={onRemove} style={{...aksi,fontSize:12.5,color:"#DC2626"}}>Hapus</button>}
       </div>}
-      <div style={{background:"linear-gradient(135deg,#ECFDF5,#D1FAE5)",borderRadius:12,padding:13,border:"1.5px solid #6EE7B7"}}>
-        <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
-          <div style={{width:36,height:36,borderRadius:9,background:GREEN_,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,flexShrink:0}}>📄</div>
-          <div style={{flex:1,minWidth:0}}>
-            <div style={{display:"flex",alignItems:"center",gap:6}}>
-              <div style={{fontSize:12,fontWeight:800,color:GREEN_}}>Naskah Sambutan</div>
-              {isPdfDirect&&<span style={{fontSize:12,padding:"1px 6px",borderRadius:10,background:"#e0f2fe",color:"#0369a1",fontWeight:700}}>PDF</span>}
-            </div>
-            <div style={{fontSize:13,color:"#065f46",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{ev.sambutanNama}</div>
-            {ev.sambutanDocxNama&&<div style={{fontSize:12,color:"#6B7280",marginTop:1}}>{"📎 DOCX: "+ev.sambutanDocxNama}</div>}
-          </div>
-        </div>
-        <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
-          <button onClick={()=>setViewPdf(true)} style={{flex:1,minWidth:80,padding:"9px 8px",borderRadius:9,border:"none",background:NAVY_,color:"white",cursor:"pointer",fontSize:12,fontWeight:700}}>👁 Baca PDF</button>
-          <a href={ev.sambutanFile} download={ev.sambutanNama} style={{flex:1,minWidth:80,padding:"9px 8px",borderRadius:9,border:"1.5px solid "+NAVY_,background:"white",color:NAVY_,textDecoration:"none",textAlign:"center",fontSize:12,fontWeight:700}}>⬇ Unduh PDF</a>
-          {canUpload&&<><button onClick={()=>{if(ref.current)ref.current.click();}} style={{padding:"9px 10px",borderRadius:9,border:"1.5px solid #94A3B8",background:"white",color:"#475569",cursor:"pointer",fontSize:13,fontWeight:700}}>🔄 Ganti</button><button onClick={onRemove} style={{padding:"9px 10px",borderRadius:9,border:"1.5px solid #FCA5A5",background:"white",color:"#EF4444",cursor:"pointer",fontSize:13,fontWeight:700}}>🗑</button><input ref={ref} type="file" accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" onChange={e=>{handleFile(e.target.files[0]);e.target.value="";}} style={{display:"none"}}/></>}
-        </div>
-        {/* Pejabat (Kabag, Kasubbag) dapat membatalkan pengesahan atau menghapus naskah yang keliru;
-            keduanya tercatat di jejak audit. */}
-        {((canBatalSah&&ev.sambutanSah)||(canHapus&&!canUpload))&&<div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:8}}>
-          {canBatalSah&&ev.sambutanSah&&<button onClick={onBatalSah} style={{flex:1,minWidth:120,padding:"8px 10px",borderRadius:9,border:"1.5px solid #FCD34D",background:"white",color:"#B45309",cursor:"pointer",fontSize:12,fontWeight:700}}>↩ Batalkan Pengesahan</button>}
-          {canHapus&&!canUpload&&<button onClick={onRemove} style={{flex:1,minWidth:120,padding:"8px 10px",borderRadius:9,border:"1.5px solid #FCA5A5",background:"white",color:"#DC2626",cursor:"pointer",fontSize:12,fontWeight:700}}>🗑 Hapus Naskah</button>}
-        </div>}
-      </div>
-    </>;
+    </div>;
   }
 
   if(canUpload){
@@ -3710,10 +3685,8 @@ function ApprovalQueueView({events,role,user,upd,showT,askConfirm,deleteAndSync,
             {ev.besertaIstriWWK&&<span title="Wakil Wali Kota hadir bersama istri" style={{fontSize:12,padding:"2px 8px",borderRadius:10,background:"#F1F5F9",border:"1px solid #CBD5E1",color:"#334155",fontWeight:600}}>Wakil Wali Kota beserta Istri</span>}
             {ev.submittedBy&&<span style={{fontSize:12,color:"#94A3B8"}}>· Diajukan: {getNamaByUsername(ev.submittedBy)}</span>}
           </div>
-          {/* Berkas — Undangan & Sambutan */}
-          {ev.sambutanFile&&<div style={{display:"flex",gap:7,marginBottom:12,flexWrap:"wrap"}}>
-            {ev.sambutanFile&&<a href={ev.sambutanFile} target="_blank" rel="noopener noreferrer" style={{flex:1,minWidth:140,display:"flex",alignItems:"center",justifyContent:"center",gap:6,padding:"9px",borderRadius:8,border:"none",background:"#0D6B4F",color:"white",textDecoration:"none",textAlign:"center",fontSize:12,fontWeight:700}}>📝 Lihat Sambutan</a>}
-          </div>}
+          {/* Naskah sambutan */}
+          {ev.sambutanFile&&<div style={{marginBottom:12}}><TombolNaskah ev={ev} varian="baris"/></div>}
           {/* Catatan recall */}
           {ev._kabagRecall&&<div style={{background:"#FEF2F2",border:"1.5px solid #FECACA",borderRadius:9,padding:"9px 12px",marginBottom:10,fontSize:12,color:"#991B1B",fontWeight:600}}>
   ↩ Jadwal ini ditarik Kabag — periksa, edit, atau ajukan ulang
@@ -4039,9 +4012,7 @@ function MitraKerjaView({events,isMobile}){
               {ev.undanganFile&&<a href={ev.undanganFile} target="_blank" rel="noopener noreferrer"
                 style={{display:"flex",alignItems:"center",gap:5,padding:"7px 12px",borderRadius:8,background:"#EFF6FF",border:"1.5px solid #BFDBFE",color:"#1D4ED8",textDecoration:"none",fontSize:12,fontWeight:700}}>
                 📄 Undangan</a>}
-              {ev.sambutanFile&&<a href={ev.sambutanFile} target="_blank" rel="noopener noreferrer"
-                style={{display:"flex",alignItems:"center",gap:5,padding:"7px 12px",borderRadius:8,background:"#F5F3FF",border:"1.5px solid #C4B5FD",color:"#6D28D9",textDecoration:"none",fontSize:12,fontWeight:700}}>
-                🎤 Sambutan</a>}
+              {ev.sambutanFile&&<TombolNaskah ev={ev} varian="chip"/>}
             </div>}
           </div>}
         </div>;
@@ -5827,6 +5798,9 @@ function EventCard({ev}){
                 ?<span style={{color:"#16A34A",fontWeight:600}}>Hadir: {hadirStr}</span>
                 :<span style={{color:"#B45309",fontWeight:600}}>Menunggu konfirmasi kehadiran pimpinan</span>}
             </div>}
+          {/* Naskah sambutan: pil kecil yang tenang; ketuk membuka pembaca layar penuh. */}
+          {/* Setelah kartu dibuka, rinciannya memuat barisnya sendiri — tidak diulang. */}
+          {ev.sambutanFile&&!exp&&<div style={{marginTop:8}}><TombolNaskah ev={ev} varian="chip"/></div>}
         </div>
         {/* Chevron */}
         <div style={{color:"#CBD5E1",fontSize:13,flexShrink:0,transition:"transform 0.25s cubic-bezier(0.34,1.56,0.64,1)",transform:exp?"rotate(180deg)":"none",marginTop:4}}>▼</div>
@@ -6437,10 +6411,12 @@ function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, 
                 </div>
 
                 {/* Baris bawah: tombol bagikan */}
-                <div style={{ marginTop: 10, display: "flex", justifyContent: "flex-end" }}>
+                <div style={{ marginTop: 10, display: "flex", justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", rowGap: 4, columnGap: 8 }}>
                   {bukaDetail&&<span style={{ marginRight: "auto", alignSelf: "center", fontSize: 12, color: "rgba(255,255,255,0.65)", fontWeight: 600 }}>
                     {ctx.expandedId===ev.id?"▲ Tutup detail":"▼ Ketuk untuk detail"}
                   </span>}
+                  {/* Naskah: bila rincian dibuka, barisnya sudah ada di dalam rincian — tidak diulang. */}
+                  {ev.sambutanFile&&!(bukaDetail&&ctx.expandedId===ev.id)&&<TombolNaskah ev={ev} varian="chip" gelap/>}
                   <button
                     onClick={e=>{e.stopPropagation();generateAndShareAgendaCard(ev);}}
                     title="Bagikan kartu agenda"
@@ -7011,13 +6987,9 @@ function ExpandedDetail({ev,hariEv}){
               textDecoration:"none",fontSize:12,fontWeight:700,flexShrink:0}}>
             📄 Undangan
           </a>}
-          {/* Tombol Sambutan — muncul jika file tersedia */}
-          {ev.sambutanFile&&<a href={ev.sambutanFile} target="_blank" rel="noopener noreferrer"
-            style={{display:"flex",alignItems:"center",justifyContent:"center",gap:5,padding:"9px 13px",borderRadius:9,
-              border:"1.5px solid #C4B5FD",background:"#F5F3FF",color:"#6D28D9",
-              textDecoration:"none",fontSize:12,fontWeight:700,flexShrink:0}}>
-            🎤 Sambutan
-          </a>}
+          {/* Naskah: acara bersambutan sudah punya barisnya sendiri (SambutanBlock) —
+              di sini hanya untuk jenis lain yang kebetulan melampirkan naskah. */}
+          {ev.sambutanFile&&!needsSambutan(ev)&&<div style={{flexBasis:"100%"}}><TombolNaskah ev={ev} varian="baris" showT={showT}/></div>}
           {/* Tombol Share Kartu Agenda */}
           <button
             onClick={()=>generateAndShareAgendaCard(ev)}
@@ -7435,6 +7407,7 @@ function TimelineView({evList}){
                     ?<span style={{color:isPast?"#16A34A":"#15803D",fontWeight:600}}>Hadir: {hadirStr}</span>
                     :<span style={{color:"#B45309",fontWeight:600}}>Menunggu konfirmasi kehadiran pimpinan</span>}
                 </div>}
+              {ev.sambutanFile&&expandedId!==ev.id&&<div style={{marginTop:6}}><TombolNaskah ev={ev} varian="chip"/></div>}
             </div>
             {isNow&&<span style={{fontSize:12,background:"linear-gradient(90deg,#0A1628,#1B4080)",color:"#C9A84C",
               borderRadius:4,padding:"2px 7px",fontWeight:800,flexShrink:0,animation:"pulse 2s ease infinite"}}>Berlangsung</span>}
@@ -12392,16 +12365,8 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
             ))}
           </div>
 
-          {/* Naskah sambutan untuk pimpinan */}
-          {ev.sambutanFile&&<div style={{background:"#F0FDF4",border:"1.5px solid #6EE7B7",borderRadius:10,padding:"10px 12px",marginBottom:12}}>
-            <div style={{fontSize:13,fontWeight:800,color:"#065F46",marginBottom:7,display:"flex",alignItems:"center",gap:6}}>
-              <span>📄</span> Naskah Sambutan Tersedia
-            </div>
-            <div style={{display:"flex",gap:7}}>
-              <button onClick={e=>{e.stopPropagation();window.open(ev.sambutanFile,"_blank");}} style={{flex:1,padding:"9px",borderRadius:8,border:"none",background:"#065F46",color:"white",cursor:"pointer",fontSize:12,fontWeight:700}}>Baca Naskah</button>
-              <a href={ev.sambutanFile} download={ev.sambutanNama} onClick={e=>e.stopPropagation()} style={{flex:1,padding:"9px",borderRadius:8,border:"1.5px solid #065F46",background:"white",color:"#065F46",textDecoration:"none",textAlign:"center",fontSize:12,fontWeight:700}}>Unduh PDF</a>
-            </div>
-          </div>}
+          {/* Naskah sambutan untuk pimpinan — satu baris, buka di pembaca layar penuh */}
+          {ev.sambutanFile&&<div style={{marginBottom:12}}><TombolNaskah ev={ev} varian="baris"/></div>}
           {/* Catatan pimpinan jika ada */}
           {ev.catatanPimpinan&&<div style={{background:"#EEF2FF",borderRadius:8,padding:"8px 12px",marginBottom:12,fontSize:12,color:"#3730A3",fontStyle:"italic"}}>
             💬 {ev.catatanPimpinan}

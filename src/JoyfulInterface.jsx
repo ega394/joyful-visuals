@@ -25,6 +25,7 @@
 // ============================================================
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { TombolNaskah } from "./components/NaskahSambutan.jsx";
 import { urutAcara, tglAcara, sudahSelesai,jamMulaiLayar, jamSelesaiLayar, zonaPerangkat, keteranganSetempat, fmtJamZona } from "./lib/zona.js";
 
 // ── Warna tema ───────────────────────────────────────────────
@@ -399,30 +400,9 @@ function ZenHeroCard({ ev, role, upd, showT, setDelegTarget }) {
           )}
         </div>
 
-        {/* Naskah sambutan */}
+        {/* Naskah sambutan — satu baris, buka di pembaca layar penuh */}
         {ev.sambutanFile && (
-          <div style={{
-            background: "#F0FDF4", border: "1.5px solid #6EE7B7",
-            borderRadius: 12, padding: "12px 14px", marginBottom: 14,
-          }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: GREEN, marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
-              📄 Naskah Sambutan Tersedia
-            </div>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button
-                onClick={() => window.open(ev.sambutanFile, "_blank")}
-                style={{ flex: 1, padding: "10px", borderRadius: 10, border: "none", background: GREEN, color: "white", cursor: "pointer", fontSize: 13, fontWeight: 700 }}
-              >
-                Baca Naskah
-              </button>
-              <a
-                href={ev.sambutanFile} download={ev.sambutanNama}
-                style={{ flex: 1, padding: "10px", borderRadius: 10, border: "1.5px solid " + GREEN, background: "white", color: GREEN, textDecoration: "none", textAlign: "center", fontSize: 13, fontWeight: 700, display: "block" }}
-              >
-                Unduh PDF
-              </a>
-            </div>
-          </div>
+          <div style={{ marginBottom: 14 }}><TombolNaskah ev={ev} varian="baris" /></div>
         )}
 
         {/* Catatan pimpinan */}
@@ -856,22 +836,7 @@ function AjudanCard({ ev, isWK, pimLabel, upd, showT, now, compact }) {
             </div>
 
             {/* Naskah sambutan */}
-            {ev.sambutanFile && (
-              <div style={{ display: "flex", gap: 8 }}>
-                <button
-                  onClick={() => window.open(ev.sambutanFile, "_blank")}
-                  style={{ flex: 1, padding: "10px", borderRadius: 10, border: "1.5px solid " + GREEN, background: "white", color: GREEN, cursor: "pointer", fontSize: 12, fontWeight: 700 }}
-                >
-                  📄 Baca Naskah
-                </button>
-                <a
-                  href={ev.sambutanFile} download={ev.sambutanNama}
-                  style={{ flex: 1, padding: "10px", borderRadius: 10, border: "none", background: GREEN, color: "white", textDecoration: "none", textAlign: "center", fontSize: 12, fontWeight: 700, display: "block" }}
-                >
-                  ⬇ Unduh PDF
-                </a>
-              </div>
-            )}
+            {ev.sambutanFile && <TombolNaskah ev={ev} varian="baris" />}
           </div>
         </div>
       )}
@@ -1181,11 +1146,7 @@ function StafCard({ ev, now, accentColor, compact }) {
                 👔 {ev.pakaian}
               </span>
             )}
-            {ev.sambutanFile && (
-              <span style={{ background: "#D1FAE5", color: "#065F46", borderRadius: 20, padding: "2px 8px", fontSize: 10, fontWeight: 700 }}>
-                📄 Ada Naskah
-              </span>
-            )}
+            {ev.sambutanFile && <TombolNaskah ev={ev} varian="chip" />}
           </div>
         </div>
         {!compact && (
@@ -1216,16 +1177,7 @@ function StafCard({ ev, now, accentColor, compact }) {
                 🗺️ Buka Lokasi di Maps
               </a>
             )}
-            {ev.sambutanFile && (
-              <div style={{ display: "flex", gap: 8 }}>
-                <button onClick={() => window.open(ev.sambutanFile, "_blank")} style={{ flex: 1, padding: "10px", borderRadius: 10, border: "1.5px solid " + GREEN, background: "white", color: GREEN, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>
-                  📄 Baca Naskah
-                </button>
-                <a href={ev.sambutanFile} download={ev.sambutanNama} style={{ flex: 1, padding: "10px", borderRadius: 10, border: "none", background: GREEN, color: "white", textDecoration: "none", textAlign: "center", fontSize: 12, fontWeight: 700, display: "block" }}>
-                  ⬇ Unduh PDF
-                </a>
-              </div>
-            )}
+            {/* Naskah: chip "Naskah" di kepala kartu sudah membukanya — tidak diulang di sini. */}
             {ev.catatanPimpinan && (
               <div style={{ background: "#EEF2FF", borderRadius: 10, padding: "10px 12px", fontSize: 12, color: "#3730A3", fontStyle: "italic" }}>
                 💬 Arahan Pimpinan: {ev.catatanPimpinan}

@@ -11,6 +11,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.js?url";
 import { imporSegar } from "../lib/imporSegar.js";
+import { useTombolKembali } from "../lib/kembali.js";
 
 let _pdfjs = null;
 async function muatPdfjs() {
@@ -125,8 +126,17 @@ const tombol = (utama) => ({
   fontWeight: 800, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
 });
 
-export function JendelaPdf({ blob, nama, onTutup, diHp, showT }) {
+/**
+ * Layar penuh pembaca PDF. Di HP/PWA tombol Kembali perangkat (dan geser dari
+ * tepi di iPhone) menutupnya, lalu kembali ke tempat pengguna tadi berada.
+ *
+ *   judul / subjudul : teks di bilah atas (bawaan: nama berkas)
+ *   tambahan         : tombol ekstra di bilah bawah [{label, onClick}]
+ *   kelolaRiwayat    : false bila pemanggil sudah memasang useTombolKembali sendiri
+ */
+export function JendelaPdf({ blob, nama, judul, subjudul, tambahan = [], onTutup, diHp, showT, kelolaRiwayat = true }) {
   const bagikan = bisaBagikan(blob, nama);
+  useTombolKembali(onTutup, kelolaRiwayat);
   useEffect(() => {
     const esc = (e) => { if (e.key === "Escape") onTutup(); };
     window.addEventListener("keydown", esc);
@@ -136,13 +146,9 @@ export function JendelaPdf({ blob, nama, onTutup, diHp, showT }) {
   }, [onTutup]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Pratinjau undangan"
+    <div role="dialog" aria-modal="true" aria-label={judul || "Pratinjau PDF"}
       style={{ position: "fixed", inset: 0, zIndex: 9999, background: "#3B3E41", display: "flex", flexDirection: "column" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", paddingTop: "max(10px, env(safe-area-inset-top))", background: "#0A1628", color: "white", flexShrink: 0 }}>
-        <span style={{ fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>📄 {nama}</span>
-        <button onClick={onTutup} aria-label="Tutup"
-          style={{ background: "rgba(255,255,255,.12)", border: "none", color: "white", borderRadius: 8, padding: "6px 12px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>✕ Tutup</button>
-      </div>
+      <BilahAtas judul={judul || nama} subjudul={subjudul} onKembali={onTutup} />
       <div style={{ flex: 1, overflow: "auto", WebkitOverflowScrolling: "touch" }}>
         <PratinjauPdf blob={blob} latar="#3B3E41" jarak={diHp ? 10 : 18} />
       </div>
@@ -154,6 +160,25 @@ export function JendelaPdf({ blob, nama, onTutup, diHp, showT }) {
           </button>
         )}
         <button style={tombol(false)} onClick={() => cetakPdf(blob, diHp)}>🖨️ Cetak</button>
+        {tambahan.map((t) => (
+          <button key={t.label} style={tombol(false)} onClick={t.onClick}>{t.label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Bilah atas dengan tombol Kembali (panah) di kiri — pola bilah navigasi iOS/Android. */
+export function BilahAtas({ judul, subjudul, onKembali }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 2, padding: "6px 14px 6px 4px", paddingTop: "max(6px, env(safe-area-inset-top))", background: "#0A1628", color: "white", flexShrink: 0 }}>
+      <button onClick={onKembali} aria-label="Kembali"
+        style={{ width: 44, height: 44, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", color: "white", cursor: "pointer", borderRadius: 22 }}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </button>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{judul}</div>
+        {subjudul && <div style={{ fontSize: 12, opacity: 0.7, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{subjudul}</div>}
       </div>
     </div>
   );
