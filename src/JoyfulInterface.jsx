@@ -401,9 +401,7 @@ function ZenHeroCard({ ev, role, upd, showT, setDelegTarget }) {
         </div>
 
         {/* Naskah sambutan — satu baris, buka di pembaca layar penuh */}
-        {ev.sambutanFile && (
-          <div style={{ marginBottom: 14 }}><TombolNaskah ev={ev} varian="baris" /></div>
-        )}
+        <TombolNaskah ev={ev} varian="baris" jarak={{ marginBottom: 14 }} />
 
         {/* Catatan pimpinan */}
         {ev.catatanPimpinan && (
@@ -836,7 +834,7 @@ function AjudanCard({ ev, isWK, pimLabel, upd, showT, now, compact }) {
             </div>
 
             {/* Naskah sambutan */}
-            {ev.sambutanFile && <TombolNaskah ev={ev} varian="baris" />}
+            <TombolNaskah ev={ev} varian="baris" />
           </div>
         </div>
       )}
@@ -1146,7 +1144,7 @@ function StafCard({ ev, now, accentColor, compact }) {
                 👔 {ev.pakaian}
               </span>
             )}
-            {ev.sambutanFile && <TombolNaskah ev={ev} varian="chip" />}
+            <TombolNaskah ev={ev} varian="chip" />
           </div>
         </div>
         {!compact && (

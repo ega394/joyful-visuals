@@ -653,9 +653,7 @@ function ExecutiveHeroCard({ ev, role, isVIP, isMobile, upd, showT, setDelegTarg
         )}
 
         {/* Naskah sambutan — satu baris, buka di pembaca layar penuh */}
-        {ev.sambutanFile && (
-          <div style={{ marginBottom:16 }}><TombolNaskah ev={ev} varian="baris" showT={showT} /></div>
-        )}
+        <TombolNaskah ev={ev} varian="baris" showT={showT} jarak={{ marginBottom:16 }} />
 
         {/* ── KONFIRMASI KEHADIRAN — hanya VIP, sangat premium ── */}
         {isVIP && !locked && (
@@ -787,7 +785,7 @@ function KonfirmasiCard({ ev, role, statusKey, upd, showT, setDelegTarget, isMob
       </div>
       <div style={{ fontSize:15, fontWeight:800, color:T.navy, lineHeight:1.3, marginBottom:4 }}>{ev.namaAcara}</div>
       {ev.lokasi && <div style={{ fontSize:12.5, color:T.slate, marginBottom:2 }}>📍 {ev.lokasi}</div>}
-      {ev.sambutanFile && <div style={{ margin:"4px 0 0" }}><TombolNaskah ev={ev} varian="chip" showT={showT} /></div>}
+      <TombolNaskah ev={ev} varian="chip" showT={showT} jarak={{ margin:"4px 0 0" }} />
       <KehadiranSection
         ev={ev} role={role} statusKey={statusKey} byKey={statusKey + "_by"}
         st={ev[statusKey]} upd={upd} showT={showT} setDelegTarget={setDelegTarget} isMobile={isMobile}
@@ -838,7 +836,7 @@ function ExecutiveMiniCard({ ev, role, now, isPast }) {
         <div style={{ fontSize:11, color:T.slate, marginTop:2 }}>
           {ev.lokasi || ev.penyelenggara || "—"}
         </div>
-        {ev.sambutanFile && <div style={{ marginTop:4 }}><TombolNaskah ev={ev} varian="chip" /></div>}
+        <TombolNaskah ev={ev} varian="chip" jarak={{ marginTop:4 }} />
       </div>
       {st && !isPast && (
         <span style={{ background:stBg, color:stColor, borderRadius:20,
@@ -950,7 +948,6 @@ function OperationalView({ events, role, user, upd, showT, isMobile }) {
       </div>
 
       <div style={{ padding: isMobile ? "12px" : "16px 28px" }}>
-
         {/* Alert belum konfirmasi */}
         {unconfirmed.length > 0 && (
           <AlertBanner
@@ -1103,9 +1100,7 @@ function OperationalCard({ ev, role, isAjudan, isWK, pimLabel, upd, showT, now, 
             </span>
           )}
           {/* Naskah: pil tenang saat kartu tertutup; saat dibuka, barisnya ada di panel. */}
-          {ev.sambutanFile && (compact || !expanded) && (
-            <div style={{ marginTop:6 }}><TombolNaskah ev={ev} varian="chip" showT={showT} /></div>
-          )}
+          {(compact || !expanded) && <TombolNaskah ev={ev} varian="chip" showT={showT} jarak={{ marginTop:6 }} />}
         </div>
         {!compact && (
           <div style={{ color:"#CBD5E1", fontSize:11,
@@ -1204,7 +1199,7 @@ function OperationalCard({ ev, role, isAjudan, isWK, pimLabel, upd, showT, now, 
             )}
 
             {/* Naskah sambutan */}
-            {ev.sambutanFile && <TombolNaskah ev={ev} varian="baris" showT={showT} />}
+            <TombolNaskah ev={ev} varian="baris" showT={showT} />
 
             {/* Arahan pimpinan */}
             {ev.catatanPimpinan && (
