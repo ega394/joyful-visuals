@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  statusNaskah, naskahTerlihat, timNaskah, bolehPeriksa, bolehKelola, catatanAktif, poinBelumSelesai,
+  statusNaskah, naskahTerlihat, timNaskah, bolehPeriksa, bolehPutuskan, bolehKelola, catatanAktif, poinBelumSelesai,
   periksaLampiran, bersihkanPoin, patchNaskahBaru, patchAjukan, patchKembalikan, patchSahkan, patchBatalSah,
   patchTandaiPoin, ringkasCatatan,
   // @ts-expect-error — modul JS tanpa berkas tipe
@@ -59,8 +59,29 @@ describe("siapa boleh melihat berkas naskah", () => {
   });
 });
 
+describe("pengesah yang diberi wewenang Kabag", () => {
+  const delegasi = U("kasubbag_komdokpim", "kdp", { can_sahkan_naskah: true });
+  const stafDelegasi = U("staf", "rina", { can_sahkan_naskah: true });
+  it("boleh memeriksa dan mengesahkan, serta melihat draf", () => {
+    expect(bolehPeriksa(delegasi)).toBe(true);
+    expect(bolehPeriksa(stafDelegasi)).toBe(true);
+    expect(naskahTerlihat(ev({ sambutanStatus: "diajukan" }), stafDelegasi)).toBe(true);
+  });
+  it("tanpa wewenang (false/kosong) tidak boleh", () => {
+    expect(bolehPeriksa(U("kasubbag_komdokpim", "kdp", { can_sahkan_naskah: false }))).toBe(false);
+    expect(bolehPeriksa(U("staf", "rina"))).toBe(false);
+  });
+  it("tidak boleh memutus naskah yang ia susun sendiri; Kabag tetap boleh untuk naskah orang lain", () => {
+    expect(bolehPutuskan(delegasi, ev({ sambutanPenyusun: "kdp" }))).toBe(false);
+    expect(bolehPutuskan(delegasi, ev({ sambutanPenyusun: "nanda" }))).toBe(true);
+    expect(bolehPutuskan(kabag, ev({ sambutanPenyusun: "nanda" }))).toBe(true);
+    expect(bolehPutuskan(kabag, ev({ sambutanPenyusun: "kabag" }))).toBe(false);
+    expect(bolehPutuskan(staf, ev({ sambutanPenyusun: "nanda" }))).toBe(false);
+  });
+});
+
 describe("hak tindakan", () => {
-  it("hanya Kabag yang memeriksa dan mengesahkan", () => {
+  it("tanpa wewenang tambahan, hanya Kabag yang memeriksa dan mengesahkan", () => {
     expect(bolehPeriksa(kabag)).toBe(true);
     for (const u of [komdok, timkom, wk, ajudan, staf, protokol, null]) expect(bolehPeriksa(u)).toBe(false);
   });

@@ -55,6 +55,7 @@ const PERAN_TIM = ["timkom", "kasubbag_komdokpim", "kabag", "superadmin"];
 export function timNaskah(user, ev) {
   if (!user) return false;
   if (PERAN_TIM.includes(user.role)) return true;
+  if (user.can_sahkan_naskah === true) return true;
   if (punyaPeran(user, "kabag") || punyaPeran(user, "kasubbag_komdokpim")) return true;
   return !!(ev && ev.sambutanPenyusun && ev.sambutanPenyusun === user.username);
 }
@@ -72,9 +73,18 @@ export function naskahTerlihat(ev, user) {
   return timNaskah(user, ev);
 }
 
-/** Pemeriksa dan pengesah: Kabag (termasuk PLH-nya). */
+/**
+ * Pemeriksa dan pengesah: Kabag (termasuk PLH-nya), superadmin, dan siapa pun
+ * yang diberi wewenang oleh Kabag (users.can_sahkan_naskah — mis. Kasubbag
+ * Komdokpim saat Kabag berhalangan). Polanya sama dengan peninjau ruangan.
+ */
 export function bolehPeriksa(user) {
-  return !!user && (user.role === "superadmin" || punyaPeran(user, "kabag"));
+  return !!user && (user.role === "superadmin" || punyaPeran(user, "kabag") || user.can_sahkan_naskah === true);
+}
+
+/** Boleh memutus naskah ini? Pemeriksa tidak memeriksa naskah yang ia susun sendiri. */
+export function bolehPutuskan(user, ev) {
+  return bolehPeriksa(user) && !(ev && ev.sambutanPenyusun && ev.sambutanPenyusun === user.username);
 }
 
 /** Yang mengunggah, mengajukan, dan menandai poin perbaikan. */

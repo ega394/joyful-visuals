@@ -4,7 +4,7 @@
  *   <AlurNaskah/>       panel per agenda: status, penyusun, catatan pemeriksaan,
  *                       poin perbaikan, pengajuan, pengesahan, dan riwayat.
  *   <KotakNaskahMasuk/> daftar naskah yang menunggu tindakan di dasbor
- *                       (Kabag: menunggu diperiksa; tim: perlu perbaikan/draf).
+ *                       (pemeriksa: menunggu diperiksa; tim: perlu perbaikan/draf).
  *
  * Aturan alur dan hak ada di lib/naskah.js (diuji); komponen ini hanya
  * menampilkan dan memanggilnya. Semua ketergantungan aplikasi (updAndSync,
@@ -14,7 +14,7 @@ import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { TombolNaskah, PembacaBerkas, jenisLampiran } from "./NaskahSambutan.jsx";
 import {
-  statusNaskah, STATUS, LABEL_STATUS, bolehPeriksa, bolehKelola, catatanAktif, poinBelumSelesai,
+  statusNaskah, STATUS, LABEL_STATUS, bolehPeriksa, bolehPutuskan, bolehKelola, catatanAktif, poinBelumSelesai,
   periksaLampiran, bersihkanPoin, patchAjukan, patchKembalikan, patchSahkan, patchBatalSah, patchTandaiPoin,
   MAKS_CATATAN, MAKS_POIN, MAKS_TEKS_POIN,
 } from "../lib/naskah.js";
@@ -248,7 +248,8 @@ function Riwayat({ ev, ctx }) {
 export function AlurNaskah({ ev, ctx, polos = false }) {
   const { user, role, updAndSync, showT, askConfirm, getNama, kandidat = [], kabar, kredit } = ctx;
   const st = statusNaskah(ev);
-  const periksa = bolehPeriksa(user);
+  const pemeriksa = bolehPeriksa(user);
+  const periksa = bolehPutuskan(user, ev);   // pemeriksa, dan bukan penyusun naskah ini
   const kelola = bolehKelola(user, ev);
   const isKomdok = role === "kasubbag_komdokpim";
   const penyusun = ev.sambutanPenyusun || "";
@@ -263,7 +264,7 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
     const kirim = () => {
       const patch = patchAjukan(ev, user, new Date().toISOString());
       updAndSync(ev.id, patch);
-      showT("📤 Naskah diajukan untuk diperiksa Kabag");
+      showT("📤 Naskah diajukan untuk diperiksa");
       kabar("diajukan", ev, patch.sambutanRiwayat[patch.sambutanRiwayat.length - 1]);
     };
     const sisa = poinBelumSelesai(ev);
@@ -321,8 +322,8 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
           {st === STATUS.PERBAIKAN ? "📤 Ajukan kembali untuk diperiksa" : "📤 Ajukan untuk diperiksa"}
         </button>
       )}
-      {kelola && st === STATUS.DRAF && <div style={{ fontSize: 12, color: "#64748B", marginTop: 6 }}>Naskah baru terlihat oleh Kabag setelah diajukan.</div>}
-      {st === STATUS.DIAJUKAN && !periksa && <div style={{ fontSize: 13, color: "#1D4ED8", fontWeight: 600, marginTop: 4 }}>Menunggu pemeriksaan Kabag.</div>}
+      {kelola && st === STATUS.DRAF && <div style={{ fontSize: 12, color: "#64748B", marginTop: 6 }}>Naskah baru masuk antrean pemeriksa setelah diajukan.</div>}
+      {st === STATUS.DIAJUKAN && !periksa && <div style={{ fontSize: 13, color: "#1D4ED8", fontWeight: 600, marginTop: 4 }}>{pemeriksa ? "Anda penyusun naskah ini — pemeriksaan dilakukan pengesah lain." : "Menunggu pemeriksaan pengesah."}</div>}
 
       {/* Kabag: periksa */}
       {periksa && (st === STATUS.DIAJUKAN || st === STATUS.LAMA) && (
@@ -348,7 +349,7 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
 
 /**
  * Daftar naskah yang menunggu tindakan pengguna ini di dasbor.
- *   mode "periksa"   : Kabag — naskah yang diajukan dan menunggu diperiksa
+ *   mode "periksa"   : Kabag & pengesah yang diberi wewenang — naskah yang diajukan
  *   mode "perbaikan" : tim — naskah yang dikembalikan atau masih draf
  */
 export function KotakNaskahMasuk({ events, ctx, mode }) {
@@ -357,13 +358,14 @@ export function KotakNaskahMasuk({ events, ctx, mode }) {
   const lolos = (e) => {
     if (e.alur !== "disetujui" || sudahSelesai(e)) return false;
     const st = statusNaskah(e);
-    if (mode === "periksa") return st === STATUS.DIAJUKAN;
+    if (mode === "periksa") return st === STATUS.DIAJUKAN && bolehPutuskan(user, e);
     if (st !== STATUS.PERBAIKAN && st !== STATUS.DRAF) return false;
     if (!bolehKelola(user, e)) return false;
     // Anggota timkom hanya melihat miliknya (atau yang belum punya penyusun); Kasubbag melihat semua.
     if (user.role === "timkom") return !e.sambutanPenyusun || e.sambutanPenyusun === user.username;
     return true;
   };
+  if (mode === "periksa" && !bolehPeriksa(user)) return null;
   const daftar = (events || []).filter(lolos).sort((a, b) => (a.tanggal + (a.jam || "")).localeCompare(b.tanggal + (b.jam || "")));
   if (!daftar.length) return null;
 

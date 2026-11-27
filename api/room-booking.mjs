@@ -427,6 +427,38 @@ export default async function handler(req, res) {
     }
   }
 
+  // ?op=set_pengesah_naskah (PUT) → Kabag memberi/mencabut wewenang memeriksa
+  // dan mengesahkan naskah sambutan (users.can_sahkan_naskah), mis. kepada
+  // Kasubbag Komdokpim saat Kabag berhalangan. Polanya sama dengan set_manager.
+  if (query.op === "set_pengesah_naskah") {
+    if (method !== "PUT") return res.status(405).json({ error: "Method not allowed" });
+    try {
+      const u = await verifySession(req);
+      if (!u) return res.status(403).json({ error: "Sesi tidak valid — silakan login ulang." });
+      const lengkap = (await sbGet(`users?username=eq.${encodeURIComponent(u.username)}&select=role,plh_untuk,plh_mulai,plh_selesai`))?.[0] || u;
+      if (!(u.role === "superadmin" || punyaPeran(lengkap, "kabag")))
+        return res.status(403).json({ error: "Hanya Kabag (atau PLH Kabag) yang dapat mengatur pengesah naskah." });
+      const { target, value } = body || {};
+      if (!target || typeof target !== "string" || target.length > 60)
+        return res.status(400).json({ error: "Field 'target' wajib ada." });
+      const tgt = (await sbGet(`users?username=eq.${encodeURIComponent(target)}&select=username,role,disabled`))?.[0];
+      if (!tgt) return res.status(404).json({ error: "Pengguna tidak ditemukan." });
+      if (["walikota", "wakilwalikota", "mitra_kerja", "walpri"].includes(tgt.role))
+        return res.status(400).json({ error: "Peran ini tidak dapat diberi wewenang mengesahkan naskah." });
+      try {
+        await sbPatch(`users?username=eq.${encodeURIComponent(target)}`, { can_sahkan_naskah: !!value });
+      } catch (e) {
+        if (/can_sahkan_naskah|PGRST204|column/i.test(e?.message || ""))
+          return res.status(503).json({ error: "Kolom wewenang belum ada — jalankan migrasi 2026-11-27_pengesah_naskah.sql." });
+        throw e;
+      }
+      return res.status(200).json({ ok: true, username: target, can_sahkan_naskah: !!value });
+    } catch (e) {
+      console.error("[set_pengesah_naskah]", e?.message || e);
+      return res.status(500).json({ error: "Terjadi kesalahan pada peladen." });
+    }
+  }
+
   // ?op=unggah_surat (publik) → tautan unggah sekali pakai untuk surat
   // permohonan peminjaman (PDF). Dulu peramban menulis langsung ke bucket
   // room-documents dengan kunci anon; itu bergantung pada kebijakan storage di

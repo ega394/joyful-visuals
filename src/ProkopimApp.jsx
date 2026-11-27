@@ -25,6 +25,7 @@ import NewsroomDashboard from "./NewsroomDashboard.jsx";
 import SuperadminPage from "./pages/SuperadminPage.jsx";
 import BookingDashboard from "./components/BookingDashboard.jsx";
 import RoomManagement from "./components/RoomManagement.jsx";
+import PengesahNaskah from "./components/PengesahNaskah.jsx";
 const PlhManagement = React.lazy(() => imporSegar(() => import("./components/PlhManagement.jsx")));
 import { clearAdminToken, adminFetch, sesiFetch, setPenggunaSesi, getPenggunaSesi, simpanTokenSesi } from "./roomAuth";
 import { passkeyDidukung, dibatalkan, konfigMasuk, masukPasskey, daftarPasskey, daftarCaraMasuk, hapusPasskey, putuskanGoogle, pasangTombolGoogle } from "./lib/caraMasuk.js";
@@ -528,6 +529,8 @@ function kabarNaskah(jenis,ev,entri){
   const nama=ev.namaAcara;
   if(jenis==="diajukan"){
     sendPush({targetRole:"kabag",title:"📝 Naskah menunggu diperiksa",body:nama+" — "+ev.tanggal,url:"/",tag});
+    loadUsers().filter(u=>u.can_sahkan_naskah===true&&!u.disabled&&u.role!=="kabag"&&u.username!==ev.sambutanPenyusun)
+      .forEach(u=>sendPush({targetUser:u.username,title:"📝 Naskah menunggu diperiksa",body:nama+" — "+ev.tanggal,url:"/",tag}));
     return;
   }
   const un=[ev.sambutanPenyusun,ev.sambutanKasubbag].filter((u,i,a)=>u&&a.indexOf(u)===i);
@@ -4068,9 +4071,9 @@ function MitraKerjaView({events,isMobile}){
 }
 
 // ==================== ADMIN MODAL ====================
-function AdminModal({onClose, showT, events, updAndSync}) {
+function AdminModal({onClose, showT, events, updAndSync, tabAwal}) {
   const [users, setUsers] = React.useState(loadUsers);
-  const [tabA, setTabA] = React.useState("users");
+  const [tabA, setTabA] = React.useState(tabAwal || "users");
   const [pendRegs, setPendRegs] = React.useState(() => loadPendingRegs());
   
   // 1. STATE PINDAHAN (Agar layar tidak blank saat klik tab Pendaftaran)
@@ -4224,7 +4227,7 @@ function AdminModal({onClose, showT, events, updAndSync}) {
           
           {/* 4. MENU RESPONSIVE (Mencegah menu ngumpet) */}
           <div style={{display: "flex", gap: 5, flexWrap: "wrap", paddingBottom: "10px"}}>
-            {[{k: "users", l: "Pengguna"}, {k: "pendaftaran", l: "Pendaftaran" + (pendRegs.length > 0 ? " (" + pendRegs.length + ")" : "")}, {k: "add", l: "Tambah"}, {k: "ruangan", l: "🏛️ Peninjau Permohonan"}, {k: "pw", l: "Reset PW"}, {k: "import", l: "Import"}, {k: "export", l: "📦 Backup"}].map(t => (
+            {[{k: "users", l: "Pengguna"}, {k: "pendaftaran", l: "Pendaftaran" + (pendRegs.length > 0 ? " (" + pendRegs.length + ")" : "")}, {k: "add", l: "Tambah"}, {k: "ruangan", l: "🏛️ Peninjau Permohonan"}, {k: "naskah", l: "✍️ Pengesah Naskah"}, {k: "pw", l: "Reset PW"}, {k: "import", l: "Import"}, {k: "export", l: "📦 Backup"}].map(t => (
               <button key={t.k} onClick={() => { setTabA(t.k); setErr(""); }} style={{padding: "8px 12px", border: "none", background: tabA === t.k ? "#0A1628" : "#f1f5f9", color: tabA === t.k ? "white" : (t.k === "pendaftaran" && pendRegs.length > 0 ? "#DC2626" : "#64748b"), borderRadius: 8, fontWeight: 700, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap"}}>{t.l}</button>
             ))}
           </div>
@@ -4361,6 +4364,7 @@ function AdminModal({onClose, showT, events, updAndSync}) {
           )}
 
           {tabA === "ruangan" && <RoomManagement user={loadUsers().find(u=>u.role==="kabag")||null} isMobile={false}/>}
+          {tabA === "naskah" && <PengesahNaskah showT={showT}/>}
 
           {tabA === "pw" && <div style={{background: "#fef3c7", borderRadius: 10, padding: "12px 14px", fontSize: 13, color: "#92400e"}}>Untuk reset password pengguna, gunakan tab <b>Pengguna</b> lalu klik Edit pada akun yang bersangkutan, dan isi bagian Password Baru.</div>}
           
@@ -9477,6 +9481,7 @@ const TH={
   {label:"AKUN",items:[
     {key:"action:profile",   icon:"👤", label:"Pengaturan Akun"},
     ...(role==="kabag"?[{key:"action:admin",     icon:"⚙️", label:"Kelola Pengguna"}]:[]),
+    ...(role==="kabag"?[{key:"action:pengesah",  icon:"✍️", label:"Pengesah Naskah"}]:[]),
     ...(role==="kabag"?[{key:"action:broadcast", icon:"📢", label:"Kirim Pengumuman"}]:[]),
   ]},
 ];
@@ -9484,7 +9489,7 @@ const TH={
   const handleNavClick=key=>{
     if(key==="action:tautan"){setShowTautan(true);return;}
     if(key==="action:panduan"){bukaPanduan("aplikasi");return;}
-    if(key==="action:summary"){setShowSummary(true);return;}if(key==="action:report"){setShowReport(true);return;}if(key==="action:report_tamu"){setShowReportTamu(true);return;}if(key==="action:laporan"){setShowLaporan(true);return;}if(key==="action:admin"){setShowAdmin(true);return;}if(key==="action:broadcast"){setShowBroadcast(true);return;}if(key==="action:profile"){setShowProfile(true);return;}if(key==="action:arsip"){setShowArsip(true);return;}if(key==="action:undangan"){setShowUndanganTool(true);return;}
+    if(key==="action:summary"){setShowSummary(true);return;}if(key==="action:report"){setShowReport(true);return;}if(key==="action:report_tamu"){setShowReportTamu(true);return;}if(key==="action:laporan"){setShowLaporan(true);return;}if(key==="action:admin"){setShowAdmin(true);return;}if(key==="action:pengesah"){setShowAdmin("naskah");return;}if(key==="action:broadcast"){setShowBroadcast(true);return;}if(key==="action:profile"){setShowProfile(true);return;}if(key==="action:arsip"){setShowArsip(true);return;}if(key==="action:undangan"){setShowUndanganTool(true);return;}
     setTab(key);if(key==="form"){setForm(emptyForm);setEditId(null);}
   };
 
@@ -9682,6 +9687,7 @@ const TH={
               {icon:"📘",label:"Buku Petunjuk",action:()=>{bukaPanduan("aplikasi");setMobMenu(false);}},
               {icon:"👤",label:"Profil",action:()=>{setShowProfile(true);setMobMenu(false);}},
               ...(role==="kabag"?[{icon:"⚙️",label:"Kelola User"+(loadPendingRegs().length>0?" ("+loadPendingRegs().length+")":""),action:()=>{setShowAdmin(true);setMobMenu(false);}}]:[]),
+              ...(role==="kabag"?[{icon:"✍️",label:"Pengesah Naskah",action:()=>{setShowAdmin("naskah");setMobMenu(false);}}]:[]),
               ...(role==="kabag"?[{icon:"📢",label:"Kirim Pengumuman",action:()=>{setShowBroadcast(true);setMobMenu(false);}}]:[]),
               ...((bolehInputJadwal||role==="kabag")?[{icon:"🏛️",label:BAITUL_ARSIP.judul,action:()=>{setShowArsip(true);setMobMenu(false);}}]:[]),
               ...(["kabag","kasubbag_protokol",...PERAN_PETUGAS,"admin_rk"].includes(role)?[{icon:"📋",label:"Generator Undangan",action:()=>{setShowUndanganTool(true);setMobMenu(false);}}]:[]),
@@ -11569,6 +11575,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
       <div style={{padding:isMobile?"12px 14px":"18px 24px"}}>
         {/* TAB ANTRIAN */}
         {activeTab==="antrian"&&<>
+          <NaskahMasukBox mode="periksa"/>
           <NaskahMasukBox mode="perbaikan"/>
           {antrian.length===0
             ?<div style={{textAlign:"center",padding:"48px 20px",color:"#94A3B8"}}>
@@ -13226,7 +13233,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         
       /* 11. Tayang / Semua — generic event list untuk semua role */
       :(tab==="tayang"||tab==="semua")
-        ?<>{(role==="timkom"||role==="kasubbag_komdokpim")&&<div style={{padding:isMobile?"12px 14px 0":"16px 24px 0"}}><NaskahMasukBox mode="perbaikan"/></div>}
+        ?<>{role!=="kabag"&&<div style={{padding:isMobile?"12px 14px 0":"16px 24px 0"}}><NaskahMasukBox mode="periksa"/>{(role==="timkom"||role==="kasubbag_komdokpim")&&<NaskahMasukBox mode="perbaikan"/>}</div>}
           {listEvents.length===0
           ?<EmptyState
               icon={filterDate&&filterDate!=="all" ? "🔍" : "📭"}
@@ -13392,7 +13399,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
       </div>
     </div>}
     {showSummary&&<SummaryModal events={events} onToggleHide={id=>upd(id,{tersembunyi:!events.find(e=>e.id===id)?.tersembunyi})} onClose={()=>setShowSummary(false)}/>}
-    {showAdmin&&<AdminModal onClose={()=>setShowAdmin(false)} showT={showT} events={events} updAndSync={updAndSync}/>}
+    {showAdmin&&<AdminModal onClose={()=>setShowAdmin(false)} showT={showT} events={events} updAndSync={updAndSync} tabAwal={typeof showAdmin==="string"?showAdmin:"users"}/>}
     {showBroadcast&&<BroadcastModal onClose={()=>setShowBroadcast(false)} showT={showT} senderNama={user?.nama||"Kabag Protokol dan Komunikasi Pimpinan"}/>}
     {showReport&&<ReportingModal events={events} kabagNama={kabagNama} cetakOleh={user?.nama||user?.username||""} onClose={()=>setShowReport(false)}/>}
     {showProfile&&<ProfileModal user={user} onClose={updated=>{setShowProfile(false);if(updated)setUser(updated);}} showT={showT} kata={kataHariIni} onKataBerubah={setKataHariIni} putaran={putaran} onPutaranBerubah={setPutaran}/>}
