@@ -1,0 +1,214 @@
+/**
+ * NaskahSambutan — satu cara membuka naskah sambutan di seluruh aplikasi.
+ *
+ * Dulu naskah muncul di belasan tempat dengan rupa dan perilaku berbeda
+ * (kotak hijau "Naskah Sambutan Tersedia" dengan dua tombol besar, chip ungu
+ * "🎤 Sambutan", tombol "📝 Lihat Sambutan", lencana "Ada Naskah" yang tidak
+ * bisa diketuk). Hampir semuanya membuka PDF lewat window.open(_blank), yang
+ * di PWA melempar pengguna keluar dari aplikasi tanpa jalan kembali.
+ *
+ * Kini ada dua bentuk tombol, satu pembaca:
+ *   <TombolNaskah varian="chip"  /> pil kecil di baris lencana kartu
+ *   <TombolNaskah varian="baris" /> baris selebar kartu (ikon, judul, berkas, panah)
+ * Keduanya sederhana dan netral: kata benda yang jelas ("Naskah sambutan"),
+ * ikon berkas, dan panah › yang menandakan "ketuk untuk membuka" — pola yang
+ * dikenal dari lampiran Gmail, Google Kalender, dan daftar Berkas di iPhone.
+ *
+ * Pembaca membuka layar penuh (pdf.js, andal di iPhone) dengan panah Kembali;
+ * tombol Kembali perangkat dan geser-dari-tepi menutupnya (lib/kembali.js).
+ */
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { JendelaPdf, BilahAtas } from "./PratinjauPdf.jsx";
+import { useTombolKembali } from "../lib/kembali.js";
+import { getPenggunaSesi } from "../roomAuth.js";
+import { statusNaskah, naskahTerlihat, timNaskah, STATUS, LABEL_STATUS } from "../lib/naskah.js";
+
+const UNGU = "#6D28D9";
+
+const IkonBerkas = ({ ukuran = 16 }) => (
+  <svg width={ukuran} height={ukuran} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M9 13h6M9 17h6" />
+  </svg>
+);
+const Panah = ({ ukuran = 14 }) => (
+  <svg width={ukuran} height={ukuran} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M9 5l7 7-7 7" />
+  </svg>
+);
+
+const namaPdf = (ev) => {
+  const n = (ev && ev.sambutanNama) || "naskah-sambutan.pdf";
+  return /\.pdf$/i.test(n) ? n : n + ".pdf";
+};
+
+/**
+ * Layar penuh pembaca berkas: PDF (pdf.js) atau gambar. Berkas lain (mis. Word)
+ * tidak bisa ditampilkan di peramban, jadi diunduh langsung oleh pemanggil.
+ */
+export function PembacaBerkas({ url, nama, judul, subjudul, jenis = "pdf", tambahan = [], onTutup, showT }) {
+  const [blob, setBlob] = useState(null);
+  const [galat, setGalat] = useState("");
+  const [ulang, setUlang] = useState(0);
+  useTombolKembali(onTutup);
+
+  useEffect(() => {
+    let batal = false;
+    setGalat(""); setBlob(null);
+    (async () => {
+      try {
+        const r = await fetch(url);
+        if (!r.ok) throw new Error("berkas tidak terbuka (kode " + r.status + ")");
+        const b = await r.blob();
+        if (!batal) setBlob(jenis === "pdf" && b.type !== "application/pdf" ? new Blob([b], { type: "application/pdf" }) : b);
+      } catch (e) {
+        if (!batal) setGalat(e.message || "gagal memuat");
+      }
+    })();
+    return () => { batal = true; };
+  }, [url, jenis, ulang]);
+
+  const diHp = typeof window !== "undefined" && window.innerWidth < 768;
+  // Klik di dalam pembaca tidak boleh "menembus" ke kartu di bawahnya
+  // (peristiwa React merambat lewat portal ke komponen induk).
+  const pembungkus = (anak) => <div onClick={(e) => e.stopPropagation()}>{anak}</div>;
+
+  if (blob && jenis === "pdf") {
+    return pembungkus(
+      <JendelaPdf blob={blob} nama={nama} judul={judul} subjudul={subjudul}
+        tambahan={tambahan} diHp={diHp} showT={showT} onTutup={onTutup} kelolaRiwayat={false} />
+    );
+  }
+  if (blob && jenis === "gambar") {
+    return pembungkus(<LayarGambar blob={blob} nama={nama} judul={judul} subjudul={subjudul} onTutup={onTutup} />);
+  }
+  return pembungkus(
+    <div role="dialog" aria-modal="true" aria-label={judul}
+      style={{ position: "fixed", inset: 0, zIndex: 9999, background: "#3B3E41", display: "flex", flexDirection: "column" }}>
+      <BilahAtas judul={judul} subjudul={subjudul} onKembali={onTutup} />
+      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", color: "white" }}>
+        {galat ? (
+          <div style={{ maxWidth: 320 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>Berkas belum bisa dibuka</div>
+            <div style={{ fontSize: 13, opacity: 0.75, marginBottom: 16, lineHeight: 1.5 }}>{galat}. Periksa sambungan internet, lalu coba lagi.</div>
+            <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+              <button onClick={() => setUlang((n) => n + 1)} style={{ padding: "10px 18px", borderRadius: 10, border: "none", background: "#C9A84C", color: "#0A1628", fontWeight: 800, fontSize: 13, cursor: "pointer" }}>Coba lagi</button>
+              <a href={url} target="_blank" rel="noopener noreferrer" style={{ padding: "10px 18px", borderRadius: 10, border: "1.5px solid rgba(255,255,255,.4)", color: "white", fontWeight: 700, fontSize: 13, textDecoration: "none" }}>Buka di peramban</a>
+            </div>
+          </div>
+        ) : (
+          <div style={{ fontSize: 13, opacity: 0.8 }}>
+            <div style={{ width: 28, height: 28, margin: "0 auto 10px", border: "3px solid rgba(255,255,255,.25)", borderTopColor: "#C9A84C", borderRadius: "50%", animation: "prokopim-spin 0.9s linear infinite" }} />
+            Memuat…
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Gambar layar penuh dengan panah Kembali dan tombol Unduh. */
+function LayarGambar({ blob, nama, judul, subjudul, onTutup }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => { const u = URL.createObjectURL(blob); setSrc(u); return () => URL.revokeObjectURL(u); }, [blob]);
+  return (
+    <div role="dialog" aria-modal="true" aria-label={judul}
+      style={{ position: "fixed", inset: 0, zIndex: 9999, background: "#111", display: "flex", flexDirection: "column" }}>
+      <BilahAtas judul={judul} subjudul={subjudul} onKembali={onTutup} />
+      <div style={{ flex: 1, overflow: "auto", WebkitOverflowScrolling: "touch", display: "flex", alignItems: "flex-start", justifyContent: "center" }}>
+        {src && <img src={src} alt={nama} style={{ maxWidth: "100%", height: "auto", display: "block" }} />}
+      </div>
+      <div style={{ display: "flex", gap: 8, padding: "10px 12px", paddingBottom: "max(10px, env(safe-area-inset-bottom))", background: "#0A1628" }}>
+        <a href={src} download={nama} style={{ flex: 1, textAlign: "center", padding: "11px 6px", borderRadius: 10, background: "#C9A84C", color: "#0A1628", fontWeight: 800, fontSize: 13, textDecoration: "none" }}>⬇ Unduh</a>
+      </div>
+    </div>
+  );
+}
+
+/** Naskah sambutan di layar penuh. */
+export function PembacaNaskah({ ev, onTutup, showT }) {
+  const st = statusNaskah(ev);
+  const docx = ev.sambutanDocx && !String(ev.sambutanDocx).startsWith("blob:")
+    ? [{ label: "📝 DOCX", onClick: () => { const a = document.createElement("a"); a.href = ev.sambutanDocx; a.download = ev.sambutanDocxNama || "naskah.docx"; document.body.appendChild(a); a.click(); a.remove(); } }]
+    : [];
+  const bukanFinal = st !== STATUS.SAH && st !== STATUS.LAMA;
+  return (
+    <PembacaBerkas url={ev.sambutanFile} nama={namaPdf(ev)} jenis="pdf"
+      judul={bukanFinal ? "Naskah Sambutan · " + LABEL_STATUS[st] : "Naskah Sambutan"}
+      subjudul={ev.namaAcara} tambahan={docx} showT={showT} onTutup={onTutup} />
+  );
+}
+
+/** Jenis berkas lampiran menurut namanya: pdf | gambar | lain. */
+export const jenisLampiran = (nama) => {
+  const n = String(nama || "").toLowerCase();
+  if (/\.pdf$/.test(n)) return "pdf";
+  if (/\.(png|jpe?g|webp|gif|heic)$/.test(n)) return "gambar";
+  return "lain";
+};
+
+const WARNA_STATUS = { draf: "#64748B", diajukan: "#1D4ED8", perbaikan: "#B45309" };
+const SINGKAT_STATUS = { draf: "Draf", diajukan: "Diperiksa", perbaikan: "Perbaikan" };
+
+/**
+ * Tombol pembuka naskah. Tidak tampil sama sekali bila naskah belum ada ATAU
+ * pengguna belum berhak melihatnya (draf, yang sedang diperiksa, dan yang perlu
+ * perbaikan hanya terlihat oleh tim naskah — lib/naskah.js).
+ *   varian "chip"  : pil kecil, untuk baris lencana di kartu
+ *   varian "baris" : baris selebar kontainer, untuk bagian rincian
+ *   jarak          : gaya pembungkus (margin) — hanya dipasang bila tombol tampil
+ * Tim naskah juga melihat tahap naskahnya (Draf / Diperiksa / Perbaikan).
+ */
+export function TombolNaskah({ ev, varian = "baris", showT, gelap = false, jarak }) {
+  const [buka, setBuka] = useState(false);
+  const pengguna = getPenggunaSesi();
+  if (!ev || !naskahTerlihat(ev, pengguna)) return null;
+
+  const st = statusNaskah(ev);
+  const tahap = timNaskah(pengguna, ev) && SINGKAT_STATUS[st] ? st : null;
+
+  const klik = (e) => { e.stopPropagation(); setBuka(true); };
+  const pembaca = buka && createPortal(<PembacaNaskah ev={ev} showT={showT} onTutup={() => setBuka(false)} />, document.body);
+  const bungkus = (anak) => (jarak ? <div style={jarak}>{anak}</div> : anak);
+
+  if (varian === "chip") {
+    // Tombolnya setinggi 44px (sasaran ketuk), yang tampak hanya pil di dalamnya.
+    return bungkus(
+      <>
+        <button type="button" onClick={klik} aria-label="Buka naskah sambutan"
+          style={{ background: "none", border: "none", padding: "8px 2px", margin: "-8px 0", cursor: "pointer", display: "inline-flex", alignItems: "center", fontFamily: "inherit", maxWidth: "100%", minWidth: 0 }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px 4px 9px", borderRadius: 999, maxWidth: "100%", minWidth: 0, boxSizing: "border-box",
+            border: gelap ? "1px solid rgba(255,255,255,.3)" : "1px solid #CBD5E1",
+            background: gelap ? "rgba(255,255,255,.1)" : "white",
+            color: gelap ? "rgba(255,255,255,.92)" : "#334155", fontSize: 12, fontWeight: 600, lineHeight: 1.2, whiteSpace: "nowrap" }}>
+            <span style={{ color: gelap ? "#E8C86A" : UNGU, display: "inline-flex", flexShrink: 0 }}><IkonBerkas ukuran={14} /></span>
+            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>Naskah sambutan</span>
+            {tahap && <span style={{ color: gelap ? "#F5D98B" : WARNA_STATUS[tahap], fontWeight: 700, flexShrink: 0 }}>· {SINGKAT_STATUS[tahap]}</span>}
+            <span style={{ color: gelap ? "rgba(255,255,255,.55)" : "#94A3B8", display: "inline-flex", flexShrink: 0 }}><Panah ukuran={12} /></span>
+          </span>
+        </button>
+        {pembaca}
+      </>
+    );
+  }
+
+  const keterangan = tahap ? LABEL_STATUS[tahap] : st === STATUS.SAH ? "✓ Disahkan" : "PDF";
+  return bungkus(
+    <>
+      <button type="button" onClick={klik} aria-label="Buka naskah sambutan"
+        style={{ width: "100%", minHeight: 52, display: "flex", alignItems: "center", gap: 11, padding: "8px 12px", background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
+        <span style={{ width: 34, height: 34, borderRadius: 9, background: "#F5F3FF", color: UNGU, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <IkonBerkas ukuran={18} />
+        </span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: "#0F172A" }}>Naskah sambutan</span>
+          <span style={{ display: "block", fontSize: 12, color: tahap ? WARNA_STATUS[tahap] : "#64748B", fontWeight: tahap ? 700 : 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {keterangan}{ev.sambutanNama ? " · " + ev.sambutanNama : ""}
+          </span>
+        </span>
+        <span style={{ color: "#94A3B8", display: "flex", flexShrink: 0 }}><Panah ukuran={18} /></span>
+      </button>
+      {pembaca}
+    </>
+  );
+}

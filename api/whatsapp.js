@@ -19,7 +19,7 @@ const EVENT_DIKENAL = [
   "broadcast", "submit", "kasubbag_approve", "approved", "rejected", "recalled",
   "penugasan", "konfirmasi_kehadiran", "jadwal_diubah", "delegasi_wwk", "undangan_sore",
   "ajukan_batal", "batal_ke_kabag", "batal_disetujui_kabag", "batal_ditolak",
-  "ajukan_edit", "edit_ke_kabag", "edit_disetujui", "edit_ditolak", "kabar_lapangan", "arahan_pimpinan",
+  "ajukan_edit", "edit_ke_kabag", "edit_disetujui", "edit_ditolak", "kabar_lapangan", "arahan_pimpinan", "naskah_dikembalikan",
 ];
 
 export default async function handler(req, res) {
@@ -63,6 +63,7 @@ export default async function handler(req, res) {
     perwakilan,         // konfirmasi_kehadiran: pejabat yang mewakili (bila diwakilkan)
     perwakilanLama,     // konfirmasi_kehadiran: pejabat sebelumnya (pergantian perwakilan)
     arahan,             // arahan_pimpinan: catatan/arahan WK atau WWK untuk tim
+    catatanNaskah,      // naskah_dikembalikan: ringkasan catatan pemeriksaan Kabag
     namaPersonil,
     catatanPenugasan,
     rekanBertugas,      // array nama rekan yang bertugas
@@ -442,6 +443,18 @@ export default async function handler(req, res) {
       `"${isi}"\n\n` +
       infoJadwal +
       `\n\nMohon ditindaklanjuti dan disampaikan kepada petugas terkait.` +
+      FOOTER;
+
+  // ── naskah_dikembalikan: Kabag mengembalikan naskah sambutan untuk diperbaiki ──
+  } else if (event === "naskah_dikembalikan") {
+    const isi = String(catatanNaskah || "").replace(/[*_~`]+/g, "").trim().slice(0, 500);
+    pesan = HEADER +
+      sapa +
+      `↩️ *Naskah Sambutan Dikembalikan*\n` +
+      `Naskah sambutan untuk kegiatan berikut *perlu diperbaiki* sebelum disahkan.\n\n` +
+      infoJadwal +
+      (isi ? `\n\n📝 *Catatan pemeriksaan:*\n${isi}` : "") +
+      `\n\nCatatan lengkap, poin perbaikan, dan lampirannya ada di aplikasi Prokopim. Setelah diperbaiki, ajukan kembali untuk diperiksa.` +
       FOOTER;
   }
 

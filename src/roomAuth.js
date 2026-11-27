@@ -117,6 +117,11 @@ export async function userFetch(user, url, opts = {}) {
 // dicatat sekali di sini oleh aplikasi saat login/keluar.
 let _penggunaSesi = null;
 
+/** Pengguna yang sedang login (untuk komponen yang perlu tahu perannya tanpa dioper-oper). */
+export function getPenggunaSesi() {
+  return _penggunaSesi;
+}
+
 /** Dipanggil aplikasi setiap kali pengguna yang login berubah (null saat keluar). */
 export function setPenggunaSesi(user) {
   _penggunaSesi = user && user.username ? user : null;
