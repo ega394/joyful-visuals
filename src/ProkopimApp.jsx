@@ -38,7 +38,7 @@ import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
 import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN } from "./lib/jejakKehadiran.js";
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
 import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
-import { TigaTombolKehadiran, LembarPerwakilan } from "./components/PilihPerwakilan.jsx";
+import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
 import { createPortal } from "react-dom";
 import { AlurNaskah, KotakNaskahMasuk } from "./components/PemeriksaanNaskah.jsx";
 import { naskahTerlihat, timNaskah, patchNaskahBaru, patchBatalSah, ringkasCatatan, statusNaskah } from "./lib/naskah.js";
@@ -5523,29 +5523,6 @@ function kabarDelegasiWWK(ev){
   kirimWAUnik(loadUsers().filter(u=>u.role==="ajudan_wakilwalikota"),{...infoWA(ev),event:"delegasi_wwk"});
 }
 
-/** Tiga tombol kehadiran di kartu "Perlu konfirmasi kehadiran" (tab Agenda pimpinan). */
-function KonfirmasiCepatPimpinan({ev,role,upd,showT}){
-  const [lembar,setLembar]=useState(false);
-  const isWK=role==="walikota";
-  const tetapkan=status=>{
-    if(isWK)upd(ev.id,{statusWK:status,delegasiKeWWK:false,perwakilanWK:"",statusWK_by:"walikota"});
-    else upd(ev.id,{statusWWK:status,perwakilanWWK:"",statusWWK_by:"wakilwalikota"});
-    showT(status==="hadir"?"✓ Hadir dikonfirmasi":"Tidak hadir dicatat",status==="hadir"?undefined:"warn");
-  };
-  const wakilkan=(nama,{keWawali})=>{
-    setLembar(false);
-    if(isWK){
-      if(keWawali){upd(ev.id,{statusWK:"diwakilkan",delegasiKeWWK:true,perwakilanWK:"",statusWK_by:"walikota"});kabarDelegasiWWK(ev);}
-      else upd(ev.id,{statusWK:"diwakilkan",delegasiKeWWK:false,perwakilanWK:nama,statusWK_by:"walikota"});
-    }else upd(ev.id,{statusWWK:"diwakilkan",perwakilanWWK:nama,statusWWK_by:"wakilwalikota"});
-    showT("Diwakilkan kepada "+nama);
-  };
-  return(<>
-    <TigaTombolKehadiran gelap onHadir={()=>tetapkan("hadir")} onTidakHadir={()=>tetapkan("tidak_hadir")} onDiwakilkan={()=>setLembar(true)}/>
-    {lembar&&<LembarPerwakilan ev={ev} untukWaliKota={isWK} onPilih={wakilkan} onTutup={()=>setLembar(false)}/>}
-  </>);
-}
-
 // ── Daftarkan service worker + subscribe push ──
 // Logika ada di lib/push.js. Mengembalikan {ok, alasan}; tidak pernah melempar.
 async function registerPush(username,role,opsi={}){
@@ -5657,7 +5634,6 @@ function CatatanInput({evId, initial, onSave, btnColor, placeholder, label}){
 
 function WKKehadiran({ev,upd,showT,setDelegTarget,role}){
   const isAjudan=role==="ajudan_walikota";
-  const {askConfirm}=React.useContext(AppCtx);
   const locked=isKehadiranLocked(ev);
   if(locked)return <div><KehadiranLockedBanner/></div>;
   return <div>
@@ -5667,15 +5643,8 @@ function WKKehadiran({ev,upd,showT,setDelegTarget,role}){
     </div>}
     {ev.statusWK&&ev.statusWK_by==="ajudan"&&!isAjudan&&<div style={{background:"#FFF3E0",border:"1px solid #FFB74D",borderRadius:7,padding:"6px 10px",marginBottom:8,fontSize:13,color:"#E65100"}}>ℹ️ Status kehadiran ini diisi oleh Ajudan — harap konfirmasi langsung ke Bapak Wali Kota.</div>}
     <div style={{fontSize:12,fontWeight:700,color:NAVY,marginBottom:10}}>{isAjudan?"Input Kehadiran Wali Kota":"Konfirmasi Kehadiran"}</div>
-    {/* Hadir / Tidak Hadir — gap lebih lebar, padding lebih besar untuk mobile */}
-    <div style={{display:"flex",gap:12,marginBottom:12}}>{[{s:"hadir",l:"✓  Hadir",c:GREEN},{s:"tidak_hadir",l:"✗  Tidak Hadir",c:"#991b1b"}].map(({s,l,c})=><button key={s} onClick={()=>{if(ev.statusWK===s&&!ev.delegasiKeWWK){showT("Status sudah tercatat");return;}upd(ev.id,{statusWK:s,delegasiKeWWK:false,perwakilanWK:"",statusWK_by:isAjudan?"ajudan":"walikota"});showT(isAjudan?"Kehadiran Wali Kota berhasil diinput":"Status diperbarui");}} style={{flex:1,padding:"14px 8px",borderRadius:12,cursor:"pointer",fontWeight:800,fontSize:14,border:"2px solid "+c,background:ev.statusWK===s?c:"white",color:ev.statusWK===s?"white":c}}>{l}</button>)}</div>
-    <div style={{background:"#f0fdf4",borderRadius:11,padding:12,border:"1.5px solid #bbf7d0",marginBottom:10}}>
-      <div style={{fontSize:12,fontWeight:700,color:GREEN,marginBottom:7}}>Disposisi</div>
-      {/* Delegasi ke WWK — dengan konfirmasi modal */}
-      <button onClick={()=>{if(ev.delegasiKeWWK){showT("Sudah didelegasikan ke Wakil Wali Kota");return;}askConfirm("Delegasi ke Wakil Wali Kota?","Agenda '"+ev.namaAcara+"' akan didelegasikan kepada Wakil Wali Kota. Tindakan ini akan mengirim notifikasi ke Ajudan Wakil.",()=>{upd(ev.id,{statusWK:"diwakilkan",delegasiKeWWK:true,perwakilanWK:"",statusWK_by:isAjudan?"ajudan":"walikota"});showT(isAjudan?"Delegasi ke WWK diinput oleh Ajudan":"Didelegasi ke Wakil Wali Kota");kabarDelegasiWWK(ev);},"Ya, Delegasikan","#7C3AED");}} style={{width:"100%",padding:"12px",borderRadius:9,border:"none",cursor:"pointer",fontWeight:700,fontSize:13,marginBottom:6,background:ev.delegasiKeWWK?GREEN:"#d1fae5",color:ev.delegasiKeWWK?"white":GREEN}}>{ev.delegasiKeWWK?"✓ Didelegasi ke Wakil Wali Kota":"Delegasi ke Wakil Wali Kota"}</button>
-      {ev.delegasiKeWWK&&<button onClick={()=>{upd(ev.id,{statusWK:null,delegasiKeWWK:false,perwakilanWK:""});showT("Delegasi dibatalkan","warn");}} style={{width:"100%",padding:"8px",borderRadius:9,border:"1.5px solid #fca5a5",background:"white",color:"#e11d48",cursor:"pointer",fontSize:12,fontWeight:700,marginBottom:6}}>Batalkan Delegasi ke WWK</button>}
-      <button onClick={()=>setDelegTarget({id:ev.id,side:"wk"})} style={{width:"100%",padding:"9px",borderRadius:9,border:"1.5px solid #94a3b8",background:"white",color:"#334155",cursor:"pointer",fontSize:12}}>Wakilkan ke Pejabat Lain</button>
-      {ev.statusWK==="diwakilkan"&&ev.perwakilanWK&&<><div style={{marginTop:6,padding:"5px 10px",background:"#fef3c7",borderRadius:7,fontSize:12,color:"#92400e",fontWeight:600}}>Diwakilkan ke: {ev.perwakilanWK}</div><button onClick={()=>{upd(ev.id,{statusWK:null,perwakilanWK:"",delegasiKeWWK:false});showT("Disposisi dibatalkan","warn");}} style={{marginTop:5,width:"100%",padding:"7px",borderRadius:8,border:"1.5px solid #fca5a5",background:"white",color:"#e11d48",cursor:"pointer",fontSize:13,fontWeight:700}}>Batalkan Disposisi</button></>}
+    <div style={{marginBottom:12}}>
+      <KonfirmasiKehadiran ev={ev} sisi="wk" oleh={isAjudan?"ajudan":"walikota"} saya={!isAjudan} upd={upd} showT={showT} onDelegasiWWK={kabarDelegasiWWK} pesan={isAjudan?"Wali Kota":""}/>
     </div>
     {!isAjudan&&<div><label style={{display:"block",fontSize:12,color:"#64748b",fontWeight:600,marginBottom:4}}>Catatan untuk Tim</label>
       <CatatanInput evId={ev.id} initial={ev.catatanPimpinan} onSave={v=>{upd(ev.id,{catatanPimpinan:v});showT("Catatan disimpan");}} btnColor={NAVY} placeholder="Arahan atau permintaan khusus..."/>
@@ -5696,11 +5665,8 @@ function WWKKehadiran({ev,upd,showT,setDelegTarget,role}){
     {ev.statusWWK&&ev.statusWWK_by==="ajudan"&&!isAjudan&&<div style={{background:"#FFF3E0",border:"1px solid #FFB74D",borderRadius:7,padding:"6px 10px",marginBottom:8,fontSize:13,color:"#E65100"}}>ℹ️ Status kehadiran ini diisi oleh Ajudan — harap konfirmasi ke Ibu/Bapak Wakil Wali Kota.</div>}
     <div style={{fontSize:12,fontWeight:700,color:GREEN,marginBottom:7}}>{isAjudan?"Input Kehadiran Wakil Wali Kota":"Konfirmasi Kehadiran"}</div>
     {ev.delegasiKeWWK&&role==="wakilwalikota"&&<button onClick={()=>{upd(ev.id,{statusWK:null,delegasiKeWWK:false,perwakilanWK:"",statusWWK:"",statusWWK_by:""});showT("Disposisi dari WK dibatalkan","warn");}} style={{width:"100%",padding:"8px",borderRadius:9,border:"1.5px dashed #fca5a5",background:"white",color:"#dc2626",cursor:"pointer",fontSize:12,fontWeight:700,marginBottom:8}}>↩ Batalkan Disposisi dari Wali Kota</button>}
-    <div style={{display:"flex",gap:12,marginBottom:12}}>{[{s:"hadir",l:"✓  Hadir",c:GREEN},{s:"tidak_hadir",l:"✗  Tidak Hadir",c:"#991b1b"}].map(({s,l,c})=><button key={s} onClick={()=>{if(ev.statusWWK===s){showT("Status sudah tercatat");return;}upd(ev.id,{statusWWK:s,statusWWK_by:isAjudan?"ajudan":"wakilwalikota"});showT(isAjudan?"Kehadiran Wakil Wali Kota diinput":"Status diperbarui");}} style={{flex:1,padding:"14px 8px",borderRadius:12,cursor:"pointer",fontWeight:800,fontSize:14,border:"2px solid "+c,background:ev.statusWWK===s?c:"white",color:ev.statusWWK===s?"white":c}}>{l}</button>)}</div>
-    <div style={{background:"#f8fafc",borderRadius:10,padding:11,border:"1.5px solid #e2e8f0",marginBottom:10}}>
-      <div style={{fontSize:12,color:"#64748b",fontWeight:700,marginBottom:6}}>Wakilkan ke Pejabat Lain</div>
-      <button onClick={()=>setDelegTarget({id:ev.id,side:"wwk"})} style={{width:"100%",padding:"10px",borderRadius:9,cursor:"pointer",fontSize:12,fontWeight:ev.statusWWK==="diwakilkan"?700:500,border:"1.5px solid "+(ev.statusWWK==="diwakilkan"?NAVY:"#94a3b8"),background:ev.statusWWK==="diwakilkan"?"#EBF0FA":"white",color:ev.statusWWK==="diwakilkan"?NAVY:"#334155"}}>{ev.statusWWK==="diwakilkan"&&ev.perwakilanWWK?"Diwakilkan ke: "+ev.perwakilanWWK:"Pilih Pejabat Perwakilan"}</button>
-      {ev.statusWWK==="diwakilkan"&&ev.perwakilanWWK&&<button onClick={()=>{upd(ev.id,{statusWWK:null,perwakilanWWK:""});showT("Disposisi dibatalkan","warn");}} style={{marginTop:5,width:"100%",padding:"7px",borderRadius:8,border:"1.5px solid #fca5a5",background:"white",color:"#e11d48",cursor:"pointer",fontSize:13,fontWeight:700}}>Batalkan Disposisi</button>}
+    <div style={{marginBottom:12}}>
+      <KonfirmasiKehadiran ev={ev} sisi="wwk" oleh={isAjudan?"ajudan":"wakilwalikota"} saya={!isAjudan} upd={upd} showT={showT} pesan={isAjudan?"Wakil Wali Kota":""}/>
     </div>
     {!isAjudan&&<div><label style={{display:"block",fontSize:12,color:"#64748b",fontWeight:600,marginBottom:4}}>Catatan untuk Tim</label>
       <CatatanInput evId={ev.id} initial={ev.catatanPimpinan} onSave={v=>{upd(ev.id,{catatanPimpinan:v});showT("Catatan disimpan");}} btnColor={GREEN} placeholder="Arahan..."/>
@@ -10040,17 +10006,9 @@ function AjudanDashboard({events, user, upd, showT, setDelegTarget, isMobile}){
   const statusWKTeks = ev => ev.statusWK==="hadir"?"✅ WK Hadir":ev.statusWK==="tidak_hadir"?"❌ WK Tidak Hadir":ev.delegasiKeWWK?"↩ WK Delegasi":ev.statusWK==="diwakilkan"?"↪ WK Diwakilkan":"⏳ WK Belum";
   const statusWWKTeks = ev => ev.statusWWK==="hadir"?"✅ WWK Hadir":ev.statusWWK==="tidak_hadir"?"❌ WWK Tidak Hadir":ev.statusWWK==="diwakilkan"?"↪ WWK Diwakilkan":"⏳ WWK Belum";
 
-  const StatusBtn = ({label, active, color, onClick}) => (
-    <button onClick={onClick} style={{
-      flex:1, padding:"11px 6px", borderRadius:10, cursor:"pointer",
-      fontWeight:800, fontSize:13, transition:"all 0.15s",
-      border:"2px solid "+color,
-      background:active?color:"white",
-      color:active?"white":color}}>
-      {label}
-    </button>
-  );
 
+  // Dipanggil sebagai fungsi (bukan <AjudanCard/>) agar lembar "Diwakilkan" di
+  // dalamnya tidak ikut ter-remount tiap kali dasbor dirender ulang.
   const AjudanCard = ({ev}) => {
     const forWK  = isAjWK  && ev.untukPimpinan.includes("walikota");
     const forWWK = isAjWWK && (ev.untukPimpinan.includes("wakilwalikota")||ev.delegasiKeWWK);
@@ -10080,21 +10038,7 @@ function AjudanDashboard({events, user, upd, showT, setDelegTarget, isMobile}){
               Wali Kota &nbsp;
               {ev.statusWK_by&&ev.statusWK_by!=="walikota"&&<span style={{background:ev.statusWK_by==="ajudan"?"#FEF9C3":"#FEF3C7",color:"#92400E",borderRadius:4,padding:"1px 5px",fontSize:12,fontWeight:800}}>{ev.statusWK_by==="ajudan"?"diisi Ajudan":ev.statusWK_by==="admin_rk"?"diisi Admin RK":"diisi "+ev.statusWK_by}</span>}
             </div>
-            <div style={{display:"flex",gap:8}}>
-              <StatusBtn label="✓ Hadir" active={ev.statusWK==="hadir"} color={GREEN}
-                onClick={()=>{upd(ev.id,{statusWK:"hadir",delegasiKeWWK:false,perwakilanWK:"",statusWK_by:"ajudan"});showT("Kehadiran WK diinput");}}/>
-              <StatusBtn label="✗ Tidak Hadir" active={ev.statusWK==="tidak_hadir"} color="#991b1b"
-                onClick={()=>{upd(ev.id,{statusWK:"tidak_hadir",statusWK_by:"ajudan"});showT("WK: Tidak Hadir");}}/>
-              <StatusBtn label="→ Delegasi WWK" active={ev.delegasiKeWWK} color="#7C3AED"
-                onClick={()=>{if(ev.delegasiKeWWK){showT("Sudah didelegasikan ke WWK");return;}upd(ev.id,{statusWK:"diwakilkan",delegasiKeWWK:true,perwakilanWK:"",statusWK_by:"ajudan"});showT("Delegasi ke WWK diinput");
-                  kabarDelegasiWWK(ev);}}/>
-              {ev.statusWK&&<button onClick={()=>{upd(ev.id,{statusWK:"",delegasiKeWWK:false,perwakilanWK:"",statusWK_by:""});showT("Kehadiran WK dibatalkan","warn");}} style={{width:"100%",marginTop:6,padding:"7px",borderRadius:9,border:"1.5px dashed #94a3b8",background:"#f8fafc",color:"#64748b",cursor:"pointer",fontSize:13,fontWeight:600}}>↩ Batalkan Input Kehadiran WK</button>}
-            </div>
-            <button onClick={()=>setDelegTarget({id:ev.id,side:"wk"})}
-              style={{marginTop:6,width:"100%",padding:"8px",borderRadius:9,border:"1.5px solid #CBD5E1",
-                background:"white",color:"#475569",cursor:"pointer",fontSize:13,fontWeight:600}}>
-              Wakilkan ke Pejabat Lain
-            </button>
+            <KonfirmasiKehadiran ev={ev} sisi="wk" oleh="ajudan" upd={upd} showT={showT} onDelegasiWWK={kabarDelegasiWWK} pesan="Wali Kota"/>
           </div>}
           {/* WWK */}
           {forWWK&&<div>
@@ -10114,20 +10058,7 @@ function AjudanDashboard({events, user, upd, showT, setDelegTarget, isMobile}){
               Wakil Wali Kota &nbsp;
               {ev.statusWWK_by&&ev.statusWWK_by!=="wakilwalikota"&&<span style={{background:ev.statusWWK_by==="ajudan"?"#FEF9C3":"#FEF3C7",color:"#92400E",borderRadius:4,padding:"1px 5px",fontSize:12,fontWeight:800}}>{ev.statusWWK_by==="ajudan"?"diisi Ajudan":ev.statusWWK_by==="admin_rk"?"diisi Admin RK":"diisi "+ev.statusWWK_by}</span>}
             </div>
-            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-              <StatusBtn label="✓ Hadir" active={ev.statusWWK==="hadir"} color={GREEN}
-                onClick={()=>{upd(ev.id,{statusWWK:"hadir",statusWWK_by:"ajudan",delegasiWWKJajaran:false,perwakilanWWK:""});showT("Kehadiran WWK diinput");}}/>
-              <StatusBtn label="✗ Tidak Hadir" active={ev.statusWWK==="tidak_hadir"} color="#991b1b"
-                onClick={()=>{upd(ev.id,{statusWWK:"tidak_hadir",statusWWK_by:"ajudan",delegasiWWKJajaran:false});showT("WWK: Tidak Hadir");}}/>
-              <StatusBtn label="→ Delegasikan" active={ev.statusWWK==="diwakilkan"} color="#7c3aed"
-                onClick={()=>{upd(ev.id,{statusWWK:"diwakilkan",delegasiWWKJajaran:true,statusWWK_by:"ajudan"});showT("WWK: Pilih Jajaran");}}/>
-            </div>
-            {ev.statusWWK==="diwakilkan"&&<div style={{marginTop:8}}>
-              <IsianWakil nilai={ev.perwakilanWWK||""} onSimpan={v=>upd(ev.id,{perwakilanWWK:v})}
-                placeholder="Nama pejabat yang mewakili WWK..." style={{width:"100%",padding:"8px 10px",borderRadius:8,border:"1.5px solid #CBD5E1",fontSize:12,boxSizing:"border-box",marginBottom:4}}/>
-              <button onClick={()=>setDelegTarget({id:ev.id,side:"wwk"})} style={{width:"100%",padding:"7px",borderRadius:8,border:"1.5px dashed #7c3aed",background:"#faf5ff",color:"#7c3aed",cursor:"pointer",fontSize:13,fontWeight:700}}>Pilih dari Daftar Pejabat</button>
-            </div>}
-            {ev.statusWWK&&<button onClick={()=>{upd(ev.id,{statusWWK:"",statusWWK_by:"",perwakilanWWK:"",delegasiWWKJajaran:false});showT("Kehadiran WWK dibatalkan","warn");}} style={{width:"100%",marginTop:6,padding:"7px",borderRadius:9,border:"1.5px dashed #94a3b8",background:"#f8fafc",color:"#64748b",cursor:"pointer",fontSize:13,fontWeight:600}}>↩ Batalkan Input Kehadiran WWK</button>}
+            <KonfirmasiKehadiran ev={ev} sisi="wwk" oleh="ajudan" upd={upd} showT={showT} pesan="Wakil Wali Kota"/>
           </div>}
         </div>
       </div>
@@ -10178,7 +10109,7 @@ function AjudanDashboard({events, user, upd, showT, setDelegTarget, isMobile}){
           <div style={{fontSize:13,fontWeight:800,color:"#B45309",letterSpacing:1.5,textTransform:"uppercase",marginBottom:10,display:"flex",alignItems:"center",gap:6}}>
             <span>⏱️</span> Sudah Dimulai — Catat Kehadiran
           </div>
-          {belumDicatat.map(ev=><AjudanCard key={ev.id} ev={ev}/>)}
+          {belumDicatat.map(ev=><React.Fragment key={ev.id}>{AjudanCard({ev})}</React.Fragment>)}
           <div style={{marginBottom:14}}/>
         </>}
 
@@ -10187,10 +10118,10 @@ function AjudanDashboard({events, user, upd, showT, setDelegTarget, isMobile}){
           <div style={{fontSize:13,fontWeight:800,color:"#B45309",letterSpacing:1.5,textTransform:"uppercase",marginBottom:10,display:"flex",alignItems:"center",gap:6}}>
             <span>📋</span> {segeraList.length>0?"Perlu Konfirmasi Sekarang":"Perlu Konfirmasi"}
           </div>
-          {segeraList.map(ev=><AjudanCard key={ev.id} ev={ev}/>)}
+          {segeraList.map(ev=><React.Fragment key={ev.id}>{AjudanCard({ev})}</React.Fragment>)}
           {nantiList.length>0&&(bukaNanti
             ?<>
-              {nantiList.map(ev=><AjudanCard key={ev.id} ev={ev}/>)}
+              {nantiList.map(ev=><React.Fragment key={ev.id}>{AjudanCard({ev})}</React.Fragment>)}
               <button onClick={()=>setBukaNanti(false)} style={{width:"100%",padding:"9px",borderRadius:10,border:"1.5px solid #FDE68A",background:"white",color:"#B45309",cursor:"pointer",fontSize:13,fontWeight:700,marginBottom:10}}>▲ Ringkas jadwal setelah besok</button>
             </>
             :<button onClick={()=>setBukaNanti(true)} style={{width:"100%",padding:"11px 14px",borderRadius:12,border:"1.5px dashed #F59E0B",background:"#FFFBEB",color:"#92400E",cursor:"pointer",fontSize:13,fontWeight:700,marginBottom:10,textAlign:"left"}}>
@@ -13043,7 +12974,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
                         {ev.lokasi&&<div style={{fontSize:13,color:"rgba(255,255,255,0.5)"}}>📍 {ev.lokasi}</div>}
                       </div>
                     </div>
-                    <KonfirmasiCepatPimpinan ev={ev} role={role} upd={upd} showT={showT}/>
+                    <KonfirmasiKehadiran ev={ev} sisi={role==="walikota"?"wk":"wwk"} oleh={role} gelap upd={upd} showT={showT} onDelegasiWWK={kabarDelegasiWWK}/>
                   </div>
                 );
               })}

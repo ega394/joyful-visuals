@@ -26,7 +26,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { TombolNaskah, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
-import { TigaTombolKehadiran, LembarPerwakilan } from "./components/PilihPerwakilan.jsx";
+import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
 import { epochMulai, sudahSelesai, urutAcara, tglAcara, jamMulaiLayar, zonaPerangkat, keteranganSetempat } from "./lib/zona.js";
 
 // ── Design Tokens ────────────────────────────────────────────
@@ -670,83 +670,15 @@ function ExecutiveHeroCard({ ev, role, isVIP, isMobile, upd, showT, setDelegTarg
 }
 
 // Panel konfirmasi kehadiran — tiga pilihan besar: Hadir / Diwakilkan / Tidak Hadir
-function KehadiranSection({ ev, role, statusKey, byKey, st, upd, showT, onDelegasiWWK, isMobile }) {
-  const isWK = role === "walikota";
-  const [pressed, setPressed] = useState(null);
-  const [lembar, setLembar] = useState(false);
-  const perwakilan = isWK ? (ev.delegasiKeWWK ? "Wakil Wali Kota" : ev.perwakilanWK) : ev.perwakilanWWK;
-
-  const confirm = (status) => {
-    setPressed(status);
-    setTimeout(() => {
-      upd(ev.id, isWK
-        ? { statusWK: status, delegasiKeWWK: false, perwakilanWK: "", statusWK_by: role }
-        : { [statusKey]: status, perwakilanWWK: "", [byKey]: role });
-      showT(status === "hadir" ? "Kehadiran dikonfirmasi ✓" : "Tidak hadir dicatat");
-      setPressed(null);
-    }, 250);
-  };
-
-  const wakilkan = (nama, { keWawali }) => {
-    setLembar(false);
-    if (isWK) {
-      upd(ev.id, keWawali
-        ? { statusWK: "diwakilkan", delegasiKeWWK: true, perwakilanWK: "", statusWK_by: role }
-        : { statusWK: "diwakilkan", delegasiKeWWK: false, perwakilanWK: nama, statusWK_by: role });
-      if (keWawali && onDelegasiWWK) onDelegasiWWK(ev);
-    } else {
-      upd(ev.id, { [statusKey]: "diwakilkan", perwakilanWWK: nama, [byKey]: role });
-    }
-    showT("Diwakilkan kepada " + nama);
-  };
-
-  const ubah = () => upd(ev.id, isWK
-    ? { statusWK: null, statusWK_by: null, delegasiKeWWK: false, perwakilanWK: "" }
-    : { [statusKey]: null, [byKey]: null, perwakilanWWK: "" });
-
-  const warna = st === "hadir" ? { bg: T.greenBg, bd: "#6EE7B7", c: T.green, i: "✅", t: "Saya hadir" }
-    : st === "tidak_hadir" ? { bg: T.redBg, bd: "#FCA5A5", c: T.red, i: "❌", t: "Tidak hadir" }
-    : { bg: "#F5F3FF", bd: "#C4B5FD", c: "#5B21B6", i: "↪", t: "Diwakilkan" };
-
+function KehadiranSection({ ev, role, onDelegasiWWK, upd, showT, isMobile }) {
   return (
-    <div style={{
-      borderTop:`1.5px solid #F1F5F9`,
-      padding: isMobile ? "16px 0 20px" : "20px 0 24px",
-    }}>
+    <div style={{ borderTop:`1.5px solid #F1F5F9`, padding: isMobile ? "16px 0 20px" : "20px 0 24px" }}>
       <div style={{ fontSize:11, fontWeight:700, color:"#94A3B8",
         textTransform:"uppercase", letterSpacing:1.5, marginBottom:12 }}>
         Konfirmasi Kehadiran
       </div>
-
-      {st ? (
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10 }}>
-          <div style={{
-            display:"flex", alignItems:"center", gap:10, minWidth:0, flex:1,
-            padding:"10px 16px", borderRadius:16,
-            background: warna.bg, border:`1.5px solid ${warna.bd}`,
-          }}>
-            <span style={{ fontSize:18, color: warna.c, fontWeight:900 }}>{warna.i}</span>
-            <span style={{ minWidth:0 }}>
-              <span style={{ display:"block", fontSize:14, fontWeight:800, color: warna.c }}>{warna.t}</span>
-              {st === "diwakilkan" && perwakilan && (
-                <span style={{ display:"block", fontSize:13, fontWeight:600, color:"#4C1D95", marginTop:1 }}>oleh {perwakilan}</span>
-              )}
-            </span>
-          </div>
-          <button onClick={ubah}
-            style={btnStyle({ bg:"#F1F5F9", color:T.slate, px:14, py:10, fontSize:13, radius:20 })}>
-            Ubah
-          </button>
-        </div>
-      ) : (
-        <TigaTombolKehadiran ditekan={pressed}
-          onHadir={() => confirm("hadir")}
-          onTidakHadir={() => confirm("tidak_hadir")}
-          onDiwakilkan={() => setLembar(true)} />
-      )}
-      {lembar && (
-        <LembarPerwakilan ev={ev} untukWaliKota={isWK} onPilih={wakilkan} onTutup={() => setLembar(false)} />
-      )}
+      <KonfirmasiKehadiran ev={ev} sisi={role === "walikota" ? "wk" : "wwk"} oleh={role} saya
+        upd={upd} showT={showT} onDelegasiWWK={onDelegasiWWK} />
     </div>
   );
 }
@@ -830,7 +762,7 @@ function ExecutiveMiniCard({ ev, role, now, isPast }) {
 // ARKETIPE 2: OperationalView — Actionable Zen
 // Role: ajudan_walikota, ajudan_wakilwalikota, timkom, staf
 // ════════════════════════════════════════════════════════════
-function OperationalView({ events, role, user, upd, showT, isMobile }) {
+function OperationalView({ events, role, user, upd, showT, isMobile, onDelegasiWWK }) {
   const now       = new Date();
   const today     = localDateStr();
   const tomorrow  = (() => {
@@ -939,7 +871,7 @@ function OperationalView({ events, role, user, upd, showT, isMobile }) {
         {todayEvs.length > 0
           ? <OpSection label="🎯 Hari Ini" events={todayEvs} role={role}
               isAjudan={isAjudan} isWK={isWK} pimLabel={pimLabel}
-              upd={upd} showT={showT} now={now} accentColor={roleColor}/>
+              upd={upd} showT={showT} onDelegasiWWK={onDelegasiWWK} now={now} accentColor={roleColor}/>
           : <div style={{
               background:"white", borderRadius:14, padding:"16px 18px",
               marginBottom:14, display:"flex", gap:10, alignItems:"center",
@@ -957,13 +889,13 @@ function OperationalView({ events, role, user, upd, showT, isMobile }) {
         {tmrwEvs.length > 0 &&
           <OpSection label="📅 Besok" events={tmrwEvs} role={role}
             isAjudan={isAjudan} isWK={isWK} pimLabel={pimLabel}
-            upd={upd} showT={showT} now={now} accentColor={roleColor}/>
+            upd={upd} showT={showT} onDelegasiWWK={onDelegasiWWK} now={now} accentColor={roleColor}/>
         }
 
         {moreEvs.length > 0 &&
           <OpSection label="🗓 Mendatang" events={moreEvs} role={role}
             isAjudan={isAjudan} isWK={isWK} pimLabel={pimLabel}
-            upd={upd} showT={showT} now={now} accentColor={roleColor} compact/>
+            upd={upd} showT={showT} onDelegasiWWK={onDelegasiWWK} now={now} accentColor={roleColor} compact/>
         }
 
         {myEvs.length === 0 &&
@@ -974,7 +906,7 @@ function OperationalView({ events, role, user, upd, showT, isMobile }) {
   );
 }
 
-function OpSection({ label, events, role, isAjudan, isWK, pimLabel, upd, showT, now, accentColor, compact }) {
+function OpSection({ label, events, role, isAjudan, isWK, pimLabel, upd, showT, onDelegasiWWK, now, accentColor, compact }) {
   return (
     <div style={{ marginBottom:20 }}>
       <SectionLabel label={label} color={accentColor}/>
@@ -982,19 +914,17 @@ function OpSection({ label, events, role, isAjudan, isWK, pimLabel, upd, showT, 
         <OperationalCard
           key={ev.id} ev={ev} role={role}
           isAjudan={isAjudan} isWK={isWK} pimLabel={pimLabel}
-          upd={upd} showT={showT} now={now} compact={compact}
+          upd={upd} showT={showT} onDelegasiWWK={onDelegasiWWK} now={now} compact={compact}
         />
       ))}
     </div>
   );
 }
 
-function OperationalCard({ ev, role, isAjudan, isWK, pimLabel, upd, showT, now, compact }) {
+function OperationalCard({ ev, role, isAjudan, isWK, pimLabel, upd, showT, onDelegasiWWK, now, compact }) {
   const [expanded, setExpanded] = useState(false);
   const { text: etaText, urgent, imminent } = timeLeft(ev);
   const isToday = ev.tanggal === localDateStr();
-  const statusKey = isWK ? "statusWK" : "statusWWK";
-  const byKey     = isWK ? "statusWK_by" : "statusWWK_by";
   const st        = isWK ? ev.statusWK : ev.statusWWK;
   const stColor   = st==="hadir"?T.green:st==="tidak_hadir"?T.red:T.amber;
   const stBg      = st==="hadir"?T.greenBg:st==="tidak_hadir"?T.redBg:T.amberBg;
@@ -1132,47 +1062,8 @@ function OperationalCard({ ev, role, isAjudan, isWK, pimLabel, upd, showT, now, 
                   textTransform:"uppercase", letterSpacing:1, marginBottom:8 }}>
                   Kehadiran {pimLabel}
                 </div>
-                <div style={{ display:"flex", gap:8 }}>
-                  {[
-                    { s:"hadir",       l:"✓ Hadir",      c:T.green },
-                    { s:"tidak_hadir", l:"✗ Tidak Hadir", c:T.red   },
-                  ].map(({ s, l, c }) => (
-                    <button key={s}
-                      onClick={() => {
-                        upd(ev.id, { [statusKey]:s, [byKey]:"ajudan" });
-                        showT(`Kehadiran ${pimLabel} dicatat`);
-                      }}
-                      style={{
-                        flex:1, padding:"11px 8px", borderRadius:11,
-                        cursor:"pointer", fontWeight:800, fontSize:12,
-                        border:`2px solid ${c}`,
-                        background: st===s ? c : "white",
-                        color: st===s ? "white" : c,
-                        transition:"all 0.15s",
-                        WebkitTapHighlightColor:"transparent",
-                      }}>
-                      {l}
-                    </button>
-                  ))}
-                </div>
-                {isWK && (
-                  <button
-                    onClick={() => {
-                      upd(ev.id, { statusWK:"diwakilkan", delegasiKeWWK:true,
-                        perwakilanWK:"", statusWK_by:"ajudan" });
-                      showT("Delegasi ke Wakil WK dicatat");
-                    }}
-                    style={{
-                      width:"100%", marginTop:8, padding:"10px", borderRadius:10,
-                      border:`1.5px solid #7C3AED`,
-                      background: ev.delegasiKeWWK ? "#7C3AED" : "white",
-                      color: ev.delegasiKeWWK ? "white" : "#7C3AED",
-                      cursor:"pointer", fontSize:12, fontWeight:700,
-                      WebkitTapHighlightColor:"transparent",
-                    }}>
-                    {ev.delegasiKeWWK ? "✓ Delegasi ke Wakil WK" : "↩ Delegasi ke Wakil WK"}
-                  </button>
-                )}
+                <KonfirmasiKehadiran ev={ev} sisi={isWK ? "wk" : "wwk"} oleh="ajudan"
+                  upd={upd} showT={showT} onDelegasiWWK={onDelegasiWWK} pesan={pimLabel} />
               </div>
             )}
 
@@ -1640,7 +1531,7 @@ export function ZenDashboard({
     return (
       <OperationalView
         events={events} role={role} user={user}
-        upd={upd} showT={showT} isMobile={isMobile}
+        upd={upd} showT={showT} isMobile={isMobile} onDelegasiWWK={onDelegasiWWK}
       />
     );
   }

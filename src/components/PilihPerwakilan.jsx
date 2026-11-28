@@ -64,7 +64,7 @@ export function LembarPerwakilan({ ev, untukWaliKota, onPilih, onTutup }) {
   useTombolKembali(onTutup);
 
   const opsi = [
-    ...(untukWaliKota ? [{ nama: "Wakil Wali Kota", ket: "Ajudan Wakil Wali Kota langsung diberi kabar untuk konfirmasi", ikon: "👤" }] : []),
+    ...(untukWaliKota ? [{ nama: "Wakil Wali Kota", ikon: "👤" }] : []),
     ...PEJABAT_PERWAKILAN.map((nama) => ({ nama, ikon: "🏛️" })),
     { nama: "__lain__", label: "Pejabat lain…", ikon: "✏️" },
   ];
@@ -114,5 +114,82 @@ export function LembarPerwakilan({ ev, untukWaliKota, onPilih, onTutup }) {
       </div>
     </div>,
     document.body
+  );
+}
+
+/** Patch data agenda untuk satu pilihan kehadiran. sisi: "wk" | "wwk". */
+export function patchKehadiran(sisi, pilihan, oleh, nama = "", keWawali = false) {
+  if (sisi === "wk") {
+    if (pilihan === null) return { statusWK: null, statusWK_by: null, delegasiKeWWK: false, perwakilanWK: "" };
+    if (pilihan === "diwakilkan") return keWawali
+      ? { statusWK: "diwakilkan", delegasiKeWWK: true, perwakilanWK: "", statusWK_by: oleh }
+      : { statusWK: "diwakilkan", delegasiKeWWK: false, perwakilanWK: nama, statusWK_by: oleh };
+    return { statusWK: pilihan, delegasiKeWWK: false, perwakilanWK: "", statusWK_by: oleh };
+  }
+  if (pilihan === null) return { statusWWK: null, statusWWK_by: null, perwakilanWWK: "", delegasiWWKJajaran: false };
+  if (pilihan === "diwakilkan") return { statusWWK: "diwakilkan", perwakilanWWK: nama, delegasiWWKJajaran: true, statusWWK_by: oleh };
+  return { statusWWK: pilihan, perwakilanWWK: "", delegasiWWKJajaran: false, statusWWK_by: oleh };
+}
+
+/** Nama yang mewakili, atau "" bila belum diisi. */
+export function namaPerwakilan(ev, sisi) {
+  if (sisi === "wk") return ev.delegasiKeWWK ? "Wakil Wali Kota" : (ev.perwakilanWK || "");
+  return ev.perwakilanWWK || "";
+}
+
+/**
+ * Konfirmasi kehadiran lengkap — dipakai pimpinan dan ajudan di semua tampilan.
+ * Belum ada status: tiga tombol. Sudah ada: lencana + tombol Ubah.
+ *   sisi   : "wk" | "wwk"         oleh : nilai statusXX_by ("walikota" | "ajudan" | ...)
+ *   saya   : lencana "Saya hadir" (akun pimpinan sendiri)
+ *   onDelegasiWWK(ev) : kabari ajudan Wakil saat Wali Kota diwakilkan Wakil Wali Kota
+ */
+export function KonfirmasiKehadiran({ ev, sisi, oleh, upd, showT, onDelegasiWWK, gelap = false, saya = false, pesan = "" }) {
+  const [lembar, setLembar] = useState(false);
+  const st = sisi === "wk" ? ev.statusWK : ev.statusWWK;
+  const wakil = namaPerwakilan(ev, sisi);
+
+  const tetapkan = (s) => {
+    upd(ev.id, patchKehadiran(sisi, s, oleh));
+    showT((pesan ? pesan + ": " : "") + (s === "hadir" ? "Hadir ✓" : "Tidak hadir"));
+  };
+  const wakilkan = (nama, { keWawali }) => {
+    setLembar(false);
+    upd(ev.id, patchKehadiran(sisi, "diwakilkan", oleh, nama, keWawali));
+    if (keWawali && onDelegasiWWK) onDelegasiWWK(ev);
+    showT((pesan ? pesan + ": " : "") + "Diwakilkan kepada " + nama);
+  };
+
+  if (st) {
+    const w = st === "hadir" ? { bg: "#ECFDF5", bd: "#6EE7B7", c: "#047857", i: "✓", t: saya ? "Saya hadir" : "Hadir" }
+      : st === "tidak_hadir" ? { bg: "#FEF2F2", bd: "#FCA5A5", c: "#B91C1C", i: "✕", t: "Tidak hadir" }
+      : { bg: "#F5F3FF", bd: "#C4B5FD", c: "#5B21B6", i: "↪", t: "Diwakilkan" };
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 14,
+          background: gelap ? "rgba(255,255,255,0.08)" : w.bg, border: "1.5px solid " + w.bd }}>
+          <span style={{ fontSize: 18, fontWeight: 900, color: gelap ? w.bd : w.c, flexShrink: 0 }}>{w.i}</span>
+          <span style={{ minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 14, fontWeight: 800, color: gelap ? "white" : w.c }}>{w.t}</span>
+            {st === "diwakilkan" && (
+              <span style={{ display: "block", fontSize: 13, fontWeight: 600, color: gelap ? "#DDD6FE" : "#4C1D95", marginTop: 1 }}>
+                {wakil ? "oleh " + wakil : "Nama yang mewakili belum diisi"}
+              </span>
+            )}
+          </span>
+        </div>
+        <button type="button" onClick={(e) => { e.stopPropagation(); upd(ev.id, patchKehadiran(sisi, null, oleh)); }}
+          style={{ flexShrink: 0, minHeight: 44, padding: "0 16px", borderRadius: 22, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700,
+            background: gelap ? "rgba(255,255,255,0.12)" : "#F1F5F9", color: gelap ? "white" : "#475569" }}>
+          Ubah
+        </button>
+      </div>
+    );
+  }
+  return (
+    <>
+      <TigaTombolKehadiran gelap={gelap} onHadir={() => tetapkan("hadir")} onTidakHadir={() => tetapkan("tidak_hadir")} onDiwakilkan={() => setLembar(true)} />
+      {lembar && <LembarPerwakilan ev={ev} untukWaliKota={sisi === "wk"} onPilih={wakilkan} onTutup={() => setLembar(false)} />}
+    </>
   );
 }
