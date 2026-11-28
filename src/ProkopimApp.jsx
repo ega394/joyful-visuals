@@ -5862,13 +5862,13 @@ function EventCard({ev}){
                 :<span style={{color:"#B45309",fontWeight:600}}>Menunggu konfirmasi kehadiran pimpinan</span>}
             </div>}
           {/* Naskah sambutan: pil kecil yang tenang; ketuk membuka pembaca layar penuh. */}
-          {/* Setelah kartu dibuka, rinciannya memuat barisnya sendiri — tidak diulang. */}
-          {/* Undangan & naskah langsung dari kartu; setelah dibuka, rinciannya memuat tombolnya sendiri. */}
-          {!exp&&<PilBerkasKartu ev={ev} jarak={{marginTop:8}}/>}
         </div>
         {/* Chevron */}
         <div style={{color:"#CBD5E1",fontSize:13,flexShrink:0,transition:"transform 0.25s cubic-bezier(0.34,1.56,0.64,1)",transform:exp?"rotate(180deg)":"none",marginTop:4}}>▼</div>
       </div>
+      {/* Undangan & naskah langsung dari kartu, sebaris selebar kartu (kolom teks
+          terlalu sempit di HP). Setelah kartu dibuka, rinciannya memuat tombolnya sendiri. */}
+      {!exp&&<PilBerkasKartu ev={ev} jarak={{marginTop:12}}/>}
     </div>
     {exp&&<ExpandedDetail ev={ev} hariEv={hariEv}/>}
     {/* Progress alur — khusus admin_rk & draft/menunggu */}
@@ -7403,12 +7403,12 @@ function TimelineView({evList}){
                     ?<span style={{color:isPast?"#16A34A":"#15803D",fontWeight:600}}>Hadir: {hadirStr}</span>
                     :<span style={{color:"#B45309",fontWeight:600}}>Menunggu konfirmasi kehadiran pimpinan</span>}
                 </div>}
-              {expandedId!==ev.id&&<PilBerkasKartu ev={ev} jarak={{marginTop:6}}/>}
             </div>
             {isNow&&<span style={{fontSize:12,background:"linear-gradient(90deg,#0A1628,#1B4080)",color:"#C9A84C",
               borderRadius:4,padding:"2px 7px",fontWeight:800,flexShrink:0,animation:"pulse 2s ease infinite"}}>Berlangsung</span>}
             {isFuture&&<span style={{fontSize:13,color:"#CBD5E1",flexShrink:0}}>▼</span>}
           </div>
+          {expandedId!==ev.id&&<PilBerkasKartu ev={ev} jarak={{marginTop:10}}/>}
         </div>
         {expandedId===ev.id&&<div style={{marginTop:4}}><ExpandedDetail ev={ev} hariEv={getHari(ev.tanggal)}/></div>}
       </div>
