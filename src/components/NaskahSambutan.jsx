@@ -186,6 +186,30 @@ export const jenisLampiran = (nama) => {
   return "lain";
 };
 
+const IkonSurat = ({ ukuran = 14 }) => (
+  <svg width={ukuran} height={ukuran} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" />
+  </svg>
+);
+
+// Tombol pil di kartu: setinggi 44px (sasaran ketuk), yang tampak hanya pilnya.
+const GAYA_TOMBOL_PIL = { background: "none", border: "none", padding: "8px 2px", margin: "-8px 0", cursor: "pointer", display: "inline-flex", alignItems: "center", fontFamily: "inherit", maxWidth: "100%", minWidth: 0 };
+
+/** Pil netral di kartu: ikon berwarna, label, keterangan opsional, panah. */
+function PilKartu({ ikon, warnaIkon, label, tambahan, gelap }) {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px 4px 9px", borderRadius: 999, maxWidth: "100%", minWidth: 0, boxSizing: "border-box",
+      border: gelap ? "1px solid rgba(255,255,255,.3)" : "1px solid #CBD5E1",
+      background: gelap ? "rgba(255,255,255,.1)" : "white",
+      color: gelap ? "rgba(255,255,255,.92)" : "#334155", fontSize: 12, fontWeight: 600, lineHeight: 1.2, whiteSpace: "nowrap" }}>
+      <span style={{ color: gelap ? "#E8C86A" : warnaIkon, display: "inline-flex", flexShrink: 0 }}>{ikon}</span>
+      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
+      {tambahan}
+      <span style={{ color: gelap ? "rgba(255,255,255,.55)" : "#94A3B8", display: "inline-flex", flexShrink: 0 }}><Panah ukuran={12} /></span>
+    </span>
+  );
+}
+
 const WARNA_STATUS = { draf: "#64748B", diajukan: "#1D4ED8", perbaikan: "#B45309" };
 const SINGKAT_STATUS = { draf: "Draf", diajukan: "Diperiksa", perbaikan: "Perbaikan" };
 
@@ -214,17 +238,9 @@ export function TombolNaskah({ ev, varian = "baris", showT, gelap = false, jarak
     // Tombolnya setinggi 44px (sasaran ketuk), yang tampak hanya pil di dalamnya.
     return bungkus(
       <>
-        <button type="button" onClick={klik} aria-label="Buka naskah sambutan"
-          style={{ background: "none", border: "none", padding: "8px 2px", margin: "-8px 0", cursor: "pointer", display: "inline-flex", alignItems: "center", fontFamily: "inherit", maxWidth: "100%", minWidth: 0 }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px 4px 9px", borderRadius: 999, maxWidth: "100%", minWidth: 0, boxSizing: "border-box",
-            border: gelap ? "1px solid rgba(255,255,255,.3)" : "1px solid #CBD5E1",
-            background: gelap ? "rgba(255,255,255,.1)" : "white",
-            color: gelap ? "rgba(255,255,255,.92)" : "#334155", fontSize: 12, fontWeight: 600, lineHeight: 1.2, whiteSpace: "nowrap" }}>
-            <span style={{ color: gelap ? "#E8C86A" : UNGU, display: "inline-flex", flexShrink: 0 }}><IkonBerkas ukuran={14} /></span>
-            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>Naskah sambutan</span>
-            {tahap && <span style={{ color: gelap ? "#F5D98B" : WARNA_STATUS[tahap], fontWeight: 700, flexShrink: 0 }}>· {SINGKAT_STATUS[tahap]}</span>}
-            <span style={{ color: gelap ? "rgba(255,255,255,.55)" : "#94A3B8", display: "inline-flex", flexShrink: 0 }}><Panah ukuran={12} /></span>
-          </span>
+        <button type="button" onClick={klik} aria-label="Buka naskah sambutan" style={GAYA_TOMBOL_PIL}>
+          <PilKartu gelap={gelap} ikon={<IkonBerkas ukuran={14} />} warnaIkon={UNGU} label="Naskah sambutan"
+            tambahan={tahap && <span style={{ color: gelap ? "#F5D98B" : WARNA_STATUS[tahap], fontWeight: 700, flexShrink: 0 }}>· {SINGKAT_STATUS[tahap]}</span>} />
         </button>
         {pembaca}
       </>
@@ -249,5 +265,35 @@ export function TombolNaskah({ ev, varian = "baris", showT, gelap = false, jarak
       </button>
       {pembaca}
     </>
+  );
+}
+
+/**
+ * Pil "Undangan" di kartu: membuka berkas undangan di pembaca layar penuh tanpa
+ * membuka rincian kartu. Tampil bagi siapa pun yang melihat agendanya.
+ */
+export function TombolUndangan({ ev, gelap = false, showT }) {
+  if (!ev || !ev.undanganFile) return null;
+  return (
+    <TombolBerkas url={ev.undanganFile} nama={ev.undanganNama} judul="Berkas Undangan" subjudul={ev.namaAcara}
+      ariaLabel="Buka undangan" style={GAYA_TOMBOL_PIL} showT={showT}>
+      <PilKartu gelap={gelap} ikon={<IkonSurat ukuran={14} />} warnaIkon="#1D4ED8" label="Undangan" />
+    </TombolBerkas>
+  );
+}
+
+/**
+ * Baris pil di kartu agenda: Undangan lalu Naskah sambutan. Tidak dirender sama
+ * sekali bila keduanya tidak ada (supaya tidak menyisakan jarak kosong).
+ */
+export function PilBerkasKartu({ ev, jarak, gelap = false, showT }) {
+  const adaUndangan = !!(ev && ev.undanganFile);
+  const adaNaskah = !!ev && naskahTerlihat(ev, getPenggunaSesi());
+  if (!adaUndangan && !adaNaskah) return null;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 8px", ...jarak }}>
+      <TombolUndangan ev={ev} gelap={gelap} showT={showT} />
+      <TombolNaskah ev={ev} varian="chip" gelap={gelap} showT={showT} />
+    </div>
   );
 }
