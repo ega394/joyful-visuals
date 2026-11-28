@@ -6321,7 +6321,6 @@ function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, 
 
   const [weather, setWeather] = React.useState(null);
   const [loadW, setLoadW] = React.useState(true);
-  const [jarakMap, setJarakMap] = React.useState({}); // { lokasi: { durasi, jarak } }
 
   // Fetch cuaca hari ini (hanya sekali)
   React.useEffect(() => {
@@ -6347,20 +6346,6 @@ function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, 
       finally { setLoadW(false); }
     })();
   }, [WEATHER_KEY]);
-
-  // Fetch estimasi jarak per lokasi unik
-  React.useEffect(() => {
-    const lokasiUnik = [...new Set(agendaHariIni.map(e => e.lokasi).filter(Boolean))];
-    if (!lokasiUnik.length) return;
-    lokasiUnik.forEach(async (lok) => {
-      if (jarakMap[lok]) return;
-      try {
-        const r = await fetch("/api/jarak?destination=" + encodeURIComponent(lok));
-        const d = await r.json();
-        if (d.ok) setJarakMap(prev => ({...prev, [lok]: { durasi: d.durasi, jarak: d.jarak }}));
-      } catch(e) {}
-    });
-  }, [agendaHariIni.map(e=>e.id).join()]);
 
   // Tetap tampilkan kartu meski tidak ada agenda (pesan santai)
   // Hanya sembunyikan saat cuaca masih loading DAN tidak ada agenda
@@ -6424,7 +6409,6 @@ function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, 
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {agendaHariIni.map(ev => {
-            const j = jarakMap[ev.lokasi];
 
             // ── Ikon share SVG standar (iOS/Android style) ──
             const ShareIcon = () => (
@@ -6462,16 +6446,6 @@ function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, 
                     {weather && (
                       <div style={{ fontSize: 12, fontWeight: 700, color: "rgba(255,255,255,0.9)" }}>
                         {weather.suhu}°C
-                      </div>
-                    )}
-                    {j && (
-                      <div style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", marginTop: 2 }}>
-                        🚗 ±{j.durasi}
-                      </div>
-                    )}
-                    {j && (
-                      <div style={{ fontSize: 12, color: "rgba(255,255,255,0.4)" }}>
-                        {j.jarak} dari Kantor Wali Kota
                       </div>
                     )}
                   </div>
