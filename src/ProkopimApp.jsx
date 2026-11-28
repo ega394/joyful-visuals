@@ -38,6 +38,7 @@ import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
 import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN } from "./lib/jejakKehadiran.js";
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
 import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
+import { TigaTombolKehadiran, LembarPerwakilan } from "./components/PilihPerwakilan.jsx";
 import { createPortal } from "react-dom";
 import { AlurNaskah, KotakNaskahMasuk } from "./components/PemeriksaanNaskah.jsx";
 import { naskahTerlihat, timNaskah, patchNaskahBaru, patchBatalSah, ringkasCatatan, statusNaskah } from "./lib/naskah.js";
@@ -5520,6 +5521,29 @@ function kabarDitarik(ev,alasan){
 function kabarDelegasiWWK(ev){
   sendPush({targetRole:"ajudan_wakilwalikota",title:"↩ Disposisi dari Wali Kota",body:ev.namaAcara+" — "+fmtJamDuaZona(ev)+": mohon konfirmasi kehadiran",url:"/",tag:"delegasi-wwk-"+ev.id});
   kirimWAUnik(loadUsers().filter(u=>u.role==="ajudan_wakilwalikota"),{...infoWA(ev),event:"delegasi_wwk"});
+}
+
+/** Tiga tombol kehadiran di kartu "Perlu konfirmasi kehadiran" (tab Agenda pimpinan). */
+function KonfirmasiCepatPimpinan({ev,role,upd,showT}){
+  const [lembar,setLembar]=useState(false);
+  const isWK=role==="walikota";
+  const tetapkan=status=>{
+    if(isWK)upd(ev.id,{statusWK:status,delegasiKeWWK:false,perwakilanWK:"",statusWK_by:"walikota"});
+    else upd(ev.id,{statusWWK:status,perwakilanWWK:"",statusWWK_by:"wakilwalikota"});
+    showT(status==="hadir"?"✓ Hadir dikonfirmasi":"Tidak hadir dicatat",status==="hadir"?undefined:"warn");
+  };
+  const wakilkan=(nama,{keWawali})=>{
+    setLembar(false);
+    if(isWK){
+      if(keWawali){upd(ev.id,{statusWK:"diwakilkan",delegasiKeWWK:true,perwakilanWK:"",statusWK_by:"walikota"});kabarDelegasiWWK(ev);}
+      else upd(ev.id,{statusWK:"diwakilkan",delegasiKeWWK:false,perwakilanWK:nama,statusWK_by:"walikota"});
+    }else upd(ev.id,{statusWWK:"diwakilkan",perwakilanWWK:nama,statusWWK_by:"wakilwalikota"});
+    showT("Diwakilkan kepada "+nama);
+  };
+  return(<>
+    <TigaTombolKehadiran gelap onHadir={()=>tetapkan("hadir")} onTidakHadir={()=>tetapkan("tidak_hadir")} onDiwakilkan={()=>setLembar(true)}/>
+    {lembar&&<LembarPerwakilan ev={ev} untukWaliKota={isWK} onPilih={wakilkan} onTutup={()=>setLembar(false)}/>}
+  </>);
 }
 
 // ── Daftarkan service worker + subscribe push ──
@@ -13019,31 +13043,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
                         {ev.lokasi&&<div style={{fontSize:13,color:"rgba(255,255,255,0.5)"}}>📍 {ev.lokasi}</div>}
                       </div>
                     </div>
-                    <div style={{display:"flex",gap:8}}>
-                      <button onClick={e=>{e.stopPropagation();
-                        if(role==="walikota"){upd(ev.id,{statusWK:"hadir",delegasiKeWWK:false,perwakilanWK:"",statusWK_by:"walikota"});showT("✓ Hadir dikonfirmasi");}
-                        else{upd(ev.id,{statusWWK:"hadir",statusWWK_by:"wakilwalikota"});showT("✓ Hadir dikonfirmasi");}
-                        
-                      }} style={{flex:1,padding:"10px",borderRadius:10,border:"none",background:GREEN,color:"white",fontWeight:800,fontSize:13,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-                        <span>✓</span> Hadir
-                      </button>
-                      <button onClick={e=>{e.stopPropagation();
-                        if(role==="walikota"){upd(ev.id,{statusWK:"tidak_hadir",statusWK_by:"walikota"});showT("Tidak hadir dicatat","warn");}
-                        else{upd(ev.id,{statusWWK:"tidak_hadir",statusWWK_by:"wakilwalikota"});showT("Tidak hadir dicatat","warn");}
-                        
-                      }} style={{flex:1,padding:"10px",borderRadius:10,border:"1.5px solid rgba(239,68,68,0.5)",background:"rgba(239,68,68,0.1)",color:"#FCA5A5",fontWeight:800,fontSize:13,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-                        <span>✗</span> <span style={{whiteSpace:"nowrap"}}>Tidak Hadir</span>
-                      </button>
-                      {role==="walikota"&&<button onClick={e=>{e.stopPropagation();
-                        if(ev.delegasiKeWWK){showT("Sudah didelegasikan ke Wakil WK");return;}
-                        upd(ev.id,{statusWK:"diwakilkan",delegasiKeWWK:true,perwakilanWK:"",statusWK_by:"walikota"});
-                        showT("Delegasi ke Wakil WK");
-                        kabarDelegasiWWK(ev);
-                        
-                      }} style={{padding:"10px 12px",borderRadius:10,border:"1.5px solid rgba(167,139,250,0.4)",background:"rgba(139,92,246,0.1)",color:"#C4B5FD",fontWeight:700,fontSize:12,cursor:"pointer",whiteSpace:"nowrap"}}>
-                        ↩ Wawali
-                      </button>}
-                    </div>
+                    <KonfirmasiCepatPimpinan ev={ev} role={role} upd={upd} showT={showT}/>
                   </div>
                 );
               })}
@@ -13200,7 +13200,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         ?<ZenDashboard
             events={events} role={role} user={user}
             upd={upd} showT={showT} isMobile={isMobile}
-            setDelegTarget={setDelegTarget}
+            setDelegTarget={setDelegTarget} onDelegasiWWK={kabarDelegasiWWK}
           />
         
       /* 11. Tayang / Semua — generic event list untuk semua role */
