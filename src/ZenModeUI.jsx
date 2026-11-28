@@ -25,7 +25,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { TombolNaskah } from "./components/NaskahSambutan.jsx";
+import { TombolNaskah, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
 import { epochMulai, sudahSelesai, urutAcara, tglAcara, jamMulaiLayar, zonaPerangkat, keteranganSetempat } from "./lib/zona.js";
 
 // ── Design Tokens ────────────────────────────────────────────
@@ -653,7 +653,7 @@ function ExecutiveHeroCard({ ev, role, isVIP, isMobile, upd, showT, setDelegTarg
         )}
 
         {/* Naskah sambutan — satu baris, buka di pembaca layar penuh */}
-        <TombolNaskah ev={ev} varian="baris" showT={showT} jarak={{ marginBottom:16 }} />
+        <PilBerkasKartu ev={ev} showT={showT} jarak={{ marginBottom:16 }} />
 
         {/* ── KONFIRMASI KEHADIRAN — hanya VIP, sangat premium ── */}
         {isVIP && !locked && (
@@ -785,7 +785,7 @@ function KonfirmasiCard({ ev, role, statusKey, upd, showT, setDelegTarget, isMob
       </div>
       <div style={{ fontSize:15, fontWeight:800, color:T.navy, lineHeight:1.3, marginBottom:4 }}>{ev.namaAcara}</div>
       {ev.lokasi && <div style={{ fontSize:12.5, color:T.slate, marginBottom:2 }}>📍 {ev.lokasi}</div>}
-      <TombolNaskah ev={ev} varian="chip" showT={showT} jarak={{ margin:"4px 0 0" }} />
+      <PilBerkasKartu ev={ev} showT={showT} jarak={{ margin:"10px 0 2px" }} />
       <KehadiranSection
         ev={ev} role={role} statusKey={statusKey} byKey={statusKey + "_by"}
         st={ev[statusKey]} upd={upd} showT={showT} setDelegTarget={setDelegTarget} isMobile={isMobile}
@@ -844,7 +844,7 @@ function ExecutiveMiniCard({ ev, role, now, isPast }) {
         </span>
       )}
       {/* Naskah di barisnya sendiri, sejajar judul: kolom judul terlalu sempit di HP. */}
-      <TombolNaskah ev={ev} varian="chip" jarak={{ flexBasis:"100%", paddingLeft:60, marginTop:-4 }} />
+      <PilBerkasKartu ev={ev} jarak={{ flexBasis:"100%", paddingLeft:60, marginTop:-2 }} />
     </div>
   );
 }

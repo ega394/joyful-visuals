@@ -5800,6 +5800,7 @@ function AlurNaskahPanel({ev}){
 // ==================== EVENT CARD (mobile) ====================
 function EventCard({ev}){
   const {expandedId,setExp,role,user,isMobile,getHari,fmt,fmtShort,todayStr,handleUndanganUpload,handleSambutanDocx,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,showT,upd,setDelegTarget,setTab,setForm,setEditId,setPenugasanEv,setEvaluasiEv,rejectTexts,setRT,askConfirm,deleteAndSync,PersonilBanner,cabutPersonilSatu}=React.useContext(AppCtx);
+  const isPimpinanRole=role==="walikota"||role==="wakilwalikota";
   const exp=expandedId===ev.id;const hariEv=getHari(ev.tanggal);const isToday=ev.tanggal===todayStr();
   const ALUR_STEPS=[
     {key:"draft",           label:"Draft",    color:"#94A3B8"},
@@ -5840,13 +5841,15 @@ function EventCard({ev}){
         {/* Info */}
         <div style={{flex:1,minWidth:0}}>
           <div style={{display:"flex",alignItems:"center",gap:4,flexWrap:"wrap",marginBottom:5}}>
-            <JenisBadge j={ev.jenisKegiatan}/><StatusPill alur={ev.alur} hapus={ev.alurHapus} usulan={ev.alurEdit}/>
+            <JenisBadge j={ev.jenisKegiatan}/>{/* Pimpinan hanya melihat jadwal yang sudah disetujui — label "Disetujui" tidak bermakna. */}
+            {!(isPimpinanRole&&ev.alur==="disetujui"&&!ev.alurHapus&&!ev.alurEdit)&&<StatusPill alur={ev.alur} hapus={ev.alurHapus} usulan={ev.alurEdit}/>}
             {isPast&&<span style={{fontSize:12,background:"#E2E8F0",color:"#64748B",borderRadius:4,padding:"1px 5px",fontWeight:700,letterSpacing:0.3}}>SELESAI</span>}
             {isNow&&<span style={{fontSize:12,background:"linear-gradient(90deg,#0A1628,#1B4080)",color:"#C9A84C",borderRadius:4,padding:"1px 6px",fontWeight:800,letterSpacing:0.3,animation:"pulse 2s ease infinite"}}>BERLANGSUNG</span>}
             {isPending&&<span style={{fontSize:12,background:"#FEF3C7",color:"#92400E",borderRadius:4,padding:"1px 5px",fontWeight:700,letterSpacing:0.3}}>DIPROSES</span>}
             {isUpcoming&&!isToday&&<span style={{fontSize:12,background:"#EFF6FF",color:"#1D4ED8",borderRadius:4,padding:"1px 5px",fontWeight:700,letterSpacing:0.3}}>{relativeDate(ev.tanggal)||"AKAN DATANG"}</span>}
             {isToday&&isUpcoming&&<span style={{fontSize:12,background:"linear-gradient(90deg,#0A1628,#1B4080)",color:"#C9A84C",borderRadius:4,padding:"1px 5px",fontWeight:700,letterSpacing:0.3}}>HARI INI</span>}
-            <span style={{fontSize:12,padding:"2px 6px",borderRadius:10,background:"#EFF6FF",color:"#1E40AF",fontWeight:700,border:"1px solid #BFDBFE"}}>🎯 {tujuanPimpinanLabel(ev)}</span>
+            {/* Bagi pimpinan, "🎯 Wali Kota" pada jadwalnya sendiri tidak bermakna; tetap tampil bila bersama/istri/disposisi. */}
+            {!(isPimpinanRole&&tujuanPimpinanLabel(ev)===(role==="walikota"?"Wali Kota":"Wakil Wali Kota"))&&<span style={{fontSize:12,padding:"2px 6px",borderRadius:10,background:"#EFF6FF",color:"#1E40AF",fontWeight:700,border:"1px solid #BFDBFE"}}>🎯 {tujuanPimpinanLabel(ev)}</span>}
           </div>
           <div style={{fontSize:14,fontWeight:700,color:"#0F1C2E",lineHeight:1.35,marginBottom:3,letterSpacing:"-0.1px"}}>{ev.namaAcara}</div>
           {/* Satu baris teks yang boleh terlipat dua — dulu penyelenggara terhimpit
@@ -6475,12 +6478,12 @@ function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, 
                 </div>
 
                 {/* Baris bawah: tombol bagikan */}
+                {/* Undangan & sambutan di barisnya sendiri; bila rincian dibuka, tombolnya sudah ada di rincian. */}
+                {!(bukaDetail&&ctx.expandedId===ev.id)&&<PilBerkasKartu ev={ev} gelap jarak={{marginTop:12}}/>}
                 <div style={{ marginTop: 10, display: "flex", justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", rowGap: 4, columnGap: 8 }}>
                   {bukaDetail&&<span style={{ marginRight: "auto", alignSelf: "center", fontSize: 12, color: "rgba(255,255,255,0.65)", fontWeight: 600 }}>
                     {ctx.expandedId===ev.id?"▲ Tutup detail":"▼ Ketuk untuk detail"}
                   </span>}
-                  {/* Naskah: bila rincian dibuka, barisnya sudah ada di dalam rincian — tidak diulang. */}
-                  {!(bukaDetail&&ctx.expandedId===ev.id)&&<TombolNaskah ev={ev} varian="chip" gelap/>}
                   <button
                     onClick={e=>{e.stopPropagation();generateAndShareAgendaCard(ev);}}
                     title="Bagikan kartu agenda"
