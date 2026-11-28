@@ -199,7 +199,22 @@ const GAYA_TOMBOL_PIL = { background: "none", border: "none", padding: "8px 2px"
  * Pil netral di kartu: ikon berwarna, label, keterangan opsional, panah.
  * ringkas: tanpa panah dan sedikit lebih rapat — dipakai saat dua pil sebaris.
  */
-function PilKartu({ ikon, warnaIkon, label, tambahan, gelap, ringkas = false }) {
+function PilKartu({ ikon, warnaIkon, label, tambahan, gelap, ringkas = false, besar = null }) {
+  // besar = { latar, bingkai, teks } : versi pimpinan — huruf lebih besar, berwarna lembut,
+  // supaya jelas terlihat sebagai tombol bagi pengguna yang tidak terbiasa digital.
+  if (besar) {
+    return (
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 14px 8px 12px", borderRadius: 999, maxWidth: "100%", minWidth: 0, boxSizing: "border-box",
+        border: gelap ? "1.5px solid rgba(255,255,255,.45)" : "1.5px solid " + besar.bingkai,
+        background: gelap ? "rgba(255,255,255,.16)" : besar.latar,
+        color: gelap ? "white" : besar.teks, fontSize: 14.5, fontWeight: 700, lineHeight: 1.2, whiteSpace: "nowrap" }}>
+        <span style={{ color: gelap ? "#F5D98B" : warnaIkon, display: "inline-flex", flexShrink: 0 }}>{ikon}</span>
+        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
+        {tambahan}
+        <span style={{ display: "inline-flex", flexShrink: 0, opacity: 0.6 }}><Panah ukuran={14} /></span>
+      </span>
+    );
+  }
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: ringkas ? 4 : 5, padding: ringkas ? "4px 9px 4px 8px" : "4px 8px 4px 9px", borderRadius: 999, maxWidth: "100%", minWidth: 0, boxSizing: "border-box",
       border: gelap ? "1px solid rgba(255,255,255,.3)" : "1px solid #CBD5E1",
@@ -214,6 +229,11 @@ function PilKartu({ ikon, warnaIkon, label, tambahan, gelap, ringkas = false }) 
 }
 
 const WARNA_STATUS = { draf: "#64748B", diajukan: "#1D4ED8", perbaikan: "#B45309" };
+
+/** Akun pimpinan (Wali Kota / Wakil) mendapat pil yang lebih besar. */
+const akunPimpinan = () => { const u = getPenggunaSesi(); return !!u && ["walikota", "wakilwalikota"].includes(u.role); };
+const BESAR_SAMBUTAN = { latar: "#F5F3FF", bingkai: "#DDD6FE", teks: "#4C1D95" };
+const BESAR_UNDANGAN = { latar: "#EFF6FF", bingkai: "#BFDBFE", teks: "#1E3A8A" };
 const SINGKAT_STATUS = { draf: "Draf", diajukan: "Diperiksa", perbaikan: "Perbaikan" };
 
 /**
@@ -242,7 +262,7 @@ export function TombolNaskah({ ev, varian = "baris", showT, gelap = false, jarak
     return bungkus(
       <>
         <button type="button" onClick={klik} aria-label="Buka naskah sambutan" style={GAYA_TOMBOL_PIL}>
-          <PilKartu gelap={gelap} ringkas={ringkas} ikon={<IkonBerkas ukuran={14} />} warnaIkon={UNGU} label="Sambutan"
+          <PilKartu gelap={gelap} ringkas={ringkas} besar={akunPimpinan() ? BESAR_SAMBUTAN : null} ikon={<IkonBerkas ukuran={akunPimpinan() ? 17 : 14} />} warnaIkon={UNGU} label="Sambutan"
             tambahan={tahap && <span style={{ color: gelap ? "#F5D98B" : WARNA_STATUS[tahap], fontWeight: 700, flexShrink: 0 }}>· {SINGKAT_STATUS[tahap]}</span>} />
         </button>
         {pembaca}
@@ -280,7 +300,7 @@ export function TombolUndangan({ ev, gelap = false, showT, ringkas = false }) {
   return (
     <TombolBerkas url={ev.undanganFile} nama={ev.undanganNama} judul="Berkas Undangan" subjudul={ev.namaAcara}
       ariaLabel="Buka undangan" style={GAYA_TOMBOL_PIL} showT={showT}>
-      <PilKartu gelap={gelap} ringkas={ringkas} ikon={<IkonSurat ukuran={14} />} warnaIkon="#1D4ED8" label="Undangan" />
+      <PilKartu gelap={gelap} ringkas={ringkas} besar={akunPimpinan() ? BESAR_UNDANGAN : null} ikon={<IkonSurat ukuran={akunPimpinan() ? 17 : 14} />} warnaIkon="#1D4ED8" label="Undangan" />
     </TombolBerkas>
   );
 }
@@ -295,9 +315,9 @@ export function PilBerkasKartu({ ev, jarak, gelap = false, showT }) {
   if (!adaUndangan && !adaNaskah) return null;
   // Selalu sebaris (dipasang selebar kartu). Di layar sangat sempit pil diringkas
   // (tanpa panah) agar label tetap utuh.
-  const ringkas = adaUndangan && adaNaskah && typeof window !== "undefined" && window.innerWidth < 360;
+  const ringkas = adaUndangan && adaNaskah && typeof window !== "undefined" && window.innerWidth < 360 && !akunPimpinan();
   return (
-    <div style={{ display: "flex", flexWrap: "nowrap", alignItems: "center", gap: 6, minWidth: 0, ...jarak }}>
+    <div style={{ display: "flex", flexWrap: "nowrap", alignItems: "center", gap: akunPimpinan() ? 10 : 6, minWidth: 0, ...jarak }}>
       <TombolUndangan ev={ev} gelap={gelap} showT={showT} ringkas={ringkas} />
       <TombolNaskah ev={ev} varian="chip" gelap={gelap} showT={showT} ringkas={ringkas} />
     </div>
