@@ -242,7 +242,7 @@ export function TombolNaskah({ ev, varian = "baris", showT, gelap = false, jarak
     return bungkus(
       <>
         <button type="button" onClick={klik} aria-label="Buka naskah sambutan" style={GAYA_TOMBOL_PIL}>
-          <PilKartu gelap={gelap} ringkas={ringkas} ikon={<IkonBerkas ukuran={14} />} warnaIkon={UNGU} label="Naskah sambutan"
+          <PilKartu gelap={gelap} ringkas={ringkas} ikon={<IkonBerkas ukuran={14} />} warnaIkon={UNGU} label="Sambutan"
             tambahan={tahap && <span style={{ color: gelap ? "#F5D98B" : WARNA_STATUS[tahap], fontWeight: 700, flexShrink: 0 }}>· {SINGKAT_STATUS[tahap]}</span>} />
         </button>
         {pembaca}
