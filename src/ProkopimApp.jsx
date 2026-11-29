@@ -32,7 +32,7 @@ import { passkeyDidukung, dibatalkan, konfigMasuk, masukPasskey, daftarPasskey, 
 import { JADWAL_STATUS } from "./lib/statusColors.js";
 import { peranEfektif, plhAktif, punyaPeran, jejakPlh, bolehMemutus, LABEL_PERAN, aturKasubbagGabungan, samaPeran } from "./lib/plh.js";
 import { MODE_BARU, KUNCI_PENGATURAN as KUNCI_STRUKTUR, modeDari } from "./lib/struktur.js";
-import { namaBagian, namaBagianSingkat, jabatanKabag, kabagSingkat, pejabatPerwakilan } from "./lib/sebutan.js";
+import { namaBagian, namaBagianSingkat, namaBagianPendek, jabatanKabag, kabagSingkat, pejabatPerwakilan } from "./lib/sebutan.js";
 import { PANDUAN, bukaPanduan } from "./lib/panduan.js";
 import { acaraDekat, kunciNomor, penerimaUnik, perubahanMaterial, kanalKehadiran, perluWALapangan } from "./lib/aturanWA.js";
 import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARSIP, KEJUTAN } from "./lib/nuansa.js";
@@ -341,7 +341,7 @@ function RegisterModal({onClose, onSuccess}){
       <div style={{background:"white",borderRadius:20,padding:"36px 28px",maxWidth:380,textAlign:"center",boxShadow:"0 20px 60px rgba(0,0,0,0.3)"}}>
         <div style={{fontSize:52,marginBottom:12}}>✅</div>
         <div style={{fontSize:18,fontWeight:800,color:NAVY,marginBottom:8}}>Pendaftaran Terkirim</div>
-        <div style={{fontSize:13,color:"#64748B",lineHeight:1.6,marginBottom:20}}>Permohonan akun Anda sedang menunggu persetujuan Kabag Protokol dan Komunikasi Pimpinan. Anda akan dihubungi setelah akun diaktifkan.</div>
+        <div style={{fontSize:13,color:"#64748B",lineHeight:1.6,marginBottom:20}}>Permohonan akun Anda sedang menunggu persetujuan {jabatanKabag()}. Anda akan dihubungi setelah akun diaktifkan.</div>
         <button onClick={onClose} style={{padding:"12px 32px",borderRadius:10,border:"none",background:"linear-gradient(135deg,"+NAVY+",#1B4080)",color:"white",cursor:"pointer",fontWeight:700,fontSize:14}}>Tutup</button>
       </div>
     </div>
@@ -13127,7 +13127,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
             <span style={{fontSize:18,flexShrink:0}}>ℹ️</span>
             <div style={{flex:1}}>
               <div style={{fontSize:12,fontWeight:700,color:"#1D4ED8"}}>Anda masuk sebagai Mitra Kerja Pemkot</div>
-              <div style={{fontSize:13,color:"#3B82F6",marginTop:1}}>Hanya dapat melihat jadwal kegiatan yang telah dipublikasikan. Untuk kebutuhan lain, hubungi Bagian Prokopim.</div>
+              <div style={{fontSize:13,color:"#3B82F6",marginTop:1}}>Hanya dapat melihat jadwal kegiatan yang telah dipublikasikan. Untuk kebutuhan lain, hubungi {namaBagianPendek()}.</div>
             </div>
           </div>
           <MitraView events={events} isMobile={isMobile}/>

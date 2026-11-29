@@ -6,6 +6,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import KontakActions from "./KontakActions.jsx";
 import { adminFetch, clearAdminToken, sesiFetch } from "../roomAuth";
 import SurveiKepuasan from "./SurveiKepuasan.jsx";
+import { namaBagianPendek } from "../lib/sebutan.js";
 
 const NAVY   = "#0A1628";
 const GOLD   = "#C9A84C";
@@ -656,7 +657,7 @@ function printSingleBooking(b, slots) {
         <li>Hadir tepat waktu sesuai jadwal yang telah ditentukan.</li>
         <li>Menjaga kebersihan, ketertiban, dan kerapian ruangan selama kegiatan berlangsung.</li>
         <li>Mengembalikan ruangan dalam kondisi semula setelah kegiatan selesai.</li>
-        <li>Segera menghubungi staf Bagian Prokopim apabila terdapat perubahan jadwal atau pembatalan.</li>
+        <li>Segera menghubungi staf ${namaBagianPendek()} apabila terdapat perubahan jadwal atau pembatalan.</li>
         <li>Bertanggung jawab atas seluruh fasilitas yang digunakan selama peminjaman berlangsung.</li>
         <li>Peminjaman ruangan sewaktu-waktu dapat dibatalkan apabila terdapat pertemuan/kegiatan yang diinisiasi dan dilaksanakan oleh Kepala Daerah/Wakil Kepala Daerah.</li>
       </ol>
@@ -691,7 +692,7 @@ function printSingleBooking(b, slots) {
         <p>Peninjau Permohonan,</p>
         <div class="sp"></div>
         <p><b><u>${escapeHTML(b.reviewed_by||"_____________________")}</u></b></p>
-        <p style="font-size:9pt;color:#666">Bagian Prokopim Kota Tarakan</p>
+        <p style="font-size:9pt;color:#666">${namaBagianPendek()} Kota Tarakan</p>
       </div>
     </div>
 

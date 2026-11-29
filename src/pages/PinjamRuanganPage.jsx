@@ -5,6 +5,8 @@ import React, { useState, useEffect, useCallback, useRef, useMemo, memo } from "
 import KotakPersetujuan from "../components/KotakPersetujuan.jsx";
 import LogoHUT from "../components/LogoHUT.jsx";
 import { PANDUAN } from "../lib/panduan.js";
+import { useStrukturPublik } from "../lib/strukturPublik.js";
+import { namaBagianPendek, namaBagianJudul } from "../lib/sebutan.js";
 
 const NAVY   = "#0A1628";
 const NAVY2  = "#1E3A5F";
@@ -452,12 +454,12 @@ function printBookingPublic(b, slots) {
       <li>Hadir tepat waktu sesuai jadwal yang telah ditentukan.</li>
       <li>Menjaga kebersihan, ketertiban, dan kerapian ruangan selama kegiatan berlangsung.</li>
       <li>Mengembalikan ruangan dalam kondisi semula setelah kegiatan selesai.</li>
-      <li>Segera menghubungi staf Bagian Prokopim apabila terdapat perubahan jadwal atau pembatalan.</li>
+      <li>Segera menghubungi staf ${namaBagianPendek()} apabila terdapat perubahan jadwal atau pembatalan.</li>
       <li>Bertanggung jawab atas seluruh fasilitas yang digunakan selama peminjaman berlangsung.</li>
       <li>Peminjaman ruangan sewaktu-waktu dapat dibatalkan apabila terdapat pertemuan/kegiatan yang diinisiasi dan dilaksanakan oleh Kepala Daerah/Wakil Kepala Daerah.</li>
     </ol>
     <p style="margin-top:14px;text-align:justify">Demikian konfirmasi ini disampaikan untuk dapat dipergunakan sebagaimana mestinya. Atas perhatian dan kerja samanya, diucapkan terima kasih.</p>
-    <div class="footer"><div style="display:inline-block;text-align:center;min-width:240px"><p>Tarakan, ${today}</p><p>Peninjau Permohonan,</p><div class="sp"></div><p><b><u>${esc(b.reviewed_by||"_____________________")}</u></b></p><p style="font-size:9pt;color:#666">Bagian Prokopim Kota Tarakan</p></div></div>
+    <div class="footer"><div style="display:inline-block;text-align:center;min-width:240px"><p>Tarakan, ${today}</p><p>Peninjau Permohonan,</p><div class="sp"></div><p><b><u>${esc(b.reviewed_by||"_____________________")}</u></b></p><p style="font-size:9pt;color:#666">${namaBagianPendek()} Kota Tarakan</p></div></div>
     <script>window.onload=()=>{setTimeout(()=>window.print(),300)}</script></body></html>`);
   w.document.close();
 }
@@ -1154,6 +1156,7 @@ function StatusTracker() {
 
 // ── Main Page ─────────────────────────────────────────────────
 export default function PinjamRuanganPage() {
+  useStrukturPublik();
   const [rooms,setRooms]   = useState([]);
   const [bookings,setBook] = useState([]);
   const [loading,setLoad]  = useState(true);
@@ -1219,7 +1222,7 @@ export default function PinjamRuanganPage() {
             <div>
               <div style={{color:GOLD,fontSize:9,letterSpacing:2.5,fontWeight:800,textTransform:"uppercase"}}>Pemerintah Kota Tarakan</div>
               <div style={{color:"white",fontSize:18,fontWeight:900,lineHeight:1.2,letterSpacing:-0.3}}>Peminjaman Ruang Rapat</div>
-              <div style={{color:"rgba(255,255,255,0.5)",fontSize:11.5,marginTop:1}}>Bagian Protokol & Komunikasi Pimpinan</div>
+              <div style={{color:"rgba(255,255,255,0.5)",fontSize:11.5,marginTop:1}}>{namaBagianJudul()}</div>
               <a href={PANDUAN.ruangan} target="_blank" rel="noopener noreferrer" title="Panduan peminjaman ruang rapat (PDF)"
                 style={{display:"inline-flex",alignItems:"center",gap:5,marginTop:6,padding:"3px 10px",borderRadius:999,border:"1px solid rgba(201,168,76,0.5)",color:GOLD,fontSize:12,fontWeight:700,textDecoration:"none"}}>
                 📘 Panduan Peminjaman
@@ -1297,7 +1300,7 @@ export default function PinjamRuanganPage() {
 
       {/* Footer */}
       <div style={{background:NAVY,color:"rgba(255,255,255,0.4)",textAlign:"center",padding:"16px",fontSize:12,letterSpacing:0.3}}>
-        Bagian Protokol & Komunikasi Pimpinan — Pemerintah Kota Tarakan
+        {namaBagianJudul()} — Pemerintah Kota Tarakan
       </div>
     </div>
   );

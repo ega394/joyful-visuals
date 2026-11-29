@@ -8,6 +8,7 @@
  */
 import React, { useEffect, useMemo, useState } from "react";
 import { UNSUR, KODE_UNSUR, hitungIKM } from "../lib/survei.js";
+import { namaBagian } from "../lib/sebutan.js";
 
 const NAVY = "#0A1628", GOLD = "#C9A84C", GRAY = "#6B7280", BORDER = "#E5E7EB";
 const WARNA_MUTU = { A: "#059669", B: "#2563EB", C: "#D97706", D: "#DC2626" };
@@ -71,7 +72,7 @@ export default function SurveiKepuasan({ ambil, isMobile }) {
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Survei Kepuasan Ruangan — ${esc(per.label)}</title>
 <style>body{font-family:Arial,sans-serif;margin:28px;color:#0F172A}h1{font-size:18px;margin:0}h2{font-size:14px;margin:18px 0 6px}table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid #CBD5E1;padding:5px 7px;text-align:left}th{background:#EEF2F8}.n{text-align:right}</style></head><body>
 <h1>Laporan Survei Kepuasan Masyarakat — Layanan Peminjaman Ruang Rapat</h1>
-<div style="font-size:12px;color:#475569;margin-top:4px">Bagian Protokol dan Komunikasi Pimpinan, Setda Kota Tarakan · ${esc(per.label)}${ruang ? " · Ruang " + esc(ruang) : ""}</div>
+<div style="font-size:12px;color:#475569;margin-top:4px">${namaBagian()}, Setda Kota Tarakan · ${esc(per.label)}${ruang ? " · Ruang " + esc(ruang) : ""}</div>
 <h2>Indeks Kepuasan Masyarakat</h2>
 <table><tr><th>IKM</th><th>Mutu</th><th>Kinerja</th><th>Responden</th><th>Survei terkirim</th></tr>
 <tr><td>${ikm.ikm ?? "-"}</td><td>${ikm.mutu ?? "-"}</td><td>${ikm.kinerja ?? "-"}</td><td>${ikm.n}</td><td>${dikirim.length}</td></tr></table>

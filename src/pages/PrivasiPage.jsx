@@ -9,6 +9,8 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { VERSI_KEBIJAKAN } from "../lib/persetujuan.js";
+import { useStrukturPublik } from "../lib/strukturPublik.js";
+import { namaBagian } from "../lib/sebutan.js";
 
 const NAVY = "#0A1628";
 const GOLD = "#C9A84C";
@@ -30,6 +32,7 @@ const UL = ({ items }) => (
 );
 
 export default function PrivasiPage() {
+  useStrukturPublik();
   const { pathname } = useLocation();
   useEffect(() => {
     document.title = pathname.startsWith("/ketentuan")
@@ -46,7 +49,7 @@ export default function PrivasiPage() {
           <img src="/logo_tarakan.png" alt="" width={44} height={44} style={{ objectFit: "contain" }} />
           <div>
             <div style={{ color: GOLD, fontSize: 11, fontWeight: 800, letterSpacing: 2, textTransform: "uppercase" }}>Pemerintah Kota Tarakan</div>
-            <div style={{ color: "white", fontSize: 17, fontWeight: 800 }}>Prokopim Hibot — Bagian Protokol dan Komunikasi Pimpinan</div>
+            <div style={{ color: "white", fontSize: 17, fontWeight: 800 }}>Prokopim Hibot — {namaBagian()}</div>
           </div>
         </div>
       </div>
@@ -62,7 +65,7 @@ export default function PrivasiPage() {
 
         <section style={{ background: "white", borderRadius: 14, padding: "22px 20px", border: "1px solid #E2E8F0", marginBottom: 18 }}>
           <H2 id="privasi">Kebijakan Privasi</H2>
-          <P>Berlaku sejak {BERLAKU}. Kebijakan ini menjelaskan data pribadi apa yang dikumpulkan aplikasi Prokopim Hibot (prokopim.tarakankota.go.id), untuk apa, dan bagaimana data itu dilindungi. Pengelolanya adalah Bagian Protokol dan Komunikasi Pimpinan, Sekretariat Daerah Kota Tarakan.</P>
+          <P>Berlaku sejak {BERLAKU}. Kebijakan ini menjelaskan data pribadi apa yang dikumpulkan aplikasi Prokopim Hibot (prokopim.tarakankota.go.id), untuk apa, dan bagaimana data itu dilindungi. Pengelolanya adalah {namaBagian()}, Sekretariat Daerah Kota Tarakan.</P>
 
           <H3>1. Data yang dikumpulkan</H3>
           <P><b>Pegawai pengguna aplikasi:</b></P>
@@ -110,7 +113,7 @@ export default function PrivasiPage() {
         <section style={{ background: "white", borderRadius: 14, padding: "22px 20px", border: "1px solid #E2E8F0", marginBottom: 18 }}>
           <H2 id="ketentuan">Ketentuan Penggunaan</H2>
           <UL items={[
-            "Prokopim Hibot adalah aplikasi kedinasan Pemerintah Kota Tarakan. Bagian internalnya hanya untuk pegawai yang diberi akun oleh Bagian Protokol dan Komunikasi Pimpinan.",
+            "Prokopim Hibot adalah aplikasi kedinasan Pemerintah Kota Tarakan. Bagian internalnya hanya untuk pegawai yang diberi akun oleh " + namaBagian() + ".",
             "Akun bersifat pribadi: sandi, perangkat passkey, dan akun Google yang ditautkan tidak boleh dipinjamkan atau dipakai orang lain.",
             "Informasi agenda Pimpinan Daerah di dalam aplikasi bersifat terbatas dan hanya digunakan untuk keperluan tugas.",
             "Layanan publik (permohonan audiensi, peminjaman ruang rapat, daftar hadir) digunakan dengan data yang benar dan untuk keperluan resmi.",
@@ -120,7 +123,7 @@ export default function PrivasiPage() {
 
         <section style={{ background: "white", borderRadius: 14, padding: "18px 20px", border: "1px solid #E2E8F0" }}>
           <H3>Narahubung</H3>
-          <P>Bagian Protokol dan Komunikasi Pimpinan, Sekretariat Daerah Kota Tarakan<br />WhatsApp admin: {NARAHUBUNG}</P>
+          <P>{namaBagian()}, Sekretariat Daerah Kota Tarakan<br />WhatsApp admin: {NARAHUBUNG}</P>
         </section>
       </main>
     </div>
