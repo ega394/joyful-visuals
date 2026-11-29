@@ -10,7 +10,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { adminFetch } from "../roomAuth";
 import { hariIniWita } from "../lib/plh.js";
 import {
-  MODE_LAMA, MODE_BARU, LABEL_MODE, KUNCI_PENGATURAN, PERLAKUAN_LAIN, LABEL_KASUBBAG_GABUNGAN,
+  MODE_LAMA, MODE_BARU, LABEL_MODE, KUNCI_PENGATURAN, PERLAKUAN_LAIN, LABEL_KASUBBAG_GABUNGAN, SEBUTAN_KASUBBAG_GABUNGAN,
   modeDari, calonKasubbag, rencanaPeralihan, rencanaPemulihan, rencanaPengalihanTugas,
 } from "../lib/struktur.js";
 
@@ -36,19 +36,19 @@ const SUSUNAN = {
   },
   [MODE_BARU]: {
     judul: "Bagian Umum",
-    unit: ["Kepala Bagian Umum", LABEL_KASUBBAG_GABUNGAN],
+    unit: ["Kepala Bagian Umum", LABEL_KASUBBAG_GABUNGAN + " (" + SEBUTAN_KASUBBAG_GABUNGAN + ")"],
     belum: ["Subbag Rumah Tangga dan Perlengkapan", "Subbag Tata Usaha Pimpinan, Staf Ahli dan Kepegawaian"],
   },
 };
 
 const DAMPAK_BARU = [
   "Satu Kasubbag memverifikasi jadwal, menugaskan staf protokol dan Tim Komdokpim, serta mengelola naskah sambutan, caption, dan Newsroom.",
-  "Persetujuan jadwal tetap dua tahap: Kasubbag gabungan memverifikasi, Kabag menyetujui.",
+  "Persetujuan jadwal tetap dua tahap: Kasubbag Prokopim memverifikasi, Kabag menyetujui.",
   "Notifikasi untuk kedua Kasubbag lama diterima satu orang, tanpa ganda.",
-  "Sebutan jabatan berganti (Kepala Bagian Umum, " + LABEL_KASUBBAG_GABUNGAN + "). Nama aplikasi tetap Prokopim Hibot.",
+  "Sebutan jabatan berganti: Kepala Bagian Umum (Kabag Umum) dan " + LABEL_KASUBBAG_GABUNGAN + " (" + SEBUTAN_KASUBBAG_GABUNGAN + "). Nama aplikasi tetap Prokopim Hibot.",
   "Lembar \"Diwakilkan\": Sekretaris Daerah, Asisten I, Asisten II, dan pejabat lain.",
   "Kop cetakan, pesan WA, PDF naskah sambutan, halaman publik, dan keterangan Google Calendar ikut memakai \"Bagian Umum\".",
-  "Naskah dan penugasan mendatang yang masih atas nama akun Kasubbag yang dilepas dialihkan ke Kasubbag gabungan (daftarnya di pratinjau).",
+  "Naskah dan penugasan mendatang yang masih atas nama akun Kasubbag yang dilepas dialihkan ke Kasubbag Prokopim (daftarnya di pratinjau).",
   "Riwayat lama tidak diubah. Mode dapat dikembalikan kapan saja; pengalihan naskah/penugasan tidak ikut dikembalikan.",
 ];
 
@@ -84,7 +84,7 @@ function TabelPerubahan({ perubahan }) {
             <tr key={c.username}>
               <td style={td}><b>{c.nama}</b><div style={{ fontSize: 12, color: C.muted }}>{c.username}</div></td>
               <td style={td}>{keadaan(c.dari)}</td>
-              <td style={{ ...td, fontWeight: 700, color: c.ke.disabled ? C.danger : C.ok }}>{c.gabungan ? "Kasubbag gabungan" : keadaan(c.ke)}</td>
+              <td style={{ ...td, fontWeight: 700, color: c.ke.disabled ? C.danger : C.ok }}>{c.gabungan ? "Kasubbag Prokopim" : keadaan(c.ke)}</td>
               <td style={{ ...td, color: C.muted }}>{c.ket}{c.jabatan && !String(c.ket).startsWith("Jabatan") && <div style={{ fontSize: 12 }}>Jabatan profil: {c.jabatan.ke || "(kosong)"}</div>}</td>
             </tr>
           ))}
@@ -499,7 +499,7 @@ export default function StrukturOrganisasi({ user, T }) {
         ubah((x) => ({ ...x, selesai: Math.min(x.total, n), langkah: [{ k: "agenda", label: "Mengalihkan agenda", status: "jalan", detail: n + " agenda dialihkan" }] }));
         if (!d.dikerjakan) break;
       }
-      ubah((x) => ({ ...x, tuntas: true, selesai: x.total, pesan: n + " agenda dialihkan ke Kasubbag gabungan.",
+      ubah((x) => ({ ...x, tuntas: true, selesai: x.total, pesan: n + " agenda dialihkan ke Kasubbag Prokopim.",
         langkah: [{ k: "agenda", label: "Mengalihkan agenda", status: "selesai", detail: n + " agenda dialihkan" + (sisa ? "; " + sisa + " masih tertunda (coba lagi)" : "") }] }));
     } catch (e) {
       ubah((x) => ({ ...x, galat: e.message, langkah: [{ k: "agenda", label: "Mengalihkan agenda", status: "gagal" }] }));
@@ -582,8 +582,8 @@ export default function StrukturOrganisasi({ user, T }) {
           </div>
 
           <div style={kartu}>
-            <div style={judul}>1. Akun yang menjadi Kasubbag gabungan</div>
-            <div style={{ fontSize: 13, color: C.muted, marginBottom: 10 }}>Pilih akun pejabat yang ditetapkan sebagai {LABEL_KASUBBAG_GABUNGAN}. Username, kata sandi, dan nomor WA-nya tetap.</div>
+            <div style={judul}>1. Akun yang menjadi Kasubbag Prokopim</div>
+            <div style={{ fontSize: 13, color: C.muted, marginBottom: 10 }}>Pilih akun pejabat yang ditetapkan sebagai {LABEL_KASUBBAG_GABUNGAN} ({SEBUTAN_KASUBBAG_GABUNGAN}). Username, kata sandi, dan nomor WA-nya tetap.</div>
             {calonKasubbag(users).map((u) => (
               <label key={u.username} style={pilihan(kasubbag === u.username)}>
                 <input type="radio" name="kasubbag" checked={kasubbag === u.username} onChange={() => { setKasubbag(u.username); setYakin(false); }} style={{ marginTop: 3 }} />
@@ -606,7 +606,7 @@ export default function StrukturOrganisasi({ user, T }) {
         <div style={kartu}>
           <div style={judul}>Mode Bagian Umum sedang aktif</div>
           <div style={{ fontSize: 13, color: C.text, lineHeight: 1.6 }}>
-            <div>Kasubbag gabungan: <b>{(users.find((u) => u.username === nilai.kasubbag) || {}).nama || nilai.kasubbag}</b></div>
+            <div>Kasubbag Prokopim: <b>{(users.find((u) => u.username === nilai.kasubbag) || {}).nama || nilai.kasubbag}</b></div>
             <div style={{ color: C.muted, marginTop: 4 }}>Kembali ke mode Prokopim akan memulihkan akun-akun di bawah ini ke keadaan sebelum peralihan.</div>
           </div>
           {nilai && nilai.status === "selesai" && (tertinggal.length ? (
@@ -648,7 +648,7 @@ export default function StrukturOrganisasi({ user, T }) {
                 </div>
               ))}
             {tugas.some((t) => t.ubah.personil) && (
-              <div style={{ fontSize: 12, color: C.warn, marginTop: 4 }}>Periksa kembali kecukupan petugas agenda tersebut; agenda yang tidak lagi punya petugas muncul sebagai "tanpa petugas" di antrean Kasubbag gabungan.</div>
+              <div style={{ fontSize: 12, color: C.warn, marginTop: 4 }}>Periksa kembali kecukupan petugas agenda tersebut; agenda yang tidak lagi punya petugas muncul sebagai "tanpa petugas" di antrean Kasubbag Prokopim.</div>
             )}
           </div>
         )}

@@ -510,7 +510,7 @@ function terapkanStruktur(mode){
   aturKasubbagGabungan(baru);
   const ganti={
     kabag:baru?"Kabag Umum":null,
-    kasubbag_protokol:baru?"Kasubbag Protokol & Komdokpim":null,
+    kasubbag_protokol:baru?"Kasubbag Prokopim":null,
     kasubbag_komdokpim:baru?"Kasubbag Komdokpim (struktur lama)":null,
   };
   for(const k of Object.keys(ganti)){
@@ -11645,7 +11645,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
         {/* TAB PERSONIL */}
         {activeTab==="personil"&&<>
           <div style={{background:"#EFF6FF",borderRadius:12,padding:"11px 14px",marginBottom:14,border:"1px solid #BFDBFE",fontSize:12,color:"#1D4ED8",fontWeight:600}}>
-            👥 {isProto?(samaPeran(role,"kasubbag_komdokpim")?"Di bawah Kasubbag gabungan: Staf Protokol, Admin RK, dan Staf Komunikasi Pimpinan (Timkom)":"Di bawah Kasubbag Protokol: Staf Protokol, Staf Input, Admin RK"):"Di bawah Kasubbag Komunikasi: Staf Komunikasi Pimpinan (Timkom)"}
+            👥 {isProto?(samaPeran(role,"kasubbag_komdokpim")?"Di bawah Kasubbag Prokopim: Staf Protokol, Admin RK, dan Staf Komunikasi Pimpinan (Timkom)":"Di bawah Kasubbag Protokol: Staf Protokol, Staf Input, Admin RK"):"Di bawah Kasubbag Komunikasi: Staf Komunikasi Pimpinan (Timkom)"}
           </div>
           {stafBawahan.map(staf=>{
             const ps=penugasanPerStaf.find(p=>p.username===staf.username);

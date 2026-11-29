@@ -250,7 +250,7 @@ export default async function handler(req, res) {
       "ajudan_wakilwalikota": "Ajudan Wakil Wali Kota",
       "admin_rk":             "Admin Rencana Kegiatan",
       "kabag":                (await modeBaru()) ? "Kabag Umum" : "Kabag Prokopim",
-      "kasubbag_protokol":    (await modeBaru()) ? "Kasubbag Protokol, Komunikasi dan Dokumentasi Pimpinan" : "Kasubbag Protokol",
+      "kasubbag_protokol":    (await modeBaru()) ? "Kasubbag Prokopim" : "Kasubbag Protokol",
       "kasubbag_komdokpim":   "Kasubbag Komdokpim",
       "superadmin":           "Superadmin",
     };
