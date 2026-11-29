@@ -94,7 +94,7 @@ let _kasubbagGabungan = false;
 export function aturKasubbagGabungan(aktif) { _kasubbagGabungan = !!aktif; }
 const LABEL_PERAN_BARU = {
   kabag: "Kabag Umum",
-  kasubbag_protokol: "Kasubbag Prokopim",
+  kasubbag_protokol: "Kasubbag Protokol, Komunikasi, dan Dokumentasi Pimpinan",
   kasubbag_komdokpim: "Kasubbag Komdokpim (struktur lama)",
 };
 /** Label peran PLH/jabatan menurut struktur aktif. */

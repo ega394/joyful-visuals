@@ -6,7 +6,7 @@
  *   prokopim     Bagian Protokol dan Komunikasi Pimpinan: Kabag + Kasubbag
  *                Protokol + Kasubbag Komdokpim (susunan sekarang).
  *   bagian_umum  Bagian Umum (usulan Pasal 17–20): Kabag + satu Kasubbag
- *                Protokol, Komunikasi dan Dokumentasi Pimpinan yang memegang
+ *                Protokol, Komunikasi, dan Dokumentasi Pimpinan yang memegang
  *                kewenangan kedua Kasubbag lama.
  *
  * Di mode Bagian Umum, akun Kasubbag gabungan memakai kode peran
@@ -51,13 +51,13 @@ const LABEL_PERAN = {
   staf: "Staf Protokol",
 };
 const LABEL_PLH = { kabag: "Kabag", kasubbag_protokol: "Kasubbag Protokol", kasubbag_komdokpim: "Kasubbag Komdokpim" };
-export const LABEL_KASUBBAG_GABUNGAN = "Kasubbag Protokol, Komunikasi dan Dokumentasi Pimpinan";
+export const LABEL_KASUBBAG_GABUNGAN = "Kasubbag Protokol, Komunikasi, dan Dokumentasi Pimpinan";
 /** Sebutan singkat Kasubbag gabungan di aplikasi. */
-export const SEBUTAN_KASUBBAG_GABUNGAN = "Kasubbag Prokopim";
+export const SEBUTAN_KASUBBAG_GABUNGAN = "Kasubbag Protokol, Komunikasi, dan Dokumentasi Pimpinan";
 /** Isi kolom `jabatan` profil akun di mode Bagian Umum. */
 export const JABATAN_BARU = {
   kabag: "Kepala Bagian Umum",
-  kasubbag: "Kepala Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan",
+  kasubbag: "Kepala Subbagian Protokol, Komunikasi, dan Dokumentasi Pimpinan",
 };
 
 /** Mode dari nilai pengaturan tersimpan; apa pun selain mode baru = mode lama. */
@@ -91,13 +91,13 @@ export function rencanaPeralihan(users = [], { kasubbag, lainnya = "nonaktif" } 
   if (!calon.length) return { galat: "Belum ada akun Kasubbag yang aktif." };
   if (!Object.prototype.hasOwnProperty.call(PERLAKUAN_LAIN, lainnya)) return { galat: "Perlakuan akun Kasubbag lain tidak dikenal." };
   const dipilih = calon.find((u) => u.username === kasubbag);
-  if (!dipilih) return { galat: "Pilih akun yang menjadi Kasubbag Prokopim." };
+  if (!dipilih) return { galat: "Pilih akun yang menjadi Kasubbag Protokol, Komunikasi, dan Dokumentasi Pimpinan." };
 
   const perubahan = [{
     username: dipilih.username, nama: dipilih.nama || dipilih.username,
     dari: ringkas(dipilih), ke: { role: PERAN_GABUNGAN, disabled: false }, gabungan: true,
     ...gantiJabatan(dipilih, JABATAN_BARU.kasubbag),
-    ket: "Menjadi " + SEBUTAN_KASUBBAG_GABUNGAN + " (" + LABEL_KASUBBAG_GABUNGAN + ")",
+    ket: "Menjadi " + SEBUTAN_KASUBBAG_GABUNGAN,
   }];
   for (const u of calon) {
     if (u.username === dipilih.username) continue;
@@ -134,7 +134,7 @@ export function rencanaPeralihan(users = [], { kasubbag, lainnya = "nonaktif" } 
     if (hari && u.plh_selesai < hari) continue;
     peringatan.push(
       "PLH Kasubbag Komdokpim atas nama " + (u.nama || u.username) +
-      " tidak lagi berarti di mode Bagian Umum. Bila masih diperlukan, tetapkan ulang sebagai PLH Kasubbag Prokopim."
+      " tidak lagi berarti di mode Bagian Umum. Bila masih diperlukan, tetapkan ulang sebagai PLH Kasubbag Protokol, Komunikasi, dan Dokumentasi Pimpinan."
     );
   }
   return { perubahan, peringatan };

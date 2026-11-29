@@ -66,11 +66,11 @@ describe("rencanaPemulihan", () => {
   it("tidak menimpa akun yang diubah sesudah peralihan", () => {
     const { perubahan: catatan } = rencanaPeralihan(U, { kasubbag: "ksb_pro", lainnya: "nonaktif" });
     const sesudah = U.map((u) => (u.username === "ksb_kom" ? { ...u, role: "timkom", disabled: false }
-      : u.username === "ksb_pro" ? { ...u, jabatan: "Kepala Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan" } : u));
+      : u.username === "ksb_pro" ? { ...u, jabatan: "Kepala Subbagian Protokol, Komunikasi, dan Dokumentasi Pimpinan" } : u));
     const p = rencanaPemulihan(sesudah, catatan);
     // ksb_kom tidak ditimpa; ksb_pro hanya jabatan profilnya yang dikembalikan
     expect(p.perubahan.map((c) => c.username)).toEqual(["ksb_pro"]);
-    expect(p.perubahan[0].jabatan).toEqual({ dari: "Kepala Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan", ke: "" });
+    expect(p.perubahan[0].jabatan).toEqual({ dari: "Kepala Subbagian Protokol, Komunikasi, dan Dokumentasi Pimpinan", ke: "" });
     expect(p.peringatan[0]).toMatch(/sudah diubah/);
   });
 });

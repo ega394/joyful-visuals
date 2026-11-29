@@ -510,7 +510,7 @@ function terapkanStruktur(mode){
   aturKasubbagGabungan(baru);
   const ganti={
     kabag:baru?"Kabag Umum":null,
-    kasubbag_protokol:baru?"Kasubbag Prokopim":null,
+    kasubbag_protokol:baru?"Kasubbag Protokol, Komunikasi, dan Dokumentasi Pimpinan":null,
     kasubbag_komdokpim:baru?"Kasubbag Komdokpim (struktur lama)":null,
   };
   for(const k of Object.keys(ganti)){
@@ -9619,7 +9619,11 @@ const TH={
         <img src="/logo_tarakan.png" alt="" onClick={ketukLogo} style={{height:32,width:"auto",objectFit:"contain",flexShrink:0,filter:"drop-shadow(0 1px 3px rgba(0,0,0,0.3))"}} onError={e=>e.target.style.display="none"}/>
         <div style={{flex:1,minWidth:0}}>
           <div style={{color:"white",fontSize:13,fontWeight:800,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",letterSpacing:"-0.2px"}}>{user?.nama}</div>
-          <div style={{color:GOLD,fontSize:12.5,fontWeight:600,letterSpacing:"0.5px",textTransform:"uppercase"}}>{roleInfo.label}</div>
+          {/* Label jabatan panjang (mis. Kasubbag Protokol, Komunikasi, dan Dokumentasi
+              Pimpinan) tidak dikapitalkan dan sedikit lebih kecil agar muat 2–3 baris. */}
+          <div style={roleInfo.label.length>28
+            ?{color:GOLD,fontSize:11.5,fontWeight:600,lineHeight:1.3}
+            :{color:GOLD,fontSize:12.5,fontWeight:600,letterSpacing:"0.5px",textTransform:"uppercase"}}>{roleInfo.label}</div>
         </div>
         {pendingList.length>0&&["kasubbag_protokol","kasubbag_komdokpim","kabag","walikota","wakilwalikota","admin_rk"].includes(role)&&<button onClick={goToPending} className="btn-ios" style={{background:role==="walikota"||role==="wakilwalikota"?"#0A1628":"#EF4444",color:"white",borderRadius:20,padding:"4px 11px",fontSize:13,fontWeight:800,border:"none",cursor:"pointer",flexShrink:0,boxShadow:role==="walikota"||role==="wakilwalikota"?"0 2px 10px rgba(10,22,40,0.4)":"0 2px 10px rgba(239,68,68,0.5)",display:"flex",alignItems:"center",gap:5}}>
           <span style={{background:"rgba(255,255,255,0.25)",borderRadius:"50%",width:16,height:16,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:900}}>{pendingList.length}</span>
@@ -11645,7 +11649,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
         {/* TAB PERSONIL */}
         {activeTab==="personil"&&<>
           <div style={{background:"#EFF6FF",borderRadius:12,padding:"11px 14px",marginBottom:14,border:"1px solid #BFDBFE",fontSize:12,color:"#1D4ED8",fontWeight:600}}>
-            👥 {isProto?(samaPeran(role,"kasubbag_komdokpim")?"Di bawah Kasubbag Prokopim: Staf Protokol, Admin RK, dan Staf Komunikasi Pimpinan (Timkom)":"Di bawah Kasubbag Protokol: Staf Protokol, Staf Input, Admin RK"):"Di bawah Kasubbag Komunikasi: Staf Komunikasi Pimpinan (Timkom)"}
+            👥 {isProto?(samaPeran(role,"kasubbag_komdokpim")?"Di bawah Kasubbag Protokol, Komunikasi, dan Dokumentasi Pimpinan: Staf Protokol, Admin RK, dan Staf Komunikasi Pimpinan (Timkom)":"Di bawah Kasubbag Protokol: Staf Protokol, Staf Input, Admin RK"):"Di bawah Kasubbag Komunikasi: Staf Komunikasi Pimpinan (Timkom)"}
           </div>
           {stafBawahan.map(staf=>{
             const ps=penugasanPerStaf.find(p=>p.username===staf.username);
