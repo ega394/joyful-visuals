@@ -6482,14 +6482,13 @@ function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, 
 async function generateAndShareAgendaCard(ev) {
   const WEATHER_KEY=(typeof import.meta!=="undefined"&&import.meta.env?.VITE_OPENWEATHER_KEY)||"";
   const LAT="3.3169",LON="117.5765";
-  let weather=null,jarakInfo=null;
+  let weather=null;
   await Promise.allSettled([
     WEATHER_KEY?fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${LAT}&lon=${LON}&appid=${WEATHER_KEY}&units=metric&lang=id`)
       .then(r=>r.json()).then(d=>{if(d.cod===200)weather={
         emoji:({"01":"☀️","02":"⛅","03":"🌥","04":"☁️","09":"🌧","10":"🌦","11":"⛈","13":"❄️","50":"🌫"})[(d.weather?.[0]?.icon||"01").replace(/[dn]/g,"")]||"🌤",
         deskripsi:d.weather?.[0]?.description||"cerah",suhu:Math.round(d.main?.temp||28),main:d.weather?.[0]?.main||"Clear",
       };}):Promise.resolve(),
-    ev.lokasi?fetch(`/api/jarak?destination=${encodeURIComponent(ev.lokasi)}`).then(r=>r.json()).then(d=>{if(d.ok)jarakInfo={durasi:d.durasi,jarak:d.jarak};}):Promise.resolve(),
   ]);
 
   const BULAN=["","Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
@@ -6525,12 +6524,12 @@ async function generateAndShareAgendaCard(ev) {
   const ROW_ICON=44,ROW_GAP=16,ROW_LABEL_H=14,ROW_VAL_LH=30;
   setFont(tmpX,26,"600");
   const lokasiLines=ev.lokasi?wrapText(tmpX,ev.lokasi,W-P*2-ROW_ICON-ROW_GAP):[];
-  const lokasiH=ROW_LABEL_H+6+lokasiLines.length*ROW_VAL_LH+(jarakInfo?42:0);
+  const lokasiH=ROW_LABEL_H+6+lokasiLines.length*ROW_VAL_LH;
   const pimpinanLinesArr=pimpinanStr?wrapText(tmpX,pimpinanStr,W-P*2-ROW_ICON-ROW_GAP):[];
 
   const rows=[];
   rows.push({type:"time",h:Math.max(ROW_ICON,ROW_LABEL_H+6+ROW_VAL_LH)});
-  if(ev.lokasi||jarakInfo)rows.push({type:"lokasi",h:Math.max(ROW_ICON,lokasiH+20)});
+  if(ev.lokasi)rows.push({type:"lokasi",h:Math.max(ROW_ICON,lokasiH+20)});
   if(ev.penyelenggara)rows.push({type:"org",h:Math.max(ROW_ICON,ROW_LABEL_H+6+ROW_VAL_LH)});
   if(ev.pakaian)rows.push({type:"pakaian",h:Math.max(ROW_ICON,ROW_LABEL_H+6+36)});
   if(pimpinanStr)rows.push({type:"pimpinan",h:Math.max(ROW_ICON,ROW_LABEL_H+6+pimpinanLinesArr.length*ROW_VAL_LH)});
@@ -6608,19 +6607,6 @@ async function generateAndShareAgendaCard(ev) {
       ctx.fillStyle="rgba(255,255,255,0.85)";setFont(ctx,26,"600");
       const ll=wrapText(ctx,ev.lokasi||"",COL_MAX);
       ll.forEach(l=>{ctx.fillText(l,COL_X,cy);cy+=ROW_VAL_LH;});
-      if(jarakInfo){
-        cy+=10;
-        const pill1="🚗 ±"+jarakInfo.durasi;
-        const pill2=jarakInfo.jarak+" dari Kantor";
-        setFont(ctx,18,"600");
-        [[pill1,"rgba(255,255,255,0.55)","rgba(255,255,255,0.09)"],
-         [pill2,"rgba(255,255,255,0.35)","rgba(255,255,255,0.05)"]].reduce((bx,[txt,clr,bg2])=>{
-          const pw=ctx.measureText(txt).width+28;
-          ctx.fillStyle=bg2;ctx.roundRect(bx,cy,pw,32,16);ctx.fill();
-          ctx.fillStyle=clr;ctx.fillText(txt,bx+14,cy+21);
-          return bx+pw+10;
-        },COL_X);
-      }
     }else if(row.type==="org"){
       ctx.fillStyle="rgba(255,255,255,0.85)";setFont(ctx,26,"600");
       ctx.fillText(ev.penyelenggara||"",COL_X,cy);
