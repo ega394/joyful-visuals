@@ -95,6 +95,84 @@ function TabelPerubahan({ perubahan }) {
 }
 
 
+/** Layar kemajuan peralihan: menutupi konsol sampai selesai atau gagal. */
+function LayarPeralihan({ proses, sibuk, onTutup, onLanjutkan }) {
+  const persen = Math.min(100, Math.round((proses.selesai / Math.max(1, proses.total)) * 100));
+  const ikon = { menunggu: "○", jalan: "", selesai: "✓", gagal: "✕" };
+  const warna = { menunggu: "#CBD5E1", jalan: C.primary, selesai: C.ok, gagal: C.danger };
+  return (
+    <div role="dialog" aria-modal="true" aria-label={proses.judul}
+      style={{ position: "fixed", inset: 0, zIndex: 9999, background: "rgba(15,23,42,0.72)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <style>{"@keyframes putarPeralihan{to{transform:rotate(360deg)}}@keyframes kilauPeralihan{0%{background-position:-200px 0}100%{background-position:200px 0}}"}</style>
+      <div style={{ background: "white", borderRadius: 16, width: "100%", maxWidth: 480, padding: 24, boxShadow: "0 24px 64px rgba(0,0,0,0.35)" }}>
+        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.2, color: C.muted, textTransform: "uppercase" }}>Struktur Organisasi</div>
+        <div style={{ fontSize: 19, fontWeight: 800, color: C.text, margin: "4px 0 16px" }}>
+          {proses.tuntas ? "Peralihan selesai" : proses.galat ? "Peralihan terhenti" : proses.judul}
+        </div>
+
+        <div aria-label={"Kemajuan " + persen + " persen"} style={{ height: 12, borderRadius: 6, background: "#E2E8F0", overflow: "hidden" }}>
+          <div style={{
+            width: persen + "%", height: "100%", borderRadius: 6, transition: "width 0.4s ease",
+            background: proses.galat ? C.danger : proses.tuntas ? C.ok
+              : "linear-gradient(90deg," + C.primary + " 0%,#60A5FA 50%," + C.primary + " 100%)",
+            backgroundSize: "200px 100%", animation: proses.tuntas || proses.galat ? "none" : "kilauPeralihan 1.2s linear infinite",
+          }} />
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: C.muted, margin: "6px 0 16px" }}>
+          <span>{proses.selesai} dari {proses.total} langkah</span><b style={{ color: C.text }}>{persen}%</b>
+        </div>
+
+        {proses.langkah.map((l) => (
+          <div key={l.k} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "7px 0" }}>
+            <span style={{ width: 22, height: 22, flexShrink: 0, borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: 13, fontWeight: 900, color: l.status === "menunggu" ? warna.menunggu : "white",
+              background: l.status === "menunggu" ? "white" : l.status === "jalan" ? "white" : warna[l.status],
+              border: "2px solid " + warna[l.status] }}>
+              {l.status === "jalan"
+                ? <span style={{ width: 12, height: 12, borderRadius: 6, border: "2px solid " + C.primary, borderTopColor: "transparent", animation: "putarPeralihan 0.8s linear infinite" }} />
+                : ikon[l.status]}
+            </span>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: 14, fontWeight: l.status === "jalan" ? 800 : 600, color: l.status === "menunggu" ? C.muted : C.text }}>{l.label}</span>
+              {l.detail && <span style={{ display: "block", fontSize: 12.5, color: l.status === "gagal" ? C.danger : C.muted, marginTop: 1 }}>{l.detail}</span>}
+            </span>
+          </div>
+        ))}
+
+        {!proses.tuntas && !proses.galat && (
+          <div style={{ marginTop: 14, padding: "9px 12px", background: "#FEF3C7", color: C.warn, borderRadius: 8, fontSize: 12.5, fontWeight: 600 }}>
+            Jangan menutup atau memuat ulang halaman ini sampai selesai.
+          </div>
+        )}
+        {proses.tuntas && (
+          <div style={{ marginTop: 14, padding: "10px 12px", background: "#ECFDF5", color: C.ok, borderRadius: 8, fontSize: 13, lineHeight: 1.5 }}>
+            {proses.ringkas.akun} akun diperbarui dan {proses.ringkas.agenda} agenda dialihkan. Akun yang perannya berubah perlu masuk ulang;
+            pengguna lain melihat perubahan dalam beberapa menit atau saat membuka ulang aplikasi.
+          </div>
+        )}
+        {proses.galat && (
+          <div style={{ marginTop: 14, padding: "10px 12px", background: "#FEE2E2", color: C.danger, borderRadius: 8, fontSize: 13, lineHeight: 1.5 }}>
+            {proses.galat}<br />Langkah yang sudah selesai tetap tersimpan. Tekan <b>Lanjutkan</b> untuk meneruskan dari tempat terhenti.
+          </div>
+        )}
+
+        {(proses.tuntas || proses.galat) && (
+          <div style={{ display: "flex", gap: 8, marginTop: 16, justifyContent: "flex-end" }}>
+            {proses.galat && (
+              <button type="button" disabled={sibuk} onClick={onLanjutkan}
+                style={{ padding: "10px 16px", borderRadius: 9, border: "none", background: C.warn, color: "white", fontWeight: 800, cursor: "pointer" }}>Lanjutkan</button>
+            )}
+            <button type="button" disabled={sibuk} onClick={onTutup}
+              style={{ padding: "10px 16px", borderRadius: 9, border: "none", background: proses.tuntas ? C.ok : "#E2E8F0", color: proses.tuntas ? "white" : C.text, fontWeight: 800, cursor: "pointer" }}>
+              {proses.tuntas ? "Selesai" : "Tutup"}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Nama & NIP Kepala Bagian yang tercetak di blok tanda tangan laporan. */
 function KartuPenandatangan({ user, T, mode }) {
   const [nama, setNama] = useState("");
@@ -191,22 +269,107 @@ export default function StrukturOrganisasi({ user, T }) {
   const tugas = keBaru && !rencana.galat ? rencanaPengalihanTugas(evs, rencana.perubahan, hariIniWita()) : [];
   const terhenti = nilai && nilai.status === "berjalan";
 
+  // ── Peralihan bertahap dengan layar kemajuan ──────────────────────────
+  // Setiap tahap satu permintaan ke peladen, sehingga kemajuan yang tampil
+  // adalah kemajuan sebenarnya. Tahap idempoten: yang gagal cukup dilanjutkan.
+  const [proses, setProses] = useState(null);
+  const kirimTahap = async (badan) => {
+    const r = await adminFetch(user, "/api/room-booking?op=set_struktur", {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(badan),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "HTTP " + r.status);
+    return d;
+  };
+
   const jalankan = async (lanjutkan = false) => {
-    setKirim(true);
+    // Lanjutkan selalu berpijak pada catatan terbaru di peladen. Bila rencana
+    // belum sempat tercatat (gagal di langkah pertama), peralihan dimulai ulang.
+    let catatan = nilai;
+    if (lanjutkan) {
+      catatan = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq." + KUNCI_PENGATURAN + "&select=nilai", { headers: H() })
+        .then((r) => (r.ok ? r.json() : [])).then((d) => (d && d[0] && d[0].nilai) || null).catch(() => nilai);
+      if (!catatan || catatan.status !== "berjalan") lanjutkan = false;
+    }
+    const target = lanjutkan ? modeDari(catatan) : keBaru ? MODE_BARU : MODE_LAMA;
+    let st = {
+      judul: lanjutkan ? "Melanjutkan peralihan" : target === MODE_BARU ? "Beralih ke mode Bagian Umum" : "Kembali ke mode Prokopim",
+      langkah: [
+        { k: "mulai", label: "Mencatat rencana peralihan", status: "menunggu" },
+        { k: "akun", label: "Mengubah akun", status: "menunggu" },
+        { k: "agenda", label: "Mengalihkan agenda mendatang", status: "menunggu" },
+        { k: "selesai", label: "Menyelesaikan peralihan", status: "menunggu" },
+      ],
+      selesai: 0, total: 1, galat: "", tuntas: false, ringkas: { akun: 0, agenda: 0 },
+    };
+    const ubah = (fn) => { st = fn(st); setProses(st); };
+    const tandai = (k, status, detail) => ubah((x) => ({
+      ...x, langkah: x.langkah.map((l) => (l.k === k ? { ...l, status, ...(detail !== undefined ? { detail } : {}) } : l)),
+    }));
+    const maju = (n = 1) => ubah((x) => ({ ...x, selesai: x.selesai + n }));
+    setKirim(true); setProses(st);
+    let aktif = "mulai";
     try {
-      const r = await adminFetch(user, "/api/room-booking?op=set_struktur", {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(lanjutkan ? { mode, lanjutkan: true } : keBaru ? { mode: MODE_BARU, kasubbag, lainnya } : { mode: MODE_LAMA }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || "HTTP " + r.status);
-      T && T(lanjutkan ? "Peralihan dituntaskan" : "Struktur organisasi: mode " + LABEL_MODE[keBaru ? MODE_BARU : MODE_LAMA] + " aktif");
-      await segarkan();
+      let nAkun, nAgenda = null, nama = [];
+      if (lanjutkan) {
+        nama = (catatan.langkah || []).map((c) => c.nama || c.username); nAkun = nama.length;
+        tandai("mulai", "selesai", "Rencana sudah tercatat sebelumnya");
+      } else {
+        tandai("mulai", "jalan");
+        const d = await kirimTahap(target === MODE_BARU ? { mode: target, kasubbag, lainnya, tahap: "mulai" } : { mode: target, tahap: "mulai" });
+        nAkun = d.jumlahAkun || 0; nAgenda = d.jumlahAgenda || 0; nama = d.akun || [];
+        tandai("mulai", "selesai", nAkun + " akun dan " + nAgenda + " agenda akan diproses");
+      }
+      ubah((x) => ({ ...x, total: 1 + nAkun + (nAgenda ?? 0) + 1, selesai: 1 }));
+
+      aktif = "akun"; tandai("akun", "jalan");
+      for (let i = 0; i < nAkun; i++) {
+        tandai("akun", "jalan", (i + 1) + " dari " + nAkun + ": " + (nama[i] || ""));
+        await kirimTahap({ mode: target, tahap: "akun", indeks: i });
+        maju();
+      }
+      tandai("akun", "selesai", nAkun + " akun diperbarui");
+      ubah((x) => ({ ...x, ringkas: { ...x.ringkas, akun: nAkun } }));
+
+      aktif = "agenda"; tandai("agenda", "jalan");
+      let dialihkan = 0, sisa = 1, putaran = 0;
+      while (sisa > 0 && putaran < 200) {
+        const d = await kirimTahap({ mode: target, tahap: "agenda", batas: 3 });
+        if (nAgenda == null) { nAgenda = (d.dikerjakan || 0) + (d.sisa || 0); ubah((x) => ({ ...x, total: x.total + nAgenda })); }
+        dialihkan += d.dikerjakan || 0; sisa = d.sisa || 0; putaran++;
+        maju(d.dikerjakan || 0);
+        tandai("agenda", "jalan", dialihkan + " dari " + Math.max(nAgenda, dialihkan) + " agenda");
+        if (!d.dikerjakan) break;
+      }
+      tandai("agenda", "selesai", dialihkan ? dialihkan + " agenda dialihkan" : "Tidak ada agenda yang perlu dialihkan");
+      ubah((x) => ({ ...x, ringkas: { ...x.ringkas, agenda: dialihkan } }));
+
+      aktif = "selesai"; tandai("selesai", "jalan");
+      await kirimTahap({ mode: target, tahap: "selesai" });
+      maju();
+      tandai("selesai", "selesai", "Mode " + LABEL_MODE[target] + " aktif");
+      ubah((x) => ({ ...x, tuntas: true, selesai: x.total }));
     } catch (e) {
-      T && T("Gagal: " + e.message, "error");
+      tandai(aktif, "gagal");
+      ubah((x) => ({ ...x, galat: e.message }));
     }
     setKirim(false);
   };
+
+  const tutupProses = async () => {
+    const berhasil = proses && proses.tuntas;
+    setProses(null);
+    if (berhasil) T && T("Struktur organisasi diperbarui");
+    await segarkan();
+  };
+
+  // Cegah halaman tertutup di tengah peralihan.
+  useEffect(() => {
+    if (!kirim) return;
+    const cegah = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", cegah);
+    return () => window.removeEventListener("beforeunload", cegah);
+  }, [kirim]);
 
   if (muat) return <div style={{ padding: 20, color: C.muted }}>Memuat…</div>;
 
@@ -216,6 +379,7 @@ export default function StrukturOrganisasi({ user, T }) {
 
   return (
     <div style={{ maxWidth: 900 }}>
+      {proses && <LayarPeralihan proses={proses} sibuk={kirim} onTutup={tutupProses} onLanjutkan={() => jalankan(true)} />}
       {galat && <div style={{ background: "#FEE2E2", color: C.danger, padding: 12, borderRadius: 8, marginBottom: 14, fontSize: 13 }}>{galat}</div>}
       {terhenti && (
         <div style={{ background: "#FEF3C7", border: "1.5px solid #F59E0B", color: C.warn, padding: 14, borderRadius: 10, marginBottom: 14, fontSize: 13, lineHeight: 1.55 }}>
