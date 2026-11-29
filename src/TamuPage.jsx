@@ -28,6 +28,8 @@ import React, {
 import KotakPersetujuan from "./components/KotakPersetujuan.jsx";
 import LogoHUT from "./components/LogoHUT.jsx";
 import { PANDUAN } from "./lib/panduan.js";
+import { useStrukturPublik } from "./lib/strukturPublik.js";
+import { timBagian, namaBagianJudul } from "./lib/sebutan.js";
 
 // ── Konstanta ──────────────────────────────────────────────
 var NAVY     = "#0A1628";
@@ -104,6 +106,7 @@ function getPejabatLabel(id) {
 //  KOMPONEN UTAMA
 // ══════════════════════════════════════════════════════════
 export default function TamuPage() {
+  useStrukturPublik();
   var formId = useMemo(function() {
     return "tp-" + Math.random().toString(36).slice(2, 9);
   }, []);
@@ -1240,7 +1243,7 @@ var SuccessView = React.forwardRef(function SuccessView({ result, form }, ref) {
 
         <p style={{ fontSize:14, color:"#334155", lineHeight:1.7, margin:"0 0 22px" }}>
           Terima kasih, <strong style={{ color:NAVY }}>{form.name}</strong>.
-          <br/>Tim Prokopim akan segera menindaklanjuti permohonan Anda.
+          <br/>{timBagian()} akan segera menindaklanjuti permohonan Anda.
         </p>
 
         {/* Ringkasan — dl/dt/dd semantik */}
@@ -1403,7 +1406,7 @@ function InfoBox() {
       <p style={{ fontSize:13, color:"#1A5FAE", lineHeight:1.65, margin:0 }}>
         Isi formulir ini untuk mengajukan permohonan audiensi dengan{" "}
         <strong>Wali Kota</strong> atau{" "}
-        <strong>Wakil Wali Kota Tarakan</strong>. Tim Prokopim akan
+        <strong>Wakil Wali Kota Tarakan</strong>. {timBagian()} akan
         memverifikasi dan menghubungi Anda via WhatsApp.
       </p>
     </div>
@@ -1522,7 +1525,7 @@ function FooterHelp() {
         marginTop:16, color:"rgba(255,255,255,0.2)",
         fontSize:11.5, textAlign:"center", lineHeight:1.7,
       }}>
-        Pemerintah Kota Tarakan &nbsp;·&nbsp; Bagian Protokol &amp; Komunikasi Pimpinan
+        Pemerintah Kota Tarakan &nbsp;·&nbsp; {namaBagianJudul()}
         <br/>Jl. Jenderal Sudirman No.1, Tarakan, Kalimantan Utara
       </p>
     </div>

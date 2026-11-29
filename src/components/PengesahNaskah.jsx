@@ -9,6 +9,7 @@
  */
 import React, { useCallback, useEffect, useState } from "react";
 import { sesiFetch } from "../roomAuth";
+import { labelPeran } from "../lib/plh.js";
 
 const SUPA_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPA_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -102,7 +103,7 @@ export default function PengesahNaskah({ showT }) {
             <div key={u.username} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 11, border: "1.5px solid " + (u.can_sahkan_naskah ? "#C4B5FD" : "#E2E8F0"), background: u.can_sahkan_naskah ? "#F5F3FF" : "white" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 700, color: "#0F172A" }}>{u.nama || u.username}</div>
-                <div style={{ fontSize: 12, color: "#64748B" }}>{LABEL_PERAN[u.role] || u.role}</div>
+                <div style={{ fontSize: 12, color: "#64748B" }}>{(["kasubbag_protokol", "kasubbag_komdokpim"].includes(u.role) ? labelPeran(u.role) : LABEL_PERAN[u.role]) || u.role}</div>
               </div>
               <button type="button" onClick={() => ubah(u)} disabled={proses === u.username} aria-pressed={!!u.can_sahkan_naskah}
                 style={{ minWidth: 92, minHeight: 38, borderRadius: 9, cursor: "pointer", fontSize: 12.5, fontWeight: 800, fontFamily: "inherit",

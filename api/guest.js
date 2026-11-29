@@ -9,6 +9,7 @@ import { rateLimit, getIP } from "./_middleware.js";
 import { catatWA, hasilFonnte } from "./_walog.js";
 import { sudahSetuju, kolomPersetujuan, simpanDenganPersetujuan, pesanTolak } from "./_persetujuan.js";
 import { agendaPublik } from "./_agendapublik.js";
+import { namaBagianPendek } from "./_struktur.js";
 // web-push dimuat dengan require (berkas ini ditranspilasi menjadi CommonJS),
 // sama seperti api/webpush.js.
 const webpush = require("web-push");
@@ -19,10 +20,13 @@ const FONNTE   = process.env.FONNTE_TOKEN;
 
 // Narahubung Admin Prokopim & footer otomatis untuk semua pesan WA
 const ADMIN_WA  = "0811-5961-116";
-const WA_FOOTER =
-  "\n\n_Bagian Prokopim Setda Kota Tarakan_" +
+// Sebutan bagian mengikuti struktur organisasi aktif (api/_struktur.js);
+// diperbarui di awal setiap permintaan oleh handler.
+const buatFooter = (bagian) =>
+  "\n\n_" + bagian + " Setda Kota Tarakan_" +
   "\n📞 Narahubung Admin: " + ADMIN_WA +
   "\n\n_🤖 Pesan ini dikirim otomatis oleh sistem #prokopimhibot dan tidak perlu dibalas._";
+let WA_FOOTER = buatFooter("Bagian Prokopim");
 
 function H(prefer) {
   var h = { "Content-Type": "application/json", "apikey": SUPA_KEY, "Authorization": "Bearer " + SUPA_KEY };
@@ -1062,6 +1066,7 @@ const AKSI_PERAN = {
 
 export default async function handler(req, res) {
   var action = req.query.action;
+  try { WA_FOOTER = buatFooter(await namaBagianPendek()); } catch (e) { /* tetap sebutan lama */ }
   // Agenda pimpinan hari ini untuk halaman masuk — publik, tanpa sesi.
   if (req.method === "GET" && action === "agenda_hari_ini") {
     var batasAgenda = rateLimit("agenda:" + getIP(req), 60, 60 * 1000);

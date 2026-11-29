@@ -33,7 +33,8 @@
  */
 
 import { hariIniWita } from "../src/lib/plh.js";
-import { idAcara, isiAcara, perluAda, PENANDA, kunciAgenda, kunciAcaraGoogle, pilihUnik } from "../src/lib/kalender.js";
+import { idAcara, isiAcara, perluAda, PENANDA, kunciAgenda, kunciAcaraGoogle, pilihUnik, aturBagianKalender } from "../src/lib/kalender.js";
+import struktur from "./_struktur.js";
 
 const CAL_ID   = () => process.env.GOOGLE_CALENDAR_ID;
 // Akun khusus kalender diutamakan bila keduanya diisi; bila tidak, akun
@@ -92,6 +93,7 @@ const galat = async (r, apa) => new Error(`${apa} → ${r.status} ${(await r.tex
  * ditolak (409) — pembaruan dengan status "confirmed" memulihkannya.
  */
 export async function simpanAcara(ev) {
+  aturBagianKalender(await struktur.namaBagian());
   const id = idAcara(ev.id);
   const isi = { id, ...isiAcara(ev) };
   let r = await gcal("PUT", `events/${id}`, isi);
@@ -128,6 +130,7 @@ async function sb(jalur) {
  * hanya satu yang dikirim (yang paling awal diinput).
  */
 export async function sinkronSatu(idJadwal) {
+  aturBagianKalender(await struktur.namaBagian());
   if (!kalenderAktif()) return { nonaktif: true };
   const hariIni = hariIniWita();
   const ev = (await sb(`jadwal?id=eq.${encodeURIComponent(idJadwal)}&select=data`))?.[0]?.data;
@@ -162,6 +165,7 @@ export async function sinkronSatu(idJadwal) {
  * begitu pula agenda yang dibuat peladen lain (mis. dari permohonan tamu).
  */
 export async function rekonsiliasi() {
+  aturBagianKalender(await struktur.namaBagian());
   if (!kalenderAktif()) return { nonaktif: true };
   const hariIni = hariIniWita();
 

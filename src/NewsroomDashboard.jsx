@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { sesiFetch } from "./roomAuth";
 import { peranEfektif, punyaPeran } from "./lib/plh.js";
 import { urutAcara } from "./lib/zona.js";
+import { sebutKasubbagKomdokpim } from "./lib/sebutan.js";
 
 // ═══════════════════════════════════════════════════════════════
 //  NEWSROOM DASHBOARD — Prokopim Hibot v2.0
@@ -182,7 +183,7 @@ export default function NewsroomDashboard({ events, user, showT, isMobile, upd }
     } else if (action==="ajukan") {
       if (!captionBerita.trim()) { showT("Caption berita belum diisi","warn"); return; }
       patch = { captionBerita, captionStatus:"menunggu", captionCatatan:"" };
-      showT("Caption diajukan ke Kasubbag Komdokpim ✓");
+      showT("Caption diajukan ke "+sebutKasubbagKomdokpim()+" ✓");
     } else if (action==="setujui") {
       setLoadingAI(true);
       const { wk, wwk } = await generateCaptionPimpinan();
@@ -431,7 +432,7 @@ export default function NewsroomDashboard({ events, user, showT, isMobile, upd }
           {isTimkom?"📱 AI Newsroom — Timkom":isKasubbag?"📱 Review Caption":"📱 Monitoring Newsroom"}
         </div>
         <div style={{fontSize:12,opacity:0.8}}>
-          {isTimkom?"Draft caption berita & ajukan ke Kasubbag Komdokpim":
+          {isTimkom?"Draft caption berita & ajukan ke "+sebutKasubbagKomdokpim():
            isKasubbag?"Review caption dari Timkom · Setujui untuk generate caption WK/WWK":
            "Pantau status seluruh caption agenda"}
         </div>

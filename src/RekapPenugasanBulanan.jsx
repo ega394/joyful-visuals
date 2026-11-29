@@ -1,7 +1,7 @@
 import React from "react";
 import { epochMulai } from "./lib/zona.js";
 import { samaPeran } from "./lib/plh.js";
-import { jabatanKabag } from "./lib/sebutan.js";
+import { jabatanKabag, kopBagian, penandatangan } from "./lib/sebutan.js";
 
 const BULAN_LABEL = [
   "Januari","Februari","Maret","April","Mei","Juni",
@@ -176,7 +176,7 @@ export default function RekapPenugasanBulanan({ events, user, isMobile, allUsers
   const labelTugas = isAjudan ? "Pendampingan Pimpinan" : "Penugasan Lapangan";
 
   const activeRank  = timTab === "komdok" ? rankKomdok : rankProto;
-  const activeLabel = timTab === "komdok" ? "📸 Tim Kasubbag Komdokpim" : "🎗️ Tim Kasubbag Protokol";
+  const activeLabel = timTab === "komdok" ? (isGabungan ? "📸 Tim Komunikasi & Dokumentasi" : "📸 Tim Kasubbag Komdokpim") : (isGabungan ? "🎗️ Tim Protokol" : "🎗️ Tim Kasubbag Protokol");
 
   const totalTugas = activeRank.reduce((s, x) => s + x.jumlah, 0);
   const sudahTugas = activeRank.filter(x => x.jumlah > 0).length;
@@ -255,7 +255,7 @@ tbody tr:nth-child(even) td { background:#F8FAFC; }
   <img src="/logo_tarakan.png" alt="Logo Pemkot Tarakan" onerror="this.style.display='none'"/>
   <div>
     <h1>PEMERINTAH KOTA TARAKAN</h1>
-    <h2>BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN</h2>
+    <h2>${kopBagian()}</h2>
     <p>Sekretariat Daerah Kota Tarakan</p>
   </div>
 </div>
@@ -287,8 +287,8 @@ ${s.jumlahNaskah>0
   <div class="ttd-box">
     <p class="kota-tgl">Tarakan, ${printDate}</p>
     <p class="jabatan">${jabatanKabag()}</p>
-    <p class="nama">Anugrah Yega Pranatha, M.Si.</p>
-    <p class="nip">NIP. 198811032007011003</p>
+    <p class="nama">${penandatangan().nama}</p>
+    <p class="nip">NIP. ${penandatangan().nip}</p>
   </div>
 </div>
 

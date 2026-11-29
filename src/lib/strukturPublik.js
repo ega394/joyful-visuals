@@ -22,13 +22,13 @@ export function useStrukturPublik() {
   useEffect(() => {
     if (!SUPA_URL) return;
     let batal = false;
-    fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.struktur_organisasi&select=nilai", {
+    fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.struktur_organisasi&select=mode:nilai->>mode", {
       headers: { apikey: SUPA_KEY, Authorization: "Bearer " + SUPA_KEY },
     })
-      .then((r) => (r.ok ? r.json() : []))
+      .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then((d) => {
-        if (batal) return;
-        const mode = d && d[0] && d[0].nilai && d[0].nilai.mode === "bagian_umum" ? "bagian_umum" : "prokopim";
+        if (batal || !Array.isArray(d)) return;
+        const mode = d[0] && d[0].mode === "bagian_umum" ? "bagian_umum" : "prokopim";
         aturKasubbagGabungan(mode === "bagian_umum");
         try { localStorage.setItem(LS, mode); } catch { /* abaikan */ }
         setMode(mode);

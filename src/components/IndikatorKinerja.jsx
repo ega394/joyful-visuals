@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { rekapKomunikasi, rentangPeriode, TARGET, BERITA_DICATAT_SEJAK, BERITA_TERBIT_SEJAK } from "../lib/indikatorKinerja.js";
 import { epochMulai } from "../lib/zona.js";
 import { samaPeran, kasubbagGabungan } from "../lib/plh.js";
+import { sebutKasubbagProtokol, sebutKasubbagKomdokpim } from "../lib/sebutan.js";
 
 /**
  * Menu "Indikator Kinerja" — Kabag dan kedua Kasubbag.
@@ -181,12 +182,12 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
         )}
         {lihat2 && (
           <KartuIndikator no="2" judul="Persentase kegiatan pimpinan yang dilayani sesuai standar keprotokolan"
-            pj="Kasubbag Protokol" satuan="%" nonaktif
+            pj={sebutKasubbagProtokol()} satuan="%" nonaktif
             ket="Ceklis standar layanan per kegiatan yang dihadiri pimpinan — sebagian otomatis dari riwayat agenda, sebagian dicentang petugas. Disiapkan pada tahap berikutnya." />
         )}
         {lihat3 && (
           <KartuIndikator no="3" judul="Persentase layanan komunikasi pimpinan yang diselesaikan tepat waktu"
-            pj="Kasubbag Komdokpim" satuan="%" nilai={iku3.semua.persen}
+            pj={sebutKasubbagKomdokpim()} satuan="%" nilai={iku3.semua.persen}
             ket={iku3.semua.tepat + iku3.semua.terlambat === 0
               ? "Belum ada layanan yang jatuh tempo pada periode ini."
               : `${iku3.semua.tepat} dari ${iku3.semua.tepat + iku3.semua.terlambat} layanan yang jatuh tempo selesai tepat waktu.`}>

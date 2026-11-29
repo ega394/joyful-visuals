@@ -15,7 +15,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import JSZip from "jszip";
 import PlhManagement from "../components/PlhManagement.jsx";
 import StrukturOrganisasi from "../components/StrukturOrganisasi.jsx";
-import { aturKasubbagGabungan } from "../lib/plh.js";
+import { aturKasubbagGabungan, kasubbagGabungan } from "../lib/plh.js";
 import { adminFetch } from "../roomAuth";
 import { imporSegar } from "../lib/imporSegar.js";
 const MonitorWA = React.lazy(() => imporSegar(() => import("../components/MonitorWA.jsx")));
@@ -170,9 +170,10 @@ export default function SuperadminPage() {
   const [, setModeStruktur] = useState(null);
   useEffect(() => {
     if (phase !== "dashboard" || !SUPA_URL) return;
-    fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.struktur_organisasi&select=nilai", { headers: H() })
-      .then((r) => (r.ok ? r.json() : [])).then((d) => {
-        const baru = !!(d && d[0] && d[0].nilai && d[0].nilai.mode === "bagian_umum");
+    fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.struktur_organisasi&select=mode:nilai->>mode", { headers: H() })
+      .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then((d) => {
+        if (!Array.isArray(d)) return;
+        const baru = !!(d[0] && d[0].mode === "bagian_umum");
         aturKasubbagGabungan(baru); setModeStruktur(baru);
       }).catch(() => {});
   }, [phase, tab]);
@@ -635,7 +636,7 @@ function UserEditModal({ user, target, onClose, onSaved, T }) {
         </Field>
         <Field label="Role">
           <select style={inp} value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
-            {ROLES.map(r => <option key={r}>{r}</option>)}
+            {ROLES.filter(r => r !== "kasubbag_komdokpim" || form.role === r || !kasubbagGabungan()).map(r => <option key={r}>{r}</option>)}
           </select>
         </Field>
         <Field label={isNew ? "Password Awal (wajib)" : "Password Baru (kosongkan jika tidak ganti)"}>
@@ -927,7 +928,7 @@ function DualAuthModal({ aksi, onConfirm, onCancel, busy }) {
       <div style={{ background: "white", borderRadius: 12, padding: 22, maxWidth: 480, width: "100%" }}>
         <h3 style={{ margin: "0 0 4px", fontSize: 17, color: C.danger }}>Otorisasi Ganda — {aksi}</h3>
         <p style={{ margin: "0 0 14px", fontSize: 13, color: C.muted }}>
-          Tindakan ini perlu persetujuan <b>Kabag</b> dan <b>Kasubbag Protokol</b>.
+          Tindakan ini perlu persetujuan <b>Kabag</b> dan <b>{kasubbagGabungan() ? "Kasubbag Protokol, Komunikasi, dan Dokumentasi Pimpinan" : "Kasubbag Protokol"}</b>.
           Keduanya login di layar ini.
         </p>
 

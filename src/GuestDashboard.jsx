@@ -14,7 +14,7 @@ import { sesiFetch } from "./roomAuth";
 import { punyaPeran, peranDipegang } from "./lib/plh.js";
 import { BAITUL_ARSIP } from "./lib/nuansa.js";
 import { samaPeran } from "./lib/plh.js";
-import { kabagSingkat } from "./lib/sebutan.js";
+import { kabagSingkat, sebutKasubbagProtokol } from "./lib/sebutan.js";
 
 // ── Design Tokens ─────────────────────────────────────────────
 var NAVY     = "#0A1628";
@@ -308,7 +308,7 @@ function AdminRKDetail({ guest, user, events, showT, isMobile, onBack, onDone, r
         admin_name: user?.nama || user?.username,
         oleh: user?.username,
       });
-      showT("✅ Diteruskan ke Kasubbag Protokol");
+      showT("✅ Diteruskan ke "+sebutKasubbagProtokol());
       done();
     } catch(e) { showT("❌ "+e.message); }
     finally { setLoading(false); setKonfirm(null); }
@@ -366,7 +366,7 @@ function AdminRKDetail({ guest, user, events, showT, isMobile, onBack, onDone, r
 
       {konfirm==="teruskan" && (
         <KonfirmasiBox
-          pesan={"Teruskan permohonan dari "+gName(guest)+" ke Kasubbag Protokol?"}
+          pesan={"Teruskan permohonan dari "+gName(guest)+" ke "+sebutKasubbagProtokol()+"?"}
           onYa={teruskan} onBatal={function(){setKonfirm(null);}} loading={loading}
           warna="#059669"
         />
@@ -524,7 +524,7 @@ function KasubbagDetail({ guest, user, showT, isMobile, onBack, onDone }) {
     try {
       await apiPost("respond", {
         id: guest.id, response:"rejected",
-        alasan_tolak: catatan.trim() || "(Ditolak di level Kasubbag Protokol)",
+        alasan_tolak: catatan.trim() || "(Ditolak di level Kasubbag)",
         responded_by: user?.username,
       });
       showT("Permohonan ditolak");
@@ -559,7 +559,7 @@ function KasubbagDetail({ guest, user, showT, isMobile, onBack, onDone }) {
   return (
     <DetailLayout
       onBack={onBack} isMobile={isMobile}
-      title={gName(guest)} subtitle="Verifikasi Kasubbag Protokol"
+      title={gName(guest)} subtitle={"Verifikasi "+sebutKasubbagProtokol()}
       badge={<StatusBadge status={guest.status}/>}
     >
       <DataTamu guest={guest}/>
@@ -776,7 +776,7 @@ function KabagDetail({ guest, user, events, showT, isMobile, onBack, onDone, rel
   }
 
   async function kembalikan() {
-    if(!instruksi.trim()) { showT("⚠ Isi instruksi untuk Kasubbag Protokol"); return; }
+    if(!instruksi.trim()) { showT("⚠ Isi instruksi untuk "+sebutKasubbagProtokol()); return; }
     setLoading(true);
     try {
       await apiPost("return_to_kasubbag", {
@@ -784,7 +784,7 @@ function KabagDetail({ guest, user, events, showT, isMobile, onBack, onDone, rel
         instruksi: instruksi.trim(),
         returned_by: user?.username,
       });
-      showT("↩ Dikembalikan ke Kasubbag Protokol");
+      showT("↩ Dikembalikan ke "+sebutKasubbagProtokol());
       done();
     } catch(e) { showT("❌ "+e.message); }
     finally { setLoading(false); setKonfirm(null); }
@@ -886,7 +886,7 @@ function KabagDetail({ guest, user, events, showT, isMobile, onBack, onDone, rel
           <div style={{background:"white",borderRadius:18,width:"100%",maxWidth:440,boxShadow:"0 24px 60px rgba(0,0,0,0.3)",overflow:"hidden"}}
             onClick={function(e){e.stopPropagation();}}>
             <div style={{background:"linear-gradient(135deg,#F59E0B,#D97706)",padding:"16px 20px"}}>
-              <div style={{color:"white",fontSize:16,fontWeight:900}}>↩ Kembalikan ke Kasubbag Protokol</div>
+              <div style={{color:"white",fontSize:16,fontWeight:900}}>↩ Kembalikan ke {sebutKasubbagProtokol()}</div>
               <div style={{color:"rgba(255,255,255,0.85)",fontSize:12,marginTop:2}}>Permohonan a.n. {gName(guest)}</div>
             </div>
             <div style={{padding:"18px 20px"}}>
@@ -1109,7 +1109,7 @@ function SyncAgendaBox({ guest, events, user, showT, reloadEvents }) {
       if (ag.ditarik) {
         showT("✅ Jadwal agenda diperbarui"+kapan+
           " — ⚠ masih ditarik dari publikasi, belum tampil di Agenda"+
-          (bolehTayang ? "" : ". Minta Kabag/Kasubbag Protokol menayangkannya."));
+          (bolehTayang ? "" : ". Minta Kabag/"+sebutKasubbagProtokol()+" menayangkannya."));
       } else {
         showT((ag.created ? "✅ Agenda dibuat" : "✅ Agenda diperbarui")+kapan
           +(ag.removed?" ("+ag.removed+" agenda ganda dirapikan)":""));
@@ -1132,7 +1132,7 @@ function SyncAgendaBox({ guest, events, user, showT, reloadEvents }) {
           ? <>🚫 Agenda tertaut sedang <b>ditarik dari publikasi</b>, sehingga belum tampil di tab Agenda.
               Menyelaraskan hanya memperbarui tanggal/jam{bolehTayang
                 ? <> — Anda akan ditanya apakah sekaligus menayangkannya ulang.</>
-                : <>. Penayangan ulang dilakukan oleh Kabag, Kasubbag Protokol, atau Admin RK.</>}</>
+                : <>. Penayangan ulang dilakukan oleh Kabag, {sebutKasubbagProtokol()}, atau Admin RK.</>}</>
           : mungkinSudah
           ? <>✓ Tamu ini <b>sudah tercatat di Agenda Kegiatan</b>. Tekan tombol di bawah bila agendanya perlu diselaraskan ulang.</>
           : <>⚠ Tamu ini sudah dijadwalkan tetapi <b>belum tercatat di Agenda Kegiatan</b>.</>}

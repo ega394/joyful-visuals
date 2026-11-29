@@ -12,6 +12,7 @@ import { PratinjauPdf, JendelaPdf, unduhPdf, cetakPdf } from "./components/Prati
 import { userFetch, adminFetch } from "./roomAuth";
 import { chunkBasi } from "./lib/imporSegar.js";
 import { bolehTtdScan } from "./lib/ttdScan.js";
+import { narahubungKasubbag } from "./lib/sebutan.js";
 
 // ── Tempat acara ──────────────────────────────────────────────
 // Dua ruangan terakhir dikelola layanan Peminjaman Ruangan, jadi ketersediaannya
@@ -114,7 +115,7 @@ export default function UndanganGenerator({ isMobile, showT, user }) {
     showTembusan:  false,
     tembusan:      "1. Yth. Bapak Wali Kota Tarakan (sebagai laporan);\n2. Arsip.",
     showNarahubung: true,
-    narahubung:    "Kasubbag Protokol (0811-5961-116)",
+    narahubung:    narahubungKasubbag() + " (0811-5961-116)",
     showPakaian:   true,
     pakaian:       "PDH Batik Daerah/Menyesuaikan",
     catatan:       "",

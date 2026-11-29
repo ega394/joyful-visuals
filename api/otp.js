@@ -7,6 +7,7 @@
 const nodeCrypto = require("crypto");
 const { rateLimit, getIP } = require("./_middleware");
 const { catatWA } = require("./_walog");
+const { namaBagianPendek } = require("./_struktur.js");
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_MAKS_SALAH = 5;
@@ -175,6 +176,7 @@ function maskEmail(email) {
 }
 
 async function sendOTPviaEmail(toEmail, otp, nama) {
+  const bagian = await namaBagianPendek().catch(() => "Bagian Prokopim");
   const apiKey  = process.env.RESEND_API_KEY;
   const from    = process.env.MAIL_FROM || "Prokopim Hibot <onboarding@resend.dev>";
 
@@ -199,7 +201,7 @@ async function sendOTPviaEmail(toEmail, otp, nama) {
     "<p style=\"margin:0 0 6px;font-size:13px;color:#475569\">Kode berlaku <b>10 menit</b>. Jangan berikan kepada siapa pun.</p>",
     "<p style=\"margin:0;font-size:12px;color:#94A3B8\">Abaikan email ini jika Anda tidak meminta kode tersebut.</p>",
     "</div>",
-    "<p style=\"text-align:center;font-size:11px;color:#94A3B8;margin-top:14px\">© Bagian Prokopim Setda Kota Tarakan</p>",
+    "<p style=\"text-align:center;font-size:11px;color:#94A3B8;margin-top:14px\">© " + bagian + " Setda Kota Tarakan</p>",
     "</div>",
   ].join("");
 

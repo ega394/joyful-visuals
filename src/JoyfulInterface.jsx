@@ -27,6 +27,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { TombolNaskah } from "./components/NaskahSambutan.jsx";
 import { urutAcara, tglAcara, sudahSelesai,jamMulaiLayar, jamSelesaiLayar, zonaPerangkat, keteranganSetempat, fmtJamZona } from "./lib/zona.js";
+import { kasubbagGabungan } from "./lib/plh.js";
 
 // ── Warna tema ───────────────────────────────────────────────
 const NAVY    = "#0A1628";
@@ -264,7 +265,7 @@ export function ZenModeView({ events, role, user, upd, showT, isMobile, setDeleg
           <EmptyState
             icon="🌿"
             message="Tidak ada agenda mendatang"
-            sub="Nikmati waktu Anda. Jadwal akan muncul di sini setelah disetujui tim Prokopim."
+            sub={"Nikmati waktu Anda. Jadwal akan muncul di sini setelah disetujui " + (kasubbagGabungan() ? "Bagian Umum." : "tim Prokopim.")}
           />
         )}
 

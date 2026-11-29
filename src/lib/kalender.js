@@ -133,6 +133,12 @@ function sidik(s) {
 const NAMA = { walikota: "Wali Kota", wakilwalikota: "Wakil Wali Kota" };
 
 /** Isi acara Google Calendar untuk satu jadwal. */
+// Sebutan bagian di keterangan acara; peladen memasangnya dari mode struktur
+// (api/_struktur.js) sebelum menyinkronkan. Mengubahnya mengubah sidik acara,
+// sehingga rekonsiliasi berikutnya memperbarui keterangan acara mendatang.
+let _bagianKalender = "Bagian Protokol dan Komunikasi Pimpinan";
+export function aturBagianKalender(nama) { if (nama) _bagianKalender = String(nama); }
+
 export function isiAcara(ev) {
   const mulai = menit(ev.jam) ?? 8 * 60;
   const akhirJam = menit(ev.jamSelesai);
@@ -146,7 +152,7 @@ export function isiAcara(ev) {
     ev.penyelenggara && `Penyelenggara: ${ev.penyelenggara}`,
     ev.pakaian && `Pakaian: ${ev.pakaian}`,
     "",
-    "Agenda resmi yang telah disetujui melalui Prokopim Hibot, Bagian Protokol dan Komunikasi Pimpinan Setda Kota Tarakan.",
+    "Agenda resmi yang telah disetujui melalui Prokopim Hibot, " + _bagianKalender + " Setda Kota Tarakan.",
   ].filter((x) => x !== false && x !== null && x !== undefined && x !== 0).join("\n");
 
   const inti = {

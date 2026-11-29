@@ -5,6 +5,7 @@
  */
 import React, { useState, useEffect, useCallback } from "react";
 import { adminFetch } from "../roomAuth";
+import { labelPeran } from "../lib/plh.js";
 
 const NAVY = "#0A1628";
 const GOLD = "#C9A84C";
@@ -243,7 +244,7 @@ function UserCard({ u, isManager, onToggle, loading }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 700, fontSize: 14, color: NAVY }}>{u.nama}</div>
         <div style={{ fontSize: 12, color: GRAY }}>
-          {ROLE_LABELS[u.role] || u.role}
+          {(["kasubbag_protokol", "kasubbag_komdokpim"].includes(u.role) ? labelPeran(u.role) : ROLE_LABELS[u.role]) || u.role}
           {u.noWA && <span> · {u.noWA}</span>}
         </div>
       </div>
