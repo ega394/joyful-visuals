@@ -176,7 +176,7 @@ export default function RekapPenugasanBulanan({ events, user, isMobile, allUsers
   const labelTugas = isAjudan ? "Pendampingan Pimpinan" : "Penugasan Lapangan";
 
   const activeRank  = timTab === "komdok" ? rankKomdok : rankProto;
-  const activeLabel = timTab === "komdok" ? "📸 Tim Kasubbag Komdokpim" : "🎗️ Tim Kasubbag Protokol";
+  const activeLabel = timTab === "komdok" ? (isGabungan ? "📸 Tim Komunikasi & Dokumentasi" : "📸 Tim Kasubbag Komdokpim") : (isGabungan ? "🎗️ Tim Protokol" : "🎗️ Tim Kasubbag Protokol");
 
   const totalTugas = activeRank.reduce((s, x) => s + x.jumlah, 0);
   const sudahTugas = activeRank.filter(x => x.jumlah > 0).length;

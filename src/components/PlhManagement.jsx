@@ -13,7 +13,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { adminFetch } from "../roomAuth";
 import {
   PERAN_DAPAT_DIAMPU, PENGAMPU_SAH, LABEL_PERAN,
-  plhAktif, periksaPenetapan, hariIniWita, kasubbagGabungan,
+  plhAktif, periksaPenetapan, hariIniWita, kasubbagGabungan, labelPeran,
 } from "../lib/plh.js";
 
 const NAVY = "#0A1628", GRAY = "#6b7280", RED = "#dc2626", GREEN = "#16a34a";
@@ -92,7 +92,7 @@ export default function PlhManagement({ user, isMobile }) {
     setSibuk(u.username); setErr("");
     try {
       await simpanPlh(user, { target: u.username, ...form });
-      setPesan(`${u.nama} ditetapkan sebagai PLH ${LABEL_PERAN[form.plh_untuk]}`);
+      setPesan(`${u.nama} ditetapkan sebagai PLH ${labelPeran(form.plh_untuk)}`);
       setBuka(null); await muat();
     } catch (e) { setErr(e.message); }
     setSibuk(null);
@@ -163,12 +163,12 @@ export default function PlhManagement({ user, isMobile }) {
                   <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontWeight: 800, color: NAVY, fontSize: 14 }}>{u.nama}</div>
-                      <div style={{ fontSize: 11.5, color: GRAY }}>{LABEL_PERAN[u.role] || LABEL_ASAL[u.role] || u.role}</div>
+                      <div style={{ fontSize: 11.5, color: GRAY }}>{(LABEL_PERAN[u.role] ? labelPeran(u.role) : LABEL_ASAL[u.role]) || u.role}</div>
                     </div>
                     {aktif && (
                       <div style={{ background: "#FEF3C7", border: "1px solid #FCD34D", borderRadius: 8,
                         padding: "5px 10px", fontSize: 11.5, color: "#78350F", fontWeight: 700 }}>
-                        PLH {LABEL_PERAN[aktif.untuk]} · s.d. {fmtTgl(aktif.selesai)}
+                        PLH {labelPeran(aktif.untuk)} · s.d. {fmtTgl(aktif.selesai)}
                       </div>
                     )}
                     <button onClick={() => (terbuka ? setBuka(null) : bukaForm(u))} disabled={sibuk === u.username}
@@ -199,7 +199,7 @@ export default function PlhManagement({ user, isMobile }) {
                         <select value={form.plh_untuk} style={inp}
                           onChange={e => setForm(f => ({ ...f, plh_untuk: e.target.value }))}>
                           <option value="">— pilih jabatan —</option>
-                          {bolehAmpu.map(r => <option key={r} value={r}>{LABEL_PERAN[r]}</option>)}
+                          {bolehAmpu.map(r => <option key={r} value={r}>{labelPeran(r)}</option>)}
                         </select>
                       </div>
                       <div>

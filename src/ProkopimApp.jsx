@@ -32,7 +32,7 @@ import { passkeyDidukung, dibatalkan, konfigMasuk, masukPasskey, daftarPasskey, 
 import { JADWAL_STATUS } from "./lib/statusColors.js";
 import { peranEfektif, plhAktif, punyaPeran, jejakPlh, bolehMemutus, LABEL_PERAN, aturKasubbagGabungan, samaPeran } from "./lib/plh.js";
 import { MODE_BARU, KUNCI_PENGATURAN as KUNCI_STRUKTUR, modeDari } from "./lib/struktur.js";
-import { namaBagian, namaBagianSingkat, namaBagianPendek, jabatanKabag, kabagSingkat, pejabatPerwakilan, kopBagian, penandatangan, aturPenandatangan, KUNCI_PENANDATANGAN } from "./lib/sebutan.js";
+import { namaBagian, namaBagianSingkat, namaBagianPendek, jabatanKabag, kabagSingkat, pejabatPerwakilan, kopBagian, penandatangan, aturPenandatangan, KUNCI_PENANDATANGAN, sebutKasubbagProtokol } from "./lib/sebutan.js";
 import { PANDUAN, bukaPanduan } from "./lib/panduan.js";
 import { acaraDekat, kunciNomor, penerimaUnik, perubahanMaterial, kanalKehadiran, perluWALapangan } from "./lib/aturanWA.js";
 import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARSIP, KEJUTAN } from "./lib/nuansa.js";
@@ -3884,7 +3884,7 @@ function ApprovalQueueView({events,role,user,upd,showT,askConfirm,deleteAndSync,
         keputusan Anda tersedia setelah Kasubbag Protokol meneruskannya.
       </div>
       {usulanTahapSebelum.map(ev=>
-        <UsulanPantau key={"p"+ev.id} ev={ev} labelTahap="tinjauan Kasubbag Protokol"/>
+        <UsulanPantau key={"p"+ev.id} ev={ev} labelTahap={"tinjauan "+sebutKasubbagProtokol()}/>
       )}
     </>}
 
@@ -7023,7 +7023,7 @@ function ExpandedDetail({ev,hariEv}){
         <button onClick={()=>{
           upd(ev.id,{alur:"menunggu_kasubbag"});
           const kasubbags=loadUsers().filter(u=>u.role==="kasubbag_protokol");
-          const namaKasubbag=kasubbags.map(u=>u.nama).filter(Boolean).join(" & ")||"Kasubbag Protokol";
+          const namaKasubbag=kasubbags.map(u=>u.nama).filter(Boolean).join(" & ")||sebutKasubbagProtokol();
           showT("📤 Terkirim ke "+namaKasubbag,"ok");
           kasubbags.filter(u=>u.noWA).forEach(u=>sendWA({to:u.noWA,namaAcara:ev.namaAcara,tanggal:ev.tanggal,jam:ev.jam,jamSelesai:ev.jamSelesai,zona:ev.zona,penyelenggara:ev.penyelenggara,lokasi:ev.lokasi,event:"submit",submittedBy:user?.nama}));
           sendPush({targetRole:"kasubbag_protokol",title:"📋 Jadwal Baru Masuk",body:ev.namaAcara+" — "+fmtJamDuaZona(ev),url:"/",tag:"submit-"+ev.id});
@@ -7136,7 +7136,7 @@ function ExpandedDetail({ev,hariEv}){
             if(!alasan){showT("Tulis alasan pembatalan dulu","warn");return;}
             askConfirm(
               "Ajukan Pembatalan?",
-              "Permintaan akan dikirim ke Kasubbag Protokol untuk ditinjau.",
+              "Permintaan akan dikirim ke "+sebutKasubbagProtokol()+" untuk ditinjau.",
               ()=>{
                 // alurHapusOleh: kabar keputusan nanti dikirim ke pengaju ini.
                 upd(ev.id,{alurHapus:"menunggu_kasubbag",alasanHapus:alasan,alurHapusOleh:user?.username||null});
@@ -7158,7 +7158,7 @@ function ExpandedDetail({ev,hariEv}){
         background:ev.alurHapus==="menunggu_kasubbag"?"#FFF8DC":ev.alurHapus==="menunggu_kabag"?"#FEF3C7":"#F0FDF4",
         border:"1.5px solid "+(ev.alurHapus==="menunggu_kasubbag"?"#FCD34D":ev.alurHapus==="menunggu_kabag"?"#FDE68A":"#86EFAC"),
         fontSize:12,color:ev.alurHapus==="menunggu_kasubbag"?"#92400E":ev.alurHapus==="menunggu_kabag"?"#78350F":"#065F46",fontWeight:700}}>
-        {ev.alurHapus==="menunggu_kasubbag"?"⏳ Menunggu review Kasubbag Protokol":
+        {ev.alurHapus==="menunggu_kasubbag"?"⏳ Menunggu review "+sebutKasubbagProtokol():
          ev.alurHapus==="menunggu_kabag"?"⏳ Menunggu persetujuan Kabag":
          "✅ Pembatalan disetujui"}
       </div>}
@@ -7170,7 +7170,7 @@ function ExpandedDetail({ev,hariEv}){
           border:"1.5px solid "+(ev.alurEdit==="menunggu_kasubbag"?"#FCD34D":"#FDE68A"),
           fontSize:12,color:ev.alurEdit==="menunggu_kasubbag"?"#92400E":"#78350F",fontWeight:700}}>
           {ev.alurEdit==="menunggu_kasubbag"
-            ?"⏳ Usulan perubahan menunggu review Kasubbag Protokol"
+            ?"⏳ Usulan perubahan menunggu review "+sebutKasubbagProtokol()
             :"⏳ Usulan perubahan menunggu persetujuan Kabag"}
         </div>
         <UmurUsulan ev={ev} rapat/>
@@ -7180,7 +7180,7 @@ function ExpandedDetail({ev,hariEv}){
       {/* ── Usulan ditolak — Admin RK boleh memperbaiki lalu mengajukan lagi ── */}
       {!ev.alurEdit&&(ev.catatanEditKasubbag||ev.catatanEditKabag)&&<div style={{marginTop:6,borderRadius:9,padding:"10px 12px",background:"#FEF2F2",border:"1.5px solid #FECACA"}}>
         <div style={{fontSize:12,fontWeight:800,color:"#991B1B",marginBottom:3}}>
-          {ev.catatanEditKabag?"❌ Usulan perubahan ditolak Kabag":"❌ Usulan perubahan ditolak Kasubbag Protokol"}
+          {ev.catatanEditKabag?"❌ Usulan perubahan ditolak Kabag":"❌ Usulan perubahan ditolak "+sebutKasubbagProtokol()}
         </div>
         <div style={{fontSize:12,color:"#7F1D1D",lineHeight:1.5}}>{ev.catatanEditKabag||ev.catatanEditKasubbag}</div>
         <div style={{fontSize:12,color:"#94A3B8",marginTop:4}}>Jadwal tetap tayang dengan data lama. Anda dapat mengajukan usulan baru.</div>
@@ -7448,7 +7448,7 @@ function ReportingTamuModal({ user, onClose, cetakOleh, showT }) {
   // ── Status & Prioritas (skema DB aktual) ──────────────────
   const STATUS_LABEL = {
     pending_rk:       { text:"Baru Masuk (Admin RK)",   color:"#475569" },
-    pending_kasubbag: { text:"Di Kasubbag Protokol",    color:"#1D4ED8" },
+    pending_kasubbag: { text:"Di "+sebutKasubbagProtokol(),    color:"#1D4ED8" },
     pending_kabag:    { text:"Di Kabag",        color:"#92400E" },
     pending_pimpinan: { text:"Di Meja Pimpinan",         color:"#5B21B6" },
     approved:         { text:"Disetujui / Dijadwalkan",  color:"#065F46" },
@@ -7711,7 +7711,7 @@ function ReportingTamuModal({ user, onClose, cetakOleh, showT }) {
                 <select value={mode} onChange={e => setMode(e.target.value)} style={{width:"100%",padding:"11px 14px",borderRadius:10,border:"1.5px solid #CBD5E1",fontSize:13,color:NAVY,fontWeight:600}}>
                   <option value="all">Semua Status (Histori Lengkap)</option>
                   <option value="pending_rk">Baru Masuk (Admin RK)</option>
-                  <option value="pending_kasubbag">Di Kasubbag Protokol</option>
+                  <option value="pending_kasubbag">Di {sebutKasubbagProtokol()}</option>
                   <option value="pending_kabag">Di Kabag</option>
                   <option value="pending_pimpinan">Di Meja Pimpinan</option>
                   <option value="approved">Telah Disetujui / Dijadwalkan</option>
@@ -8833,7 +8833,7 @@ const submit = async () => {
       sendPush({targetRole:"kasubbag_protokol",title:"✏️ Usulan Perubahan Jadwal",
         body:evLama.namaAcara+" — "+diff.length+" field diubah",url:"/",tag:"usulan-"+editId});
 
-      showT("Usulan perubahan dikirim ke Kasubbag Protokol","ok");
+      showT("Usulan perubahan dikirim ke "+sebutKasubbagProtokol(),"ok");
       setForm(emptyForm);setEditId(null);setUsulanMode(false);setTab("pantau");
       setGlobalLoading(false);
       return;
@@ -9231,8 +9231,10 @@ const TH={
               <img src="/logo_tarakan.png" alt="Logo" style={{height:64,width:"auto",objectFit:"contain",filter:"drop-shadow(0 2px 12px rgba(0,0,0,0.5))",flexShrink:0}} onError={e=>e.target.style.display="none"}/>
               <div>
                 <div style={{color:GOLD2,fontSize:12,letterSpacing:2.5,textTransform:"uppercase",fontWeight:700,marginBottom:4}}>Pemerintah Kota Tarakan</div>
-                <div style={{color:FG,fontSize:17,fontWeight:800,lineHeight:1.25}}>Bagian Protokol &amp;</div>
-                <div style={{color:FG,fontSize:17,fontWeight:800}}>Komunikasi Pimpinan</div>
+                {samaPeran("kasubbag_protokol","kasubbag_komdokpim")
+                  ?<div style={{color:FG,fontSize:17,fontWeight:800,lineHeight:1.25}}>Bagian Umum</div>
+                  :<><div style={{color:FG,fontSize:17,fontWeight:800,lineHeight:1.25}}>Bagian Protokol &amp;</div>
+                  <div style={{color:FG,fontSize:17,fontWeight:800}}>Komunikasi Pimpinan</div></>}
               </div>
               <LogoHUT tinggi={76} style={{marginLeft:"auto"}}/>
             </div>
@@ -11256,7 +11258,7 @@ function KabagDashboard({events, user, upd, showT, askConfirm, deleteAndSync, is
               keputusan Anda tersedia setelah Kasubbag Protokol meneruskannya.
             </div>
             {usulanDiKasubbag.map(ev=>
-              <UsulanPantau key={"p"+ev.id} ev={ev} labelTahap="tinjauan Kasubbag Protokol"/>
+              <UsulanPantau key={"p"+ev.id} ev={ev} labelTahap={"tinjauan "+sebutKasubbagProtokol()}/>
             )}
           </>}
         </>}
@@ -11701,7 +11703,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
             // "Anda Ditugaskan" yang memang hanya lewat push.
             const tUser=loadUsers().find(u=>u.username===cabutTarget.un);
             if(tUser?.noWA&&acaraDekat(ev.tanggal)){
-              const sby=role==="kasubbag_protokol"?"Kasubbag Protokol":"Kasubbag Komdokpim";
+              const sby=role==="kasubbag_protokol"?ROLE_LABEL.kasubbag_protokol:"Kasubbag Komdokpim";
               const pesan="\u274C *Pencabutan Penugasan*\n\nYth. "+cabutTarget.nama+",\n\nPenugasan Anda pada kegiatan berikut telah dicabut:\n\n\uD83D\uDCCC *"+ev.namaAcara+"*\n\uD83D\uDCC5 "+ev.tanggal+"\n\u23F0 "+fmtJamWita(ev)+""+(ev.lokasi?"\n\uD83D\uDCCD "+ev.lokasi:"")+"\n\n\uD83D\uDCDD Alasan: "+alasanCabut+"\n\nJika ada pertanyaan silakan hubungi "+sby+".\n\n_Prokopim Kota Tarakan_\n_prokopim.tarakankota.go.id_";
               sesiFetch("/api/whatsapp",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({event:"broadcast",jenis:"cabut_penugasan",pesan,to:tUser.noWA})}).catch(e=>console.warn("Sync:",e?.message||e));
             }

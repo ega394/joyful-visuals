@@ -429,8 +429,7 @@ export default function DaftarHadirPage() {
             {/* UU PDP 27/2022 — tamu berhak tahu apa yang direkam dan untuk apa. */}
             <div style={{ fontSize: 11.5, color: "#94A3B8", lineHeight: 1.7, marginTop: 11 }}>
               Dengan menekan Kirim, Anda menyetujui pencatatan data yang Anda isi di atas
-              untuk keperluan administrasi kehadiran kegiatan ini oleh Bagian Protokol dan
-              Komunikasi Pimpinan, Setda Kota Tarakan.
+              untuk keperluan administrasi kehadiran kegiatan ini oleh {namaBagian()}, Setda Kota Tarakan.
               {aktif("lokasi") && " Titik lokasi hanya direkam bila Anda mengizinkan, dan boleh ditolak tanpa menghalangi pengisian."}
             </div>
           </div>

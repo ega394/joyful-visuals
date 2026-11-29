@@ -92,6 +92,13 @@ export function peranEfektif(u, hari = hariIniWita()) {
 // setelah membaca pengaturan; bawaannya mati (struktur Prokopim).
 let _kasubbagGabungan = false;
 export function aturKasubbagGabungan(aktif) { _kasubbagGabungan = !!aktif; }
+const LABEL_PERAN_BARU = {
+  kabag: "Kabag Umum",
+  kasubbag_protokol: "Kasubbag Protokol & Komdokpim",
+  kasubbag_komdokpim: "Kasubbag Komdokpim (struktur lama)",
+};
+/** Label peran PLH/jabatan menurut struktur aktif. */
+export function labelPeran(r) { return (_kasubbagGabungan && LABEL_PERAN_BARU[r]) || LABEL_PERAN[r] || r; }
 export function kasubbagGabungan() { return _kasubbagGabungan; }
 
 /**

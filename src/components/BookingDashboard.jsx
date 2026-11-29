@@ -6,7 +6,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import KontakActions from "./KontakActions.jsx";
 import { adminFetch, clearAdminToken, sesiFetch } from "../roomAuth";
 import SurveiKepuasan from "./SurveiKepuasan.jsx";
-import { namaBagianPendek } from "../lib/sebutan.js";
+import { namaBagianPendek, kopBagian, namaBagian, jabatanKabag } from "../lib/sebutan.js";
 
 const NAVY   = "#0A1628";
 const GOLD   = "#C9A84C";
@@ -511,7 +511,7 @@ function printBookingList(bookings, filterLabel) {
     </style></head><body>
     <div class="head">
       <p>PEMERINTAH KOTA TARAKAN</p>
-      <h2>BAGIAN PROTOKOL & KOMUNIKASI PIMPINAN</h2>
+      <h2>${kopBagian()}</h2>
       <p style="font-size:9pt">Sekretariat Daerah Kota Tarakan</p>
       <h1 style="margin-top:8px">REKAP PERMOHONAN PEMINJAMAN RUANGAN</h1>
     </div>
@@ -521,7 +521,7 @@ function printBookingList(bookings, filterLabel) {
     </div>
     <p class="intro">
       Berikut disampaikan rekapitulasi data permohonan peminjaman ruangan
-      di lingkungan Bagian Protokol &amp; Komunikasi Pimpinan Setda Kota Tarakan.
+      di lingkungan ${namaBagian()} Setda Kota Tarakan.
       Data disajikan secara berurutan berdasarkan tanggal pelaksanaan kegiatan,
       mulai dari yang terdekat hingga yang terjauh.
     </p>
@@ -547,12 +547,12 @@ function printBookingList(bookings, filterLabel) {
     <p style="font-size:9.5pt;color:#555;margin-top:14px;font-style:italic">
       Demikian rekapitulasi ini disusun sebagai bahan monitoring dan dokumentasi
       penggunaan ruang rapat. Apabila terdapat ketidaksesuaian data, mohon segera
-      menghubungi staf peninjau permohonan pada Bagian Protokol &amp; Komunikasi Pimpinan.
+      menghubungi staf peninjau permohonan pada ${namaBagian()}.
     </p>
     <div class="footer">
       <div class="ttd">
         <p>Tarakan, ${today.split(", ")[1]||today}</p>
-        <p>Kepala Bagian Protokol &amp; Komunikasi Pimpinan,</p>
+        <p>${jabatanKabag()},</p>
         <div class="sp"></div>
         <p><b><u>__________________________</u></b></p>
         <p>NIP. ___________________</p>
@@ -611,7 +611,7 @@ function printSingleBooking(b, slots) {
     </style></head><body>
     <div class="head">
       <p>PEMERINTAH KOTA TARAKAN</p>
-      <h2>BAGIAN PROTOKOL &amp; KOMUNIKASI PIMPINAN</h2>
+      <h2>${kopBagian()}</h2>
       <p style="font-size:9pt">Sekretariat Daerah Kota Tarakan · prokopim.tarakankota.go.id</p>
     </div>
 
@@ -630,7 +630,7 @@ function printSingleBooking(b, slots) {
 
     <p class="intro">
       Sehubungan dengan permohonan peminjaman ruangan yang telah diajukan kepada
-      Bagian Protokol &amp; Komunikasi Pimpinan Setda Kota Tarakan, dengan ini disampaikan
+      ${namaBagian()} Setda Kota Tarakan, dengan ini disampaikan
       rincian permohonan sebagai berikut:
     </p>
 

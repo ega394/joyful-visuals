@@ -6,7 +6,7 @@ import KotakPersetujuan from "../components/KotakPersetujuan.jsx";
 import LogoHUT from "../components/LogoHUT.jsx";
 import { PANDUAN } from "../lib/panduan.js";
 import { useStrukturPublik } from "../lib/strukturPublik.js";
-import { namaBagianPendek, namaBagianJudul } from "../lib/sebutan.js";
+import { namaBagianPendek, namaBagianJudul, timBagian, kopBagian, namaBagian } from "../lib/sebutan.js";
 
 const NAVY   = "#0A1628";
 const NAVY2  = "#1E3A5F";
@@ -434,10 +434,10 @@ function printBookingPublic(b, slots) {
     td.lbl{width:35%;color:#555;font-weight:600}
     .footer{margin-top:34px;text-align:right}.sp{height:72px}
     @media print{body{margin:16mm}}</style></head><body>
-    <div class="head"><p>PEMERINTAH KOTA TARAKAN</p><h2>BAGIAN PROTOKOL &amp; KOMUNIKASI PIMPINAN</h2><p style="font-size:9pt">prokopim.tarakankota.go.id</p></div>
+    <div class="head"><p>PEMERINTAH KOTA TARAKAN</p><h2>${kopBagian()}</h2><p style="font-size:9pt">prokopim.tarakankota.go.id</p></div>
     <div style="display:flex;justify-content:space-between;margin-bottom:14px"><div><div style="font-size:9pt;color:#666">Kode Booking</div><div class="code">${esc(b.booking_code)}</div></div><div style="text-align:right"><div style="font-size:9pt;color:#666;margin-bottom:4px">Status</div><span class="badge">DISETUJUI</span></div></div>
     <h1>SURAT KONFIRMASI PEMINJAMAN RUANGAN</h1>
-    <p style="text-align:justify;margin-bottom:14px">Sehubungan dengan permohonan peminjaman ruangan yang telah diajukan kepada Bagian Protokol &amp; Komunikasi Pimpinan Setda Kota Tarakan, dengan ini disampaikan rincian permohonan sebagai berikut:</p>
+    <p style="text-align:justify;margin-bottom:14px">Sehubungan dengan permohonan peminjaman ruangan yang telah diajukan kepada ${namaBagian()} Setda Kota Tarakan, dengan ini disampaikan rincian permohonan sebagai berikut:</p>
     <table>
       <tr><td class="lbl">Nama Acara / Kegiatan</td><td><b>${esc(b.event_name)}</b></td></tr>
       <tr><td class="lbl">Instansi / Pemohon</td><td>${esc(b.instansi)}</td></tr>
@@ -972,7 +972,7 @@ function SuccessView({ booking, onReset }) {
         {booking.booking_code}
       </div>
       <div style={{fontSize:13,color:"#065F46",marginBottom:24,lineHeight:1.6}}>
-        Konfirmasi dan notifikasi perubahan status akan dikirim ke WhatsApp Anda.<br/>Tim Prokopim akan memproses dalam waktu 1×24 jam.
+        Konfirmasi dan notifikasi perubahan status akan dikirim ke WhatsApp Anda.<br/>{timBagian()} akan memproses dalam waktu 1×24 jam.
       </div>
       <div style={{display:"flex",gap:10,justifyContent:"center",flexWrap:"wrap"}}>
         <button onClick={()=>onReset("calendar")} style={{padding:"11px 22px",borderRadius:10,border:"none",background:NAVY,color:"white",fontWeight:700,cursor:"pointer",fontSize:14}}>Lihat Kalender</button>

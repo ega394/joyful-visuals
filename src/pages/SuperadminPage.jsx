@@ -927,7 +927,7 @@ function DualAuthModal({ aksi, onConfirm, onCancel, busy }) {
       <div style={{ background: "white", borderRadius: 12, padding: 22, maxWidth: 480, width: "100%" }}>
         <h3 style={{ margin: "0 0 4px", fontSize: 17, color: C.danger }}>Otorisasi Ganda — {aksi}</h3>
         <p style={{ margin: "0 0 14px", fontSize: 13, color: C.muted }}>
-          Tindakan ini perlu persetujuan <b>Kabag</b> dan <b>Kasubbag Protokol</b>.
+          Tindakan ini perlu persetujuan <b>Kabag</b> dan <b>{kasubbagGabungan() ? "Kasubbag" : "Kasubbag Protokol"}</b>.
           Keduanya login di layar ini.
         </p>
 

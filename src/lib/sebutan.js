@@ -41,3 +41,12 @@ export function aturPenandatangan(nilai) {
 export const penandatangan = () => ({ ...(_penandatangan || PENANDATANGAN_BAWAAN), jabatan: jabatanKabag() });
 /** Baris kedua kop cetakan, huruf kapital. */
 export const kopBagian = () => namaBagian().toUpperCase();
+
+// ── Sebutan dalam kalimat alur kerja ─────────────────────────────────────
+// Mode Bagian Umum hanya punya satu Kasubbag di aplikasi, jadi cukup "Kasubbag".
+export const sebutKasubbagProtokol = () => (baru() ? "Kasubbag" : "Kasubbag Protokol");
+export const sebutKasubbagKomdokpim = () => (baru() ? "Kasubbag" : "Kasubbag Komdokpim");
+/** Narahubung bawaan surat undangan. */
+export const narahubungKasubbag = () => (baru() ? "Kasubbag Protokol, Komunikasi dan Dokumentasi Pimpinan" : "Kasubbag Protokol");
+/** "Tim Prokopim" | "Tim Bagian Umum" */
+export const timBagian = () => (baru() ? "Tim Bagian Umum" : "Tim Prokopim");
