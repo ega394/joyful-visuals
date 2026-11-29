@@ -44,6 +44,18 @@ async function pengampuJabatan(role) {
   } catch { return []; }   // kolom PLH belum ada → berjalan seperti semula
 }
 
+// Akun nonaktif tidak menerima push. Langganannya sengaja tidak dihapus saat
+// dinonaktifkan (mis. peralihan struktur), agar langsung pulih bila diaktifkan lagi.
+async function lewatiNonaktif(subs) {
+  if (!subs.length) return subs;
+  try {
+    const r = await fetch(SUPA_URL + "/rest/v1/users?select=username&disabled=is.true", { headers: supaHeaders() });
+    if (!r.ok) return subs;
+    const mati = new Set((await r.json()).map((u) => u.username));
+    return mati.size ? subs.filter((x) => !mati.has(x.username)) : subs;
+  } catch { return subs; }
+}
+
 async function getSubs(role, username) {
   // Mode Bagian Umum: jabatan Kasubbag Komdokpim dipegang Kasubbag gabungan.
   if (role) role = await peranTujuan(role);
@@ -75,7 +87,7 @@ async function getSubs(role, username) {
       for (const s of tambahan) if (!sudah.has(s.endpoint)) { sudah.add(s.endpoint); subs.push(s); }
     }
   }
-  return subs;
+  return lewatiNonaktif(subs);
 }
 
 async function saveSub(sub, username, role) {

@@ -11,7 +11,7 @@ import { adminFetch } from "../roomAuth";
 import { hariIniWita } from "../lib/plh.js";
 import {
   MODE_LAMA, MODE_BARU, LABEL_MODE, KUNCI_PENGATURAN, PERLAKUAN_LAIN, LABEL_KASUBBAG_GABUNGAN,
-  modeDari, calonKasubbag, rencanaPeralihan, rencanaPemulihan,
+  modeDari, calonKasubbag, rencanaPeralihan, rencanaPemulihan, rencanaPengalihanTugas,
 } from "../lib/struktur.js";
 
 const SUPA_URL = import.meta.env.VITE_SUPABASE_URL || "";
@@ -21,7 +21,7 @@ const H = () => ({ apikey: SUPA_KEY, Authorization: "Bearer " + SUPA_KEY });
 const C = { text: "#0F172A", muted: "#64748B", border: "#E2E8F0", soft: "#F8FAFC", primary: "#1E40AF", danger: "#B91C1C", warn: "#B45309", ok: "#047857" };
 const LABEL_PERAN = {
   kasubbag_protokol: "Kasubbag Protokol", kasubbag_komdokpim: "Kasubbag Komdokpim",
-  timkom: "Tim Komdokpim", staf: "Staf Protokol",
+  timkom: "Tim Komdokpim", staf: "Staf Protokol", kabag: "Kabag",
 };
 const keadaan = (s) => (s.disabled ? "Nonaktif" : LABEL_PERAN[s.role] || s.role);
 const fmtPada = (iso) => {
@@ -47,7 +47,9 @@ const DAMPAK_BARU = [
   "Notifikasi untuk kedua Kasubbag lama diterima satu orang, tanpa ganda.",
   "Sebutan jabatan berganti (Kepala Bagian Umum, " + LABEL_KASUBBAG_GABUNGAN + "). Nama aplikasi tetap Prokopim Hibot.",
   "Lembar \"Diwakilkan\": Sekretaris Daerah, Asisten I, Asisten II, dan pejabat lain.",
-  "Data dan riwayat lama tidak diubah. Mode dapat dikembalikan kapan saja.",
+  "Kop cetakan, pesan WA, PDF naskah sambutan, halaman publik, dan keterangan Google Calendar ikut memakai \"Bagian Umum\".",
+  "Naskah dan penugasan mendatang yang masih atas nama akun Kasubbag yang dilepas dialihkan ke Kasubbag gabungan (daftarnya di pratinjau).",
+  "Riwayat lama tidak diubah. Mode dapat dikembalikan kapan saja; pengalihan naskah/penugasan tidak ikut dikembalikan.",
 ];
 
 function KartuSusunan({ mode, aktif }) {
@@ -83,11 +85,67 @@ function TabelPerubahan({ perubahan }) {
               <td style={td}><b>{c.nama}</b><div style={{ fontSize: 12, color: C.muted }}>{c.username}</div></td>
               <td style={td}>{keadaan(c.dari)}</td>
               <td style={{ ...td, fontWeight: 700, color: c.ke.disabled ? C.danger : C.ok }}>{c.gabungan ? "Kasubbag gabungan" : keadaan(c.ke)}</td>
-              <td style={{ ...td, color: C.muted }}>{c.ket}</td>
+              <td style={{ ...td, color: C.muted }}>{c.ket}{c.jabatan && !String(c.ket).startsWith("Jabatan") && <div style={{ fontSize: 12 }}>Jabatan profil: {c.jabatan.ke || "(kosong)"}</div>}</td>
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+
+/** Nama & NIP Kepala Bagian yang tercetak di blok tanda tangan laporan. */
+function KartuPenandatangan({ user, T, mode }) {
+  const [nama, setNama] = useState("");
+  const [nip, setNip] = useState("");
+  const [tersimpan, setTersimpan] = useState(null);
+  const [sibuk, setSibuk] = useState(false);
+  useEffect(() => {
+    fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.penandatangan&select=nilai", { headers: H() })
+      .then((r) => (r.ok ? r.json() : [])).then((d) => {
+        const v = (d && d[0] && d[0].nilai) || null;
+        setTersimpan(v); setNama(v?.nama || ""); setNip(v?.nip || "");
+      }).catch(() => {});
+  }, []);
+  const simpan = async () => {
+    setSibuk(true);
+    try {
+      const r = await adminFetch(user, "/api/room-booking?op=set_penandatangan", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nama, nip }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "HTTP " + r.status);
+      setTersimpan(d.nilai); T && T("Penandatangan cetakan disimpan");
+    } catch (e) { T && T("Gagal: " + e.message, "error"); }
+    setSibuk(false);
+  };
+  const inp = { width: "100%", boxSizing: "border-box", padding: "9px 12px", borderRadius: 8, border: "1px solid " + C.border, fontSize: 14, marginTop: 4 };
+  const berubah = nama !== (tersimpan?.nama || "") || nip !== (tersimpan?.nip || "");
+  return (
+    <div style={{ background: "white", border: "1px solid " + C.border, borderRadius: 12, padding: 18, marginBottom: 16 }}>
+      <div style={{ fontSize: 15, fontWeight: 800, color: C.text, marginBottom: 6 }}>Penandatangan cetakan</div>
+      <div style={{ fontSize: 13, color: C.muted, marginBottom: 12, lineHeight: 1.55 }}>
+        Nama dan NIP Kepala Bagian di blok tanda tangan rekap agenda, laporan kegiatan, dan bukti dukung kinerja.
+        Jabatannya mengikuti mode struktur. Perbarui bila pejabatnya berganti.
+      </div>
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+        <label style={{ flex: "2 1 260px", fontSize: 12, fontWeight: 700, color: C.muted }}>Nama lengkap dan gelar
+          <input value={nama} onChange={(e) => setNama(e.target.value.slice(0, 120))} placeholder="mis. Nama Lengkap, S.H., M.Si." style={inp} /></label>
+        <label style={{ flex: "1 1 200px", fontSize: 12, fontWeight: 700, color: C.muted }}>NIP
+          <input value={nip} onChange={(e) => setNip(e.target.value.replace(/[^0-9 ]/g, "").slice(0, 30))} inputMode="numeric" placeholder="18 digit" style={inp} /></label>
+      </div>
+      <div style={{ marginTop: 12, padding: "12px 14px", background: C.soft, borderRadius: 10, textAlign: "center", fontSize: 13, color: C.text, maxWidth: 360 }}>
+        <div style={{ fontWeight: 700 }}>{mode === MODE_BARU ? "Kepala Bagian Umum" : "Kepala Bagian Protokol dan Komunikasi Pimpinan"}</div>
+        <div style={{ height: 30 }} />
+        <div style={{ fontWeight: 900, textDecoration: "underline" }}>{nama || "(nama belum diisi — memakai bawaan)"}</div>
+        <div style={{ color: C.muted, fontSize: 12 }}>NIP. {nip || "-"}</div>
+      </div>
+      <button type="button" disabled={sibuk || !berubah || (nama && !nip)} onClick={simpan}
+        style={{ marginTop: 12, padding: "10px 16px", borderRadius: 9, border: "none", fontWeight: 800, fontSize: 14,
+          background: sibuk || !berubah || (nama && !nip) ? "#CBD5E1" : C.primary, color: "white", cursor: sibuk || !berubah ? "default" : "pointer" }}>
+        {sibuk ? "Menyimpan…" : "Simpan penandatangan"}
+      </button>
     </div>
   );
 }
@@ -101,14 +159,17 @@ export default function StrukturOrganisasi({ user, T }) {
   const [lainnya, setLainnya] = useState("nonaktif");
   const [yakin, setYakin] = useState(false);
   const [kirim, setKirim] = useState(false);
+  const [evs, setEvs] = useState([]);
 
   const segarkan = useCallback(async () => {
     setMuat(true); setGalat("");
     try {
-      const [p, u] = await Promise.all([
+      const [p, u, j] = await Promise.all([
         fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq." + KUNCI_PENGATURAN + "&select=nilai", { headers: H() }).then((r) => (r.ok ? r.json() : [])),
-        fetch(SUPA_URL + "/rest/v1/users?select=username,nama,role,disabled,plh_untuk,plh_mulai,plh_selesai&order=username", { headers: H() }).then((r) => r.json()),
+        fetch(SUPA_URL + "/rest/v1/users?select=username,nama,role,disabled,jabatan,plh_untuk,plh_mulai,plh_selesai&order=username", { headers: H() }).then((r) => r.json()),
+        fetch(SUPA_URL + "/rest/v1/jadwal?select=id,data&order=id", { headers: H() }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
       ]);
+      setEvs((Array.isArray(j) ? j : []).map((r) => ({ ...(r.data || {}), id: r.id ?? (r.data || {}).id })));
       setNilai((p && p[0] && p[0].nilai) || null);
       setUsers(Array.isArray(u) ? u : []);
       const calon = calonKasubbag(Array.isArray(u) ? u : []);
@@ -127,16 +188,19 @@ export default function StrukturOrganisasi({ user, T }) {
     ? rencanaPeralihan(users, { kasubbag, lainnya }, hariIniWita())
     : rencanaPemulihan(users, nilai && nilai.perubahan);
 
-  const jalankan = async () => {
+  const tugas = keBaru && !rencana.galat ? rencanaPengalihanTugas(evs, rencana.perubahan, hariIniWita()) : [];
+  const terhenti = nilai && nilai.status === "berjalan";
+
+  const jalankan = async (lanjutkan = false) => {
     setKirim(true);
     try {
       const r = await adminFetch(user, "/api/room-booking?op=set_struktur", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(keBaru ? { mode: MODE_BARU, kasubbag, lainnya } : { mode: MODE_LAMA }),
+        body: JSON.stringify(lanjutkan ? { mode, lanjutkan: true } : keBaru ? { mode: MODE_BARU, kasubbag, lainnya } : { mode: MODE_LAMA }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "HTTP " + r.status);
-      T && T("Struktur organisasi: mode " + LABEL_MODE[keBaru ? MODE_BARU : MODE_LAMA] + " aktif");
+      T && T(lanjutkan ? "Peralihan dituntaskan" : "Struktur organisasi: mode " + LABEL_MODE[keBaru ? MODE_BARU : MODE_LAMA] + " aktif");
       await segarkan();
     } catch (e) {
       T && T("Gagal: " + e.message, "error");
@@ -153,6 +217,17 @@ export default function StrukturOrganisasi({ user, T }) {
   return (
     <div style={{ maxWidth: 900 }}>
       {galat && <div style={{ background: "#FEE2E2", color: C.danger, padding: 12, borderRadius: 8, marginBottom: 14, fontSize: 13 }}>{galat}</div>}
+      {terhenti && (
+        <div style={{ background: "#FEF3C7", border: "1.5px solid #F59E0B", color: C.warn, padding: 14, borderRadius: 10, marginBottom: 14, fontSize: 13, lineHeight: 1.55 }}>
+          <b>Peralihan ke mode {LABEL_MODE[mode]} belum tuntas</b> (terputus di tengah proses). Sebagian akun atau agenda mungkin belum diubah.
+          <div style={{ marginTop: 10 }}>
+            <button type="button" disabled={kirim} onClick={() => jalankan(true)}
+              style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: C.warn, color: "white", fontWeight: 800, cursor: kirim ? "default" : "pointer" }}>
+              {kirim ? "Memproses…" : "Lanjutkan peralihan"}
+            </button>
+          </div>
+        </div>
+      )}
 
       <div style={kartu}>
         <div style={judul}>Struktur Organisasi</div>
@@ -221,7 +296,24 @@ export default function StrukturOrganisasi({ user, T }) {
         {(rencana.peringatan || []).map((p) => (
           <div key={p} style={{ background: "#FEF3C7", color: C.warn, padding: "9px 12px", borderRadius: 8, marginTop: 10, fontSize: 13 }}>⚠️ {p}</div>
         ))}
-        <div style={{ fontSize: 12, color: C.muted, marginTop: 10 }}>Akun yang berubah akan diminta masuk ulang.</div>
+        <div style={{ fontSize: 12, color: C.muted, marginTop: 10 }}>Akun yang perannya berubah akan diminta masuk ulang.</div>
+
+        {keBaru && !rencana.galat && (
+          <div style={{ marginTop: 16 }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: C.text, marginBottom: 6 }}>Agenda mendatang yang dialihkan ({tugas.length})</div>
+            {tugas.length === 0
+              ? <div style={{ fontSize: 13, color: C.muted }}>Tidak ada naskah atau penugasan yang masih atas nama akun Kasubbag yang dilepas.</div>
+              : tugas.map((t) => (
+                <div key={t.id} style={{ padding: "8px 10px", border: "1px solid " + C.border, borderRadius: 8, marginBottom: 6, fontSize: 13 }}>
+                  <b>{t.namaAcara || "(tanpa nama)"}</b> <span style={{ color: C.muted }}>· {t.tanggal}</span>
+                  {t.ket.map((k) => <div key={k} style={{ color: C.muted, fontSize: 12.5 }}>↪ {k}</div>)}
+                </div>
+              ))}
+            {tugas.some((t) => t.ubah.personil) && (
+              <div style={{ fontSize: 12, color: C.warn, marginTop: 4 }}>Periksa kembali kecukupan petugas agenda tersebut; agenda yang tidak lagi punya petugas muncul sebagai "tanpa petugas" di antrean Kasubbag gabungan.</div>
+            )}
+          </div>
+        )}
 
         {!rencana.galat && (
           <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid " + C.border }}>
@@ -231,7 +323,7 @@ export default function StrukturOrganisasi({ user, T }) {
                 ? "Saya sudah memastikan susunan ini sesuai Peraturan Wali Kota dan penetapan pejabat yang berlaku."
                 : "Saya memahami aplikasi akan kembali memakai dua Kasubbag (Protokol dan Komdokpim)."}</span>
             </label>
-            <button type="button" disabled={!yakin || kirim} onClick={jalankan}
+            <button type="button" disabled={!yakin || kirim || terhenti} onClick={() => jalankan(false)}
               style={{ padding: "11px 18px", borderRadius: 9, border: "none", fontWeight: 800, fontSize: 14, cursor: yakin && !kirim ? "pointer" : "default",
                 background: yakin && !kirim ? (keBaru ? C.primary : C.warn) : "#CBD5E1", color: "white" }}>
               {kirim ? "Memproses…" : keBaru ? "Aktifkan Mode Bagian Umum" : "Kembali ke Mode Prokopim"}
@@ -239,6 +331,8 @@ export default function StrukturOrganisasi({ user, T }) {
           </div>
         )}
       </div>
+
+      <KartuPenandatangan user={user} T={T} mode={mode} />
     </div>
   );
 }

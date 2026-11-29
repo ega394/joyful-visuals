@@ -208,10 +208,10 @@ function parseHtml(html, fallback) {
 // ────────────────────────────────────────────────────────────────────────────
 // BUILD PDF
 // ────────────────────────────────────────────────────────────────────────────
-async function buildPDF({ paragraphs, namaAcara, tanggalFmt, penyelenggara, lokasi }) {
+async function buildPDF({ paragraphs, namaAcara, tanggalFmt, penyelenggara, lokasi, bagian = "Bagian Protokol dan Komunikasi Pimpinan" }) {
   const pdfDoc = await PDFDocument.create();
   pdfDoc.setTitle(namaAcara || "Naskah Sambutan");
-  pdfDoc.setAuthor("Bagian Protokol dan Komunikasi Pimpinan – Pemkot Tarakan");
+  pdfDoc.setAuthor(bagian + " – Pemkot Tarakan");
   pdfDoc.setCreator("Sistem Jadwal Pimpinan Prokopim Tarakan");
 
   const fontR = await pdfDoc.embedFont(StandardFonts.TimesRoman);
@@ -345,7 +345,7 @@ async function buildPDF({ paragraphs, namaAcara, tanggalFmt, penyelenggara, loka
   state.drawHRule(0.5);
   state.skip(8);
 
-  const footerTxt = "Dokumen disiapkan oleh Bagian Protokol dan Komunikasi Pimpinan – Pemerintah Kota Tarakan";
+  const footerTxt = "Dokumen disiapkan oleh " + bagian + " – Pemerintah Kota Tarakan";
   const fw = measureText(fontI, footerTxt, 8);
   state.page.drawText(footerTxt, {
     x: (A4W - fw) / 2,
@@ -414,6 +414,7 @@ function fmtTanggal(iso) {
 // VERCEL HANDLER
 // ────────────────────────────────────────────────────────────────────────────
 const { rateLimit } = require("./_middleware");
+const { namaBagian: namaBagianStruktur } = require("./_struktur.js");
 
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -487,6 +488,7 @@ module.exports = async function handler(req, res) {
 
     // ── Generate PDF ──────────────────────────────────────────────────────
     const pdfBytes = await buildPDF({
+      bagian: await namaBagianStruktur(),
       paragraphs,
       namaAcara,
       tanggalFmt:   fmtTanggal(tanggal),

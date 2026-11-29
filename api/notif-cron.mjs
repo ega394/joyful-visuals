@@ -118,19 +118,22 @@ async function pengampuJabatan(role) {
 async function sendPushRole(role, { title, body, url, tag }) {
   if (!pushSiap()) return 0;
   const [byRole, plh] = await Promise.all([
-    sbGet(`push_subscriptions?select=endpoint,subscription&role=eq.${encodeURIComponent(role)}`),
+    sbGet(`push_subscriptions?select=endpoint,subscription,username&role=eq.${encodeURIComponent(role)}`),
     pengampuJabatan(role),
   ]);
   let subs = byRole || [];
   if (plh.length) {
     const daftar = plh.map(u => encodeURIComponent(u.username)).join(",");
     const tambahan = await sbGet(
-      `push_subscriptions?select=endpoint,subscription&username=in.(${daftar})`
+      `push_subscriptions?select=endpoint,subscription,username&username=in.(${daftar})`
     ).catch(() => []);
     // Satu perangkat bisa terjaring dua kali bila peran aslinya kebetulan sama.
     const sudah = new Set(subs.map(r => r.endpoint));
     for (const r of (tambahan || [])) if (!sudah.has(r.endpoint)) { sudah.add(r.endpoint); subs.push(r); }
   }
+  // Akun nonaktif dilewati (langganannya dibiarkan agar pulih bila diaktifkan lagi).
+  const mati = new Set(((await sbGet("users?select=username&disabled=is.true").catch(() => [])) || []).map(u => u.username));
+  if (mati.size) subs = subs.filter(r => !mati.has(r.username));
   if (!subs.length) return 0;
 
   const payload = JSON.stringify({ title, body, url: url || "/", tag: tag || "prokopim" });

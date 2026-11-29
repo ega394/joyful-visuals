@@ -15,7 +15,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import JSZip from "jszip";
 import PlhManagement from "../components/PlhManagement.jsx";
 import StrukturOrganisasi from "../components/StrukturOrganisasi.jsx";
-import { aturKasubbagGabungan } from "../lib/plh.js";
+import { aturKasubbagGabungan, kasubbagGabungan } from "../lib/plh.js";
 import { adminFetch } from "../roomAuth";
 import { imporSegar } from "../lib/imporSegar.js";
 const MonitorWA = React.lazy(() => imporSegar(() => import("../components/MonitorWA.jsx")));
@@ -635,7 +635,7 @@ function UserEditModal({ user, target, onClose, onSaved, T }) {
         </Field>
         <Field label="Role">
           <select style={inp} value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
-            {ROLES.map(r => <option key={r}>{r}</option>)}
+            {ROLES.filter(r => r !== "kasubbag_komdokpim" || form.role === r || !kasubbagGabungan()).map(r => <option key={r}>{r}</option>)}
           </select>
         </Field>
         <Field label={isNew ? "Password Awal (wajib)" : "Password Baru (kosongkan jika tidak ganti)"}>

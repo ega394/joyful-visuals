@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { kopBagian } from "../lib/sebutan.js";
 
 /**
  * Laporan kehadiran satu acara — pratinjau, cetak A4 berkop, dan unduh CSV.
@@ -189,7 +190,7 @@ tbody tr:nth-child(even) td { background:#F8FAFC; }
   <img src="/logo_tarakan.png" alt="" onerror="this.style.display='none'"/>
   <div>
     <h1>PEMERINTAH KOTA TARAKAN</h1>
-    <h2>BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN</h2>
+    <h2>${kopBagian()}</h2>
     <p>Sekretariat Daerah Kota Tarakan</p>
   </div>
 </div>

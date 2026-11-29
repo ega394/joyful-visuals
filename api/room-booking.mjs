@@ -47,7 +47,8 @@
 // memakai pemeriksaan yang sama persis, kalau tidak keduanya bisa berbeda
 // pendapat tentang penetapan yang sah.
 import { periksaPenetapan, plhAktif, punyaPeran, hariIniWita as plhHariIni } from "../src/lib/plh.js";
-import { MODE_BARU, MODE_LAMA, LABEL_MODE, KUNCI_PENGATURAN as KUNCI_STRUKTUR, modeDari, rencanaPeralihan, rencanaPemulihan } from "../src/lib/struktur.js";
+import struktur from "./_struktur.js";
+import { MODE_BARU, MODE_LAMA, LABEL_MODE, KUNCI_PENGATURAN as KUNCI_STRUKTUR, modeDari, rencanaPeralihan, rencanaPemulihan, rencanaPengalihanTugas } from "../src/lib/struktur.js";
 import { sinkronSatu } from "./_kalender.mjs";
 import { tanganiMasuk } from "./_masuk.mjs";
 import { tanganiSurvei } from "./_survei.mjs";
@@ -707,7 +708,7 @@ export default async function handler(req, res) {
         const booking_code = genBookingCode();
         await sbPost("room_bookings", [{
           room_id: room.id, start_date: date, end_date: date, session,
-          instansi: "Bagian Protokol dan Komunikasi Pimpinan Setda Kota Tarakan",
+          instansi: (await struktur.namaBagian()) + " Setda Kota Tarakan",
           pic_name: u.nama || u.username,
           pic_wa: String(kontak?.noWA || "").replace(/\D/g, "") || "-",
           event_name: nama, participant_count: peserta,
@@ -900,6 +901,29 @@ export default async function handler(req, res) {
     // ── PUT — admin update status / set_manager ────────────────
     if (method === "PUT") {
 
+      // ?op=set_penandatangan → Superadmin mengisi nama & NIP Kepala Bagian
+      // yang tercetak di blok tanda tangan laporan (rekap agenda, laporan
+      // kegiatan, bukti dukung kinerja). Kosong = kembali ke bawaan aplikasi.
+      if (query.op === "set_penandatangan") {
+        const pemohon = await verifySession(req);
+        if (!pemohon) return res.status(403).json({ error: "Sesi tidak valid — silakan login ulang." });
+        if (pemohon.role !== "superadmin")
+          return res.status(403).json({ error: "Hanya Superadmin yang dapat mengubah penandatangan cetakan." });
+        const rapikan = (x, n) => String(x || "").replace(/\s+/g, " ").trim().slice(0, n);
+        const nama = rapikan(body && body.nama, 120);
+        const nip = rapikan(body && body.nip, 30).replace(/[^0-9 ]/g, "");
+        if (nama && !nip) return res.status(400).json({ error: "NIP wajib diisi bersama nama." });
+        const pada = new Date().toISOString();
+        const nilai = nama ? { nama, nip, oleh: pemohon.username, pada } : null;
+        const r = await fetch(`${SUPA_URL}/rest/v1/pengaturan_aplikasi?on_conflict=kunci`, {
+          method: "POST",
+          headers: { ...H(), Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify({ kunci: "penandatangan", nilai, diubah_oleh: pemohon.username, diubah_pada: pada }),
+        });
+        if (!r.ok) return res.status(500).json({ error: "Gagal menyimpan: " + (await r.text()).slice(0, 120) });
+        return res.status(200).json({ ok: true, nilai });
+      }
+
       // ?op=set_struktur → Superadmin mengganti struktur organisasi aplikasi
       // (Prokopim ⇄ Bagian Umum). Aturannya di src/lib/struktur.js; peladen
       // menghitung ulang rencananya dari data terkini, bukan memercayai klien.
@@ -921,36 +945,85 @@ export default async function handler(req, res) {
           throw e;
         }
         const modeKini = modeDari(tersimpan);
-        if (modeKini === mode) return res.status(409).json({ error: "Struktur sudah dalam mode " + LABEL_MODE[mode] + "." });
 
-        const users = await sbGet("users?select=username,nama,role,disabled,plh_untuk,plh_mulai,plh_selesai");
-        const rencana = mode === MODE_BARU
-          ? rencanaPeralihan(users, { kasubbag: body.kasubbag, lainnya: body.lainnya }, plhHariIni())
-          : rencanaPemulihan(users, tersimpan && tersimpan.perubahan);
-        if (rencana.galat) return res.status(400).json({ error: rencana.galat });
+        const simpan = async (nilai) => {
+          const r = await fetch(`${SUPA_URL}/rest/v1/pengaturan_aplikasi?on_conflict=kunci`, {
+            method: "POST",
+            headers: { ...H(), Prefer: "resolution=merge-duplicates,return=minimal" },
+            body: JSON.stringify({ kunci: KUNCI_STRUKTUR, nilai, diubah_oleh: pemohon.username, diubah_pada: new Date().toISOString() }),
+          });
+          if (!r.ok) throw new Error("pengaturan gagal disimpan: " + (await r.text()).slice(0, 120));
+        };
+        // Agenda yang masih atas nama akun Kasubbag yang dilepas (dihitung dari data terkini).
+        const hitungTugas = async (perubahan) => {
+          const evs = ((await sbGet("jadwal?select=id,data")) || []).map((r) => ({ ...(r.data || {}), id: r.id }));
+          return rencanaPengalihanTugas(evs, perubahan, plhHariIni());
+        };
+        // Setiap langkah idempoten: menjalankannya ulang menghasilkan keadaan yang sama.
+        const terapkan = async (langkah, tugas) => {
+          for (const c of langkah) {
+            const un = encodeURIComponent(c.username);
+            const ubahPeran = c.dari.role !== c.ke.role || c.dari.disabled !== c.ke.disabled;
+            await sbPatch(`users?username=eq.${un}`, {
+              role: c.ke.role, disabled: c.ke.disabled, ...(c.jabatan ? { jabatan: c.jabatan.ke } : {}),
+            });
+            if (!ubahPeran) continue;
+            // Peran berubah → sesi lama dicabut agar kewenangan dibaca ulang saat masuk.
+            await sbDelete(`sesi?username=eq.${un}`).catch(() => {});
+            // Langganan notifikasi ikut peran baru. Akun nonaktif tidak dihapus
+            // langganannya (dilewati saat pengiriman), agar pulih bila mode dikembalikan.
+            if (!c.ke.disabled) await sbPatch(`push_subscriptions?username=eq.${un}`, { role: c.ke.role }).catch(() => {});
+          }
+          for (const t of tugas) {
+            const baris = ((await sbGet(`jadwal?id=eq.${encodeURIComponent(t.id)}&select=data`)) || [])[0];
+            if (!baris) continue;
+            await sbPatch(`jadwal?id=eq.${encodeURIComponent(t.id)}`, { data: { ...(baris.data || {}), ...t.ubah } });
+          }
+        };
 
-        for (const c of rencana.perubahan) {
-          await sbPatch(`users?username=eq.${encodeURIComponent(c.username)}`, { role: c.ke.role, disabled: c.ke.disabled });
-          // Peran berubah → sesi lama dicabut agar kewenangan dibaca ulang saat masuk.
-          await sbDelete(`sesi?username=eq.${encodeURIComponent(c.username)}`).catch(() => {});
-          // Langganan notifikasi dicatat per peran: ikutkan peran barunya, dan
-          // akun nonaktif tidak lagi menerima pemberitahuan jabatan.
-          const un = encodeURIComponent(c.username);
-          if (c.ke.disabled) await sbDelete(`push_subscriptions?username=eq.${un}`).catch(() => {});
-          else await sbPatch(`push_subscriptions?username=eq.${un}`, { role: c.ke.role }).catch(() => {});
+        // Peralihan yang terhenti di tengah (mis. koneksi putus) dapat dilanjutkan.
+        if (modeKini === mode) {
+          if (tersimpan && tersimpan.status === "berjalan" && body.lanjutkan) {
+            try {
+              const tugas = mode === MODE_BARU ? await hitungTugas(tersimpan.perubahan || []) : [];
+              await terapkan(tersimpan.langkah || [], tugas);
+              const nilai = { ...tersimpan, status: "selesai", selesai_pada: new Date().toISOString() };
+              await simpan(nilai);
+              return res.status(200).json({ ok: true, nilai, dilanjutkan: true });
+            } catch (e) {
+              return res.status(500).json({ error: "Peralihan belum tuntas: " + e.message + ". Coba tekan Lanjutkan lagi." });
+            }
+          }
+          return res.status(409).json({ error: "Struktur sudah dalam mode " + LABEL_MODE[mode] + "." });
         }
 
+        const users = await sbGet("users?select=username,nama,role,disabled,jabatan,plh_untuk,plh_mulai,plh_selesai");
         const pada = new Date().toISOString();
-        const nilai = mode === MODE_BARU
-          ? { mode, kasubbag: body.kasubbag, lainnya: body.lainnya, perubahan: rencana.perubahan, oleh: pemohon.username, pada }
-          : { mode, oleh: pemohon.username, pada, sebelumnya: tersimpan };
-        const r = await fetch(`${SUPA_URL}/rest/v1/pengaturan_aplikasi?on_conflict=kunci`, {
-          method: "POST",
-          headers: { ...H(), Prefer: "resolution=merge-duplicates,return=minimal" },
-          body: JSON.stringify({ kunci: KUNCI_STRUKTUR, nilai, diubah_oleh: pemohon.username, diubah_pada: pada }),
-        });
-        if (!r.ok) return res.status(500).json({ error: "Akun sudah diubah, tetapi pengaturan gagal disimpan: " + (await r.text()).slice(0, 120) });
-        return res.status(200).json({ ok: true, nilai, perubahan: rencana.perubahan, peringatan: rencana.peringatan || [] });
+        let rencana, tugas = [], nilai;
+        if (mode === MODE_BARU) {
+          rencana = rencanaPeralihan(users, { kasubbag: body.kasubbag, lainnya: body.lainnya }, plhHariIni());
+          if (rencana.galat) return res.status(400).json({ error: rencana.galat });
+          tugas = await hitungTugas(rencana.perubahan);
+          nilai = {
+            mode, kasubbag: body.kasubbag, lainnya: body.lainnya, perubahan: rencana.perubahan, langkah: rencana.perubahan,
+            tugas: tugas.map(({ id, namaAcara, tanggal, ket }) => ({ id, namaAcara, tanggal, ket })),
+            status: "berjalan", oleh: pemohon.username, pada,
+          };
+        } else {
+          rencana = rencanaPemulihan(users, tersimpan && tersimpan.perubahan);
+          nilai = { mode, langkah: rencana.perubahan, status: "berjalan", oleh: pemohon.username, pada, sebelumnya: tersimpan };
+        }
+
+        // Urutan aman: rencana dicatat lebih dulu, baru akun & agenda diubah, lalu
+        // ditandai selesai. Bila terputus di tengah, catatannya tetap ada dan
+        // Superadmin melanjutkannya dengan tombol "Lanjutkan peralihan".
+        try { await simpan(nilai); }
+        catch (e) { return res.status(500).json({ error: "Belum ada yang diubah — " + e.message }); }
+        try { await terapkan(rencana.perubahan, tugas); }
+        catch (e) { return res.status(500).json({ error: "Peralihan terhenti di tengah: " + e.message + ". Buka lagi tab ini lalu tekan Lanjutkan peralihan." }); }
+        nilai = { ...nilai, status: "selesai", selesai_pada: new Date().toISOString() };
+        await simpan(nilai).catch(() => {});
+        return res.status(200).json({ ok: true, nilai, perubahan: rencana.perubahan, tugas, peringatan: rencana.peringatan || [] });
       }
 
       // ?op=set_plh → tetapkan / cabut Pelaksana Harian
@@ -1129,6 +1202,7 @@ export default async function handler(req, res) {
         .map(b => `• ${b.start_date} — ${sessionLabel(b.session)}`)
         .join("\n");
 
+      const bagianPendek = await struktur.namaBagianPendek();
       const msgs = {
         Approved:
           `*[PROKOPIM TARAKAN]* Permohonan peminjaman Anda *DISETUJUI* ✅\n\n` +
@@ -1141,12 +1215,12 @@ export default async function handler(req, res) {
           `Kode: *${head.booking_code}*\n` +
           `Ruangan: ${head.rooms?.name}\nAcara: ${head.event_name}\n` +
           (notes ? `Alasan: ${notes}\n` : "") +
-          `\nSilakan ajukan ulang atau hubungi Bagian Prokopim.`,
+          `\nSilakan ajukan ulang atau hubungi ${bagianPendek}.`,
         Cancelled:
           `*[PROKOPIM TARAKAN]* Peminjaman Anda *DIBATALKAN* oleh peninjau permohonan.\n\n` +
           `Kode: *${head.booking_code}*\n` +
           (notes ? `Keterangan: ${notes}\n` : "") +
-          `Hubungi Bagian Prokopim jika ada pertanyaan.`,
+          `Hubungi ${bagianPendek} jika ada pertanyaan.`,
       };
       if (tolakPembatalan) {
         msgs.Approved =
@@ -1154,7 +1228,7 @@ export default async function handler(req, res) {
           `Kode: *${head.booking_code}*\n` +
           `Ruangan: ${head.rooms?.name}\nAcara: ${head.event_name}\n` +
           `Jadwal (${group.length} slot):\n${slotLines}\n\n` +
-          `Peminjaman *tetap berlaku*. Hubungi Bagian Prokopim bila ada pertanyaan.`;
+          `Peminjaman *tetap berlaku*. Hubungi ${bagianPendek} bila ada pertanyaan.`;
       } else if (status === "Approved" && sudahDisetujui) {
         // Disetujui ulang tanpa perubahan: pemohon sudah menerima WA-nya.
         delete msgs.Approved;

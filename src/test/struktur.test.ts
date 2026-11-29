@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { aturKasubbagGabungan, samaPeran, punyaPeran } from "../lib/plh.js";
 import { pejabatPerwakilan, jabatanKabag, namaBagianSingkat } from "../lib/sebutan.js";
 import {
-  modeDari, calonKasubbag, rencanaPeralihan, rencanaPemulihan, MODE_BARU, MODE_LAMA,
+  modeDari, calonKasubbag, rencanaPeralihan, rencanaPemulihan, rencanaPengalihanTugas, MODE_BARU, MODE_LAMA,
 } from "../lib/struktur.js";
 
 const U = [
@@ -55,7 +55,7 @@ describe("rencanaPemulihan", () => {
     const { perubahan: catatan } = rencanaPeralihan(U, { kasubbag: "ksb_kom", lainnya: "nonaktif" });
     const sesudah = U.map((u) => {
       const c = catatan.find((x) => x.username === u.username);
-      return c ? { ...u, ...c.ke } : u;
+      return c ? { ...u, ...c.ke, ...(c.jabatan ? { jabatan: c.jabatan.ke } : {}) } : u;
     });
     const p = rencanaPemulihan(sesudah, catatan);
     expect(p.perubahan).toEqual([
@@ -65,9 +65,12 @@ describe("rencanaPemulihan", () => {
   });
   it("tidak menimpa akun yang diubah sesudah peralihan", () => {
     const { perubahan: catatan } = rencanaPeralihan(U, { kasubbag: "ksb_pro", lainnya: "nonaktif" });
-    const sesudah = U.map((u) => (u.username === "ksb_kom" ? { ...u, role: "timkom", disabled: false } : u));
+    const sesudah = U.map((u) => (u.username === "ksb_kom" ? { ...u, role: "timkom", disabled: false }
+      : u.username === "ksb_pro" ? { ...u, jabatan: "Kepala Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan" } : u));
     const p = rencanaPemulihan(sesudah, catatan);
-    expect(p.perubahan).toHaveLength(0);
+    // ksb_kom tidak ditimpa; ksb_pro hanya jabatan profilnya yang dikembalikan
+    expect(p.perubahan.map((c) => c.username)).toEqual(["ksb_pro"]);
+    expect(p.perubahan[0].jabatan).toEqual({ dari: "Kepala Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan", ke: "" });
     expect(p.peringatan[0]).toMatch(/sudah diubah/);
   });
 });
@@ -91,5 +94,31 @@ describe("mode Bagian Umum di gerbang kewenangan", () => {
     expect(pejabatPerwakilan()).toEqual(["Sekretaris Daerah", "Asisten I", "Asisten II"]);
     expect(jabatanKabag()).toBe("Kepala Bagian Umum");
     expect(namaBagianSingkat()).toBe("Bagian Umum");
+  });
+});
+
+describe("jabatan profil & pengalihan tugas", () => {
+  const KB = [...U, { username: "kabag", nama: "Kabag", role: "kabag", disabled: false, jabatan: "Kepala Bagian Protokol dan Komunikasi Pimpinan" }];
+  it("jabatan Kabag dan Kasubbag gabungan ikut berganti, lalu dipulihkan", () => {
+    const r = rencanaPeralihan(KB, { kasubbag: "ksb_pro", lainnya: "nonaktif" });
+    const kb = r.perubahan.find((c) => c.username === "kabag");
+    expect(kb.jabatan).toEqual({ dari: "Kepala Bagian Protokol dan Komunikasi Pimpinan", ke: "Kepala Bagian Umum" });
+    expect(kb.ke).toEqual(kb.dari);
+    const sesudah = KB.map((u) => { const c = r.perubahan.find((x) => x.username === u.username); return c ? { ...u, ...c.ke, ...(c.jabatan ? { jabatan: c.jabatan.ke } : {}) } : u; });
+    const p = rencanaPemulihan(sesudah, r.perubahan);
+    expect(p.perubahan.find((c) => c.username === "kabag").jabatan.ke).toBe("Kepala Bagian Protokol dan Komunikasi Pimpinan");
+  });
+  it("naskah dan personil akun yang dinonaktifkan dialihkan", () => {
+    const { perubahan } = rencanaPeralihan(U, { kasubbag: "ksb_pro", lainnya: "nonaktif" });
+    const ev = [
+      { id: 1, tanggal: "2027-01-05", alur: "disetujui", sambutanKasubbag: "ksb_kom", sambutanPenyusun: "ksb_kom", personil: ["ksb_kom", "agus"] },
+      { id: 2, tanggal: "2027-01-06", alur: "disetujui", sambutanKasubbag: "ksb_kom", sambutanPenyusun: "agus", sambutanSah: true },
+      { id: 3, tanggal: "2026-12-01", alur: "disetujui", sambutanKasubbag: "ksb_kom" },   // lampau
+      { id: 4, tanggal: "2027-01-07", alur: "ditolak", personil: ["ksb_kom"] },
+    ];
+    const t = rencanaPengalihanTugas(ev, perubahan, "2027-01-01");
+    expect(t.map((x) => x.id)).toEqual([1, 2]);
+    expect(t[0].ubah).toEqual({ sambutanKasubbag: "ksb_pro", sambutanPenyusun: "ksb_pro", personil: ["agus"] });
+    expect(t[1].ubah).toEqual({ sambutanKasubbag: "ksb_pro" });
   });
 });

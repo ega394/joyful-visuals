@@ -8,7 +8,7 @@ import { wajibSesi, penggunaNomor, normalNomor } from "./_sesi.js";
 import { catatWA, hasilFonnte } from "./_walog.js";
 import { tanganiMonitor } from "./_monitorwa.js";
 import { fmtJamDuaZona } from "./_zona.js";
-import { modeBaru } from "./_struktur.js";
+import { modeBaru, namaBagian, jabatanKabag } from "./_struktur.js";
 
 // Pesan bebas (event "broadcast") hanya untuk pejabat yang memang mengirim
 // pengumuman/pemberitahuan dari aplikasi: Kabag (Kirim Pengumuman) dan
@@ -132,7 +132,7 @@ export default async function handler(req, res) {
 
   // ── Header & footer standar ────────────────────────────────
   const HEADER = `🏛️ *Prokopim Kota Tarakan*\n`;
-  const FOOTER = `\n\n_Bagian Protokol dan Komunikasi Pimpinan_\n_Setda Kota Tarakan_\n_prokopim.tarakankota.go.id_`;
+  const FOOTER = `\n\n_${await namaBagian()}_\n_Setda Kota Tarakan_\n_prokopim.tarakankota.go.id_`;
 
   // ── Sapaan personal ────────────────────────────────────────
   const sapa = namaPenerima ? `Yth. *${namaPenerima}*,\n\n` : "";
@@ -180,7 +180,7 @@ export default async function handler(req, res) {
 
   // ── approved: Kabag menyetujui ────────────────────────────
   } else if (event === "approved") {
-    const approver = jabatanPengirim || "Kepala Bagian Prokopim";
+    const approver = jabatanPengirim || (await jabatanKabag());
     pesan = HEADER +
       sapa +
       `✅ *Jadwal Anda telah disetujui* oleh *${approver}* dan resmi dipublikasikan.\n\n` +
@@ -202,7 +202,7 @@ export default async function handler(req, res) {
 
   // ── recalled: Kabag menarik jadwal yang sudah tayang ──────
   } else if (event === "recalled") {
-    const penarik = jabatanPengirim || "Kepala Bagian Prokopim";
+    const penarik = jabatanPengirim || (await jabatanKabag());
     pesan = HEADER +
       sapa +
       `↩️ *${penarik}* telah menarik jadwal berikut dari publikasi dan mengembalikannya untuk ditinjau ulang.\n\n` +

@@ -28,3 +28,16 @@ export const pejabatPerwakilan = () => (baru()
 export const namaBagianPendek = () => (baru() ? "Bagian Umum" : "Bagian Prokopim");
 /** Judul halaman publik: "Bagian Protokol & Komunikasi Pimpinan" | "Bagian Umum". */
 export const namaBagianJudul = () => (baru() ? "Bagian Umum" : "Bagian Protokol & Komunikasi Pimpinan");
+
+// ── Penandatangan cetakan (diisi Superadmin; pengaturan_aplikasi "penandatangan") ──
+// Bawaan dipakai sampai Superadmin mengisinya, agar cetakan tidak kosong.
+export const KUNCI_PENANDATANGAN = "penandatangan";
+const PENANDATANGAN_BAWAAN = { nama: "Anugrah Yega Pranatha, M.Si.", nip: "198811032007011003" };
+let _penandatangan = null;
+export function aturPenandatangan(nilai) {
+  _penandatangan = nilai && nilai.nama ? { nama: String(nilai.nama), nip: String(nilai.nip || "") } : null;
+}
+/** { nama, nip, jabatan } untuk blok tanda tangan Kepala Bagian di cetakan. */
+export const penandatangan = () => ({ ...(_penandatangan || PENANDATANGAN_BAWAAN), jabatan: jabatanKabag() });
+/** Baris kedua kop cetakan, huruf kapital. */
+export const kopBagian = () => namaBagian().toUpperCase();

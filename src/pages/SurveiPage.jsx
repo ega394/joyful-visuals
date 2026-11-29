@@ -9,6 +9,8 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { UNSUR, SARAN_MAKS } from "../lib/survei.js";
+import { useStrukturPublik } from "../lib/strukturPublik.js";
+import { kopBagian } from "../lib/sebutan.js";
 
 const NAVY = "#0A1628", NAVY2 = "#1E3A5F", GOLD = "#C9A84C", GREEN = "#059669";
 const GRAY = "#6B7280", BORDER = "#E5E7EB", BG = "#F6F4EE";
@@ -17,12 +19,13 @@ const WAJAH = ["😞", "😐", "🙂", "😄"];
 
 // Di tingkat modul supaya kolom saran tidak kehilangan fokus setiap ketukan.
 function Kepala() {
+  useStrukturPublik();
   return (
   <div style={{ background: `linear-gradient(135deg,${NAVY} 0%,${NAVY2} 100%)`, color: "white", padding: "22px 20px 26px" }}>
     <div style={{ display: "flex", alignItems: "center", gap: 10, maxWidth: 620, margin: "0 auto" }}>
       <img src="/logo_tarakan.png" alt="" style={{ height: 40 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />
       <div>
-        <div style={{ fontSize: 11, letterSpacing: 2, fontWeight: 700, color: GOLD }}>BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN</div>
+        <div style={{ fontSize: 11, letterSpacing: 2, fontWeight: 700, color: GOLD }}>{kopBagian()}</div>
         <div style={{ fontSize: 17, fontWeight: 800, marginTop: 2 }}>Survei Kepuasan Layanan Peminjaman Ruang Rapat</div>
       </div>
     </div>

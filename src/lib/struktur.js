@@ -46,10 +46,16 @@ export const PERLAKUAN_LAIN = {
 const LABEL_PERAN = {
   kasubbag_protokol: "Kasubbag Protokol",
   kasubbag_komdokpim: "Kasubbag Komdokpim",
+  kabag: "Kabag",
   timkom: "Tim Komdokpim",
   staf: "Staf Protokol",
 };
 export const LABEL_KASUBBAG_GABUNGAN = "Kasubbag Protokol, Komunikasi dan Dokumentasi Pimpinan";
+/** Isi kolom `jabatan` profil akun di mode Bagian Umum. */
+export const JABATAN_BARU = {
+  kabag: "Kepala Bagian Umum",
+  kasubbag: "Kepala Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan",
+};
 
 /** Mode dari nilai pengaturan tersimpan; apa pun selain mode baru = mode lama. */
 export function modeDari(nilai) {
@@ -65,6 +71,8 @@ export function calonKasubbag(users = []) {
 }
 
 const ringkas = (u) => ({ role: u.role, disabled: !!u.disabled });
+/** { jabatan: { dari, ke } } bila kolom jabatan profil perlu diganti, atau {}. */
+const gantiJabatan = (u, ke) => ((u.jabatan || "") === ke ? {} : { jabatan: { dari: u.jabatan || "", ke } });
 
 /**
  * Rencana beralih ke mode Bagian Umum.
@@ -85,6 +93,7 @@ export function rencanaPeralihan(users = [], { kasubbag, lainnya = "nonaktif" } 
   const perubahan = [{
     username: dipilih.username, nama: dipilih.nama || dipilih.username,
     dari: ringkas(dipilih), ke: { role: PERAN_GABUNGAN, disabled: false }, gabungan: true,
+    ...gantiJabatan(dipilih, JABATAN_BARU.kasubbag),
     ket: "Menjadi " + LABEL_KASUBBAG_GABUNGAN,
   }];
   for (const u of calon) {
@@ -93,6 +102,16 @@ export function rencanaPeralihan(users = [], { kasubbag, lainnya = "nonaktif" } 
     perubahan.push({
       username: u.username, nama: u.nama || u.username, dari: ringkas(u), ke,
       ket: lainnya === "nonaktif" ? "Dinonaktifkan (riwayatnya tetap tersimpan)" : "Menjadi " + LABEL_PERAN[lainnya],
+    });
+  }
+
+  // Kolom jabatan profil Kabag ikut berganti (peran tidak berubah).
+  for (const u of users) {
+    if (!u || u.disabled || u.role !== "kabag") continue;
+    const j = gantiJabatan(u, JABATAN_BARU.kabag);
+    if (j.jabatan) perubahan.push({
+      username: u.username, nama: u.nama || u.username, dari: ringkas(u), ke: ringkas(u), ...j,
+      ket: "Jabatan profil menjadi " + JABATAN_BARU.kabag,
     });
   }
 
@@ -124,11 +143,57 @@ export function rencanaPemulihan(users = [], catatan = []) {
       peringatan.push("Akun " + (c.nama || c.username) + " sudah diubah sesudah peralihan; tidak dipulihkan otomatis.");
       continue;
     }
-    if (kini.role === c.dari.role && kini.disabled === c.dari.disabled) continue;
+    // Jabatan profil dikembalikan hanya bila belum disunting sesudah peralihan.
+    let jabatan;
+    if (c.jabatan) {
+      if ((u.jabatan || "") === c.jabatan.ke) jabatan = { dari: c.jabatan.ke, ke: c.jabatan.dari };
+      else peringatan.push("Jabatan profil " + (c.nama || c.username) + " sudah disunting sesudah peralihan; tidak dikembalikan.");
+    }
+    const ubahPeran = kini.role !== c.dari.role || kini.disabled !== c.dari.disabled;
+    if (!ubahPeran && !jabatan) continue;
     perubahan.push({
       username: c.username, nama: c.nama || c.username, dari: kini, ke: { ...c.dari },
-      ket: c.dari.disabled ? "Kembali dinonaktifkan" : "Kembali menjadi " + (LABEL_PERAN[c.dari.role] || c.dari.role),
+      ...(jabatan ? { jabatan } : {}),
+      ket: !ubahPeran ? "Jabatan profil kembali menjadi " + (jabatan.ke || "(kosong)")
+        : c.dari.disabled ? "Kembali dinonaktifkan" : "Kembali menjadi " + (LABEL_PERAN[c.dari.role] || c.dari.role),
     });
   }
   return { perubahan, peringatan };
+}
+
+/**
+ * Pekerjaan yang masih atas nama akun Kasubbag yang dilepas, pada agenda mulai
+ * `hari` (YYYY-MM-DD), dialihkan ke Kasubbag gabungan:
+ *   - penyelia naskah (sambutanKasubbag) → Kasubbag gabungan;
+ *   - penyusun naskah yang belum disahkan, bila akunnya dinonaktifkan;
+ *   - akun yang dinonaktifkan dikeluarkan dari daftar personil.
+ * Mengembalikan [{ id, namaAcara, tanggal, ubah, ket[] }].
+ */
+export function rencanaPengalihanTugas(events = [], perubahan = [], hari = "") {
+  const gabungan = (perubahan.find((c) => c.gabungan) || {}).username;
+  if (!gabungan) return [];
+  const lepas = perubahan.filter((c) => !c.gabungan && PERAN_KASUBBAG.includes(c.dari.role)).map((c) => c.username);
+  const nonaktif = perubahan.filter((c) => !c.gabungan && c.ke.disabled && !c.dari.disabled).map((c) => c.username);
+  const nama = Object.fromEntries(perubahan.map((c) => [c.username, c.nama]));
+  const hasil = [];
+  for (const ev of events || []) {
+    if (!ev || !ev.id || ev.alur === "ditolak" || (hari && String(ev.tanggal || "") < hari)) continue;
+    const ubah = {}, ket = [];
+    if (lepas.includes(ev.sambutanKasubbag)) {
+      ubah.sambutanKasubbag = gabungan;
+      ket.push("Penyelia naskah: " + nama[ev.sambutanKasubbag] + " → " + nama[gabungan]);
+    }
+    if (nonaktif.includes(ev.sambutanPenyusun) && !ev.sambutanSah) {
+      ubah.sambutanPenyusun = gabungan;
+      ket.push("Penyusun naskah: " + nama[ev.sambutanPenyusun] + " → " + nama[gabungan]);
+    }
+    const personil = Array.isArray(ev.personil) ? ev.personil : [];
+    const keluar = personil.filter((p) => nonaktif.includes(p));
+    if (keluar.length) {
+      ubah.personil = personil.filter((p) => !nonaktif.includes(p));
+      ket.push("Dikeluarkan dari personil: " + keluar.map((p) => nama[p] || p).join(", "));
+    }
+    if (ket.length) hasil.push({ id: ev.id, namaAcara: ev.namaAcara || "", tanggal: ev.tanggal || "", ubah, ket });
+  }
+  return hasil.sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)));
 }

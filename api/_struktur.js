@@ -40,4 +40,15 @@ async function peranTujuan(role) {
   return role === "kasubbag_komdokpim" && (await modeBaru()) ? "kasubbag_protokol" : role;
 }
 
-module.exports = { modeStruktur, modeBaru, peranTujuan, MODE_BARU };
+/** Sebutan unit & jabatan untuk teks pesan/dokumen dari peladen. */
+async function namaBagian() {
+  return (await modeBaru()) ? "Bagian Umum" : "Bagian Protokol dan Komunikasi Pimpinan";
+}
+async function namaBagianPendek() {
+  return (await modeBaru()) ? "Bagian Umum" : "Bagian Prokopim";
+}
+async function jabatanKabag() {
+  return (await modeBaru()) ? "Kepala Bagian Umum" : "Kepala Bagian Prokopim";
+}
+
+module.exports = { modeStruktur, modeBaru, peranTujuan, namaBagian, namaBagianPendek, jabatanKabag, MODE_BARU };
