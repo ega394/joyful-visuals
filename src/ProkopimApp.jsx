@@ -39,6 +39,7 @@ import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadi
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
 import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
 import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
+import { teksPimpinanKartu } from "./lib/disposisi.js";
 import { createPortal } from "react-dom";
 import { AlurNaskah, KotakNaskahMasuk } from "./components/PemeriksaanNaskah.jsx";
 import { naskahTerlihat, timNaskah, patchNaskahBaru, patchBatalSah, ringkasCatatan, statusNaskah } from "./lib/naskah.js";
@@ -6497,27 +6498,7 @@ async function generateAndShareAgendaCard(ev) {
   const tglObj=ev.tanggal?new Date(ev.tanggal+"T00:00:00"):new Date();
   const tglStr=`${HARI[tglObj.getDay()]}, ${parseInt(td||0)} ${BULAN[+tm]} ${ty}`;
 
-  const pimpinanParts=[];
-  const fWK=(ev.untukPimpinan||[]).includes("walikota");
-  const fWWK=(ev.untukPimpinan||[]).includes("wakilwalikota")||ev.delegasiKeWWK;
-  if(fWK){
-    if(ev.delegasiKeWWK){
-      // Delegasi WK ke WWK — satu kalimat, WWK tidak perlu ditambah lagi
-      pimpinanParts.push("Wali Kota · didelegasikan ke Wakil Wali Kota");
-    }else if(ev.statusWK==="diwakilkan"&&ev.perwakilanWK&&ev.perwakilanWK!=="Perwakilan WK"){
-      pimpinanParts.push("Wali Kota · diwakilkan: "+ev.perwakilanWK);
-    }else{
-      pimpinanParts.push("Wali Kota"+(ev.besertaIstriWK?" (beserta Istri)":""));
-    }
-  }
-  if(fWWK&&!ev.delegasiKeWWK){
-    // Hanya tampilkan WWK jika bukan dari delegasi WK (sudah tercakup di atas)
-    if(ev.statusWWK==="diwakilkan"&&ev.perwakilanWWK&&ev.perwakilanWWK!=="Perwakilan WWK")
-      pimpinanParts.push("Wakil Wali Kota · diwakilkan: "+ev.perwakilanWWK);
-    else
-      pimpinanParts.push("Wakil Wali Kota"+(ev.besertaIstriWWK?" (beserta Istri)":""));
-  }
-  const pimpinanStr=pimpinanParts.join(" dan ");
+  const pimpinanStr=teksPimpinanKartu(ev);
 
   const W=1080,P=64;
   const NAVY="#0A1628",NAVY_DARK="#050e1a";
