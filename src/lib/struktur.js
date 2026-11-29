@@ -50,6 +50,7 @@ const LABEL_PERAN = {
   timkom: "Tim Komdokpim",
   staf: "Staf Protokol",
 };
+const LABEL_PLH = { kabag: "Kabag", kasubbag_protokol: "Kasubbag Protokol", kasubbag_komdokpim: "Kasubbag Komdokpim" };
 export const LABEL_KASUBBAG_GABUNGAN = "Kasubbag Protokol, Komunikasi dan Dokumentasi Pimpinan";
 /** Isi kolom `jabatan` profil akun di mode Bagian Umum. */
 export const JABATAN_BARU = {
@@ -86,7 +87,7 @@ const gantiJabatan = (u, ke) => ((u.jabatan || "") === ke ? {} : { jabatan: { da
 export function rencanaPeralihan(users = [], { kasubbag, lainnya = "nonaktif" } = {}, hari = "") {
   const calon = calonKasubbag(users);
   if (!calon.length) return { galat: "Belum ada akun Kasubbag yang aktif." };
-  if (!PERLAKUAN_LAIN[lainnya]) return { galat: "Perlakuan akun Kasubbag lain tidak dikenal." };
+  if (!Object.prototype.hasOwnProperty.call(PERLAKUAN_LAIN, lainnya)) return { galat: "Perlakuan akun Kasubbag lain tidak dikenal." };
   const dipilih = calon.find((u) => u.username === kasubbag);
   if (!dipilih) return { galat: "Pilih akun yang menjadi Kasubbag gabungan." };
 
@@ -116,6 +117,16 @@ export function rencanaPeralihan(users = [], { kasubbag, lainnya = "nonaktif" } 
   }
 
   const peringatan = [];
+  // Kasubbag yang dilepas tetapi masih memegang PLH (mis. PLH Kabag) tetap
+  // berwenang sebagai PLH sampai masa berlakunya habis.
+  for (const u of calon) {
+    if (u.username === dipilih.username || lainnya === "nonaktif" || !u.plh_untuk || !u.plh_selesai) continue;
+    if (hari && u.plh_selesai < hari) continue;
+    peringatan.push(
+      (u.nama || u.username) + " masih tercatat sebagai PLH " + (LABEL_PLH[u.plh_untuk] || u.plh_untuk) +
+      " sampai " + u.plh_selesai + ". Cabut atau tetapkan ulang di menu Pelaksana Harian bila tidak lagi sesuai."
+    );
+  }
   for (const u of users) {
     if (!u || u.disabled || u.plh_untuk !== "kasubbag_komdokpim" || !u.plh_selesai) continue;
     if (hari && u.plh_selesai < hari) continue;

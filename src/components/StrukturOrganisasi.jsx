@@ -6,7 +6,7 @@
  * (src/lib/struktur.js); peladen menghitung ulang dari data terkini saat
  * tombol ditekan, jadi pratinjau tidak dapat dipakai untuk memaksa hasil lain.
  */
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { adminFetch } from "../roomAuth";
 import { hariIniWita } from "../lib/plh.js";
 import {
@@ -107,7 +107,7 @@ function LayarPeralihan({ proses, sibuk, onTutup, onLanjutkan, onBatalkan }) {
       <div style={{ background: "white", borderRadius: 16, width: "100%", maxWidth: 480, padding: 24, boxShadow: "0 24px 64px rgba(0,0,0,0.35)" }}>
         <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.2, color: C.muted, textTransform: "uppercase" }}>Struktur Organisasi</div>
         <div style={{ fontSize: 19, fontWeight: 800, color: C.text, margin: "4px 0 16px" }}>
-          {proses.tuntas ? (proses.dibatalkan ? "Peralihan dibatalkan" : "Peralihan selesai")
+          {proses.tuntas ? (proses.pesan && proses.judul) || (proses.dibatalkan ? "Peralihan dibatalkan" : "Peralihan selesai")
             : proses.galat ? (proses.dibatalkan ? "Pembatalan terhenti" : "Peralihan terhenti") : proses.judul}
         </div>
 
@@ -147,15 +147,15 @@ function LayarPeralihan({ proses, sibuk, onTutup, onLanjutkan, onBatalkan }) {
         )}
         {proses.tuntas && (
           <div style={{ marginTop: 14, padding: "10px 12px", background: "#ECFDF5", color: C.ok, borderRadius: 8, fontSize: 13, lineHeight: 1.5 }}>
-            {proses.dibatalkan
+            {proses.pesan || (proses.dibatalkan
               ? "Semua perubahan sudah dikembalikan ke keadaan sebelum peralihan. Akun yang perannya sempat berubah perlu masuk ulang."
-              : proses.ringkas.akun + " akun diperbarui dan " + proses.ringkas.agenda + " agenda dialihkan. Akun yang perannya berubah perlu masuk ulang; pengguna lain melihat perubahan dalam beberapa menit atau saat membuka ulang aplikasi."}
+              : proses.ringkas.akun + " akun diperbarui dan " + proses.ringkas.agenda + " agenda dialihkan. Akun yang perannya berubah perlu masuk ulang; pengguna lain melihat perubahan dalam beberapa menit atau saat membuka ulang aplikasi.")}
           </div>
         )}
         {proses.galat && (
           <div style={{ marginTop: 14, padding: "10px 12px", background: "#FEE2E2", color: C.danger, borderRadius: 8, fontSize: 13, lineHeight: 1.5 }}>
             {proses.galat}<br />
-            {proses.dibatalkan
+            {proses.tanpaAksi ? null : proses.dibatalkan
               ? <>Tekan <b>Batalkan &amp; kembalikan</b> lagi untuk meneruskan pembatalan.</>
               : <>Langkah yang sudah selesai tetap tersimpan. Pilih <b>Lanjutkan</b> untuk meneruskan dari tempat terhenti, atau <b>Batalkan &amp; kembalikan</b> untuk mengembalikan semuanya ke keadaan semula.</>}
           </div>
@@ -163,11 +163,11 @@ function LayarPeralihan({ proses, sibuk, onTutup, onLanjutkan, onBatalkan }) {
 
         {(proses.tuntas || proses.galat) && (
           <div style={{ display: "flex", gap: 8, marginTop: 16, justifyContent: "flex-end" }}>
-            {proses.galat && (
+            {proses.galat && !proses.tanpaAksi && (
               <button type="button" disabled={sibuk} onClick={onBatalkan}
                 style={{ padding: "10px 16px", borderRadius: 9, border: "1.5px solid " + C.danger, background: "white", color: C.danger, fontWeight: 800, cursor: "pointer" }}>Batalkan &amp; kembalikan</button>
             )}
-            {proses.galat && !proses.dibatalkan && (
+            {proses.galat && !proses.dibatalkan && !proses.tanpaAksi && (
               <button type="button" disabled={sibuk} onClick={onLanjutkan}
                 style={{ padding: "10px 16px", borderRadius: 9, border: "none", background: C.warn, color: "white", fontWeight: 800, cursor: "pointer" }}>Lanjutkan</button>
             )}
@@ -247,23 +247,50 @@ export default function StrukturOrganisasi({ user, T }) {
   const [yakin, setYakin] = useState(false);
   const [kirim, setKirim] = useState(false);
   const [evs, setEvs] = useState([]);
+  // Pengenal tab konsol ini (peladen hanya mengizinkan satu tab menjalankan
+  // peralihan) dan run peralihan yang sedang dijalankan tab ini.
+  const klienRef = useRef(null);
+  if (!klienRef.current) klienRef.current = (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + "-" + Math.random();
+  const runRef = useRef(null);
+  const sibukRef = useRef(false);
+
+  const bacaCatatan = async () => {
+    const r = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq." + KUNCI_PENGATURAN + "&select=nilai", { headers: H() });
+    if (!r.ok) throw new Error("catatan peralihan tidak terbaca (HTTP " + r.status + ")");
+    const d = await r.json();
+    return (Array.isArray(d) && d[0] && d[0].nilai) || null;
+  };
+  // Agenda mendatang, berhalaman (batas 1000 baris Supabase memotong diam-diam).
+  const ambilJadwalMendatang = async () => {
+    const out = [];
+    for (let dari = 0; ; ) {
+      const r = await fetch(SUPA_URL + "/rest/v1/jadwal?select=id,data&data->>tanggal=gte." + hariIniWita() + "&order=id&limit=1000&offset=" + dari, { headers: H() });
+      if (!r.ok) throw new Error("agenda tidak terbaca (HTTP " + r.status + ")");
+      const rows = await r.json();
+      if (!Array.isArray(rows) || !rows.length) break;
+      out.push(...rows.map((x) => ({ ...(x.data || {}), id: x.id ?? (x.data || {}).id })));
+      dari += rows.length;
+      if (dari > 200000) break;
+    }
+    return out;
+  };
 
   const segarkan = useCallback(async () => {
     setMuat(true); setGalat("");
     try {
-      const [p, u, j] = await Promise.all([
-        fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq." + KUNCI_PENGATURAN + "&select=nilai", { headers: H() }).then((r) => (r.ok ? r.json() : [])),
+      const [p, u] = await Promise.all([
+        bacaCatatan(),
         fetch(SUPA_URL + "/rest/v1/users?select=username,nama,role,disabled,jabatan,plh_untuk,plh_mulai,plh_selesai&order=username", { headers: H() }).then((r) => r.json()),
-        fetch(SUPA_URL + "/rest/v1/jadwal?select=id,data&order=id", { headers: H() }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
       ]);
-      setEvs((Array.isArray(j) ? j : []).map((r) => ({ ...(r.data || {}), id: r.id ?? (r.data || {}).id })));
-      setNilai((p && p[0] && p[0].nilai) || null);
+      setNilai(p);
       setUsers(Array.isArray(u) ? u : []);
       const calon = calonKasubbag(Array.isArray(u) ? u : []);
       setKasubbag((k) => (calon.some((c) => c.username === k) ? k : calon[0]?.username || ""));
     } catch (e) {
       setGalat("Gagal memuat data: " + e.message);
     }
+    try { setEvs(await ambilJadwalMendatang()); }
+    catch (e) { setEvs([]); setGalat((g) => (g ? g + " · " : "") + "Daftar agenda gagal dimuat (" + e.message + "); pratinjau agenda tidak lengkap."); }
     setYakin(false);
     setMuat(false);
   }, []);
@@ -277,6 +304,10 @@ export default function StrukturOrganisasi({ user, T }) {
 
   const tugas = keBaru && !rencana.galat ? rencanaPengalihanTugas(evs, rencana.perubahan, hariIniWita()) : [];
   const terhenti = nilai && nilai.status === "berjalan";
+  // Sesudah peralihan selesai: agenda yang masih atas nama akun yang dilepas
+  // (mis. tersimpan ulang dari aplikasi yang masih terbuka saat peralihan).
+  const tertinggal = mode === MODE_BARU && nilai && nilai.status === "selesai"
+    ? rencanaPengalihanTugas(evs, nilai.perubahan || [], hariIniWita()) : [];
 
   // ── Peralihan bertahap dengan layar kemajuan ──────────────────────────
   // Setiap tahap satu permintaan ke peladen, sehingga kemajuan yang tampil
@@ -284,48 +315,55 @@ export default function StrukturOrganisasi({ user, T }) {
   const [proses, setProses] = useState(null);
   const kirimTahap = async (badan) => {
     const r = await adminFetch(user, "/api/room-booking?op=set_struktur", {
-      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(badan),
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...badan, klien: klienRef.current, run: runRef.current }),
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || "HTTP " + r.status);
     return d;
   };
+  const mulaiSibuk = () => { if (sibukRef.current) return false; sibukRef.current = true; setKirim(true); return true; };
+  const akhiriSibuk = () => { sibukRef.current = false; setKirim(false); };
 
   const jalankan = async (lanjutkan = false) => {
-    // Lanjutkan selalu berpijak pada catatan terbaru di peladen. Bila rencana
-    // belum sempat tercatat (gagal di langkah pertama), peralihan dimulai ulang.
-    let catatan = nilai;
-    if (lanjutkan) {
-      catatan = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq." + KUNCI_PENGATURAN + "&select=nilai", { headers: H() })
-        .then((r) => (r.ok ? r.json() : [])).then((d) => (d && d[0] && d[0].nilai) || null).catch(() => nilai);
-      if (!catatan || catatan.status !== "berjalan") lanjutkan = false;
-    }
-    const target = lanjutkan ? modeDari(catatan) : keBaru ? MODE_BARU : MODE_LAMA;
+    if (!mulaiSibuk()) return;
     let st = {
-      judul: lanjutkan ? "Melanjutkan peralihan" : target === MODE_BARU ? "Beralih ke mode Bagian Umum" : "Kembali ke mode Prokopim",
+      judul: lanjutkan ? "Melanjutkan peralihan" : keBaru ? "Beralih ke mode Bagian Umum" : "Kembali ke mode Prokopim",
       langkah: [
-        { k: "mulai", label: "Mencatat rencana peralihan", status: "menunggu" },
+        { k: "mulai", label: lanjutkan ? "Membaca catatan peralihan" : "Mencatat rencana peralihan", status: "menunggu" },
         { k: "akun", label: "Mengubah akun", status: "menunggu" },
         { k: "agenda", label: "Mengalihkan agenda mendatang", status: "menunggu" },
-        { k: "selesai", label: "Menyelesaikan peralihan", status: "menunggu" },
+        { k: "selesai", label: "Memverifikasi & menyelesaikan", status: "menunggu" },
       ],
-      selesai: 0, total: 1, galat: "", tuntas: false, ringkas: { akun: 0, agenda: 0 },
+      selesai: 0, total: 1, galat: "", tuntas: false, ringkas: { akun: 0, agenda: 0 }, run: proses && proses.run,
     };
     const ubah = (fn) => { st = fn(st); setProses(st); };
     const tandai = (k, status, detail) => ubah((x) => ({
       ...x, langkah: x.langkah.map((l) => (l.k === k ? { ...l, status, ...(detail !== undefined ? { detail } : {}) } : l)),
     }));
     const maju = (n = 1) => ubah((x) => ({ ...x, selesai: x.selesai + n }));
-    setKirim(true); setProses(st);
-    let aktif = "mulai";
+    setProses(st);
+    let aktif = "mulai", target = keBaru ? MODE_BARU : MODE_LAMA;
     try {
       let nAkun, nAgenda = null, nama = [];
+      tandai("mulai", "jalan");
       if (lanjutkan) {
+        // Selalu berpijak pada catatan terbaru di peladen, bukan isi layar.
+        const catatan = await bacaCatatan();
+        if (!catatan || catatan.status !== "berjalan") {
+          ubah((x) => ({ ...x, tanpaAksi: true }));
+          throw new Error(catatan && catatan.status === "selesai"
+            ? "Tidak ada peralihan yang tertunda: peralihan terakhir sudah selesai."
+            : "Tidak ada peralihan yang tertunda. Tutup layar ini; bila perlu, mulai lagi dari tombol Aktifkan.");
+        }
+        runRef.current = catatan.run; target = modeDari(catatan);
+        ubah((x) => ({ ...x, run: catatan.run, judul: "Melanjutkan peralihan ke mode " + LABEL_MODE[target] }));
         nama = (catatan.langkah || []).map((c) => c.nama || c.username); nAkun = nama.length;
-        tandai("mulai", "selesai", "Rencana sudah tercatat sebelumnya");
+        tandai("mulai", "selesai", "Rencana tercatat " + fmtPada(catatan.pada));
       } else {
-        tandai("mulai", "jalan");
+        runRef.current = null;
         const d = await kirimTahap(target === MODE_BARU ? { mode: target, kasubbag, lainnya, tahap: "mulai" } : { mode: target, tahap: "mulai" });
+        runRef.current = d.run; ubah((x) => ({ ...x, run: d.run }));
         nAkun = d.jumlahAkun || 0; nAgenda = d.jumlahAgenda || 0; nama = d.akun || [];
         tandai("mulai", "selesai", nAkun + " akun dan " + nAgenda + " agenda akan diproses");
       }
@@ -342,7 +380,7 @@ export default function StrukturOrganisasi({ user, T }) {
 
       aktif = "agenda"; tandai("agenda", "jalan");
       let dialihkan = 0, sisa = 1, putaran = 0;
-      while (sisa > 0 && putaran < 200) {
+      while (sisa > 0 && putaran < 500) {
         const d = await kirimTahap({ mode: target, tahap: "agenda", batas: 3 });
         if (nAgenda == null) { nAgenda = (d.dikerjakan || 0) + (d.sisa || 0); ubah((x) => ({ ...x, total: x.total + nAgenda })); }
         dialihkan += d.dikerjakan || 0; sisa = d.sisa || 0; putaran++;
@@ -353,6 +391,7 @@ export default function StrukturOrganisasi({ user, T }) {
       tandai("agenda", "selesai", dialihkan ? dialihkan + " agenda dialihkan" : "Tidak ada agenda yang perlu dialihkan");
       ubah((x) => ({ ...x, ringkas: { ...x.ringkas, agenda: dialihkan } }));
 
+      // Peladen memeriksa ulang bahwa semua akun & agenda sudah sesuai rencana.
       aktif = "selesai"; tandai("selesai", "jalan");
       await kirimTahap({ mode: target, tahap: "selesai" });
       maju();
@@ -362,30 +401,42 @@ export default function StrukturOrganisasi({ user, T }) {
       tandai(aktif, "gagal");
       ubah((x) => ({ ...x, galat: e.message }));
     }
-    setKirim(false);
+    akhiriSibuk();
   };
 
   // ── Pembatalan: mengembalikan akun, agenda, dan pengaturan ke keadaan
   // sebelum peralihan yang terhenti. Bertahap juga, dengan layar kemajuan.
   const batalkan = async () => {
-    const catatan = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq." + KUNCI_PENGATURAN + "&select=nilai", { headers: H() })
-      .then((r) => (r.ok ? r.json() : [])).then((d) => (d && d[0] && d[0].nilai) || null).catch(() => null);
-    if (!catatan || catatan.status !== "berjalan") {
-      // Rencana belum sempat tercatat: belum ada yang berubah.
-      setProses({ judul: "Peralihan dibatalkan", galat: "", tuntas: true, dibatalkan: true,
-        langkah: [{ k: "cek", label: "Memeriksa catatan peralihan", status: "selesai", detail: "Belum ada perubahan yang tersimpan" }],
-        selesai: 1, total: 1, ringkas: { akun: 0, agenda: 0 } });
-      return;
+    if (!mulaiSibuk()) return;
+    const runIni = proses && proses.run;
+    const info = (judul, pesan, dibatalkan = false) =>
+      setProses({ judul, pesan, tuntas: true, dibatalkan, galat: "", langkah: [], selesai: 1, total: 1, ringkas: { akun: 0, agenda: 0 } });
+    let catatan;
+    try { catatan = await bacaCatatan(); }
+    catch (e) {
+      setProses((x) => ({ ...(x || { judul: "Membatalkan peralihan", langkah: [], selesai: 0, total: 1, ringkas: { akun: 0, agenda: 0 } }),
+        tuntas: false, galat: "Gagal membaca catatan peralihan: " + e.message + ". Periksa koneksi, lalu coba lagi." }));
+      akhiriSibuk(); return;
     }
-    if (!window.confirm("Kembalikan semua akun, agenda, dan pengaturan ke keadaan sebelum peralihan ini dimulai?")) return;
+    if (!catatan || catatan.status !== "berjalan") {
+      if (catatan && runIni && catatan.run === runIni && catatan.status === "selesai")
+        info("Peralihan sudah selesai", "Peralihan ini ternyata sudah tuntas di peladen, jadi tidak ada yang dibatalkan. Bila ingin kembali, gunakan tombol Kembali ke mode Prokopim.");
+      else if (catatan && catatan.dibatalkan && runIni && catatan.dibatalkan.run === runIni)
+        info("Peralihan dibatalkan", "Peralihan ini sudah dibatalkan sebelumnya; semua perubahan sudah dikembalikan.", true);
+      else
+        info("Tidak ada yang dibatalkan", "Belum ada perubahan yang tersimpan dari peralihan ini, jadi tidak ada yang perlu dikembalikan.", true);
+      akhiriSibuk(); return;
+    }
+    if (!window.confirm("Kembalikan semua akun, agenda, dan pengaturan ke keadaan sebelum peralihan ini dimulai?")) { akhiriSibuk(); return; }
+    runRef.current = catatan.run;
     const target = modeDari(catatan);
     const langkahAkun = catatan.langkah || [];
     let st = {
-      judul: "Membatalkan peralihan", dibatalkan: true,
+      judul: "Membatalkan peralihan", dibatalkan: true, run: catatan.run,
       langkah: [
         { k: "akun", label: "Mengembalikan akun", status: "menunggu" },
         { k: "agenda", label: "Mengembalikan agenda", status: "menunggu" },
-        { k: "akhir", label: "Memulihkan pengaturan struktur", status: "menunggu" },
+        { k: "akhir", label: "Memverifikasi & memulihkan pengaturan", status: "menunggu" },
       ],
       selesai: 0, total: langkahAkun.length + 1, galat: "", tuntas: false, ringkas: { akun: 0, agenda: 0 },
     };
@@ -393,7 +444,7 @@ export default function StrukturOrganisasi({ user, T }) {
     const tandai = (k, status, detail) => ubah((x) => ({
       ...x, langkah: x.langkah.map((l) => (l.k === k ? { ...l, status, ...(detail !== undefined ? { detail } : {}) } : l)),
     }));
-    setKirim(true); setProses(st);
+    setProses(st);
     let aktif = "akun";
     try {
       tandai("akun", "jalan");
@@ -407,7 +458,7 @@ export default function StrukturOrganisasi({ user, T }) {
 
       aktif = "agenda"; tandai("agenda", "jalan");
       let n = 0, sisa = 1, putaran = 0, total = null;
-      while (sisa > 0 && putaran < 200) {
+      while (sisa > 0 && putaran < 500) {
         const d = await kirimTahap({ mode: target, tahap: "batal_agenda", batas: 3 });
         if (total == null) { total = (d.dikerjakan || 0) + (d.sisa || 0); ubah((x) => ({ ...x, total: x.total + total })); }
         n += d.dikerjakan || 0; sisa = d.sisa || 0; putaran++;
@@ -426,7 +477,34 @@ export default function StrukturOrganisasi({ user, T }) {
       tandai(aktif, "gagal");
       ubah((x) => ({ ...x, galat: e.message }));
     }
-    setKirim(false);
+    akhiriSibuk();
+  };
+
+  // ── Sesudah selesai: alihkan agenda yang tertinggal ──
+  const periksaUlang = async () => {
+    if (!mulaiSibuk()) return;
+    let st = {
+      judul: "Mengalihkan agenda yang tertinggal",
+      langkah: [{ k: "agenda", label: "Mengalihkan agenda", status: "jalan" }],
+      selesai: 0, total: Math.max(1, tertinggal.length), galat: "", tuntas: false, tanpaAksi: true,
+      ringkas: { akun: 0, agenda: 0 },
+    };
+    const ubah = (fn) => { st = fn(st); setProses(st); };
+    setProses(st);
+    try {
+      let n = 0, sisa = 1, putaran = 0;
+      while (sisa > 0 && putaran < 500) {
+        const d = await kirimTahap({ mode: MODE_BARU, tahap: "periksa_ulang", batas: 3 });
+        n += d.dikerjakan || 0; sisa = d.sisa || 0; putaran++;
+        ubah((x) => ({ ...x, selesai: Math.min(x.total, n), langkah: [{ k: "agenda", label: "Mengalihkan agenda", status: "jalan", detail: n + " agenda dialihkan" }] }));
+        if (!d.dikerjakan) break;
+      }
+      ubah((x) => ({ ...x, tuntas: true, selesai: x.total, pesan: n + " agenda dialihkan ke Kasubbag gabungan.",
+        langkah: [{ k: "agenda", label: "Mengalihkan agenda", status: "selesai", detail: n + " agenda dialihkan" + (sisa ? "; " + sisa + " masih tertunda (coba lagi)" : "") }] }));
+    } catch (e) {
+      ubah((x) => ({ ...x, galat: e.message, langkah: [{ k: "agenda", label: "Mengalihkan agenda", status: "gagal" }] }));
+    }
+    akhiriSibuk();
   };
 
   const tutupProses = async () => {
@@ -531,6 +609,20 @@ export default function StrukturOrganisasi({ user, T }) {
             <div>Kasubbag gabungan: <b>{(users.find((u) => u.username === nilai.kasubbag) || {}).nama || nilai.kasubbag}</b></div>
             <div style={{ color: C.muted, marginTop: 4 }}>Kembali ke mode Prokopim akan memulihkan akun-akun di bawah ini ke keadaan sebelum peralihan.</div>
           </div>
+          {nilai && nilai.status === "selesai" && (tertinggal.length ? (
+            <div style={{ marginTop: 12, padding: "10px 12px", background: "#FEF3C7", color: C.warn, borderRadius: 8, fontSize: 13, lineHeight: 1.55 }}>
+              ⚠️ <b>{tertinggal.length} agenda mendatang</b> masih atas nama akun Kasubbag yang dilepas — kemungkinan tersimpan ulang dari aplikasi
+              yang masih terbuka saat peralihan.
+              <div style={{ marginTop: 8 }}>
+                <button type="button" disabled={kirim} onClick={periksaUlang}
+                  style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: C.warn, color: "white", fontWeight: 800, cursor: kirim ? "default" : "pointer" }}>
+                  Alihkan sekarang
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div style={{ marginTop: 10, fontSize: 12.5, color: C.ok }}>✓ Tidak ada agenda mendatang yang masih atas nama akun Kasubbag yang dilepas.</div>
+          ))}
         </div>
       )}
 

@@ -8384,16 +8384,24 @@ export default function App(){
   useEffect(()=>{
     if(!SUPA_OK||!user?.username)return;
     let batal=false;
-    const muat=()=>fetch(SUPA_URL+"/rest/v1/pengaturan_aplikasi?kunci=in.(kata_hari_ini,kutipan_putaran,"+KUNCI_STRUKTUR+","+KUNCI_PENANDATANGAN+")&select=kunci,nilai",{headers:H()})
-      .then(r=>r.ok?r.json():[]).then(d=>{
-        if(batal||!Array.isArray(d))return;
-        const ambil=k=>(d.find(x=>x.kunci===k)||{}).nilai||null;
-        setKataHariIni(ambil("kata_hari_ini"));setPutaran(ambil("kutipan_putaran"));
-        aturPenandatangan(ambil(KUNCI_PENANDATANGAN));
-        const m=modeDari(ambil(KUNCI_STRUKTUR));
-        terapkanStruktur(m);try{localStorage.setItem(STRUKTUR_LS,m);}catch{/* abaikan */}
-        setModeStruktur(m);
-      }).catch(()=>{});
+    const muat=()=>{
+      fetch(SUPA_URL+"/rest/v1/pengaturan_aplikasi?kunci=in.(kata_hari_ini,kutipan_putaran,"+KUNCI_PENANDATANGAN+")&select=kunci,nilai",{headers:H()})
+        .then(r=>r.ok?r.json():[]).then(d=>{
+          if(batal||!Array.isArray(d))return;
+          const ambil=k=>(d.find(x=>x.kunci===k)||{}).nilai||null;
+          setKataHariIni(ambil("kata_hari_ini"));setPutaran(ambil("kutipan_putaran"));
+          aturPenandatangan(ambil(KUNCI_PENANDATANGAN));
+        }).catch(()=>{});
+      // Struktur: hanya kolom mode (catatan peralihan lengkap bisa besar).
+      // Gagal baca → mode terakhir yang diketahui tetap dipakai.
+      fetch(SUPA_URL+"/rest/v1/pengaturan_aplikasi?kunci=eq."+KUNCI_STRUKTUR+"&select=mode:nilai->>mode",{headers:H()})
+        .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();}).then(d=>{
+          if(batal||!Array.isArray(d))return;
+          const m=modeDari(d[0]||null);
+          terapkanStruktur(m);try{localStorage.setItem(STRUKTUR_LS,m);}catch{/* abaikan */}
+          setModeStruktur(m);
+        }).catch(()=>{});
+    };
     muat();
     const t=setInterval(muat,10*60*1000);
     return()=>{batal=true;clearInterval(t);};

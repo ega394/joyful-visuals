@@ -927,103 +927,188 @@ export default async function handler(req, res) {
       // ?op=set_struktur → Superadmin mengganti struktur organisasi aplikasi
       // (Prokopim ⇄ Bagian Umum). Aturannya di src/lib/struktur.js; peladen
       // menghitung ulang rencananya dari data terkini, bukan memercayai klien.
+      //
+      // Dijalankan BERTAHAP dari konsol (layar kemajuan), tiap tahap satu
+      // permintaan dan idempoten:
+      //   mulai        → rencana dihitung & dicatat (status "berjalan", run baru)
+      //   akun         → satu akun (body.indeks) diubah
+      //   agenda       → sekelompok agenda mendatang dialihkan; balas sisa
+      //   selesai      → diverifikasi lalu ditandai "selesai"
+      //   batal_akun / batal_agenda / batal_selesai → kembali ke keadaan semula
+      //   periksa_ulang → sesudah selesai: alihkan agenda yang masih tertinggal
+      //                   (mis. ditimpa aplikasi yang masih terbuka saat peralihan)
+      // Pengaman: setiap tahap wajib membawa `run` peralihan yang sedang berjalan
+      // dan `klien` (pengenal tab konsol). Satu tab memegang kendali; tab lain
+      // ditolak sampai tab itu tidak aktif 90 detik. Catatan hanya ditulis bila
+      // masih milik run yang sama (tulis bersyarat), dan agenda hanya diubah bila
+      // belum disunting orang lain sejak dibaca (updated_at).
       if (query.op === "set_struktur") {
         const pemohon = await verifySession(req);
         if (!pemohon) return res.status(403).json({ error: "Sesi tidak valid — silakan login ulang." });
         if (pemohon.role !== "superadmin")
           return res.status(403).json({ error: "Hanya Superadmin yang dapat mengganti struktur organisasi." });
 
-        const mode = body && body.mode;
-        if (mode !== MODE_BARU && mode !== MODE_LAMA)
-          return res.status(400).json({ error: "Mode tidak dikenal." });
+        const b = body || {};
+        const mode = b.mode;
+        if (mode !== MODE_BARU && mode !== MODE_LAMA) return res.status(400).json({ error: "Mode tidak dikenal." });
+        const TAHAP = ["mulai", "akun", "agenda", "selesai", "batal_akun", "batal_agenda", "batal_selesai", "periksa_ulang"];
+        const tahap = String(b.tahap || "");
+        if (!TAHAP.includes(tahap)) return res.status(400).json({ error: "Tahap peralihan tidak dikenal. Muat ulang konsol Superadmin." });
+        const klien = String(b.klien || "").slice(0, 64);
+        if (!klien) return res.status(400).json({ error: "Pengenal tab konsol tidak ada. Muat ulang konsol Superadmin." });
 
+        const enc = encodeURIComponent;
+        const KUNCI_Q = `pengaturan_aplikasi?kunci=eq.${KUNCI_STRUKTUR}`;
         let tersimpan = null;
         try {
-          tersimpan = ((await sbGet(`pengaturan_aplikasi?kunci=eq.${KUNCI_STRUKTUR}&select=nilai`)) || [])[0]?.nilai || null;
+          tersimpan = ((await sbGet(`${KUNCI_Q}&select=nilai`)) || [])[0]?.nilai || null;
         } catch (e) {
           if (tabelBelumAda(e)) return res.status(503).json({ error: "Tabel pengaturan belum dibuat — jalankan migrasi 2026-10-10_kata_hari_ini.sql." });
           throw e;
         }
         const modeKini = modeDari(tersimpan);
+        const kini = () => new Date().toISOString();
+        const konflik = (pesan) => Object.assign(new Error(pesan), { konflik: true });
 
-        const simpan = async (nilai) => {
+        // ── Penulisan catatan ──
+        const tulisBaru = async (nilai) => {
           const r = await fetch(`${SUPA_URL}/rest/v1/pengaturan_aplikasi?on_conflict=kunci`, {
             method: "POST",
             headers: { ...H(), Prefer: "resolution=merge-duplicates,return=minimal" },
-            body: JSON.stringify({ kunci: KUNCI_STRUKTUR, nilai, diubah_oleh: pemohon.username, diubah_pada: new Date().toISOString() }),
+            body: JSON.stringify({ kunci: KUNCI_STRUKTUR, nilai, diubah_oleh: pemohon.username, diubah_pada: kini() }),
           });
           if (!r.ok) throw new Error("pengaturan gagal disimpan: " + (await r.text()).slice(0, 120));
         };
-        // Agenda yang masih atas nama akun Kasubbag yang dilepas (dihitung dari data terkini).
-        const hitungTugas = async (perubahan) => {
-          const evs = ((await sbGet("jadwal?select=id,data")) || []).map((r) => ({ ...(r.data || {}), id: r.id }));
-          return rencanaPengalihanTugas(evs, perubahan, plhHariIni());
-        };
-        // Setiap langkah idempoten: menjalankannya ulang menghasilkan keadaan yang sama.
-        const terapkanAkun = async (c) => {
-          const un = encodeURIComponent(c.username);
-          const ubahPeran = c.dari.role !== c.ke.role || c.dari.disabled !== c.ke.disabled;
-          await sbPatch(`users?username=eq.${un}`, {
-            role: c.ke.role, disabled: c.ke.disabled, ...(c.jabatan ? { jabatan: c.jabatan.ke } : {}),
+        // Hanya berhasil bila catatan masih milik `run` dengan `status` tersebut.
+        const tulisBersyarat = async (nilai, run, status) => {
+          const r = await fetch(`${SUPA_URL}/rest/v1/${KUNCI_Q}&nilai->>run=eq.${enc(run)}&nilai->>status=eq.${status}`, {
+            method: "PATCH",
+            headers: { ...H(), Prefer: "return=representation" },
+            body: JSON.stringify({ nilai, diubah_oleh: pemohon.username, diubah_pada: kini() }),
           });
-          if (!ubahPeran) return;
-          // Peran berubah → sesi lama dicabut agar kewenangan dibaca ulang saat masuk.
-          await sbDelete(`sesi?username=eq.${un}`).catch(() => {});
-          // Langganan notifikasi ikut peran baru. Akun nonaktif tidak dihapus
-          // langganannya (dilewati saat pengiriman), agar pulih bila mode dikembalikan.
-          if (!c.ke.disabled) await sbPatch(`push_subscriptions?username=eq.${un}`, { role: c.ke.role }).catch(() => {});
+          if (!r.ok) throw new Error("pengaturan gagal disimpan: " + (await r.text()).slice(0, 120));
+          const rows = await r.json().catch(() => []);
+          if (!Array.isArray(rows) || rows.length !== 1)
+            throw konflik("Catatan peralihan sudah berubah dari tab atau perangkat lain. Tutup layar ini dan muat ulang tab Struktur Organisasi.");
         };
-        // Agenda dialihkan dengan mencatat nilai lamanya LEBIH DULU di catatan
-        // peralihan, agar dapat dikembalikan bila peralihan dibatalkan.
-        const alihkanAgenda = async (kerja, catatan) => {
+
+        // ── Data ──
+        // Seluruh jadwal mendatang, berhalaman: batas "Max rows" Supabase (1000)
+        // memotong diam-diam, dan yang terpotong justru jadwal terbaru.
+        const jadwalMendatang = async () => {
+          const out = [];
+          for (let dari = 0; ; ) {
+            const rows = (await sbGet(`jadwal?select=id,data&data->>tanggal=gte.${plhHariIni()}&order=id&limit=1000&offset=${dari}`)) || [];
+            if (!rows.length) break;
+            out.push(...rows.map((r) => ({ ...(r.data || {}), id: r.id })));
+            dari += rows.length;
+            if (dari > 200000) break;
+          }
+          return out;
+        };
+        const hitungTugas = async (perubahan) => rencanaPengalihanTugas(await jadwalMendatang(), perubahan, plhHariIni());
+        const bacaAkun = async (username) =>
+          ((await sbGet(`users?username=eq.${enc(username)}&select=role,disabled,jabatan,session_version`)) || [])[0] || null;
+        // Ubah satu agenda hanya bila belum disunting sejak dibaca; coba ulang 2×.
+        const ubahAgenda = async (id, ubah) => {
+          for (let coba = 0; coba < 3; coba++) {
+            const baris = ((await sbGet(`jadwal?id=eq.${enc(id)}&select=data,updated_at`)) || [])[0];
+            if (!baris) return false;
+            const data = ubah(baris.data || {});
+            if (!data) return false;
+            const syarat = baris.updated_at ? `&updated_at=eq.${enc(baris.updated_at)}` : "";
+            const hasil = await sbPatch(`jadwal?id=eq.${enc(id)}${syarat}`, { data });
+            if (Array.isArray(hasil) && hasil.length) return true;
+          }
+          return false;
+        };
+
+        // ── Akun ──
+        const ubahPeranDari = (c) => c.dari.role !== c.ke.role || c.dari.disabled !== c.ke.disabled;
+        const terapkanAkun = async (c) => {
+          const u = await bacaAkun(c.username);
+          if (!u) return;
+          const patch = { role: c.ke.role, disabled: c.ke.disabled, ...(c.jabatan ? { jabatan: c.jabatan.ke } : {}) };
+          const sudah = u.role === c.ke.role && !!u.disabled === c.ke.disabled;
+          // Peran berubah → paksa masuk ulang (session_version) dan cabut sesi peladen.
+          if (ubahPeranDari(c) && !sudah) patch.session_version = (Number(u.session_version) || 0) + 1;
+          await sbPatch(`users?username=eq.${enc(c.username)}`, patch);
+          if (!ubahPeranDari(c)) return;
+          await sbDelete(`sesi?username=eq.${enc(c.username)}`).catch(() => {});
+          // Langganan notifikasi tidak dihapus (agar pulih bila dibatalkan/dikembalikan),
+          // tetapi peran akun nonaktif ditandai agar tidak menerima kabar jabatan.
+          await sbPatch(`push_subscriptions?username=eq.${enc(c.username)}`, { role: c.ke.disabled ? "nonaktif" : c.ke.role }).catch(() => {});
+        };
+        const kembalikanAkun = async (c) => {
+          const u = await bacaAkun(c.username);
+          if (!u) return;
+          const diKe = u.role === c.ke.role && !!u.disabled === c.ke.disabled;
+          const patch = {};
+          if (diKe && ubahPeranDari(c)) {
+            patch.role = c.dari.role; patch.disabled = c.dari.disabled;
+            patch.session_version = (Number(u.session_version) || 0) + 1;
+          }
+          if (c.jabatan && (u.jabatan || "") === c.jabatan.ke) patch.jabatan = c.jabatan.dari;
+          if (!Object.keys(patch).length) return;
+          await sbPatch(`users?username=eq.${enc(c.username)}`, patch);
+          if ("role" in patch) {
+            await sbDelete(`sesi?username=eq.${enc(c.username)}`).catch(() => {});
+            await sbPatch(`push_subscriptions?username=eq.${enc(c.username)}`, { role: c.dari.disabled ? "nonaktif" : c.dari.role }).catch(() => {});
+          }
+        };
+        const akunBelumDiterapkan = async (langkah) => {
+          const sisa = [];
+          for (const c of langkah || []) {
+            if (!ubahPeranDari(c)) continue;
+            const u = await bacaAkun(c.username);
+            if (u && !(u.role === c.ke.role && !!u.disabled === c.ke.disabled)) sisa.push(c.nama || c.username);
+          }
+          return sisa;
+        };
+        const akunBelumDikembalikan = async (langkah) => {
+          const sisa = [];
+          for (const c of langkah || []) {
+            if (!ubahPeranDari(c)) continue;
+            const u = await bacaAkun(c.username);
+            if (u && u.role === c.ke.role && !!u.disabled === c.ke.disabled) sisa.push(c.nama || c.username);
+          }
+          return sisa;
+        };
+
+        // ── Agenda ──
+        // Nilai lama dicatat LEBIH DULU (tulis bersyarat), baru agenda diubah.
+        const alihkanAgenda = async (kerja, catatan, statusCatatan) => {
           const siap = [];
           for (const t of kerja) {
-            const baris = ((await sbGet(`jadwal?id=eq.${encodeURIComponent(t.id)}&select=data`)) || [])[0];
+            const baris = ((await sbGet(`jadwal?id=eq.${enc(t.id)}&select=data`)) || [])[0];
             if (!baris) continue;
             const d = baris.data || {};
-            siap.push({ t, d, log: {
+            siap.push({ t, log: {
               id: t.id, namaAcara: t.namaAcara || d.namaAcara || "",
               sebelum: Object.fromEntries(Object.keys(t.ubah).map((k) => [k, d[k] === undefined ? null : d[k]])),
-              kosong: Object.keys(t.ubah).filter((k) => d[k] === undefined),   // kolom yang semula tidak ada
+              kosong: Object.keys(t.ubah).filter((k) => d[k] === undefined),
               sesudah: t.ubah,
             } });
           }
-          if (!siap.length) return catatan;
+          if (!siap.length) return { catatan, dikerjakan: 0 };
           const baru = { ...catatan, dialihkan: [...(catatan.dialihkan || []), ...siap.map((x) => x.log)] };
-          await simpan(baru);
-          for (const x of siap) await sbPatch(`jadwal?id=eq.${encodeURIComponent(x.t.id)}`, { data: { ...x.d, ...x.t.ubah } });
-          return baru;
-        };
-        const terapkan = async (langkah, tugas, catatan) => {
-          for (const c of langkah) await terapkanAkun(c);
-          return alihkanAgenda(tugas, catatan);
-        };
-
-        // ── Pembatalan: kembali ke keadaan sebelum peralihan yang terhenti ──
-        const sama = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
-        const kembalikanAkun = async (c) => {
-          const un = encodeURIComponent(c.username);
-          const u = ((await sbGet(`users?username=eq.${un}&select=role,disabled,jabatan`)) || [])[0];
-          if (!u) return;
-          const diKe = u.role === c.ke.role && !!u.disabled === c.ke.disabled;
-          const ubahPeran = c.ke.role !== c.dari.role || c.ke.disabled !== c.dari.disabled;
-          const patch = {};
-          if (diKe && ubahPeran) { patch.role = c.dari.role; patch.disabled = c.dari.disabled; }
-          if (c.jabatan && (u.jabatan || "") === c.jabatan.ke) patch.jabatan = c.jabatan.dari;
-          if (!Object.keys(patch).length) return;
-          await sbPatch(`users?username=eq.${un}`, patch);
-          if ("role" in patch) {
-            await sbDelete(`sesi?username=eq.${un}`).catch(() => {});
-            if (!c.dari.disabled) await sbPatch(`push_subscriptions?username=eq.${un}`, { role: c.dari.role }).catch(() => {});
+          await tulisBersyarat(baru, catatan.run, statusCatatan);
+          let dikerjakan = 0;
+          for (const x of siap) {
+            if (await ubahAgenda(x.t.id, (d) => ({ ...d, ...x.t.ubah }))) dikerjakan++;
           }
+          return { catatan: baru, dikerjakan };
         };
-        // Agenda yang masih berisi nilai hasil pengalihan → nilai lamanya.
+        const sama = (p, q) => JSON.stringify(p === undefined ? null : p) === JSON.stringify(q === undefined ? null : q);
         const agendaUntukDikembalikan = async (catatan) => {
           const log = (catatan.dialihkan || []).slice().reverse();
           if (!log.length) return [];
           const ids = [...new Set(log.map((e) => String(e.id)))];
-          const rows = (await sbGet(`jadwal?id=in.(${ids.map(encodeURIComponent).join(",")})&select=id,data`)) || [];
-          const data = new Map(rows.map((r) => [String(r.id), r.data || {}]));
+          const data = new Map();
+          for (let i = 0; i < ids.length; i += 100) {
+            const rows = (await sbGet(`jadwal?id=in.(${ids.slice(i, i + 100).map(enc).join(",")})&select=id,data`)) || [];
+            for (const r of rows) data.set(String(r.id), r.data || {});
+          }
           const hasil = [], sudah = new Set();
           for (const e of log) {
             const d = data.get(String(e.id));
@@ -1032,121 +1117,113 @@ export default async function handler(req, res) {
             for (const k of Object.keys(e.sesudah || {})) {
               if (sama(d[k], e.sesudah[k]) && !sama(e.sebelum[k], e.sesudah[k])) pulih[k] = e.sebelum[k];
             }
-            if (Object.keys(pulih).length) { hasil.push({ id: e.id, d, pulih, kosong: (e.kosong || []).filter((k) => k in pulih) }); sudah.add(String(e.id)); }
+            if (Object.keys(pulih).length) { hasil.push({ id: e.id, pulih, kosong: (e.kosong || []).filter((k) => k in pulih) }); sudah.add(String(e.id)); }
           }
           return hasil;
         };
+        const batasKerja = Math.max(1, Math.min(10, Number(b.batas) || 5));
 
-        // ── Peralihan bertahap (untuk layar kemajuan di konsol Superadmin) ──
-        //   tahap "mulai"   → rencana dihitung & dicatat (status berjalan)
-        //   tahap "akun"    → satu akun (body.indeks) diubah
-        //   tahap "agenda"  → sejumlah agenda (body.batas, ≤10) dialihkan; balas sisa
-        //   tahap "selesai" → ditandai selesai
-        // Tiap tahap idempoten, sehingga tahap yang gagal cukup diulang.
-        const tahap = String((body && body.tahap) || "");
-        const sedangBerjalan = !!tersimpan && tersimpan.status === "berjalan" && modeKini === mode;
-        if (["akun", "agenda", "selesai", "batal_akun", "batal_agenda", "batal_selesai"].includes(tahap)) {
-          if (!sedangBerjalan) return res.status(409).json({ error: "Tidak ada peralihan yang sedang berjalan." });
-          try {
-            if (tahap === "akun") {
-              const c = (tersimpan.langkah || [])[Number(body.indeks)];
-              if (!c) return res.status(400).json({ error: "Langkah akun tidak dikenal." });
-              await terapkanAkun(c);
-              return res.status(200).json({ ok: true, akun: c.nama || c.username });
+        try {
+          // ── mulai ──
+          if (tahap === "mulai") {
+            if (tersimpan && tersimpan.status === "berjalan")
+              return res.status(409).json({ error: "Masih ada peralihan yang belum tuntas. Lanjutkan atau batalkan dulu." });
+            if (modeKini === mode) return res.status(409).json({ error: "Struktur sudah dalam mode " + LABEL_MODE[mode] + "." });
+            const users = await sbGet("users?select=username,nama,role,disabled,jabatan,plh_untuk,plh_mulai,plh_selesai");
+            const dulu = tersimpan ? (({ sebelumnya: _x, ...sisa }) => sisa)(tersimpan) : null;
+            const run = crypto.randomUUID();
+            let rencana, tugas = [], nilai;
+            if (mode === MODE_BARU) {
+              rencana = rencanaPeralihan(users, { kasubbag: b.kasubbag, lainnya: b.lainnya }, plhHariIni());
+              if (rencana.galat) return res.status(400).json({ error: rencana.galat });
+              tugas = await hitungTugas(rencana.perubahan);
+              nilai = {
+                mode, kasubbag: b.kasubbag, lainnya: b.lainnya, perubahan: rencana.perubahan, langkah: rencana.perubahan,
+                tugas: tugas.map(({ id, namaAcara, tanggal, ket }) => ({ id, namaAcara, tanggal, ket })), dialihkan: [],
+              };
+            } else {
+              rencana = rencanaPemulihan(users, tersimpan && tersimpan.perubahan);
+              nilai = { mode, langkah: rencana.perubahan };
             }
-            if (tahap === "agenda") {
-              if (mode !== MODE_BARU) return res.status(200).json({ ok: true, dikerjakan: 0, sisa: 0 });
-              const tugas = await hitungTugas(tersimpan.perubahan || []);
-              const batas = Math.max(1, Math.min(10, Number(body.batas) || 5));
-              const kerja = tugas.slice(0, batas);
-              await alihkanAgenda(kerja, tersimpan);
-              return res.status(200).json({ ok: true, dikerjakan: kerja.length, sisa: tugas.length - kerja.length });
-            }
-            if (tahap === "batal_akun") {
-              const c = (tersimpan.langkah || [])[Number(body.indeks)];
-              if (!c) return res.status(400).json({ error: "Langkah akun tidak dikenal." });
-              await kembalikanAkun(c);
-              return res.status(200).json({ ok: true, akun: c.nama || c.username });
-            }
-            if (tahap === "batal_agenda") {
-              const daftar = await agendaUntukDikembalikan(tersimpan);
-              const batas = Math.max(1, Math.min(10, Number(body.batas) || 5));
-              const kerja = daftar.slice(0, batas);
-              for (const x of kerja) {
-                const data = { ...x.d, ...x.pulih };
+            nilai = { ...nilai, run, status: "berjalan", oleh: pemohon.username, pada: kini(), sebelumnya: dulu, pengendali: { klien, detak: kini() } };
+            await tulisBaru(nilai);
+            return res.status(200).json({
+              ok: true, run, jumlahAkun: rencana.perubahan.length, jumlahAgenda: tugas.length,
+              akun: rencana.perubahan.map((c) => c.nama || c.username), peringatan: rencana.peringatan || [],
+            });
+          }
+
+          // ── periksa_ulang (sesudah selesai) ──
+          if (tahap === "periksa_ulang") {
+            if (!tersimpan || tersimpan.status !== "selesai" || modeKini !== MODE_BARU || mode !== MODE_BARU || !tersimpan.run)
+              return res.status(409).json({ error: "Pemeriksaan ulang hanya untuk peralihan ke Bagian Umum yang sudah selesai." });
+            const tugas = await hitungTugas(tersimpan.perubahan || []);
+            const { dikerjakan } = await alihkanAgenda(tugas.slice(0, batasKerja), tersimpan, "selesai");
+            return res.status(200).json({ ok: true, dikerjakan, sisa: Math.max(0, tugas.length - dikerjakan) });
+          }
+
+          // ── tahap lanjutan: wajib peralihan yang sedang berjalan, run sama, dan kendali tab ──
+          if (!tersimpan || tersimpan.status !== "berjalan" || modeKini !== mode)
+            return res.status(409).json({ error: "Tidak ada peralihan yang sedang berjalan." });
+          if (!tersimpan.run || b.run !== tersimpan.run)
+            return res.status(409).json({ error: "Peralihan ini sudah digantikan oleh proses lain. Tutup layar ini dan muat ulang tab Struktur Organisasi." });
+          const pegang = tersimpan.pengendali || {};
+          const aktifLain = pegang.klien && pegang.klien !== klien && (Date.now() - Date.parse(pegang.detak || 0)) < 90000;
+          if (aktifLain)
+            return res.status(409).json({ error: "Peralihan sedang dijalankan dari tab atau perangkat lain. Bila tab itu sudah ditutup, tunggu 1,5 menit lalu coba lagi." });
+          // Pegang (atau perbarui) kendali untuk tab ini.
+          let catatan = { ...tersimpan, pengendali: { klien, detak: kini() } };
+          await tulisBersyarat(catatan, tersimpan.run, "berjalan");
+
+          if (tahap === "akun" || tahap === "batal_akun") {
+            const c = (catatan.langkah || [])[Number(b.indeks)];
+            if (!c) return res.status(400).json({ error: "Langkah akun tidak dikenal." });
+            if (tahap === "akun") await terapkanAkun(c); else await kembalikanAkun(c);
+            return res.status(200).json({ ok: true, akun: c.nama || c.username });
+          }
+          if (tahap === "agenda") {
+            if (mode !== MODE_BARU) return res.status(200).json({ ok: true, dikerjakan: 0, sisa: 0 });
+            const tugas = await hitungTugas(catatan.perubahan || []);
+            const { dikerjakan } = await alihkanAgenda(tugas.slice(0, batasKerja), catatan, "berjalan");
+            return res.status(200).json({ ok: true, dikerjakan, sisa: Math.max(0, tugas.length - dikerjakan) });
+          }
+          if (tahap === "batal_agenda") {
+            const daftar = await agendaUntukDikembalikan(catatan);
+            let dikerjakan = 0;
+            for (const x of daftar.slice(0, batasKerja)) {
+              const ok = await ubahAgenda(x.id, (d) => {
+                const data = { ...d, ...x.pulih };
                 for (const k of x.kosong) delete data[k];
-                await sbPatch(`jadwal?id=eq.${encodeURIComponent(x.id)}`, { data });
-              }
-              return res.status(200).json({ ok: true, dikerjakan: kerja.length, sisa: daftar.length - kerja.length });
+                return data;
+              });
+              if (ok) dikerjakan++;
             }
-            if (tahap === "batal_selesai") {
-              // Pengaturan kembali seperti sebelum peralihan dimulai.
-              const dulu = tersimpan.sebelumnya || { mode: MODE_LAMA };
-              const nilai = { ...dulu, dibatalkan: { mode: tersimpan.mode, oleh: pemohon.username, pada: new Date().toISOString() } };
-              await simpan(nilai);
-              return res.status(200).json({ ok: true, nilai });
-            }
-            const nilai = { ...tersimpan, status: "selesai", selesai_pada: new Date().toISOString() };
-            await simpan(nilai);
+            return res.status(200).json({ ok: true, dikerjakan, sisa: Math.max(0, daftar.length - dikerjakan) });
+          }
+          if (tahap === "selesai") {
+            const akun = await akunBelumDiterapkan(catatan.langkah);
+            const agenda = mode === MODE_BARU ? (await hitungTugas(catatan.perubahan || [])).length : 0;
+            if (akun.length || agenda)
+              return res.status(409).json({ error: "Belum semua langkah diterapkan (" + [akun.length && "akun: " + akun.join(", "), agenda && agenda + " agenda"].filter(Boolean).join("; ") + "). Tekan Lanjutkan." });
+            const nilai = { ...catatan, status: "selesai", selesai_pada: kini(), pengendali: null };
+            await tulisBersyarat(nilai, catatan.run, "berjalan");
             return res.status(200).json({ ok: true, nilai });
-          } catch (e) {
-            return res.status(500).json({ error: "Langkah gagal: " + e.message });
           }
-        }
-
-        // Peralihan yang terhenti di tengah (mis. koneksi putus) dapat dilanjutkan.
-        if (modeKini === mode) {
-          if (tersimpan && tersimpan.status === "berjalan" && body.lanjutkan) {
-            try {
-              const tugas = mode === MODE_BARU ? await hitungTugas(tersimpan.perubahan || []) : [];
-              const catatan = await terapkan(tersimpan.langkah || [], tugas, tersimpan);
-              const nilai = { ...catatan, status: "selesai", selesai_pada: new Date().toISOString() };
-              await simpan(nilai);
-              return res.status(200).json({ ok: true, nilai, dilanjutkan: true });
-            } catch (e) {
-              return res.status(500).json({ error: "Peralihan belum tuntas: " + e.message + ". Coba tekan Lanjutkan lagi." });
-            }
-          }
-          return res.status(409).json({ error: "Struktur sudah dalam mode " + LABEL_MODE[mode] + "." });
-        }
-        if (tersimpan && tersimpan.status === "berjalan")
-          return res.status(409).json({ error: "Masih ada peralihan yang belum tuntas. Lanjutkan atau batalkan dulu." });
-
-        // Catatan sebelumnya disimpan satu tingkat saja (tanpa rantai sebelumnya-nya).
-        const dulu = tersimpan ? (({ sebelumnya: _abaikan, ...x }) => x)(tersimpan) : null;
-        const users = await sbGet("users?select=username,nama,role,disabled,jabatan,plh_untuk,plh_mulai,plh_selesai");
-        const pada = new Date().toISOString();
-        let rencana, tugas = [], nilai;
-        if (mode === MODE_BARU) {
-          rencana = rencanaPeralihan(users, { kasubbag: body.kasubbag, lainnya: body.lainnya }, plhHariIni());
-          if (rencana.galat) return res.status(400).json({ error: rencana.galat });
-          tugas = await hitungTugas(rencana.perubahan);
-          nilai = {
-            mode, kasubbag: body.kasubbag, lainnya: body.lainnya, perubahan: rencana.perubahan, langkah: rencana.perubahan,
-            tugas: tugas.map(({ id, namaAcara, tanggal, ket }) => ({ id, namaAcara, tanggal, ket })),
-            dialihkan: [], status: "berjalan", oleh: pemohon.username, pada, sebelumnya: dulu,
+          // batal_selesai
+          const akun = await akunBelumDikembalikan(catatan.langkah);
+          const agenda = (await agendaUntukDikembalikan(catatan)).length;
+          if (akun.length || agenda)
+            return res.status(409).json({ error: "Belum semua perubahan dikembalikan (" + [akun.length && "akun: " + akun.join(", "), agenda && agenda + " agenda"].filter(Boolean).join("; ") + "). Tekan Batalkan & kembalikan lagi." });
+          const dulu = catatan.sebelumnya || { mode: MODE_LAMA };
+          const nilai = {
+            ...dulu,
+            dibatalkan: { mode: catatan.mode, run: catatan.run, oleh: pemohon.username, pada: kini(), dialihkan: catatan.dialihkan || [] },
           };
-        } else {
-          rencana = rencanaPemulihan(users, tersimpan && tersimpan.perubahan);
-          nilai = { mode, langkah: rencana.perubahan, status: "berjalan", oleh: pemohon.username, pada, sebelumnya: dulu };
+          await tulisBersyarat(nilai, catatan.run, "berjalan");
+          return res.status(200).json({ ok: true, nilai });
+        } catch (e) {
+          return res.status(e.konflik ? 409 : 500).json({ error: (e.konflik ? "" : "Langkah gagal: ") + e.message });
         }
-
-        // Urutan aman: rencana dicatat lebih dulu, baru akun & agenda diubah, lalu
-        // ditandai selesai. Bila terputus di tengah, catatannya tetap ada dan
-        // Superadmin melanjutkannya dengan tombol "Lanjutkan peralihan".
-        try { await simpan(nilai); }
-        catch (e) { return res.status(500).json({ error: "Belum ada yang diubah — " + e.message }); }
-        if (tahap === "mulai") {
-          return res.status(200).json({
-            ok: true, nilai, jumlahAkun: rencana.perubahan.length, jumlahAgenda: tugas.length,
-            akun: rencana.perubahan.map((c) => c.nama || c.username), peringatan: rencana.peringatan || [],
-          });
-        }
-        try { nilai = await terapkan(rencana.perubahan, tugas, nilai); }
-        catch (e) { return res.status(500).json({ error: "Peralihan terhenti di tengah: " + e.message + ". Buka lagi tab ini lalu tekan Lanjutkan peralihan." }); }
-        nilai = { ...nilai, status: "selesai", selesai_pada: new Date().toISOString() };
-        await simpan(nilai).catch(() => {});
-        return res.status(200).json({ ok: true, nilai, perubahan: rencana.perubahan, tugas, peringatan: rencana.peringatan || [] });
       }
 
       // ?op=set_plh → tetapkan / cabut Pelaksana Harian

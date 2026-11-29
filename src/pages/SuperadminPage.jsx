@@ -170,9 +170,10 @@ export default function SuperadminPage() {
   const [, setModeStruktur] = useState(null);
   useEffect(() => {
     if (phase !== "dashboard" || !SUPA_URL) return;
-    fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.struktur_organisasi&select=nilai", { headers: H() })
-      .then((r) => (r.ok ? r.json() : [])).then((d) => {
-        const baru = !!(d && d[0] && d[0].nilai && d[0].nilai.mode === "bagian_umum");
+    fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.struktur_organisasi&select=mode:nilai->>mode", { headers: H() })
+      .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then((d) => {
+        if (!Array.isArray(d)) return;
+        const baru = !!(d[0] && d[0].mode === "bagian_umum");
         aturKasubbagGabungan(baru); setModeStruktur(baru);
       }).catch(() => {});
   }, [phase, tab]);

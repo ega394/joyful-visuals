@@ -14,21 +14,25 @@ const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY ||
 const MODE_BARU = "bagian_umum";
 let simpanan = { pada: 0, mode: "prokopim" };
 
-/** "prokopim" | "bagian_umum". Disimpan 60 detik; gagal baca = mode lama. */
+/**
+ * "prokopim" | "bagian_umum". Disimpan 60 detik. Bila pembacaan gagal, mode
+ * terakhir yang diketahui tetap dipakai dan dicoba lagi 10 detik kemudian
+ * (bukan langsung dianggap mode lama). Hanya kolom mode yang diambil.
+ */
 async function modeStruktur() {
   if (Date.now() - simpanan.pada < 60000) return simpanan.mode;
-  let mode = "prokopim";
   try {
-    const r = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.struktur_organisasi&select=nilai", {
+    const r = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.struktur_organisasi&select=mode:nilai->>mode", {
       headers: { apikey: SUPA_KEY, Authorization: "Bearer " + SUPA_KEY },
     });
-    if (r.ok) {
-      const baris = await r.json();
-      if (baris && baris[0] && baris[0].nilai && baris[0].nilai.mode === MODE_BARU) mode = MODE_BARU;
-    }
-  } catch (e) { /* tabel belum ada / jaringan → mode lama */ }
-  simpanan = { pada: Date.now(), mode };
-  return mode;
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const baris = await r.json();
+    const mode = baris && baris[0] && baris[0].mode === MODE_BARU ? MODE_BARU : "prokopim";
+    simpanan = { pada: Date.now(), mode };
+  } catch (e) {
+    simpanan = { pada: Date.now() - 50000, mode: simpanan.mode };
+  }
+  return simpanan.mode;
 }
 
 async function modeBaru() {
