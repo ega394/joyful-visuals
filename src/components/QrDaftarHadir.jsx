@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
+import { namaBagian } from "../lib/sebutan.js";
 
 /**
  * QR Code tautan daftar hadir — digambar sebagai POSTER A4 di atas kanvas.
@@ -78,7 +79,7 @@ export function gambarPoster(kanvas, acara, tautan) {
   ctx.fillStyle = NAVY; ctx.fillRect(0, 0, LEBAR, 150);
   ctx.fillStyle = GOLD; ctx.fillRect(0, 150, LEBAR, 10);
   tengah("PEMERINTAH KOTA TARAKAN", 68, F(30, "800"), GOLD);
-  tengah("Bagian Protokol dan Komunikasi Pimpinan", 112, F(26, "400"), "#DCE3EE");
+  tengah(namaBagian(), 112, F(26, "400"), "#DCE3EE");
 
   let y = 250;
 

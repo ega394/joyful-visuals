@@ -14,6 +14,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import JSZip from "jszip";
 import PlhManagement from "../components/PlhManagement.jsx";
+import StrukturOrganisasi from "../components/StrukturOrganisasi.jsx";
+import { aturKasubbagGabungan } from "../lib/plh.js";
 import { adminFetch } from "../roomAuth";
 import { imporSegar } from "../lib/imporSegar.js";
 const MonitorWA = React.lazy(() => imporSegar(() => import("../components/MonitorWA.jsx")));
@@ -163,6 +165,17 @@ export default function SuperadminPage() {
   const [masked, setMasked] = useState("");
   const [tab, setTab] = useState("users");
   const [toast, setToast] = useState(null);
+
+  // Struktur organisasi aktif → label & pilihan PLH di konsol ikut menyesuaikan.
+  const [, setModeStruktur] = useState(null);
+  useEffect(() => {
+    if (phase !== "dashboard" || !SUPA_URL) return;
+    fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.struktur_organisasi&select=nilai", { headers: H() })
+      .then((r) => (r.ok ? r.json() : [])).then((d) => {
+        const baru = !!(d && d[0] && d[0].nilai && d[0].nilai.mode === "bagian_umum");
+        aturKasubbagGabungan(baru); setModeStruktur(baru);
+      }).catch(() => {});
+  }, [phase, tab]);
 
   const T = useCallback((msg, kind = "ok") => {
     setToast({ msg, kind });
@@ -332,6 +345,7 @@ export default function SuperadminPage() {
           ["backup", "Backup & Restore"],
           ["audit",  "Audit Log"],
           ["plh",    "Pelaksana Harian"],
+          ["struktur", "Struktur Organisasi"],
           ["notif",  "Notifikasi & WA"],
           ["system", "System Info"],
         ].map(([k, l]) => (
@@ -354,6 +368,7 @@ export default function SuperadminPage() {
         {/* Jalur kedua penetapan PLH: dipakai bila Kabag mendadak berhalangan
             dan belum sempat menunjuk pengampu sebelum cuti. */}
         {tab === "plh"    && <PlhManagement user={user} isMobile={false} />}
+        {tab === "struktur" && <StrukturOrganisasi user={user} T={T} />}
         {tab === "notif"  && <NotifTab user={user} />}
         {tab === "system" && <SystemTab user={user} T={T} />}
       </div>

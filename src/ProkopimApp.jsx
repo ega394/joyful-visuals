@@ -30,7 +30,9 @@ const PlhManagement = React.lazy(() => imporSegar(() => import("./components/Plh
 import { clearAdminToken, adminFetch, sesiFetch, setPenggunaSesi, getPenggunaSesi, simpanTokenSesi } from "./roomAuth";
 import { passkeyDidukung, dibatalkan, konfigMasuk, masukPasskey, daftarPasskey, daftarCaraMasuk, hapusPasskey, putuskanGoogle, pasangTombolGoogle } from "./lib/caraMasuk.js";
 import { JADWAL_STATUS } from "./lib/statusColors.js";
-import { peranEfektif, plhAktif, punyaPeran, jejakPlh, bolehMemutus, LABEL_PERAN } from "./lib/plh.js";
+import { peranEfektif, plhAktif, punyaPeran, jejakPlh, bolehMemutus, LABEL_PERAN, aturKasubbagGabungan, samaPeran } from "./lib/plh.js";
+import { MODE_BARU, KUNCI_PENGATURAN as KUNCI_STRUKTUR, modeDari } from "./lib/struktur.js";
+import { namaBagian, namaBagianSingkat, jabatanKabag, kabagSingkat, pejabatPerwakilan } from "./lib/sebutan.js";
 import { PANDUAN, bukaPanduan } from "./lib/panduan.js";
 import { acaraDekat, kunciNomor, penerimaUnik, perubahanMaterial, kanalKehadiran, perluWALapangan } from "./lib/aturanWA.js";
 import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARSIP, KEJUTAN } from "./lib/nuansa.js";
@@ -486,6 +488,37 @@ const ASSIGN_ROLES={
   admin_rk:["admin_rk"],
 };
 
+// ── Struktur organisasi aktif (src/lib/struktur.js) ──────────────────────
+// Superadmin dapat beralih ke struktur Bagian Umum: satu Kasubbag gabungan
+// (kode peran kasubbag_protokol) memegang kewenangan Kasubbag Komdokpim juga.
+// Peta label & penugasan di atas disesuaikan di tempat agar seluruh pemakainya
+// ikut berganti tanpa disentuh satu per satu. Mode terakhir disimpan di
+// perangkat supaya tampilan pertama sudah benar sebelum pengaturan terbaca.
+const STRUKTUR_LS="jp_struktur_mode";
+const ROLE_LABEL_UTAMA=ROLE_LABEL;   // dipakai komponen yang punya peta ROLE_LABEL lokal
+const _asliStruktur={
+  label:{kabag:ROLE_LABEL.kabag,kasubbag_protokol:ROLE_LABEL.kasubbag_protokol,kasubbag_komdokpim:ROLE_LABEL.kasubbag_komdokpim},
+  def:Object.fromEntries(ALL_ROLE_DEFS.map(r=>[r.key,r.label])),
+  plh:{...LABEL_PERAN},
+  assign:[...ASSIGN_ROLES.kasubbag_protokol],
+};
+function terapkanStruktur(mode){
+  const baru=mode===MODE_BARU;
+  aturKasubbagGabungan(baru);
+  const ganti={
+    kabag:baru?"Kabag Umum":null,
+    kasubbag_protokol:baru?"Kasubbag Protokol & Komdokpim":null,
+    kasubbag_komdokpim:baru?"Kasubbag Komdokpim (struktur lama)":null,
+  };
+  for(const k of Object.keys(ganti)){
+    ROLE_LABEL[k]=ganti[k]||_asliStruktur.label[k];
+    if(k in _asliStruktur.plh)LABEL_PERAN[k]=ganti[k]||_asliStruktur.plh[k];
+    const d=ALL_ROLE_DEFS.find(r=>r.key===k);if(d)d.label=ganti[k]||_asliStruktur.def[k];
+  }
+  ASSIGN_ROLES.kasubbag_protokol=baru?[...new Set([..._asliStruktur.assign,...ASSIGN_ROLES.kasubbag_komdokpim])]:[..._asliStruktur.assign];
+}
+try{terapkanStruktur(localStorage.getItem(STRUKTUR_LS));}catch{/* penyimpanan tidak tersedia → mode lama */}
+
 // Inject CSS animasi untuk SambutanBlock loading state
 if(typeof document!=="undefined"&&!document.getElementById("prokopim-anim")){
   const s=document.createElement("style");
@@ -542,7 +575,7 @@ function kabarNaskah(jenis,ev,entri){
     const ringkas=ringkasCatatan(entri,140);
     if(!un.length)sendPush({targetRole:"kasubbag_komdokpim",title:"↩ Naskah dikembalikan untuk diperbaiki",body:nama+(ringkas?": "+ringkas:""),url:"/",tag});
     un.forEach(u=>sendPush({targetUser:u,title:"↩ Naskah dikembalikan untuk diperbaiki",body:nama+(ringkas?": "+ringkas:""),url:"/",tag}));
-    kirimWAUnik(penerima,{...infoWA(ev),event:"naskah_dikembalikan",catatanNaskah:ringkasCatatan(entri,500),jabatanPengirim:"Kepala Bagian Protokol dan Komunikasi Pimpinan"});
+    kirimWAUnik(penerima,{...infoWA(ev),event:"naskah_dikembalikan",catatanNaskah:ringkasCatatan(entri,500),jabatanPengirim:jabatanKabag()});
     return;
   }
   if(jenis==="disahkan"){
@@ -556,11 +589,13 @@ async function unggahLampiranNaskah(evId,file){
 }
 function kandidatPenyusun(){
   const arr=loadUsers().filter(u=>u.role==="timkom");
-  const self=loadUsers().find(u=>u.role==="kasubbag_komdokpim");
+  const self=loadUsers().find(u=>!u.disabled&&samaPeran(u.role,"kasubbag_komdokpim"));
   if(self&&!arr.find(u=>u.username===self.username))arr.push(self);
   return arr;
 }
-const PEJABAT=["Sekda","Asisten Pemerintahan dan Kesra","Asisten Perekonomian dan Pembangunan","Asisten Administrasi Umum"];
+const PEJABAT_LAMA=["Sekda","Asisten Pemerintahan dan Kesra","Asisten Perekonomian dan Pembangunan","Asisten Administrasi Umum"];
+// Daftar pejabat perwakilan mengikuti struktur: mode Bagian Umum memakai Asisten I/II.
+const daftarPejabat=()=>samaPeran("kasubbag_protokol","kasubbag_komdokpim")?pejabatPerwakilan():PEJABAT_LAMA;
 const ROLES_WITH_REPORT=[...PERAN_PETUGAS,"admin_rk","kasubbag_protokol","kasubbag_komdokpim","kabag","timkom"];
 const STAF_ROLES=[...PERAN_PETUGAS,"admin_rk","timkom"];
 const KASUBBAG_ROLES=["kasubbag_protokol","kasubbag_komdokpim"];
@@ -1515,7 +1550,7 @@ function DelegateModal({label,onConfirm,onCancel}){
       <div style={{fontSize:15,fontWeight:700,color:NAVY,marginBottom:4}}>Wakilkan Tugas</div>
       <div style={{fontSize:13,color:"#64748b",marginBottom:12}}>Pilih pejabat mewakili <strong>{label}</strong>:</div>
       <div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:12}}>
-        {PEJABAT.map(p=><button key={p} onClick={()=>setSel(p===sel?"":p)} style={{padding:"10px 13px",borderRadius:9,border:"1.5px solid "+(sel===p?NAVY:"#e2e8f0"),background:sel===p?"#EBF0FA":"white",color:sel===p?NAVY:"#334155",cursor:"pointer",fontSize:13,textAlign:"left",fontWeight:sel===p?700:400}}>{p}</button>)}
+        {daftarPejabat().map(p=><button key={p} onClick={()=>setSel(p===sel?"":p)} style={{padding:"10px 13px",borderRadius:9,border:"1.5px solid "+(sel===p?NAVY:"#e2e8f0"),background:sel===p?"#EBF0FA":"white",color:sel===p?NAVY:"#334155",cursor:"pointer",fontSize:13,textAlign:"left",fontWeight:sel===p?700:400}}>{p}</button>)}
         <button onClick={()=>setSel("__c__")} style={{padding:"10px 13px",borderRadius:9,border:"1.5px solid "+(sel==="__c__"?NAVY:"#e2e8f0"),background:sel==="__c__"?"#EBF0FA":"white",color:sel==="__c__"?NAVY:"#334155",cursor:"pointer",fontSize:13,textAlign:"left"}}>Pejabat lainnya...</button>
       </div>
       {sel==="__c__"&&<input placeholder="Nama pejabat..." value={cust} onChange={e=>setCust(e.target.value)} style={{width:"100%",padding:"10px 12px",borderRadius:9,border:"1.5px solid #e2e8f0",fontSize:14,marginBottom:12}}/>}
@@ -2031,7 +2066,7 @@ function SummaryModal({events,onToggleHide,onClose}){
     }
     shareLines.push("");
   });
-  shareLines.push("_Disiapkan oleh Protokol & Komunikasi Pimpinan Setda Kota Tarakan_");
+  shareLines.push("_Disiapkan oleh "+namaBagianSingkat()+" Setda Kota Tarakan_");
   const shareText=shareLines.join(NL);
   const copy=()=>{navigator.clipboard.writeText(shareText).catch(()=>{const ta=document.createElement("textarea");ta.value=shareText;document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);});};
   const doCetak=(ukuran)=>{
@@ -2062,7 +2097,7 @@ function SummaryModal({events,onToggleHide,onClose}){
       });
     }).join("");
     const w=window.open("","_blank");
-    w.document.write("<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Agenda Kegiatan Pimpinan</title><style>@page{size:"+pageSize+";margin:1.2cm 1.5cm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,sans-serif;font-size:10pt;color:#1a1a1a;margin:0}.kop{display:flex;align-items:center;gap:14px;border-bottom:3px solid #0B2545;padding-bottom:8px;margin-bottom:8px}.kop-logo{width:58px;height:58px;object-fit:contain;flex-shrink:0}.kop-logo-app{width:52px;height:52px;object-fit:contain;flex-shrink:0;border-radius:10px}.kop-teks{flex:1}.kop h1{font-size:12pt;font-weight:900;color:#0B2545;margin:0 0 1px}.kop h2{font-size:9pt;font-weight:700;color:#0B2545;margin:0 0 2px}.kop p{font-size:8pt;color:#475569;margin:0}.jdl{text-align:center;margin:6px 0 8px}.jdl h3{font-size:13pt;font-weight:900;color:#0B2545;margin:0;text-transform:uppercase;letter-spacing:1px}.jdl p{font-size:9pt;color:#475569;margin:3px 0 0}.info{font-size:8pt;color:#64748b;text-align:right;margin-bottom:5px}table{width:100%;border-collapse:collapse}thead th{background:#0B2545;color:#fff;padding:8px 9px;text-align:left;font-size:9.5pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}thead th.c{text-align:center}tbody td{padding:8px 9px;border:1px solid #d1d9ef;vertical-align:top;line-height:1.55;font-size:10pt}tbody tr:nth-child(even) td{background:#f3f6fb}.c{text-align:center}.nw{white-space:nowrap}.acara{font-size:11pt}.sub{font-size:8.5pt;color:#4b5563}.nil{color:#cbd5e1}.ds td{border-top:2.5px solid #0B2545!important}.cat{min-width:80px}.u{color:#7c3aed;font-weight:700}.b{color:#2563eb;font-weight:700}.g{color:#065f46;font-weight:700}.foot{margin-top:8px;font-size:7.5pt;color:#94a3b8;text-align:center;border-top:1px solid #e2e8f0;padding-top:5px}</style></head><body><div class='kop'><img src='/logo_tarakan.png' class='kop-logo' alt='Logo Pemkot Tarakan' onerror=\"this.style.display='none'\" /><div class='kop-teks'><h1>PEMERINTAH KOTA TARAKAN</h1><h2>BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN</h2><p>Sekretariat Daerah Kota Tarakan</p></div><img src='/icon-192x192.png' class='kop-logo-app' alt='Prokopim Hibot' onerror=\"this.style.display='none'\" /></div><div class='jdl'><h3>AGENDA KEGIATAN PIMPINAN</h3><p>"+modeLabel+" &bull; Total: <b>"+pub.length+" agenda</b></p></div><div class='info'>Dicetak: "+printDate+" pukul "+printTime+" WITA</div><table><thead><tr><th class='c' style='width:26px'>No</th><th style='width:100px'>Hari/Tanggal</th><th class='c' style='width:56px'>Pukul</th><th>Nama Acara / Penyelenggara</th><th class='c' style='width:68px'>Jenis</th><th style='width:130px'>Tempat/Lokasi</th><th style='width:90px'>Contact Person</th><th class='c' style='width:76px'>Pakaian</th><th style='width:105px'>Dihadiri Oleh</th><th style='width:82px'>Catatan<br>Kepala Daerah</th></tr></thead><tbody>"+rows+"</tbody></table><p class='foot'>Sistem Terpadu Jadwal dan Agenda Kegiatan Pimpinan &bull; Bagian Protokol dan Komunikasi Pimpinan Setda Kota Tarakan &bull; #TarakanHibot</p></body></html>");
+    w.document.write("<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Agenda Kegiatan Pimpinan</title><style>@page{size:"+pageSize+";margin:1.2cm 1.5cm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,sans-serif;font-size:10pt;color:#1a1a1a;margin:0}.kop{display:flex;align-items:center;gap:14px;border-bottom:3px solid #0B2545;padding-bottom:8px;margin-bottom:8px}.kop-logo{width:58px;height:58px;object-fit:contain;flex-shrink:0}.kop-logo-app{width:52px;height:52px;object-fit:contain;flex-shrink:0;border-radius:10px}.kop-teks{flex:1}.kop h1{font-size:12pt;font-weight:900;color:#0B2545;margin:0 0 1px}.kop h2{font-size:9pt;font-weight:700;color:#0B2545;margin:0 0 2px}.kop p{font-size:8pt;color:#475569;margin:0}.jdl{text-align:center;margin:6px 0 8px}.jdl h3{font-size:13pt;font-weight:900;color:#0B2545;margin:0;text-transform:uppercase;letter-spacing:1px}.jdl p{font-size:9pt;color:#475569;margin:3px 0 0}.info{font-size:8pt;color:#64748b;text-align:right;margin-bottom:5px}table{width:100%;border-collapse:collapse}thead th{background:#0B2545;color:#fff;padding:8px 9px;text-align:left;font-size:9.5pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}thead th.c{text-align:center}tbody td{padding:8px 9px;border:1px solid #d1d9ef;vertical-align:top;line-height:1.55;font-size:10pt}tbody tr:nth-child(even) td{background:#f3f6fb}.c{text-align:center}.nw{white-space:nowrap}.acara{font-size:11pt}.sub{font-size:8.5pt;color:#4b5563}.nil{color:#cbd5e1}.ds td{border-top:2.5px solid #0B2545!important}.cat{min-width:80px}.u{color:#7c3aed;font-weight:700}.b{color:#2563eb;font-weight:700}.g{color:#065f46;font-weight:700}.foot{margin-top:8px;font-size:7.5pt;color:#94a3b8;text-align:center;border-top:1px solid #e2e8f0;padding-top:5px}</style></head><body><div class='kop'><img src='/logo_tarakan.png' class='kop-logo' alt='Logo Pemkot Tarakan' onerror=\"this.style.display='none'\" /><div class='kop-teks'><h1>PEMERINTAH KOTA TARAKAN</h1><h2>BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN</h2><p>Sekretariat Daerah Kota Tarakan</p></div><img src='/icon-192x192.png' class='kop-logo-app' alt='Prokopim Hibot' onerror=\"this.style.display='none'\" /></div><div class='jdl'><h3>AGENDA KEGIATAN PIMPINAN</h3><p>"+modeLabel+" &bull; Total: <b>"+pub.length+" agenda</b></p></div><div class='info'>Dicetak: "+printDate+" pukul "+printTime+" WITA</div><table><thead><tr><th class='c' style='width:26px'>No</th><th style='width:100px'>Hari/Tanggal</th><th class='c' style='width:56px'>Pukul</th><th>Nama Acara / Penyelenggara</th><th class='c' style='width:68px'>Jenis</th><th style='width:130px'>Tempat/Lokasi</th><th style='width:90px'>Contact Person</th><th class='c' style='width:76px'>Pakaian</th><th style='width:105px'>Dihadiri Oleh</th><th style='width:82px'>Catatan<br>Kepala Daerah</th></tr></thead><tbody>"+rows+"</tbody></table><p class='foot'>Sistem Terpadu Jadwal dan Agenda Kegiatan Pimpinan &bull; "+namaBagian()+" Setda Kota Tarakan &bull; #TarakanHibot</p></body></html>");
     w.document.close();w.print();
   };
   const printF4L=()=>doCetak("f4");
@@ -2376,7 +2411,7 @@ function ReportingModal({events,onClose,kabagNama,cetakOleh}){
           +"</tr>";
       });
     }).join("");
-    w.document.write("<!DOCTYPE html><html><head><meta charset=\'UTF-8\'><title>Rekap Agenda Kegiatan Pimpinan</title><style>@page{size:A4 landscape;margin:1.2cm 1.5cm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,sans-serif;font-size:10pt;color:#1a1a1a;margin:0}.kop{display:flex;align-items:center;gap:14px;border-bottom:3px solid #0B2545;padding-bottom:8px;margin-bottom:8px}.kop-logo{width:58px;height:58px;object-fit:contain;flex-shrink:0}.kop-logo-app{width:52px;height:52px;object-fit:contain;flex-shrink:0;border-radius:10px}.kop-teks{flex:1}.kop h1{font-size:12pt;font-weight:900;color:#0B2545;margin:0 0 1px}.kop h2{font-size:9pt;font-weight:700;color:#0B2545;margin:0 0 2px}.kop p{font-size:8pt;color:#475569;margin:0}.jdl{text-align:center;margin:6px 0 8px}.jdl h3{font-size:13pt;font-weight:900;color:#0B2545;margin:0;text-transform:uppercase;letter-spacing:1px}.jdl p{font-size:9pt;color:#475569;margin:3px 0 0}.info{font-size:8pt;color:#64748b;text-align:right;margin-bottom:5px}table{width:100%;border-collapse:collapse}thead th{background:#0B2545;color:#fff;padding:8px 9px;text-align:left;font-size:9.5pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}thead th.c{text-align:center}tbody td{padding:8px 9px;border:1px solid #d1d9ef;vertical-align:top;line-height:1.55;font-size:10pt}tbody tr:nth-child(even) td{background:#f3f6fb}.c{text-align:center}.nw{white-space:nowrap}.acara{font-size:11pt}.sub{font-size:8.5pt;color:#4b5563}.nil{color:#cbd5e1}.ds td{border-top:2.5px solid #0B2545!important}.cat{min-width:80px}.u{color:#7c3aed;font-weight:700}.b{color:#2563eb;font-weight:700}.g{color:#065f46;font-weight:700}.ttd{margin-top:20px;display:flex;justify-content:space-between;align-items:flex-end}.ttd-info{font-size:8pt;color:#64748b;line-height:1.9}.ttd-info b{color:#1a1a1a}.ttd-box{text-align:center;min-width:240px}.ttd-box .ld{font-size:8.5pt;color:#334155;margin:0 0 3px}.ttd-box .jab{font-size:9pt;font-weight:700;color:#0B2545;margin:0 0 54px;line-height:1.4}.ttd-box p{margin:0;border:none;padding:0}.ttd-box .nm{font-size:10pt;font-weight:900;color:#0B2545;margin:0 0 2px}.ttd-box .nip{font-size:8pt;color:#64748b}.foot{margin-top:8px;font-size:7.5pt;color:#94a3b8;text-align:center;border-top:1px solid #e2e8f0;padding-top:5px}</style></head><body><div class=\'kop\'><img src=\'/logo_tarakan.png\' class=\'kop-logo\' alt=\'Logo Pemkot Tarakan\' onerror=\"this.style.display=\'none\'\" /><div class=\'kop-teks\'><h1>PEMERINTAH KOTA TARAKAN</h1><h2>BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN</h2><p>Sekretariat Daerah Kota Tarakan</p></div><img src=\'/icon-192x192.png\' class=\'kop-logo-app\' alt=\'Prokopim Hibot\' onerror=\"this.style.display=\'none\'\" /></div><div class=\'jdl\'><h3>REKAP AGENDA KEGIATAN PIMPINAN</h3><p>Periode: "+rangeLabel()+" &bull; Total: <b>"+filtered.length+" kegiatan</b></p></div><div class=\'info\'>Dicetak: "+printDate+" pukul "+printTime+" WITA</div><table><thead><tr><th class=\'c\' style=\'width:26px\'>No</th><th style=\'width:100px\'>Hari/Tanggal</th><th class=\'c\' style=\'width:56px\'>Pukul</th><th>Nama Acara / Penyelenggara</th><th class=\'c\' style=\'width:68px\'>Jenis</th><th style=\'width:130px\'>Tempat/Lokasi</th><th style=\'width:90px\'>Contact Person</th><th class=\'c\' style=\'width:76px\'>Pakaian</th><th style=\'width:105px\'>Dihadiri Oleh</th><th style=\'width:82px\'>Catatan<br>Kepala Daerah</th></tr></thead><tbody>"+rows+"</tbody></table><div class=\'ttd\'><div class=\'ttd-info\'><b>Dicetak oleh:</b> "+cetakOleh+"<br><b>Sistem:</b> Bagian Protokol dan Komunikasi Pimpinan Setda Kota Tarakan</div><div class=\'ttd-box\'><p class=\'ld\'>Tarakan, "+printDate+"</p><p class=\'jab\'>Kepala Bagian Protokol dan Komunikasi Pimpinan</p><p class=\'nm\'>Anugrah Yega Pranatha, M.Si.</p><p class=\'nip\'>NIP. 198811032007011003</p></div></div><p class=\'foot\'>Sistem Terpadu Jadwal dan Agenda Kegiatan Pimpinan &bull; Bagian Protokol dan Komunikasi Pimpinan Setda Kota Tarakan &bull; #TarakanHibot</p></body></html>");
+    w.document.write("<!DOCTYPE html><html><head><meta charset=\'UTF-8\'><title>Rekap Agenda Kegiatan Pimpinan</title><style>@page{size:A4 landscape;margin:1.2cm 1.5cm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,sans-serif;font-size:10pt;color:#1a1a1a;margin:0}.kop{display:flex;align-items:center;gap:14px;border-bottom:3px solid #0B2545;padding-bottom:8px;margin-bottom:8px}.kop-logo{width:58px;height:58px;object-fit:contain;flex-shrink:0}.kop-logo-app{width:52px;height:52px;object-fit:contain;flex-shrink:0;border-radius:10px}.kop-teks{flex:1}.kop h1{font-size:12pt;font-weight:900;color:#0B2545;margin:0 0 1px}.kop h2{font-size:9pt;font-weight:700;color:#0B2545;margin:0 0 2px}.kop p{font-size:8pt;color:#475569;margin:0}.jdl{text-align:center;margin:6px 0 8px}.jdl h3{font-size:13pt;font-weight:900;color:#0B2545;margin:0;text-transform:uppercase;letter-spacing:1px}.jdl p{font-size:9pt;color:#475569;margin:3px 0 0}.info{font-size:8pt;color:#64748b;text-align:right;margin-bottom:5px}table{width:100%;border-collapse:collapse}thead th{background:#0B2545;color:#fff;padding:8px 9px;text-align:left;font-size:9.5pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}thead th.c{text-align:center}tbody td{padding:8px 9px;border:1px solid #d1d9ef;vertical-align:top;line-height:1.55;font-size:10pt}tbody tr:nth-child(even) td{background:#f3f6fb}.c{text-align:center}.nw{white-space:nowrap}.acara{font-size:11pt}.sub{font-size:8.5pt;color:#4b5563}.nil{color:#cbd5e1}.ds td{border-top:2.5px solid #0B2545!important}.cat{min-width:80px}.u{color:#7c3aed;font-weight:700}.b{color:#2563eb;font-weight:700}.g{color:#065f46;font-weight:700}.ttd{margin-top:20px;display:flex;justify-content:space-between;align-items:flex-end}.ttd-info{font-size:8pt;color:#64748b;line-height:1.9}.ttd-info b{color:#1a1a1a}.ttd-box{text-align:center;min-width:240px}.ttd-box .ld{font-size:8.5pt;color:#334155;margin:0 0 3px}.ttd-box .jab{font-size:9pt;font-weight:700;color:#0B2545;margin:0 0 54px;line-height:1.4}.ttd-box p{margin:0;border:none;padding:0}.ttd-box .nm{font-size:10pt;font-weight:900;color:#0B2545;margin:0 0 2px}.ttd-box .nip{font-size:8pt;color:#64748b}.foot{margin-top:8px;font-size:7.5pt;color:#94a3b8;text-align:center;border-top:1px solid #e2e8f0;padding-top:5px}</style></head><body><div class=\'kop\'><img src=\'/logo_tarakan.png\' class=\'kop-logo\' alt=\'Logo Pemkot Tarakan\' onerror=\"this.style.display=\'none\'\" /><div class=\'kop-teks\'><h1>PEMERINTAH KOTA TARAKAN</h1><h2>BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN</h2><p>Sekretariat Daerah Kota Tarakan</p></div><img src=\'/icon-192x192.png\' class=\'kop-logo-app\' alt=\'Prokopim Hibot\' onerror=\"this.style.display=\'none\'\" /></div><div class=\'jdl\'><h3>REKAP AGENDA KEGIATAN PIMPINAN</h3><p>Periode: "+rangeLabel()+" &bull; Total: <b>"+filtered.length+" kegiatan</b></p></div><div class=\'info\'>Dicetak: "+printDate+" pukul "+printTime+" WITA</div><table><thead><tr><th class=\'c\' style=\'width:26px\'>No</th><th style=\'width:100px\'>Hari/Tanggal</th><th class=\'c\' style=\'width:56px\'>Pukul</th><th>Nama Acara / Penyelenggara</th><th class=\'c\' style=\'width:68px\'>Jenis</th><th style=\'width:130px\'>Tempat/Lokasi</th><th style=\'width:90px\'>Contact Person</th><th class=\'c\' style=\'width:76px\'>Pakaian</th><th style=\'width:105px\'>Dihadiri Oleh</th><th style=\'width:82px\'>Catatan<br>Kepala Daerah</th></tr></thead><tbody>"+rows+"</tbody></table><div class=\'ttd\'><div class=\'ttd-info\'><b>Dicetak oleh:</b> "+cetakOleh+"<br><b>Sistem:</b> "+namaBagian()+" Setda Kota Tarakan</div><div class=\'ttd-box\'><p class=\'ld\'>Tarakan, "+printDate+"</p><p class=\'jab\'>"+jabatanKabag()+"</p><p class=\'nm\'>Anugrah Yega Pranatha, M.Si.</p><p class=\'nip\'>NIP. 198811032007011003</p></div></div><p class=\'foot\'>Sistem Terpadu Jadwal dan Agenda Kegiatan Pimpinan &bull; "+namaBagian()+" Setda Kota Tarakan &bull; #TarakanHibot</p></body></html>");
     w.document.close();w.focus();setTimeout(()=>w.print(),500);
   };
 const printF4L=()=>{
@@ -2466,10 +2501,10 @@ tbody tr:nth-child(even) td:not(.nw){background:#f8fafc}
   <tbody>${rows}</tbody>
 </table>
 <div class="ttd">
-  <div class="ttd-info"><b>Dicetak oleh:</b> ${cetakOleh}<br><b>Sistem:</b> Bagian Protokol dan Komunikasi Pimpinan Setda Kota Tarakan</div>
+  <div class="ttd-info"><b>Dicetak oleh:</b> ${cetakOleh}<br><b>Sistem:</b> ${namaBagian()} Setda Kota Tarakan</div>
   <div class="ttd-box">
     <p class="loc-date">Tarakan, ${printDate}</p>
-    <p class="jab">Kepala Bagian Protokol dan Komunikasi Pimpinan</p>
+    <p class="jab">${jabatanKabag()}</p>
     <p class="nm">Anugrah Yega Pranatha, M.Si.</p>
     <p class="nip">NIP. 198811032007011003</p>
   </div>
@@ -2499,7 +2534,7 @@ tbody tr:nth-child(even) td:not(.nw){background:#f8fafc}
           <div style={{fontSize:13,color:"#64748b",marginTop:2}}>Periode: {rangeLabel()}</div>
         </div>
         <div style={{background:"#EBF0FA",borderRadius:10,padding:"10px 14px",marginBottom:16,border:"1.5px solid "+NAVY,fontSize:12,color:NAVY,lineHeight:1.8}}>
-          Isi PDF: kop surat &bull; lokasi acara &bull; kolom catatan kepala daerah &bull; TTD Kabag Prokopim
+          Isi PDF: kop surat &bull; lokasi acara &bull; kolom catatan kepala daerah &bull; TTD {kabagSingkat()}
         </div>
         <div style={{display:"flex",gap:4,marginBottom:12,background:"#f1f5f9",borderRadius:10,padding:4}}>
           {[{k:"a4",l:"A4 Landscape (297×210mm)"},{k:"f4",l:"F4 Landscape (330×210mm)"}].map(o=>
@@ -2532,10 +2567,10 @@ function LaporanModal({events,onClose,kabagNama,cetakOleh}){
     const printDate=_now.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
     const printTime=_now.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
     const printDateTime=printDate+" pukul "+printTime+" "+zonaPerangkat();
-    const kabag=kabagNama||"Kabag Protokol & Komunikasi Pimpinan";
+    const kabag=kabagNama||jabatanKabag();
     const rows=Object.keys(byDay).sort().flatMap(tgl=>byDay[tgl].map((ev,i)=>(i===0?"<tr class='ds'>":"<tr>")+(i===0?"<td class='c' rowspan='"+byDay[tgl].length+"' style='background:#EBF0FA;font-weight:700;color:#0B2545'>"+getHari(tgl)+"<br><span style='font-size:7pt'>"+fmtShort(tgl)+"</span></td>":"")+"<td class='c'><strong>"+(ev.jam||"")+"</strong>"+(jamSelesaiValid(ev)?"<br><strong>s.d. "+ev.jamSelesai+"</strong>":"")+"<br><span style='font-size:7pt;color:#64748b'>"+zonaCetak(ev)+"</span></td><td><strong>"+ev.namaAcara+"</strong><br><span style='font-size:7.5pt;color:#64748b'>"+ev.penyelenggara+"</span></td><td class='c "+(ev.jenisKegiatan==="Sambutan"?"u":ev.jenisKegiatan==="Pengarahan"?"b":"g")+"'>"+ev.jenisKegiatan+"</td><td>"+(ev.lokasi||"<em style='color:#cbd5e1'>-</em>")+"</td><td class='c' style='font-size:7pt'>"+ev.pakaian+"</td><td class='c'>"+(function(e){var l=[];var wk=(e.untukPimpinan||[]).includes("walikota");var wwk=(e.untukPimpinan||[]).includes("wakilwalikota")||e.delegasiKeWWK;if(wk&&!e.delegasiKeWWK){if(e.statusWK==="hadir")l.push("Wali Kota"+(e.besertaIstriWK?" (beserta Istri)":""));else if(e.statusWK==="diwakilkan"&&e.perwakilanWK)l.push(e.perwakilanWK);else if(e.statusWK==="diwakilkan")l.push("Perwakilan WK");}if(wwk){if(e.statusWWK==="hadir")l.push("Wakil Wali Kota"+(e.besertaIstriWWK?" (beserta Istri)":""));else if(e.statusWWK==="diwakilkan"&&e.perwakilanWWK)l.push(e.perwakilanWWK);else if(e.statusWWK==="diwakilkan")l.push("Perwakilan WWK");}return l.join(", ");})(ev)+"</td></tr>")).join("");
     const statRow="<div style='display:flex;gap:10px;margin:8px 0;flex-wrap:wrap'>"+[["Total",stats.total,"#0B2545"],["Wali Kota",stats.wk,"#1B4080"],["Wakil WK",stats.wwk,"#065f46"],["Sambutan",stats.sambutan,"#7c3aed"],["Pengarahan",stats.pengarahan,"#2563eb"],["Menghadiri",stats.menghadiri,"#16a34a"]].map(([l,v,c])=>"<div style='background:"+c+";color:white;border-radius:8px;padding:6px 12px;font-size:10pt;font-weight:700;text-align:center'><div style='font-size:8pt;font-weight:400;opacity:0.8'>"+l+"</div>"+v+"</div>").join("")+"</div>";
-    w.document.write("<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Laporan Kegiatan</title><style>@page{size:A4 landscape;margin:1.5cm 1.8cm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,sans-serif;font-size:8.5pt;color:#1a1a1a}.kop{display:flex;align-items:center;gap:14px;border-bottom:3px solid #0B2545;padding-bottom:10px;margin-bottom:8px}.kop-logo{width:58px;height:58px;object-fit:contain;flex-shrink:0}.kop-logo-app{width:52px;height:52px;object-fit:contain;flex-shrink:0;border-radius:10px}.kop-teks{flex:1}.kop h1{font-size:12pt;font-weight:900;color:#0B2545;margin:0 0 1px}.kop h2{font-size:9pt;font-weight:700;color:#0B2545;margin:0 0 2px}.kop p{font-size:7.5pt;color:#475569;margin:0}.jdl{text-align:center;margin:8px 0}.jdl h3{font-size:12pt;font-weight:900;color:#0B2545;margin:0;text-transform:uppercase;letter-spacing:1px}.jdl p{font-size:8.5pt;color:#475569;margin:3px 0 0}table{width:100%;border-collapse:collapse;font-size:8pt}thead th{background:#0B2545;color:#FFFFFF;padding:7px 6px;text-align:left;font-size:7.5pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}thead th.c{text-align:center}tbody td{padding:6px;border:1px solid #dde4ef;vertical-align:middle;line-height:1.4}tbody tr:nth-child(even) td:not(.nw){background:#f8fafc}.c{text-align:center}.ds td{border-top:2.5px solid #0B2545!important}.cat{min-width:80px}.u{color:#7c3aed;font-weight:700}.b{color:#2563eb;font-weight:700}.g{color:#065f46;font-weight:700}.ttd{margin-top:22px;display:flex;justify-content:space-between;align-items:flex-end}.ttd-info{font-size:7.5pt;color:#64748b;line-height:1.8}.ttd-info b{color:#1a1a1a;font-size:8pt}.ttd-box{text-align:center;min-width:240px}.ttd-box .loc-date{font-size:8pt;color:#334155;margin:0 0 4px}.ttd-box .jab{font-size:8.5pt;font-weight:700;color:#0B2545;margin:0 0 56px;line-height:1.4}.ttd-box p{margin:0;border:none;padding:0}.ttd-box .nm{font-size:9pt;font-weight:900;color:#0B2545;margin:0 0 2px;letter-spacing:-0.2px;border:none}.ttd-box .nip{font-size:7.5pt;color:#64748b;display:flex;align-items:center;justify-content:center;gap:4px}.ttd-box .nip-line{display:inline-block;border-bottom:1px solid #94a3b8;width:160px;height:12px}.foot{margin-top:8px;font-size:7pt;color:#94a3b8;text-align:center;border-top:1px solid #e2e8f0;padding-top:5px}</style></head><body><div class='kop'><img src='/logo_tarakan.png' class='kop-logo' alt='Logo Pemkot Tarakan' onerror=\"this.style.display='none'\"/><div class='kop-teks'><h1>PEMERINTAH KOTA TARAKAN</h1><h2>BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN</h2><p>Sekretariat Daerah Kota Tarakan</p></div><img src='/icon-192x192.png' class='kop-logo-app' alt='Prokopim Hibot' onerror=\"this.style.display='none'\"/></div><div class='jdl'><h3>LAPORAN KEGIATAN PIMPINAN</h3><p>"+range.label+" &bull; Dicetak: "+printDateTime+"</p></div>"+statRow+"<table><thead><tr><th style='width:80px'>Hari/Tgl</th><th class='c' style='width:52px'>Pukul<br>(WITA)</th><th style='width:200px'>Nama Acara</th><th class='c' style='width:62px'>Jenis</th><th style='width:130px'>Tempat/Lokasi</th><th class='c' style='width:78px'>Pakaian</th><th style='width:110px'>Dihadiri Oleh</th></tr></thead><tbody>"+rows+"</tbody></table><div class='ttd'><div class='ttd-info'><b>Dicetak oleh:</b> "+cetakOleh+"<br><b>Sistem:</b> Bagian Protokol dan Komunikasi Pimpinan Setda Kota Tarakan</div><div class='ttd-box'><p class='loc-date'>Tarakan, "+printDate+"</p><p class='jab'>Kepala Bagian Protokol dan Komunikasi Pimpinan</p><p class='nm'>Anugrah Yega Pranatha, M.Si.</p><p class='nip'>NIP. 198811032007011003</p></div></div><p class='foot'>Sistem Terpadu Jadwal dan Agenda Kegiatan Pimpinan #TarakanHibot</p></body></html>");
+    w.document.write("<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Laporan Kegiatan</title><style>@page{size:A4 landscape;margin:1.5cm 1.8cm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,sans-serif;font-size:8.5pt;color:#1a1a1a}.kop{display:flex;align-items:center;gap:14px;border-bottom:3px solid #0B2545;padding-bottom:10px;margin-bottom:8px}.kop-logo{width:58px;height:58px;object-fit:contain;flex-shrink:0}.kop-logo-app{width:52px;height:52px;object-fit:contain;flex-shrink:0;border-radius:10px}.kop-teks{flex:1}.kop h1{font-size:12pt;font-weight:900;color:#0B2545;margin:0 0 1px}.kop h2{font-size:9pt;font-weight:700;color:#0B2545;margin:0 0 2px}.kop p{font-size:7.5pt;color:#475569;margin:0}.jdl{text-align:center;margin:8px 0}.jdl h3{font-size:12pt;font-weight:900;color:#0B2545;margin:0;text-transform:uppercase;letter-spacing:1px}.jdl p{font-size:8.5pt;color:#475569;margin:3px 0 0}table{width:100%;border-collapse:collapse;font-size:8pt}thead th{background:#0B2545;color:#FFFFFF;padding:7px 6px;text-align:left;font-size:7.5pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}thead th.c{text-align:center}tbody td{padding:6px;border:1px solid #dde4ef;vertical-align:middle;line-height:1.4}tbody tr:nth-child(even) td:not(.nw){background:#f8fafc}.c{text-align:center}.ds td{border-top:2.5px solid #0B2545!important}.cat{min-width:80px}.u{color:#7c3aed;font-weight:700}.b{color:#2563eb;font-weight:700}.g{color:#065f46;font-weight:700}.ttd{margin-top:22px;display:flex;justify-content:space-between;align-items:flex-end}.ttd-info{font-size:7.5pt;color:#64748b;line-height:1.8}.ttd-info b{color:#1a1a1a;font-size:8pt}.ttd-box{text-align:center;min-width:240px}.ttd-box .loc-date{font-size:8pt;color:#334155;margin:0 0 4px}.ttd-box .jab{font-size:8.5pt;font-weight:700;color:#0B2545;margin:0 0 56px;line-height:1.4}.ttd-box p{margin:0;border:none;padding:0}.ttd-box .nm{font-size:9pt;font-weight:900;color:#0B2545;margin:0 0 2px;letter-spacing:-0.2px;border:none}.ttd-box .nip{font-size:7.5pt;color:#64748b;display:flex;align-items:center;justify-content:center;gap:4px}.ttd-box .nip-line{display:inline-block;border-bottom:1px solid #94a3b8;width:160px;height:12px}.foot{margin-top:8px;font-size:7pt;color:#94a3b8;text-align:center;border-top:1px solid #e2e8f0;padding-top:5px}</style></head><body><div class='kop'><img src='/logo_tarakan.png' class='kop-logo' alt='Logo Pemkot Tarakan' onerror=\"this.style.display='none'\"/><div class='kop-teks'><h1>PEMERINTAH KOTA TARAKAN</h1><h2>BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN</h2><p>Sekretariat Daerah Kota Tarakan</p></div><img src='/icon-192x192.png' class='kop-logo-app' alt='Prokopim Hibot' onerror=\"this.style.display='none'\"/></div><div class='jdl'><h3>LAPORAN KEGIATAN PIMPINAN</h3><p>"+range.label+" &bull; Dicetak: "+printDateTime+"</p></div>"+statRow+"<table><thead><tr><th style='width:80px'>Hari/Tgl</th><th class='c' style='width:52px'>Pukul<br>(WITA)</th><th style='width:200px'>Nama Acara</th><th class='c' style='width:62px'>Jenis</th><th style='width:130px'>Tempat/Lokasi</th><th class='c' style='width:78px'>Pakaian</th><th style='width:110px'>Dihadiri Oleh</th></tr></thead><tbody>"+rows+"</tbody></table><div class='ttd'><div class='ttd-info'><b>Dicetak oleh:</b> "+cetakOleh+"<br><b>Sistem:</b> "+namaBagian()+" Setda Kota Tarakan</div><div class='ttd-box'><p class='loc-date'>Tarakan, "+printDate+"</p><p class='jab'>"+jabatanKabag()+"</p><p class='nm'>Anugrah Yega Pranatha, M.Si.</p><p class='nip'>NIP. 198811032007011003</p></div></div><p class='foot'>Sistem Terpadu Jadwal dan Agenda Kegiatan Pimpinan #TarakanHibot</p></body></html>");
     w.document.close();w.focus();setTimeout(()=>w.print(),500);
   }
 const printF4L_lap=()=>{
@@ -2544,10 +2579,10 @@ const printF4L_lap=()=>{
     const printDate=_now.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
     const printTime=_now.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
     const printDateTime=printDate+" pukul "+printTime+" "+zonaPerangkat();
-    const kabag=kabagNama||"Kabag Protokol & Komunikasi Pimpinan";
+    const kabag=kabagNama||jabatanKabag();
     const rows=Object.keys(byDay).sort().flatMap(tgl=>byDay[tgl].map((ev,i)=>(i===0?"<tr class='ds'>":"<tr>")+(i===0?"<td class='c' rowspan='"+byDay[tgl].length+"' style='background:#EBF0FA;font-weight:700;color:#0B2545'>"+getHari(tgl)+"<br><span style='font-size:7pt'>"+fmtShort(tgl)+"</span></td>":"")+"<td class='c'><strong>"+(ev.jam||"")+"</strong>"+(jamSelesaiValid(ev)?"<br><strong>s.d. "+ev.jamSelesai+"</strong>":"")+"<br><span style='font-size:7pt;color:#64748b'>"+zonaCetak(ev)+"</span></td><td><strong>"+ev.namaAcara+"</strong><br><span style='font-size:7.5pt;color:#64748b'>"+ev.penyelenggara+"</span></td><td class='c "+(ev.jenisKegiatan==="Sambutan"?"u":ev.jenisKegiatan==="Pengarahan"?"b":"g")+"'>"+ev.jenisKegiatan+"</td><td>"+(ev.lokasi||"<em style='color:#cbd5e1'>-</em>")+"</td><td class='c' style='font-size:7pt'>"+ev.pakaian+"</td><td class='c'>"+(function(e){var l=[];var wk=(e.untukPimpinan||[]).includes("walikota");var wwk=(e.untukPimpinan||[]).includes("wakilwalikota")||e.delegasiKeWWK;if(wk&&!e.delegasiKeWWK){if(e.statusWK==="hadir")l.push("Wali Kota"+(e.besertaIstriWK?" (beserta Istri)":""));else if(e.statusWK==="diwakilkan"&&e.perwakilanWK)l.push(e.perwakilanWK);}if(wwk){if(e.statusWWK==="hadir")l.push("Wakil Wali Kota"+(e.besertaIstriWWK?" (beserta Istri)":""));else if(e.statusWWK==="diwakilkan"&&e.perwakilanWWK)l.push(e.perwakilanWWK);}return l.join(", ");})(ev)+"</td><td class='cat'></td></tr>")).join("");
     const statRow="<div style='display:flex;gap:10px;margin:8px 0;flex-wrap:wrap'>"+[["Total",stats.total,"#0B2545"],["Wali Kota",stats.wk,"#1B4080"],["Wakil WK",stats.wwk,"#065f46"],["Sambutan",stats.sambutan,"#7c3aed"],["Pengarahan",stats.pengarahan,"#2563eb"],["Menghadiri",stats.menghadiri,"#16a34a"]].map(([l,v,c])=>"<div style='background:"+c+";color:white;border-radius:8px;padding:6px 12px;font-size:10pt;font-weight:700;text-align:center'><div style='font-size:8pt;font-weight:400;opacity:0.8'>"+l+"</div>"+v+"</div>").join("")+"</div>";
-    w.document.write("<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Laporan Kegiatan</title><style>@page{size:330mm 210mm;margin:1.5cm 1.8cm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,sans-serif;font-size:8.5pt;color:#1a1a1a}.kop{display:flex;align-items:center;gap:14px;border-bottom:3px solid #0B2545;padding-bottom:10px;margin-bottom:8px}.kop-logo{width:58px;height:58px;object-fit:contain;flex-shrink:0}.kop-logo-app{width:52px;height:52px;object-fit:contain;flex-shrink:0;border-radius:10px}.kop-teks{flex:1}.kop h1{font-size:12pt;font-weight:900;color:#0B2545;margin:0 0 1px}.kop h2{font-size:9pt;font-weight:700;color:#0B2545;margin:0 0 2px}.kop p{font-size:7.5pt;color:#475569;margin:0}.jdl{text-align:center;margin:8px 0}.jdl h3{font-size:12pt;font-weight:900;color:#0B2545;margin:0;text-transform:uppercase;letter-spacing:1px}.jdl p{font-size:8.5pt;color:#475569;margin:3px 0 0}table{width:100%;border-collapse:collapse;font-size:8pt}thead th{background:#0B2545;color:#FFFFFF;padding:7px 6px;text-align:left;font-size:7.5pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}thead th.c{text-align:center}tbody td{padding:6px;border:1px solid #dde4ef;vertical-align:middle;line-height:1.4}tbody tr:nth-child(even) td:not(.nw){background:#f8fafc}.c{text-align:center}.ds td{border-top:2.5px solid #0B2545!important}.cat{min-width:80px}.u{color:#7c3aed;font-weight:700}.b{color:#2563eb;font-weight:700}.g{color:#065f46;font-weight:700}.ttd{margin-top:22px;display:flex;justify-content:space-between;align-items:flex-end}.ttd-info{font-size:7.5pt;color:#64748b;line-height:1.8}.ttd-info b{color:#1a1a1a;font-size:8pt}.ttd-box{text-align:center;min-width:240px}.ttd-box .loc-date{font-size:8pt;color:#334155;margin:0 0 4px}.ttd-box .jab{font-size:8.5pt;font-weight:700;color:#0B2545;margin:0 0 56px;line-height:1.4}.ttd-box p{margin:0;border:none;padding:0}.ttd-box .nm{font-size:9pt;font-weight:900;color:#0B2545;margin:0 0 2px;letter-spacing:-0.2px;border:none}.ttd-box .nip{font-size:7.5pt;color:#64748b;display:flex;align-items:center;justify-content:center;gap:4px}.ttd-box .nip-line{display:inline-block;border-bottom:1px solid #94a3b8;width:160px;height:12px}.foot{margin-top:8px;font-size:7pt;color:#94a3b8;text-align:center;border-top:1px solid #e2e8f0;padding-top:5px}</style></head><body><div class='kop'><img src='/logo_tarakan.png' class='kop-logo' alt='Logo Pemkot Tarakan' onerror=\"this.style.display='none'\"/><div class='kop-teks'><h1>PEMERINTAH KOTA TARAKAN</h1><h2>BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN</h2><p>Sekretariat Daerah Kota Tarakan</p></div><img src='/icon-192x192.png' class='kop-logo-app' alt='Prokopim Hibot' onerror=\"this.style.display='none'\"/></div><div class='jdl'><h3>LAPORAN KEGIATAN PIMPINAN</h3><p>"+range.label+" &bull; Dicetak: "+printDateTime+"</p></div>"+statRow+"<table><thead><tr><th style='width:80px'>Hari/Tgl</th><th class='c' style='width:52px'>Pukul<br>(WITA)</th><th style='width:200px'>Nama Acara</th><th class='c' style='width:62px'>Jenis</th><th style='width:130px'>Tempat/Lokasi</th><th class='c' style='width:78px'>Pakaian</th><th style='width:110px'>Dihadiri Oleh</th><th style='width:80px'>Catatan<br>Kepala Daerah</th></tr></thead><tbody>"+rows+"</tbody></table><div class='ttd'><div class='ttd-info'><b>Dicetak oleh:</b> "+cetakOleh+"<br><b>Sistem:</b> Bagian Protokol dan Komunikasi Pimpinan Setda Kota Tarakan</div><div class='ttd-box'><p class='loc-date'>Tarakan, "+printDate+"</p><p class='jab'>Kepala Bagian Protokol dan Komunikasi Pimpinan</p><p class='nm'>Anugrah Yega Pranatha, M.Si.</p><p class='nip'>NIP. 198811032007011003</p></div></div><p class='foot'>Sistem Terpadu Jadwal dan Agenda Kegiatan Pimpinan #TarakanHibot</p></body></html>");
+    w.document.write("<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Laporan Kegiatan</title><style>@page{size:330mm 210mm;margin:1.5cm 1.8cm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,sans-serif;font-size:8.5pt;color:#1a1a1a}.kop{display:flex;align-items:center;gap:14px;border-bottom:3px solid #0B2545;padding-bottom:10px;margin-bottom:8px}.kop-logo{width:58px;height:58px;object-fit:contain;flex-shrink:0}.kop-logo-app{width:52px;height:52px;object-fit:contain;flex-shrink:0;border-radius:10px}.kop-teks{flex:1}.kop h1{font-size:12pt;font-weight:900;color:#0B2545;margin:0 0 1px}.kop h2{font-size:9pt;font-weight:700;color:#0B2545;margin:0 0 2px}.kop p{font-size:7.5pt;color:#475569;margin:0}.jdl{text-align:center;margin:8px 0}.jdl h3{font-size:12pt;font-weight:900;color:#0B2545;margin:0;text-transform:uppercase;letter-spacing:1px}.jdl p{font-size:8.5pt;color:#475569;margin:3px 0 0}table{width:100%;border-collapse:collapse;font-size:8pt}thead th{background:#0B2545;color:#FFFFFF;padding:7px 6px;text-align:left;font-size:7.5pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}thead th.c{text-align:center}tbody td{padding:6px;border:1px solid #dde4ef;vertical-align:middle;line-height:1.4}tbody tr:nth-child(even) td:not(.nw){background:#f8fafc}.c{text-align:center}.ds td{border-top:2.5px solid #0B2545!important}.cat{min-width:80px}.u{color:#7c3aed;font-weight:700}.b{color:#2563eb;font-weight:700}.g{color:#065f46;font-weight:700}.ttd{margin-top:22px;display:flex;justify-content:space-between;align-items:flex-end}.ttd-info{font-size:7.5pt;color:#64748b;line-height:1.8}.ttd-info b{color:#1a1a1a;font-size:8pt}.ttd-box{text-align:center;min-width:240px}.ttd-box .loc-date{font-size:8pt;color:#334155;margin:0 0 4px}.ttd-box .jab{font-size:8.5pt;font-weight:700;color:#0B2545;margin:0 0 56px;line-height:1.4}.ttd-box p{margin:0;border:none;padding:0}.ttd-box .nm{font-size:9pt;font-weight:900;color:#0B2545;margin:0 0 2px;letter-spacing:-0.2px;border:none}.ttd-box .nip{font-size:7.5pt;color:#64748b;display:flex;align-items:center;justify-content:center;gap:4px}.ttd-box .nip-line{display:inline-block;border-bottom:1px solid #94a3b8;width:160px;height:12px}.foot{margin-top:8px;font-size:7pt;color:#94a3b8;text-align:center;border-top:1px solid #e2e8f0;padding-top:5px}</style></head><body><div class='kop'><img src='/logo_tarakan.png' class='kop-logo' alt='Logo Pemkot Tarakan' onerror=\"this.style.display='none'\"/><div class='kop-teks'><h1>PEMERINTAH KOTA TARAKAN</h1><h2>BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN</h2><p>Sekretariat Daerah Kota Tarakan</p></div><img src='/icon-192x192.png' class='kop-logo-app' alt='Prokopim Hibot' onerror=\"this.style.display='none'\"/></div><div class='jdl'><h3>LAPORAN KEGIATAN PIMPINAN</h3><p>"+range.label+" &bull; Dicetak: "+printDateTime+"</p></div>"+statRow+"<table><thead><tr><th style='width:80px'>Hari/Tgl</th><th class='c' style='width:52px'>Pukul<br>(WITA)</th><th style='width:200px'>Nama Acara</th><th class='c' style='width:62px'>Jenis</th><th style='width:130px'>Tempat/Lokasi</th><th class='c' style='width:78px'>Pakaian</th><th style='width:110px'>Dihadiri Oleh</th><th style='width:80px'>Catatan<br>Kepala Daerah</th></tr></thead><tbody>"+rows+"</tbody></table><div class='ttd'><div class='ttd-info'><b>Dicetak oleh:</b> "+cetakOleh+"<br><b>Sistem:</b> "+namaBagian()+" Setda Kota Tarakan</div><div class='ttd-box'><p class='loc-date'>Tarakan, "+printDate+"</p><p class='jab'>"+jabatanKabag()+"</p><p class='nm'>Anugrah Yega Pranatha, M.Si.</p><p class='nip'>NIP. 198811032007011003</p></div></div><p class='foot'>Sistem Terpadu Jadwal dan Agenda Kegiatan Pimpinan #TarakanHibot</p></body></html>");
     w.document.close();w.focus();setTimeout(()=>w.print(),500);
   }
 ;
@@ -3758,7 +3793,7 @@ function ApprovalQueueView({events,role,user,upd,showT,askConfirm,deleteAndSync,
             </button>
             {isKasubbag&&<button disabled={busyId===ev.id||!periksa[ev.id]?.siap} onClick={()=>askConfirm(
               "Verifikasi & Teruskan ke Kabag?",
-              "Jadwal '"+ev.namaAcara+"' akan diteruskan ke Kabag Prokopim untuk persetujuan akhir. Pastikan dokumen undangan, lokasi, dan pakaian sudah benar — Anda tetap bisa menarik kembali sebelum Kabag memproses.",
+              "Jadwal '"+ev.namaAcara+"' akan diteruskan ke "+kabagSingkat()+" untuk persetujuan akhir. Pastikan dokumen undangan, lokasi, dan pakaian sudah benar — Anda tetap bisa menarik kembali sebelum Kabag memproses.",
               ()=>{
                 if(busyId===ev.id)return;setBusy(ev.id);
                 upd(ev.id,{alur:"menunggu_kabag",_kabagRecall:false,_periksa:periksa[ev.id]?.ringkasan});showT("Diteruskan ke Kabag ✓","ok");
@@ -4485,7 +4520,7 @@ const EVAL_KOMDOK=[
 
 function EvaluasiModal({ev, onClose, onSave, currentUser}){
   const NAVY="#0A1628",GOLD="#C9A84C",GREEN="#0D6B4F";
-  const isKominfo=currentUser.role==="timkom"||currentUser.role==="kasubbag_komdokpim";
+  const isKominfo=currentUser.role==="timkom"||samaPeran(currentUser.role,"kasubbag_komdokpim");
   const pertanyaan=isKominfo?EVAL_KOMDOK:EVAL_PROTOKOL;
   const tipeTugas=isKominfo?"Komdok":"Protokol";
 
@@ -5377,7 +5412,18 @@ async function sendWA(params){
 // `targetUser` mengirim ke satu orang; `targetRole` ke seluruh pemegang peran.
 // Pakai targetUser untuk pesan yang menyapa pribadi ("Anda Ditugaskan"),
 // targetRole hanya untuk yang memang urusan bersama seperti antrian persetujuan.
+// Mode Bagian Umum: kabar untuk Kasubbag Komdokpim diterima Kasubbag gabungan
+// (kasubbag_protokol). Banyak titik mengirim ke kedua Kasubbag sekaligus;
+// kiriman kedua dengan tujuan & tag yang sama dalam 10 detik dilewati agar
+// tidak ganda.
+const _pushBaru=new Map();
 async function sendPush({targetRole,targetUser,title,body,url,tag}){
+  if(targetRole==="kasubbag_komdokpim"&&samaPeran("kasubbag_protokol","kasubbag_komdokpim"))targetRole="kasubbag_protokol";
+  if(targetRole&&tag){
+    const k=targetRole+"|"+tag,kini=Date.now();
+    if(kini-(_pushBaru.get(k)||0)<10000)return;
+    _pushBaru.set(k,kini);
+  }
   // Filter per kategori — skip jika flag-nya dimatikan
   const cat = pushTagCategory(tag);
   if(NOTIF_PUSH[cat] === false){
@@ -5716,9 +5762,9 @@ function AdminRKKehadiran({ev,upd,showT,setDelegTarget}){
         {ev.statusWK==="diwakilkan"&&!ev.delegasiKeWWK&&<div style={{marginTop:8}}>
           <div style={{fontSize:13,color:"#64748B",marginBottom:5,fontWeight:600}}>Pilih pejabat yang mewakili:</div>
           <div style={{display:"flex",flexDirection:"column",gap:5,marginBottom:7}}>
-            {PEJABAT.map(p=><button key={p} onClick={e=>{e.stopPropagation();upd(ev.id,{perwakilanWK:p});showT("Diwakilkan ke "+p);}}
+            {daftarPejabat().map(p=><button key={p} onClick={e=>{e.stopPropagation();upd(ev.id,{perwakilanWK:p});showT("Diwakilkan ke "+p);}}
               style={{padding:"8px 11px",borderRadius:8,border:"1.5px solid "+(ev.perwakilanWK===p?"#0284C7":"#E2E8F0"),background:ev.perwakilanWK===p?"#EFF6FF":"white",color:ev.perwakilanWK===p?"#0284C7":"#334155",cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:ev.perwakilanWK===p?700:400}}>{p}</button>)}
-            <IsianWakil nilai={ev.perwakilanWK&&!PEJABAT.includes(ev.perwakilanWK)?ev.perwakilanWK:""} onSimpan={v=>upd(ev.id,{perwakilanWK:v})}
+            <IsianWakil nilai={ev.perwakilanWK&&!daftarPejabat().includes(ev.perwakilanWK)?ev.perwakilanWK:""} onSimpan={v=>upd(ev.id,{perwakilanWK:v})}
               placeholder="Pejabat lainnya (ketik nama)..." style={{padding:"8px 10px",borderRadius:8,border:"1.5px solid #E2E8F0",fontSize:12}}/>
           </div>
         </div>}
@@ -5750,9 +5796,9 @@ function AdminRKKehadiran({ev,upd,showT,setDelegTarget}){
         {ev.statusWWK==="diwakilkan"&&<div style={{marginTop:8}}>
           <div style={{fontSize:13,color:"#64748B",marginBottom:5,fontWeight:600}}>Pilih pejabat yang mewakili:</div>
           <div style={{display:"flex",flexDirection:"column",gap:5,marginBottom:7}}>
-            {PEJABAT.map(p=><button key={p} onClick={e=>{e.stopPropagation();upd(ev.id,{perwakilanWWK:p});showT("WWK diwakilkan ke "+p);}}
+            {daftarPejabat().map(p=><button key={p} onClick={e=>{e.stopPropagation();upd(ev.id,{perwakilanWWK:p});showT("WWK diwakilkan ke "+p);}}
               style={{padding:"8px 11px",borderRadius:8,border:"1.5px solid "+(ev.perwakilanWWK===p?"#0284C7":"#E2E8F0"),background:ev.perwakilanWWK===p?"#EFF6FF":"white",color:ev.perwakilanWWK===p?"#0284C7":"#334155",cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:ev.perwakilanWWK===p?700:400}}>{p}</button>)}
-            <IsianWakil nilai={ev.perwakilanWWK&&!PEJABAT.includes(ev.perwakilanWWK)?ev.perwakilanWWK:""} onSimpan={v=>upd(ev.id,{perwakilanWWK:v})}
+            <IsianWakil nilai={ev.perwakilanWWK&&!daftarPejabat().includes(ev.perwakilanWWK)?ev.perwakilanWWK:""} onSimpan={v=>upd(ev.id,{perwakilanWWK:v})}
               placeholder="Pejabat lainnya (ketik nama)..." style={{padding:"8px 10px",borderRadius:8,border:"1.5px solid #E2E8F0",fontSize:12}}/>
           </div>
         </div>}
@@ -6635,7 +6681,7 @@ async function generateAndShareAgendaCard(ev) {
   ctx.fillStyle=GOLD+"0.88)";setFont(ctx,24,"900");ctx.letterSpacing="2px";
   ctx.fillText("PROKOPIM",P,footerY+36);ctx.letterSpacing="0px";
   ctx.fillStyle="rgba(255,255,255,0.28)";setFont(ctx,18,"400");
-  ctx.fillText("Protokol & Komunikasi Pimpinan · Setda Kota Tarakan",P,footerY+62);
+  ctx.fillText(namaBagianSingkat()+" · Setda Kota Tarakan",P,footerY+62);
 
   const now3=new Date();
   const jamNow=`${String(now3.getHours()).padStart(2,"0")}.${String(now3.getMinutes()).padStart(2,"0")} ${zonaPerangkat()}`;
@@ -6936,9 +6982,9 @@ function ExpandedDetail({ev,hariEv}){
         </div>
       </div>
       {needsSambutan(ev)&&<div>
-        <SambutanBlock ev={ev} pimpinan={role==="walikota"||role==="wakilwalikota"} canHapus={["kabag","kasubbag_komdokpim"].includes(role)} canBatalSah={["kasubbag_protokol","kasubbag_komdokpim"].includes(role)}
+        <SambutanBlock ev={ev} pimpinan={role==="walikota"||role==="wakilwalikota"} canHapus={role==="kabag"||samaPeran(role,"kasubbag_komdokpim")} canBatalSah={["kasubbag_protokol","kasubbag_komdokpim"].includes(role)}
           onBatalSah={()=>askConfirm("Batalkan Pengesahan?","Naskah tetap tersimpan, tetapi kembali berstatus belum disahkan dan perlu disahkan ulang oleh Kabag.",()=>{updAndSync(ev.id,patchBatalSah(ev,user,new Date().toISOString()));showT("Pengesahan dibatalkan","warn");},"Ya, Batalkan","#B45309")}
-          canUpload={role==="timkom"||role==="kasubbag_komdokpim"||(ev.sambutanPenyusun&&user&&ev.sambutanPenyusun===user.username)} onUploadDocx={(f)=>handleSambutanDocx(ev.id,f,ev)} onUploadPdf={(f,name)=>handleSambutanUpload(ev.id,f,name)} onCommit={(patch)=>commitSambutan(ev.id,patch)} onDiscard={(patch)=>discardSambutan(patch)} onRemove={()=>askConfirm("Hapus Naskah Sambutan?","Berkas PDF dan DOCX naskah dihapus dari agenda ini. Penyusun perlu mengunggah ulang, dan penghapusan tercatat di jejak audit.",()=>{if(ev.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev.sambutanDocx&&!ev.sambutanDocx.startsWith("data:")&&!ev.sambutanDocx.startsWith("blob:"))storageDelete("sambutan",ev.sambutanDocx).catch(e=>console.warn("Sync:",e?.message||e));updAndSync(ev.id,{sambutanFile:null,sambutanNama:"",sambutanDocx:null,sambutanDocxNama:"",sambutanSah:false,sambutanKabag:null,sambutanSelesaiAt:null,sambutanStatus:null});showT("Naskah sambutan dihapus","warn");},"Ya, Hapus","#DC2626")}/>
+          canUpload={role==="timkom"||samaPeran(role,"kasubbag_komdokpim")||(ev.sambutanPenyusun&&user&&ev.sambutanPenyusun===user.username)} onUploadDocx={(f)=>handleSambutanDocx(ev.id,f,ev)} onUploadPdf={(f,name)=>handleSambutanUpload(ev.id,f,name)} onCommit={(patch)=>commitSambutan(ev.id,patch)} onDiscard={(patch)=>discardSambutan(patch)} onRemove={()=>askConfirm("Hapus Naskah Sambutan?","Berkas PDF dan DOCX naskah dihapus dari agenda ini. Penyusun perlu mengunggah ulang, dan penghapusan tercatat di jejak audit.",()=>{if(ev.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev.sambutanDocx&&!ev.sambutanDocx.startsWith("data:")&&!ev.sambutanDocx.startsWith("blob:"))storageDelete("sambutan",ev.sambutanDocx).catch(e=>console.warn("Sync:",e?.message||e));updAndSync(ev.id,{sambutanFile:null,sambutanNama:"",sambutanDocx:null,sambutanDocxNama:"",sambutanSah:false,sambutanKabag:null,sambutanSelesaiAt:null,sambutanStatus:null});showT("Naskah sambutan dihapus","warn");},"Ya, Hapus","#DC2626")}/>
         {ev.alur==="disetujui"&&timNaskah(user,ev)&&<AlurNaskahPanel ev={ev}/>}
       </div>}
     </div>
@@ -7149,7 +7195,7 @@ function ExpandedDetail({ev,hariEv}){
         {/* PRIMARY */}
         <button disabled={!periksa.siap} onClick={()=>askConfirm(
           "Verifikasi & Teruskan ke Kabag?",
-          "Jadwal '"+ev.namaAcara+"' akan diteruskan ke Kabag Prokopim untuk persetujuan akhir. Pastikan dokumen undangan, lokasi, dan pakaian sudah benar.",
+          "Jadwal '"+ev.namaAcara+"' akan diteruskan ke "+kabagSingkat()+" untuk persetujuan akhir. Pastikan dokumen undangan, lokasi, dan pakaian sudah benar.",
           ()=>{
             upd(ev.id,{alur:"menunggu_kabag",_periksa:periksa.ringkasan});showT("Diteruskan ke Kabag ✓","ok");
             loadUsers().filter(u=>u.role==="kabag"&&u.noWA).forEach(u=>sendWA({to:u.noWA,namaAcara:ev.namaAcara,tanggal:ev.tanggal,jam:ev.jam,jamSelesai:ev.jamSelesai,zona:ev.zona,penyelenggara:ev.penyelenggara,lokasi:ev.lokasi,event:"kasubbag_approve"}));
@@ -7400,7 +7446,7 @@ function ReportingTamuModal({ user, onClose, cetakOleh, showT }) {
   const STATUS_LABEL = {
     pending_rk:       { text:"Baru Masuk (Admin RK)",   color:"#475569" },
     pending_kasubbag: { text:"Di Kasubbag Protokol",    color:"#1D4ED8" },
-    pending_kabag:    { text:"Di Kabag Prokopim",        color:"#92400E" },
+    pending_kabag:    { text:"Di Kabag",        color:"#92400E" },
     pending_pimpinan: { text:"Di Meja Pimpinan",         color:"#5B21B6" },
     approved:         { text:"Disetujui / Dijadwalkan",  color:"#065F46" },
     rejected:         { text:"Ditolak",                  color:"#991B1B" },
@@ -7620,7 +7666,7 @@ function ReportingTamuModal({ user, onClose, cetakOleh, showT }) {
       </div>
       <div class="ttd-box">
         <p class="kota-tgl">Tarakan, ${printDate}</p>
-        <p class="jabatan">Kepala Bagian Protokol dan Komunikasi Pimpinan</p>
+        <p class="jabatan">${jabatanKabag()}</p>
         <p class="nama">Anugrah Yega Pranatha, M.Si.</p>
         <p class="nip">NIP. 198811032007011003</p>
       </div>
@@ -7663,7 +7709,7 @@ function ReportingTamuModal({ user, onClose, cetakOleh, showT }) {
                   <option value="all">Semua Status (Histori Lengkap)</option>
                   <option value="pending_rk">Baru Masuk (Admin RK)</option>
                   <option value="pending_kasubbag">Di Kasubbag Protokol</option>
-                  <option value="pending_kabag">Di Kabag Prokopim</option>
+                  <option value="pending_kabag">Di Kabag</option>
                   <option value="pending_pimpinan">Di Meja Pimpinan</option>
                   <option value="approved">Telah Disetujui / Dijadwalkan</option>
                   <option value="selesai">Telah Dilaksanakan (Arsip)</option>
@@ -8329,15 +8375,20 @@ export default function App(){
   // "Kata-kata Hari Ini" dan kalimat putaran harian ditulis Kabag dari menu
   // Profil, dibaca semua pengguna.
   const[kataHariIni,setKataHariIni]=useState(null);
+  // Mode struktur organisasi; perubahan state memicu render ulang seluruh aplikasi.
+  const[,setModeStruktur]=useState(null);
   const[putaran,setPutaran]=useState(null);
   useEffect(()=>{
     if(!SUPA_OK||!user?.username)return;
     let batal=false;
-    const muat=()=>fetch(SUPA_URL+"/rest/v1/pengaturan_aplikasi?kunci=in.(kata_hari_ini,kutipan_putaran)&select=kunci,nilai",{headers:H()})
+    const muat=()=>fetch(SUPA_URL+"/rest/v1/pengaturan_aplikasi?kunci=in.(kata_hari_ini,kutipan_putaran,"+KUNCI_STRUKTUR+")&select=kunci,nilai",{headers:H()})
       .then(r=>r.ok?r.json():[]).then(d=>{
         if(batal||!Array.isArray(d))return;
         const ambil=k=>(d.find(x=>x.kunci===k)||{}).nilai||null;
         setKataHariIni(ambil("kata_hari_ini"));setPutaran(ambil("kutipan_putaran"));
+        const m=modeDari(ambil(KUNCI_STRUKTUR));
+        terapkanStruktur(m);try{localStorage.setItem(STRUKTUR_LS,m);}catch{/* abaikan */}
+        setModeStruktur(m);
       }).catch(()=>{});
     muat();
     const t=setInterval(muat,10*60*1000);
@@ -8573,7 +8624,7 @@ export default function App(){
 
   // ── Tugas penyusunan naskah sambutan untuk pengguna ini (badge lonceng) ──
   React.useEffect(()=>{
-    if(!user||!["timkom","kasubbag_komdokpim"].includes(role)){setNotifSambutan([]);return;}
+    if(!user||!(role==="timkom"||samaPeran(role,"kasubbag_komdokpim"))){setNotifSambutan([]);return;}
     setNotifSambutan(events.filter(ev=>
       ev.alur==="disetujui"&&ev.sambutanPenyusun===user.username&&!ev.sambutanSah));
   },[events,role,user]);
@@ -8643,7 +8694,9 @@ export default function App(){
   };
   const pendingList=events.filter(e=>{
     if(role==="kasubbag_komdokpim")return e.captionStatus==="menunggu"; // caption menunggu review
-    if(role==="kasubbag_protokol")return e.alur==="menunggu_kasubbag"||(e.alurHapus==="menunggu_kasubbag")||(e.alurEdit==="menunggu_kasubbag");if(role==="kabag")return e.alur==="menunggu_kabag"||(e.alurHapus==="menunggu_kabag")||(e.alurEdit==="menunggu_kabag");
+    if(role==="kasubbag_protokol")return e.alur==="menunggu_kasubbag"||(e.alurHapus==="menunggu_kasubbag")||(e.alurEdit==="menunggu_kasubbag")
+      // Mode Bagian Umum: Kasubbag gabungan juga meninjau caption.
+      ||(samaPeran(role,"kasubbag_komdokpim")&&e.captionStatus==="menunggu");if(role==="kabag")return e.alur==="menunggu_kabag"||(e.alurHapus==="menunggu_kabag")||(e.alurEdit==="menunggu_kabag");
     if(role==="timkom")return e.alur==="disetujui"&&!e.sambutanFile&&needsSambutan(e)&&e.tanggal>=localDateStr(new Date());
     if(role==="walikota"){const evTime=tglAcara(e,"08:00");return e.untukPimpinan.includes("walikota")&&e.alur==="disetujui"&&!e.statusWK&&evTime>=new Date();}
     if(role==="wakilwalikota"){const evTime=tglAcara(e,"08:00");return e.alur==="disetujui"&&(e.untukPimpinan.includes("wakilwalikota")||e.delegasiKeWWK)&&!e.statusWWK&&evTime>=new Date();}
@@ -8670,6 +8723,7 @@ export default function App(){
     if(role==="walikota"||role==="wakilwalikota")setTab("tayang");
     else if(role==="ajudan_walikota"||role==="ajudan_wakilwalikota")setTab("ajudan");
     else if(role==="kasubbag_komdokpim")setTab("newsroom");
+    else if(role==="kasubbag_protokol"&&samaPeran(role,"kasubbag_komdokpim")&&pendingList.every(e=>e.captionStatus==="menunggu"&&e.alur==="disetujui"&&!e.alurHapus&&!e.alurEdit))setTab("newsroom");
     else if(role==="kasubbag_protokol"||role==="kabag")setTab("jadwal");
     else if(role==="admin_rk")setTab("pantau");
     else setTab(tabAwal(role));
@@ -8853,7 +8907,7 @@ const TH={
 };
   const th=TH[role]||TH.staf;
   const roleInfo=ALL_ROLE_DEFS.find(r=>r.key===role)||{icon:"circle",label:"",key:""};
-  const kabagNama=loadUsers().find(u=>u.role==="kabag")?.nama||"Kabag Protokol & Komunikasi Pimpinan";
+  const kabagNama=loadUsers().find(u=>u.role==="kabag")?.nama||jabatanKabag();
   const canReport=ROLES_WITH_REPORT.includes(role);
   const isStafAny=STAF_ROLES.includes(role);
   const isKasubbagAny=KASUBBAG_ROLES.includes(role);
@@ -9305,6 +9359,8 @@ const TH={
       {key:"dashboard",icon:"📋", label:"Antrian"},
       {key:"tayang",  icon:"📅", label:"Agenda"},
       {key:"tamu",    icon:"👥", label:"Manajemen Tamu"},
+      // Mode Bagian Umum: Kasubbag gabungan juga memegang Newsroom.
+      ...(samaPeran(r,"kasubbag_komdokpim")?[{key:"newsroom",icon:"📰",label:"AI Newsroom"}]:[]),
     ]:[]),
     // ── Kasubbag Komdokpim ──
     ...(r==="kasubbag_komdokpim"?[
@@ -9469,6 +9525,7 @@ const TH={
     {key:"dashboard",label:"Antrian", icon:"📋"},
     {key:"tayang", label:"Agenda",  icon:"📅"},
     {key:"tamu",   label:"Tamu",    icon:"👥"},
+    ...(samaPeran(r,"kasubbag_komdokpim")?[{key:"newsroom",label:"Newsroom",icon:"📰"}]:[]),
   ]:[]),
   // ── Kasubbag Komdokpim ──
   ...(r==="kasubbag_komdokpim"?[
@@ -10356,7 +10413,7 @@ function NotifCenter({events, user, onClose, isMobile}){
 
     // Kasubbag Komdokpim yang menunjuk penyusun, jadi celah "belum ditunjuk"
     // dialamatkan ke dia — Kabag tidak bisa menindaklanjutinya.
-    if(role==="kasubbag_komdokpim"){
+    if(samaPeran(role,"kasubbag_komdokpim")){
       const tanpaPenyusun = perluSambutan.filter(e=>!e.sambutanPenyusun);
       if(tanpaPenyusun.length>0) list.push({
         id:"sambutan-tanpa-penyusun", icon:"🖊️",
@@ -10382,7 +10439,7 @@ function NotifCenter({events, user, onClose, isMobile}){
 
     // Penyusun naskah sambutan: tugas dari Kasubbag Komdokpim.
     // Turunan dari events — bertahan selama tugasnya belum tuntas.
-    if(["timkom","kasubbag_komdokpim"].includes(role)){
+    if(role==="timkom"||samaPeran(role,"kasubbag_komdokpim")){
       approved.filter(e=>e.sambutanPenyusun===user.username&&!e.sambutanSah).forEach(e=>{
         const belum=!e.sambutanFile;
         list.push({
@@ -11271,7 +11328,9 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
   // Hierarki staf sesuai kasubbag
   const stafBawahan=React.useMemo(()=>{
     const allUsers=loadUsers();
-    if(isProto)return allUsers.filter(u=>[...PERAN_PETUGAS,"admin_rk"].includes(u.role));
+    // Mode Bagian Umum: Kasubbag gabungan membawahi staf protokol dan Timkom.
+    const gabung=samaPeran(role,"kasubbag_komdokpim")&&isProto;
+    if(isProto)return allUsers.filter(u=>[...PERAN_PETUGAS,"admin_rk",...(gabung?["timkom"]:[])].includes(u.role));
     return allUsers.filter(u=>u.role==="timkom");
   },[role]);
 
@@ -11357,7 +11416,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
           <div style={{display:"flex",flexDirection:"column",gap:8}}>
             <button disabled={!periksa.siap} onClick={()=>askConfirm(
               "Verifikasi & Teruskan ke Kabag?",
-              "Jadwal '"+ev.namaAcara+"' akan diteruskan ke Kabag Prokopim untuk persetujuan akhir. Pastikan dokumen undangan, lokasi, dan pakaian sudah benar.",
+              "Jadwal '"+ev.namaAcara+"' akan diteruskan ke "+kabagSingkat()+" untuk persetujuan akhir. Pastikan dokumen undangan, lokasi, dan pakaian sudah benar.",
               ()=>{
                 upd(ev.id,{alur:"menunggu_kabag",_kabagRecall:false,_periksa:periksa.ringkasan});showT("Diteruskan ke Kabag ✓","ok");
                 loadUsers().filter(u=>u.role==="kabag"&&u.noWA).forEach(u=>sendWA({to:u.noWA,namaAcara:ev.namaAcara,tanggal:ev.tanggal,jam:ev.jam,jamSelesai:ev.jamSelesai,zona:ev.zona,penyelenggara:ev.penyelenggara,lokasi:ev.lokasi,event:"kasubbag_approve"}));
@@ -11423,7 +11482,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
           {personilList.map(p=>{
             const uObj=loadUsers().find(u=>u.username===p.un);
             const pRole=uObj?.role||"";
-            const myScope=isProto?[...PERAN_PETUGAS,"admin_rk","kasubbag_protokol"]:["timkom","kasubbag_komdokpim"];
+            const myScope=isProto?ASSIGN_ROLES.kasubbag_protokol:["timkom","kasubbag_komdokpim"];
             const bisaCabut=myScope.includes(pRole);
             return <div key={p.un} style={{display:"flex",gap:10,alignItems:"center",padding:"8px 10px",background:bisaCabut?"#FAFCFF":"white",borderRadius:9,marginBottom:5,border:"1.5px solid "+(bisaCabut?"#BFDBFE":"#E2E8F0")}}>
               <div style={{width:30,height:30,borderRadius:8,background:"#EFF6FF",display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:700,color:NAVY,flexShrink:0}}>{p.nama.slice(0,1)}</div>
@@ -11448,7 +11507,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
         <div style={{position:"absolute",top:-20,right:-20,width:100,height:100,borderRadius:"50%",background:"rgba(201,168,76,0.08)"}}/>
         <div style={{color:"rgba(255,255,255,0.55)",fontSize:13,marginBottom:2}}>Dashboard</div>
         <div style={{color:"white",fontSize:isMobile?16:20,fontWeight:900,marginBottom:3}}>
-          {user?.nama||(isProto?"Kasubbag Protokol":"Kasubbag Komunikasi & Dokumentasi")}
+          {user?.nama||(isProto?ROLE_LABEL.kasubbag_protokol:"Kasubbag Komunikasi & Dokumentasi")}
         </div>
         <div style={{color:GOLD,fontSize:13,fontWeight:600}}>
           {antrian.length} menunggu review · {stafBawahan.length} personil di bawah
@@ -11572,7 +11631,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
         {/* TAB PERSONIL */}
         {activeTab==="personil"&&<>
           <div style={{background:"#EFF6FF",borderRadius:12,padding:"11px 14px",marginBottom:14,border:"1px solid #BFDBFE",fontSize:12,color:"#1D4ED8",fontWeight:600}}>
-            👥 {isProto?"Di bawah Kasubbag Protokol: Staf Protokol, Staf Input, Admin RK":"Di bawah Kasubbag Komunikasi: Staf Komunikasi Pimpinan (Timkom)"}
+            👥 {isProto?(samaPeran(role,"kasubbag_komdokpim")?"Di bawah Kasubbag gabungan: Staf Protokol, Admin RK, dan Staf Komunikasi Pimpinan (Timkom)":"Di bawah Kasubbag Protokol: Staf Protokol, Staf Input, Admin RK"):"Di bawah Kasubbag Komunikasi: Staf Komunikasi Pimpinan (Timkom)"}
           </div>
           {stafBawahan.map(staf=>{
             const ps=penugasanPerStaf.find(p=>p.username===staf.username);
@@ -11772,7 +11831,10 @@ function EKinerjaGenerator({ events, role, user, isMobile }) {
     ],
   };
   const getTemplate = (nama, idx) => {
-    const variants = TEMPLATE[role];
+    // Mode Bagian Umum: Kasubbag gabungan memakai kalimat kedua Kasubbag lama, bergantian.
+    const variants = role === "kasubbag_protokol" && samaPeran(role, "kasubbag_komdokpim")
+      ? TEMPLATE.kasubbag_protokol.flatMap((f, i) => [f, TEMPLATE.kasubbag_komdokpim[i]].filter(Boolean))
+      : TEMPLATE[role];
     if (!variants || !variants.length) return "Melaksanakan tugas pada acara " + nama + ".";
     return variants[idx % variants.length](nama);
   };
@@ -11834,7 +11896,7 @@ function EKinerjaGenerator({ events, role, user, isMobile }) {
 
   const lineCount = output ? output.split("\n").filter(l => !l.startsWith("//")).length : 0;
   const ROLE_LABEL = {
-    kabag:"Kepala Bagian",kasubbag_protokol:"Kasubbag Protokol",
+    kabag:"Kepala Bagian",kasubbag_protokol:ROLE_LABEL_UTAMA.kasubbag_protokol,
     kasubbag_komdokpim:"Kasubbag Komdokpim",admin_rk:"Admin RK",
     staf:"Staf Protokol",timkom:"Tim Komdokpim",
     ajudan_walikota:"Ajudan Wali Kota",ajudan_wakilwalikota:"Ajudan Wakil Wali Kota",
@@ -12413,8 +12475,8 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
   const greeting = greetingHour<11?"Selamat Pagi":greetingHour<15?"Selamat Siang":greetingHour<18?"Selamat Sore":"Selamat Malam";
   const roleTitle = {
     walikota:"Wali Kota Tarakan",wakilwalikota:"Wakil Wali Kota Tarakan",
-    kabag:"Kabag Protokol & Komunikasi Pimpinan",
-    kasubbag_protokol:"Kasubbag Protokol",kasubbag_komdokpim:"Kasubbag Komdokpim",
+    kabag:jabatanKabag(),
+    kasubbag_protokol:ROLE_LABEL.kasubbag_protokol,kasubbag_komdokpim:"Kasubbag Komdokpim",
     ajudan:"Ajudan Pimpinan",
     staf:"Staf Protokol",
     timkom:"Staf Komunikasi & Dokumentasi",
@@ -13103,7 +13165,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         
       /* 11. Tayang / Semua — generic event list untuk semua role */
       :(tab==="tayang"||tab==="semua")
-        ?<>{role!=="kabag"&&<div style={{padding:isMobile?"12px 14px 0":"16px 24px 0"}}><NaskahMasukBox mode="periksa"/>{(role==="timkom"||role==="kasubbag_komdokpim")&&<NaskahMasukBox mode="perbaikan"/>}</div>}
+        ?<>{role!=="kabag"&&<div style={{padding:isMobile?"12px 14px 0":"16px 24px 0"}}><NaskahMasukBox mode="periksa"/>{(role==="timkom"||samaPeran(role,"kasubbag_komdokpim"))&&<NaskahMasukBox mode="perbaikan"/>}</div>}
           {listEvents.length===0
           ?<EmptyState
               icon={filterDate&&filterDate!=="all" ? "🔍" : "📭"}
@@ -13270,7 +13332,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
     </div>}
     {showSummary&&<SummaryModal events={events} onToggleHide={id=>upd(id,{tersembunyi:!events.find(e=>e.id===id)?.tersembunyi})} onClose={()=>setShowSummary(false)}/>}
     {showAdmin&&<AdminModal onClose={()=>setShowAdmin(false)} showT={showT} events={events} updAndSync={updAndSync} tabAwal={typeof showAdmin==="string"?showAdmin:"users"}/>}
-    {showBroadcast&&<BroadcastModal onClose={()=>setShowBroadcast(false)} showT={showT} senderNama={user?.nama||"Kabag Protokol dan Komunikasi Pimpinan"}/>}
+    {showBroadcast&&<BroadcastModal onClose={()=>setShowBroadcast(false)} showT={showT} senderNama={user?.nama||jabatanKabag()}/>}
     {showReport&&<ReportingModal events={events} kabagNama={kabagNama} cetakOleh={user?.nama||user?.username||""} onClose={()=>setShowReport(false)}/>}
     {showProfile&&<ProfileModal user={user} onClose={updated=>{setShowProfile(false);if(updated)setUser(updated);}} showT={showT} kata={kataHariIni} onKataBerubah={setKataHariIni} putaran={putaran} onPutaranBerubah={setPutaran}/>}
     {showReportTamu&&<ReportingTamuModal user={user} cetakOleh={user?.nama||user?.username||"Sistem"} showT={showT} onClose={()=>setShowReportTamu(false)}/>}

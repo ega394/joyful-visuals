@@ -46,7 +46,8 @@
 // Aturan PLH sengaja tidak disalin ulang di sini: peramban dan peladen harus
 // memakai pemeriksaan yang sama persis, kalau tidak keduanya bisa berbeda
 // pendapat tentang penetapan yang sah.
-import { periksaPenetapan, plhAktif, punyaPeran } from "../src/lib/plh.js";
+import { periksaPenetapan, plhAktif, punyaPeran, hariIniWita as plhHariIni } from "../src/lib/plh.js";
+import { MODE_BARU, MODE_LAMA, LABEL_MODE, KUNCI_PENGATURAN as KUNCI_STRUKTUR, modeDari, rencanaPeralihan, rencanaPemulihan } from "../src/lib/struktur.js";
 import { sinkronSatu } from "./_kalender.mjs";
 import { tanganiMasuk } from "./_masuk.mjs";
 import { tanganiSurvei } from "./_survei.mjs";
@@ -898,6 +899,59 @@ export default async function handler(req, res) {
 
     // ── PUT — admin update status / set_manager ────────────────
     if (method === "PUT") {
+
+      // ?op=set_struktur → Superadmin mengganti struktur organisasi aplikasi
+      // (Prokopim ⇄ Bagian Umum). Aturannya di src/lib/struktur.js; peladen
+      // menghitung ulang rencananya dari data terkini, bukan memercayai klien.
+      if (query.op === "set_struktur") {
+        const pemohon = await verifySession(req);
+        if (!pemohon) return res.status(403).json({ error: "Sesi tidak valid — silakan login ulang." });
+        if (pemohon.role !== "superadmin")
+          return res.status(403).json({ error: "Hanya Superadmin yang dapat mengganti struktur organisasi." });
+
+        const mode = body && body.mode;
+        if (mode !== MODE_BARU && mode !== MODE_LAMA)
+          return res.status(400).json({ error: "Mode tidak dikenal." });
+
+        let tersimpan = null;
+        try {
+          tersimpan = ((await sbGet(`pengaturan_aplikasi?kunci=eq.${KUNCI_STRUKTUR}&select=nilai`)) || [])[0]?.nilai || null;
+        } catch (e) {
+          if (tabelBelumAda(e)) return res.status(503).json({ error: "Tabel pengaturan belum dibuat — jalankan migrasi 2026-10-10_kata_hari_ini.sql." });
+          throw e;
+        }
+        const modeKini = modeDari(tersimpan);
+        if (modeKini === mode) return res.status(409).json({ error: "Struktur sudah dalam mode " + LABEL_MODE[mode] + "." });
+
+        const users = await sbGet("users?select=username,nama,role,disabled,plh_untuk,plh_mulai,plh_selesai");
+        const rencana = mode === MODE_BARU
+          ? rencanaPeralihan(users, { kasubbag: body.kasubbag, lainnya: body.lainnya }, plhHariIni())
+          : rencanaPemulihan(users, tersimpan && tersimpan.perubahan);
+        if (rencana.galat) return res.status(400).json({ error: rencana.galat });
+
+        for (const c of rencana.perubahan) {
+          await sbPatch(`users?username=eq.${encodeURIComponent(c.username)}`, { role: c.ke.role, disabled: c.ke.disabled });
+          // Peran berubah → sesi lama dicabut agar kewenangan dibaca ulang saat masuk.
+          await sbDelete(`sesi?username=eq.${encodeURIComponent(c.username)}`).catch(() => {});
+          // Langganan notifikasi dicatat per peran: ikutkan peran barunya, dan
+          // akun nonaktif tidak lagi menerima pemberitahuan jabatan.
+          const un = encodeURIComponent(c.username);
+          if (c.ke.disabled) await sbDelete(`push_subscriptions?username=eq.${un}`).catch(() => {});
+          else await sbPatch(`push_subscriptions?username=eq.${un}`, { role: c.ke.role }).catch(() => {});
+        }
+
+        const pada = new Date().toISOString();
+        const nilai = mode === MODE_BARU
+          ? { mode, kasubbag: body.kasubbag, lainnya: body.lainnya, perubahan: rencana.perubahan, oleh: pemohon.username, pada }
+          : { mode, oleh: pemohon.username, pada, sebelumnya: tersimpan };
+        const r = await fetch(`${SUPA_URL}/rest/v1/pengaturan_aplikasi?on_conflict=kunci`, {
+          method: "POST",
+          headers: { ...H(), Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify({ kunci: KUNCI_STRUKTUR, nilai, diubah_oleh: pemohon.username, diubah_pada: pada }),
+        });
+        if (!r.ok) return res.status(500).json({ error: "Akun sudah diubah, tetapi pengaturan gagal disimpan: " + (await r.text()).slice(0, 120) });
+        return res.status(200).json({ ok: true, nilai, perubahan: rencana.perubahan, peringatan: rencana.peringatan || [] });
+      }
 
       // ?op=set_plh → tetapkan / cabut Pelaksana Harian
       //

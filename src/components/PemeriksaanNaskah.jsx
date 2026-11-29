@@ -19,6 +19,7 @@ import {
   MAKS_CATATAN, MAKS_POIN, MAKS_TEKS_POIN,
 } from "../lib/naskah.js";
 import { sudahSelesai } from "../lib/zona.js";
+import { samaPeran } from "../lib/plh.js";
 
 const UNGU = "#6D28D9";
 const WARNA = { draf: ["#F1F5F9", "#475569"], diajukan: ["#DBEAFE", "#1D4ED8"], perbaikan: ["#FEF3C7", "#B45309"], sah: ["#D1FAE5", "#047857"], lama: ["#F1F5F9", "#64748B"], kosong: ["#F1F5F9", "#94A3B8"] };
@@ -251,7 +252,7 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
   const pemeriksa = bolehPeriksa(user);
   const periksa = bolehPutuskan(user, ev);   // pemeriksa, dan bukan penyusun naskah ini
   const kelola = bolehKelola(user, ev);
-  const isKomdok = role === "kasubbag_komdokpim";
+  const isKomdok = samaPeran(role, "kasubbag_komdokpim");
   const penyusun = ev.sambutanPenyusun || "";
   const aktif = catatanAktif(ev);
 
@@ -295,7 +296,7 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
           <select value={penyusun} onChange={(e) => setPenyusun(e.target.value)}
             style={{ width: "100%", padding: "10px 11px", borderRadius: 9, border: "1.5px solid #D8B4FE", fontSize: 14, color: "#1e293b", background: "white", fontWeight: 600, fontFamily: "inherit" }}>
             <option value="">— Pilih penyusun —</option>
-            {kandidat.map((u) => <option key={u.username} value={u.username}>{(u.nama || u.username) + (u.role === "kasubbag_komdokpim" ? " (Kasubbag)" : "")}</option>)}
+            {kandidat.map((u) => <option key={u.username} value={u.username}>{(u.nama || u.username) + (samaPeran(u.role, "kasubbag_komdokpim") ? " (Kasubbag)" : "")}</option>)}
           </select>
         ) : (
           <div style={{ fontSize: 14, fontWeight: 700, color: penyusun ? "#5B21B6" : "#94A3B8" }}>{penyusun ? getNama(penyusun) : "Belum ditunjuk"}</div>
