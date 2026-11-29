@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import QrDaftarHadir from "./QrDaftarHadir.jsx";
 import LaporanHadir from "./LaporanHadir.jsx";
+import { namaBagianPendek } from "../lib/sebutan.js";
 
 /**
  * Kelola acara daftar hadir — dipakai dari dalam aplikasi (sudah login).
@@ -294,7 +295,7 @@ export default function DaftarHadirAdmin({ user, isMobile, showT }) {
             <div style={{ marginBottom: 11 }}>
               <label style={lbl}>Keterangan / Penyelenggara</label>
               <input value={subjudul} onChange={e => setSubjudul(e.target.value)}
-                placeholder="mis. Bagian Prokopim Setda Kota Tarakan" style={inp}/>
+                placeholder={"mis. " + namaBagianPendek() + " Setda Kota Tarakan"} style={inp}/>
             </div>
             <div style={{ display: "flex", gap: 10, marginBottom: 13, flexWrap: "wrap" }}>
               <div style={{ flex: "1 1 150px" }}>

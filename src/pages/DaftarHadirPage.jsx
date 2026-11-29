@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import TandaTanganPad from "../components/TandaTanganPad.jsx";
+import { useStrukturPublik } from "../lib/strukturPublik.js";
+import { namaBagian } from "../lib/sebutan.js";
 
 /**
  * /daftarhadir?e=KODE — halaman publik pengisian daftar hadir.
@@ -71,6 +73,7 @@ const LABEL = {
 };
 
 export default function DaftarHadirPage() {
+  useStrukturPublik();
   const kode = (new URLSearchParams(window.location.search).get("e") || "").toUpperCase();
 
   const [acara, setAcara]   = useState(null);
@@ -434,7 +437,7 @@ export default function DaftarHadirPage() {
         )}
 
         <div style={{ textAlign: "center", fontSize: 11, color: "#94A3B8", marginTop: 16, lineHeight: 1.7 }}>
-          Bagian Protokol dan Komunikasi Pimpinan<br/>Setda Kota Tarakan
+          {namaBagian()}<br/>Setda Kota Tarakan
         </div>
       </div>
     </div>

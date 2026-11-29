@@ -24,3 +24,7 @@ export const kasubbagProtokolPanjang = () =>
 export const pejabatPerwakilan = () => (baru()
   ? ["Sekretaris Daerah", "Asisten I", "Asisten II"]
   : ["Sekretaris Daerah", "Asisten Pemerintahan dan Kesra", "Asisten Perekonomian dan Pembangunan", "Asisten Administrasi Umum"]);
+/** "Bagian Prokopim" | "Bagian Umum" — sebutan pendek untuk kalimat biasa. */
+export const namaBagianPendek = () => (baru() ? "Bagian Umum" : "Bagian Prokopim");
+/** Judul halaman publik: "Bagian Protokol & Komunikasi Pimpinan" | "Bagian Umum". */
+export const namaBagianJudul = () => (baru() ? "Bagian Umum" : "Bagian Protokol & Komunikasi Pimpinan");
