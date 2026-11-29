@@ -13,7 +13,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { adminFetch } from "../roomAuth";
 import {
   PERAN_DAPAT_DIAMPU, PENGAMPU_SAH, LABEL_PERAN,
-  plhAktif, periksaPenetapan, hariIniWita,
+  plhAktif, periksaPenetapan, hariIniWita, kasubbagGabungan,
 } from "../lib/plh.js";
 
 const NAVY = "#0A1628", GRAY = "#6b7280", RED = "#dc2626", GREEN = "#16a34a";
@@ -152,7 +152,8 @@ export default function PlhManagement({ user, isMobile }) {
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {daftar.map(u => {
               const aktif = plhAktif(u);
-              const bolehAmpu = PERAN_DAPAT_DIAMPU.filter(r => (PENGAMPU_SAH[r] || []).includes(u.role));
+              // Mode Bagian Umum: jabatan Kasubbag Komdokpim sudah melebur ke Kasubbag gabungan.
+              const bolehAmpu = PERAN_DAPAT_DIAMPU.filter(r => (PENGAMPU_SAH[r] || []).includes(u.role) && !(kasubbagGabungan() && r === "kasubbag_komdokpim"));
               if (!bolehAmpu.length) return null;
               const terbuka = buka === u.username;
               return (
@@ -162,7 +163,7 @@ export default function PlhManagement({ user, isMobile }) {
                   <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontWeight: 800, color: NAVY, fontSize: 14 }}>{u.nama}</div>
-                      <div style={{ fontSize: 11.5, color: GRAY }}>{LABEL_ASAL[u.role] || u.role}</div>
+                      <div style={{ fontSize: 11.5, color: GRAY }}>{LABEL_PERAN[u.role] || LABEL_ASAL[u.role] || u.role}</div>
                     </div>
                     {aktif && (
                       <div style={{ background: "#FEF3C7", border: "1px solid #FCD34D", borderRadius: 8,

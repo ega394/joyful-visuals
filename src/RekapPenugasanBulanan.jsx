@@ -1,5 +1,7 @@
 import React from "react";
 import { epochMulai } from "./lib/zona.js";
+import { samaPeran } from "./lib/plh.js";
+import { jabatanKabag } from "./lib/sebutan.js";
 
 const BULAN_LABEL = [
   "Januari","Februari","Maret","April","Mei","Juni",
@@ -59,6 +61,8 @@ export default function RekapPenugasanBulanan({ events, user, isMobile, allUsers
   const isKabag  = user?.role === "kabag";
   const isProto  = user?.role === "kasubbag_protokol";
   const isKomdok = user?.role === "kasubbag_komdokpim";
+  // Mode Bagian Umum: Kasubbag gabungan melihat kedua tim, seperti Kabag.
+  const isGabungan = isProto && samaPeran(user?.role, "kasubbag_komdokpim");
 
   // Ajudan tidak masuk daftar `personil`; kinerjanya adalah pendampingan
   // pimpinan yang diikutinya, jadi dasarnya jadwal sang pimpinan.
@@ -282,7 +286,7 @@ ${s.jumlahNaskah>0
 <div class="ttd">
   <div class="ttd-box">
     <p class="kota-tgl">Tarakan, ${printDate}</p>
-    <p class="jabatan">Kepala Bagian Protokol dan Komunikasi Pimpinan</p>
+    <p class="jabatan">${jabatanKabag()}</p>
     <p class="nama">Anugrah Yega Pranatha, M.Si.</p>
     <p class="nip">NIP. 198811032007011003</p>
   </div>
@@ -530,7 +534,7 @@ ${s.jumlahNaskah>0
       )}
 
       {/* Toggle tim — hanya Kabag */}
-      {!selfMode && isKabag && (
+      {!selfMode && (isKabag || isGabungan) && (
         <div style={{ display: "flex", gap: 4, background: "white", padding: "4px", borderRadius: 12, border: "1px solid #E2E8F0", marginBottom: 16, width: "fit-content" }}>
           {[["protokol","🎗️ Tim Protokol"],["komdok","📸 Tim Komdokpim"]].map(([k,l]) => (
             <button key={k} onClick={() => setTimTab(k)} style={{

@@ -18,6 +18,7 @@
  */
 
 import { wajibSesi } from "./_sesi.js";
+import { peranTujuan } from "./_struktur.js";
 import { catatWA, hasilFonnte } from "./_walog.js";
 
 const SUPA_URL   = process.env.SUPABASE_URL  || process.env.VITE_SUPABASE_URL;
@@ -357,7 +358,7 @@ async function actionSubmit(body) {
 
   // Ambil semua Kasubbag Komdokpim untuk kirim WA
   const editors = await sbGet(
-    `users?role=eq.kasubbag_komdokpim&select=username,nama,role,noWA`
+    `users?role=eq.${await peranTujuan("kasubbag_komdokpim")}&disabled=not.is.true&select=username,nama,role,noWA`
   );
   const draft = await sbGet(`news_drafts?id=eq.${draftId}&select=agenda_name`);
   const agendaName = draft[0]?.agenda_name || "Kegiatan";

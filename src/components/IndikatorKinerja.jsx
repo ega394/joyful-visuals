@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { rekapKomunikasi, rentangPeriode, TARGET, BERITA_DICATAT_SEJAK, BERITA_TERBIT_SEJAK } from "../lib/indikatorKinerja.js";
 import { epochMulai } from "../lib/zona.js";
+import { samaPeran, kasubbagGabungan } from "../lib/plh.js";
 
 /**
  * Menu "Indikator Kinerja" — Kabag dan kedua Kasubbag.
@@ -134,7 +135,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
     return () => { batal = true; };
   }, [ambil, sejak]);
   const igAktif = !!(ig && ig.status && ig.status.tersambung);
-  const bolehAtur = !!upd && (role === "kabag" || role === "kasubbag_komdokpim");
+  const bolehAtur = !!upd && (role === "kabag" || samaPeran(role, "kasubbag_komdokpim"));
 
   const iku3 = useMemo(
     () => rekapKomunikasi(events, { ...rentang, postingan: igAktif ? ig.postingan : null }),
@@ -144,7 +145,8 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
 
   const lihat1 = true;
   const lihat2 = role !== "kasubbag_komdokpim";
-  const lihat3 = role !== "kasubbag_protokol";
+  // Kasubbag gabungan (mode Bagian Umum) memegang kedua aspek, jadi melihat semua.
+  const lihat3 = role !== "kasubbag_protokol" || samaPeran(role, "kasubbag_komdokpim");
   const daftar = iku3.butir.filter((SARINGAN.find((s) => s.key === saring) || SARINGAN[1]).cocok);
 
   const tombol = (aktif) => ({
@@ -155,7 +157,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
   return (
     <div style={{ maxWidth: 980, margin: "0 auto", padding: isMobile ? "4px 0 24px" : "8px 0 32px" }}>
       <div style={{ background: `linear-gradient(135deg,${NAVY} 0%,#1E3A6E 100%)`, color: "white", borderRadius: 16, padding: isMobile ? "16px" : "18px 22px", marginBottom: 14 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: GOLD, textTransform: "uppercase" }}>Indikator Kinerja · Bagian Prokopim</div>
+        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: GOLD, textTransform: "uppercase" }}>Indikator Kinerja · {kasubbagGabungan() ? "Bagian Umum" : "Bagian Prokopim"}</div>
         <div style={{ fontSize: isMobile ? 16 : 18, fontWeight: 800, marginTop: 4, lineHeight: 1.35 }}>Meningkatnya kualitas pelayanan keprotokolan dan komunikasi pimpinan</div>
       </div>
 
@@ -173,7 +175,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit,minmax(280px,1fr))", gap: 12, marginBottom: 16 }}>
         {lihat1 && (
           <KartuIndikator no="1" judul="Nilai kepuasan pimpinan atas layanan keprotokolan dan komunikasi pimpinan"
-            pj={role === "kasubbag_protokol" ? "Kabag · aspek keprotokolan" : role === "kasubbag_komdokpim" ? "Kabag · aspek komunikasi" : "Kabag"}
+            pj={samaPeran(role, "kasubbag_komdokpim") && role === "kasubbag_protokol" ? "Kabag" : role === "kasubbag_protokol" ? "Kabag · aspek keprotokolan" : role === "kasubbag_komdokpim" ? "Kabag · aspek komunikasi" : "Kabag"}
             satuan="" nonaktif
             ket="Survei triwulanan yang diisi langsung oleh Wali Kota dan Wakil Wali Kota (skala 1–4, dikonversi ke 0–100). Disiapkan pada tahap berikutnya." />
         )}

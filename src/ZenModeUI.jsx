@@ -28,6 +28,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { TombolNaskah, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
 import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
 import { epochMulai, sudahSelesai, urutAcara, tglAcara, jamMulaiLayar, zonaPerangkat, keteranganSetempat } from "./lib/zona.js";
+import { kabagSingkat, kasubbagProtokolSingkat } from "./lib/sebutan.js";
 
 // ── Design Tokens ────────────────────────────────────────────
 const T = {
@@ -1100,8 +1101,8 @@ function ManagementView({ events, role, user, upd, showT, isMobile, setTab }) {
   const isAdmin    = role === "admin_rk";
 
   const roleLabel = {
-    kabag:              "Kabag Prokopim",
-    kasubbag_protokol:  "Kasubbag Protokol",
+    kabag:              kabagSingkat(),
+    kasubbag_protokol:  kasubbagProtokolSingkat(),
     kasubbag_komdokpim: "Kasubbag Komdokpim",
     admin_rk:           "Admin Rencana Kegiatan",
   }[role] || "Manajemen";

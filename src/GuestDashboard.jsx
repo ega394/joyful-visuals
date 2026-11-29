@@ -13,6 +13,8 @@ import { TAMU_STATUS, PRIORITY_COLORS } from "./lib/statusColors.js";
 import { sesiFetch } from "./roomAuth";
 import { punyaPeran, peranDipegang } from "./lib/plh.js";
 import { BAITUL_ARSIP } from "./lib/nuansa.js";
+import { samaPeran } from "./lib/plh.js";
+import { kabagSingkat } from "./lib/sebutan.js";
 
 // ── Design Tokens ─────────────────────────────────────────────
 var NAVY     = "#0A1628";
@@ -200,7 +202,7 @@ export default function GuestDashboard({ role, user, events, showT, isMobile, re
         <PimpinanView   role={role} user={user} events={events} showT={showT} isMobile={isMobile} reloadEvents={reloadEvents}/>}
       {(role==="ajudan_walikota"||role==="ajudan_wakilwalikota") &&
         <AjudanView     role={role} user={user} events={events} showT={showT} isMobile={isMobile} reloadEvents={reloadEvents}/>}
-      {(role==="kasubbag_komdokpim"||role==="timkom") &&
+      {((role==="kasubbag_komdokpim"&&!samaPeran("kasubbag_protokol","kasubbag_komdokpim"))||role==="timkom") &&
         <ReadOnlyView   isMobile={isMobile}/>}
     </div>
   );
@@ -511,7 +513,7 @@ function KasubbagDetail({ guest, user, showT, isMobile, onBack, onDone }) {
         catatan_staf: catatan.trim(),
         screened_by: user?.username,
       });
-      showT("✅ Diteruskan ke Kabag Prokopim");
+      showT("✅ Diteruskan ke "+kabagSingkat());
       done();
     } catch(e) { showT("❌ "+e.message); }
     finally { setLoading(false); setKonfirm(null); }
@@ -632,7 +634,7 @@ function KasubbagDetail({ guest, user, showT, isMobile, onBack, onDone }) {
       {/* Konfirmasi */}
       {konfirm==="naik" && (
         <KonfirmasiBox
-          pesan={"Teruskan ke Kabag Prokopim dengan prioritas "+PRIORITY_CFG[priority]?.label+"?"}
+          pesan={"Teruskan ke "+kabagSingkat()+" dengan prioritas "+PRIORITY_CFG[priority]?.label+"?"}
           onYa={naikkanKabag} onBatal={function(){setKonfirm(null);}} loading={loading} warna="#059669"
         />
       )}
@@ -708,7 +710,7 @@ function KabagView({ user, events, showT, isMobile, reloadEvents }) {
           Manajemen Tamu — Gatekeeper Eksekutif
         </div>
         <div style={{color:"white",fontSize:isMobile?20:24,fontWeight:900,marginBottom:12,letterSpacing:-.3}}>
-          ⚖️ Telaah Kabag Prokopim
+          ⚖️ Telaah {kabagSingkat()}
         </div>
         <ChipStat label="Menunggu telaah Anda" value={guests.filter(g=>g.status==="pending_kabag").length} color="#FDE68A"/>
       </div>
@@ -793,7 +795,7 @@ function KabagDetail({ guest, user, events, showT, isMobile, onBack, onDone, rel
     try {
       await apiPost("respond", {
         id: guest.id, response:"rejected",
-        alasan_tolak: telaah.trim() || "(Ditolak di level Kabag Prokopim)",
+        alasan_tolak: telaah.trim() || "(Ditolak di level Kabag)",
         responded_by: user?.username,
       });
       showT("Permohonan ditolak");

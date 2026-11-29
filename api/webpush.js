@@ -3,6 +3,7 @@
 const webpush = require("web-push");
 const { guard } = require("./_middleware");
 const { wajibSesi } = require("./_sesi");
+const { peranTujuan } = require("./_struktur.js");
 
 const VAPID_PUBLIC  = process.env.VAPID_PUBLIC;
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE;
@@ -44,6 +45,8 @@ async function pengampuJabatan(role) {
 }
 
 async function getSubs(role, username) {
+  // Mode Bagian Umum: jabatan Kasubbag Komdokpim dipegang Kasubbag gabungan.
+  if (role) role = await peranTujuan(role);
   let url = SUPA_URL + "/rest/v1/push_subscriptions?" + PILIH_SUB;
   if (username)  url += "&username=eq." + encodeURIComponent(username);
   else if (role) url += "&role=eq." + encodeURIComponent(role);

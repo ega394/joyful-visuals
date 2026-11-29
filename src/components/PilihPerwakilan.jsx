@@ -13,13 +13,8 @@
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { useTombolKembali } from "../lib/kembali.js";
+import { pejabatPerwakilan } from "../lib/sebutan.js";
 
-export const PEJABAT_PERWAKILAN = [
-  "Sekretaris Daerah",
-  "Asisten Pemerintahan dan Kesra",
-  "Asisten Perekonomian dan Pembangunan",
-  "Asisten Administrasi Umum",
-];
 
 const NAVY = "#0A1628";
 
@@ -65,7 +60,7 @@ export function LembarPerwakilan({ ev, untukWaliKota, onPilih, onTutup }) {
 
   const opsi = [
     ...(untukWaliKota ? [{ nama: "Wakil Wali Kota", ikon: "👤" }] : []),
-    ...PEJABAT_PERWAKILAN.map((nama) => ({ nama, ikon: "🏛️" })),
+    ...pejabatPerwakilan().map((nama) => ({ nama, ikon: "🏛️" })),
     { nama: "__lain__", label: "Pejabat lain…", ikon: "✏️" },
   ];
   const akhir = pilih === "__lain__" ? lain.trim() : pilih;

@@ -1,4 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
+import { aturKasubbagGabungan, samaPeran, punyaPeran } from "../lib/plh.js";
+import { pejabatPerwakilan, jabatanKabag, namaBagianSingkat } from "../lib/sebutan.js";
 import {
   modeDari, calonKasubbag, rencanaPeralihan, rencanaPemulihan, MODE_BARU, MODE_LAMA,
 } from "../lib/struktur.js";
@@ -67,5 +69,27 @@ describe("rencanaPemulihan", () => {
     const p = rencanaPemulihan(sesudah, catatan);
     expect(p.perubahan).toHaveLength(0);
     expect(p.peringatan[0]).toMatch(/sudah diubah/);
+  });
+});
+
+
+describe("mode Bagian Umum di gerbang kewenangan", () => {
+  afterEach(() => aturKasubbagGabungan(false));
+  it("mode lama: Kasubbag Protokol bukan Komdokpim", () => {
+    expect(samaPeran("kasubbag_protokol", "kasubbag_komdokpim")).toBe(false);
+    expect(punyaPeran({ role: "kasubbag_protokol" }, "kasubbag_komdokpim")).toBe(false);
+    expect(pejabatPerwakilan()).toHaveLength(4);
+    expect(jabatanKabag()).toBe("Kepala Bagian Protokol dan Komunikasi Pimpinan");
+  });
+  it("mode baru: Kasubbag gabungan juga Kasubbag Komdokpim, sebutan berganti", () => {
+    aturKasubbagGabungan(true);
+    expect(samaPeran("kasubbag_protokol", "kasubbag_komdokpim")).toBe(true);
+    expect(samaPeran("timkom", "kasubbag_komdokpim")).toBe(false);
+    expect(punyaPeran({ role: "kasubbag_protokol" }, "kasubbag_komdokpim")).toBe(true);
+    // PLH Kasubbag gabungan ikut memegang kedua jabatan
+    expect(punyaPeran({ role: "staf", plh_untuk: "kasubbag_protokol", plh_mulai: "2026-01-01", plh_selesai: "2026-01-31" }, "kasubbag_komdokpim", "2026-01-15")).toBe(true);
+    expect(pejabatPerwakilan()).toEqual(["Sekretaris Daerah", "Asisten I", "Asisten II"]);
+    expect(jabatanKabag()).toBe("Kepala Bagian Umum");
+    expect(namaBagianSingkat()).toBe("Bagian Umum");
   });
 });

@@ -1,0 +1,43 @@
+// api/_struktur.js — mode struktur organisasi untuk fungsi peladen.
+//
+// Berawalan garis bawah sehingga tidak dihitung sebagai fungsi Vercel. Ditulis
+// CommonJS seperti api/_sesi.js agar aman dimuat api/*.js maupun api/*.mjs
+// (lihat scripts/cek-api.mjs). Aturan lengkapnya di src/lib/struktur.js.
+//
+// Di mode Bagian Umum, jabatan Kasubbag Komdokpim dipegang Kasubbag gabungan
+// yang memakai kode peran `kasubbag_protokol`. Pemberitahuan untuk Kasubbag
+// Komdokpim karenanya dialihkan ke peran itu.
+
+const SUPA_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
+const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
+
+const MODE_BARU = "bagian_umum";
+let simpanan = { pada: 0, mode: "prokopim" };
+
+/** "prokopim" | "bagian_umum". Disimpan 60 detik; gagal baca = mode lama. */
+async function modeStruktur() {
+  if (Date.now() - simpanan.pada < 60000) return simpanan.mode;
+  let mode = "prokopim";
+  try {
+    const r = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.struktur_organisasi&select=nilai", {
+      headers: { apikey: SUPA_KEY, Authorization: "Bearer " + SUPA_KEY },
+    });
+    if (r.ok) {
+      const baris = await r.json();
+      if (baris && baris[0] && baris[0].nilai && baris[0].nilai.mode === MODE_BARU) mode = MODE_BARU;
+    }
+  } catch (e) { /* tabel belum ada / jaringan → mode lama */ }
+  simpanan = { pada: Date.now(), mode };
+  return mode;
+}
+
+async function modeBaru() {
+  return (await modeStruktur()) === MODE_BARU;
+}
+
+/** Peran penerima sebenarnya untuk pemberitahuan yang ditujukan ke `role`. */
+async function peranTujuan(role) {
+  return role === "kasubbag_komdokpim" && (await modeBaru()) ? "kasubbag_protokol" : role;
+}
+
+module.exports = { modeStruktur, modeBaru, peranTujuan, MODE_BARU };

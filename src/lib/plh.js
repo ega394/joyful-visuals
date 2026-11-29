@@ -86,12 +86,31 @@ export function peranEfektif(u, hari = hariIniWita()) {
   return p ? p.untuk : (u?.role || null);
 }
 
+// ── Struktur Bagian Umum (src/lib/struktur.js) ──────────────────────────
+// Di mode Bagian Umum, Kasubbag gabungan memakai kode `kasubbag_protokol` dan
+// sekaligus memegang jabatan Kasubbag Komdokpim. Penandanya dipasang aplikasi
+// setelah membaca pengaturan; bawaannya mati (struktur Prokopim).
+let _kasubbagGabungan = false;
+export function aturKasubbagGabungan(aktif) { _kasubbagGabungan = !!aktif; }
+export function kasubbagGabungan() { return _kasubbagGabungan; }
+
+/**
+ * Apakah peran `role` setara dengan `target` untuk gerbang kewenangan.
+ * Sama dengan `role === target`, kecuali di mode Bagian Umum: Kasubbag
+ * Protokol (gabungan) juga berlaku sebagai Kasubbag Komdokpim.
+ */
+export function samaPeran(role, target) {
+  if (role === target) return true;
+  return _kasubbagGabungan && role === "kasubbag_protokol" && target === "kasubbag_komdokpim";
+}
+
 /** Seluruh peran yang dipegang (asli + yang diampu), tanpa duplikat. */
 export function peranDipegang(u, hari = hariIniWita()) {
   const out = [];
   if (u?.role) out.push(u.role);
   const p = plhAktif(u, hari);
   if (p && !out.includes(p.untuk)) out.push(p.untuk);
+  if (_kasubbagGabungan && out.includes("kasubbag_protokol") && !out.includes("kasubbag_komdokpim")) out.push("kasubbag_komdokpim");
   return out;
 }
 

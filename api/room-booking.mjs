@@ -933,6 +933,11 @@ export default async function handler(req, res) {
           await sbPatch(`users?username=eq.${encodeURIComponent(c.username)}`, { role: c.ke.role, disabled: c.ke.disabled });
           // Peran berubah → sesi lama dicabut agar kewenangan dibaca ulang saat masuk.
           await sbDelete(`sesi?username=eq.${encodeURIComponent(c.username)}`).catch(() => {});
+          // Langganan notifikasi dicatat per peran: ikutkan peran barunya, dan
+          // akun nonaktif tidak lagi menerima pemberitahuan jabatan.
+          const un = encodeURIComponent(c.username);
+          if (c.ke.disabled) await sbDelete(`push_subscriptions?username=eq.${un}`).catch(() => {});
+          else await sbPatch(`push_subscriptions?username=eq.${un}`, { role: c.ke.role }).catch(() => {});
         }
 
         const pada = new Date().toISOString();

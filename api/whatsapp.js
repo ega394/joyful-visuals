@@ -8,6 +8,7 @@ import { wajibSesi, penggunaNomor, normalNomor } from "./_sesi.js";
 import { catatWA, hasilFonnte } from "./_walog.js";
 import { tanganiMonitor } from "./_monitorwa.js";
 import { fmtJamDuaZona } from "./_zona.js";
+import { modeBaru } from "./_struktur.js";
 
 // Pesan bebas (event "broadcast") hanya untuk pejabat yang memang mengirim
 // pengumuman/pemberitahuan dari aplikasi: Kabag (Kirim Pengumuman) dan
@@ -248,8 +249,8 @@ export default async function handler(req, res) {
       "ajudan_walikota":      "Ajudan Wali Kota",
       "ajudan_wakilwalikota": "Ajudan Wakil Wali Kota",
       "admin_rk":             "Admin Rencana Kegiatan",
-      "kabag":                "Kabag Prokopim",
-      "kasubbag_protokol":    "Kasubbag Protokol",
+      "kabag":                (await modeBaru()) ? "Kabag Umum" : "Kabag Prokopim",
+      "kasubbag_protokol":    (await modeBaru()) ? "Kasubbag Protokol, Komunikasi dan Dokumentasi Pimpinan" : "Kasubbag Protokol",
       "kasubbag_komdokpim":   "Kasubbag Komdokpim",
       "superadmin":           "Superadmin",
     };

@@ -47,6 +47,7 @@ import { instagramDisiapkan, perpanjangToken, sinkronPostingan } from "./_instag
 import { BERITA_TERBIT_SEJAK } from "../src/lib/indikatorKinerja.js";
 // CommonJS (lihat kepala _walog.js) — impor bawaan, lalu ambil fungsinya.
 import walog from "./_walog.js";
+import struktur from "./_struktur.js";
 const { catatWA, hasilFonnte } = walog;
 
 const SUPA_URL  = process.env.SUPABASE_URL  || process.env.VITE_SUPABASE_URL;
@@ -431,7 +432,9 @@ async function notifPagi(jadwal, users, tamu = []) {
     tanpaPetugas ? `${tanpaPetugas} tanpa petugas` : "",
     belumKonfirmasi ? `${belumKonfirmasi} belum dikonfirmasi kehadirannya` : "",
   ].filter(Boolean).join(" · ");
-  for (const r of ["kabag", "kasubbag_protokol", "kasubbag_komdokpim"]) {
+  // Mode Bagian Umum: Kasubbag gabungan sudah tercakup di kasubbag_protokol.
+  const peranRekap = (await struktur.modeBaru()) ? ["kabag", "kasubbag_protokol"] : ["kabag", "kasubbag_protokol", "kasubbag_komdokpim"];
+  for (const r of peranRekap) {
     await sendPushRole(r, {
       title: `📋 ${todayEvs.length} agenda hari ini`,
       body: (todayEvs[0] ? `Pertama ${fmtRentangJam(todayEvs[0])} ${todayEvs[0].namaAcara}` : "") +
@@ -691,6 +694,11 @@ async function notifPendingApproval(users, jadwal, tamu = []) {
     ],
   };
 
+  // Mode Bagian Umum: bagian Kasubbag Komdokpim sudah termuat di bagian
+  // Kasubbag Protokol (gabungan); akun Komdokpim lama tidak lagi menerima.
+  const gabung = await struktur.modeBaru();
+  if (gabung) delete BAGIAN.kasubbag_komdokpim;
+
   // Kumpulkan bagian per nomor (satu orang bisa memegang beberapa jabatan).
   const perNomor = new Map();
   for (const [role, bagian] of Object.entries(BAGIAN)) {
@@ -730,7 +738,7 @@ async function notifPendingApproval(users, jadwal, tamu = []) {
     hitung("tamuKasubbag") && `${hitung("tamuKasubbag")} permohonan tamu tertahan`,
   ].filter(Boolean).join(" · ");
   if (pushKasubbag) await sendPushRole("kasubbag_protokol", { title: "🗓️ Ringkasan Sore", body: pushKasubbag, url: "/", tag: "ringkasan-sore" });
-  if (hitung("tanpaPetugas")) await sendPushRole("kasubbag_komdokpim", { title: "⚠️ Agenda Besok Tanpa Petugas", body: `${hitung("tanpaPetugas")} agenda besok belum ada petugas`, url: "/", tag: "ringkasan-sore" });
+  if (hitung("tanpaPetugas") && !gabung) await sendPushRole("kasubbag_komdokpim", { title: "⚠️ Agenda Besok Tanpa Petugas", body: `${hitung("tanpaPetugas")} agenda besok belum ada petugas`, url: "/", tag: "ringkasan-sore" });
   const pushKabag = [
     hitung("akhir") && `${hitung("akhir")} menunggu persetujuan akhir`,
     hitung("batalKabag") && `${hitung("batalKabag")} permintaan batal`,
