@@ -14,6 +14,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import JSZip from "jszip";
 import PlhManagement from "../components/PlhManagement.jsx";
+import StrukturOrganisasi from "../components/StrukturOrganisasi.jsx";
 import { adminFetch } from "../roomAuth";
 import { imporSegar } from "../lib/imporSegar.js";
 const MonitorWA = React.lazy(() => imporSegar(() => import("../components/MonitorWA.jsx")));
@@ -332,6 +333,7 @@ export default function SuperadminPage() {
           ["backup", "Backup & Restore"],
           ["audit",  "Audit Log"],
           ["plh",    "Pelaksana Harian"],
+          ["struktur", "Struktur Organisasi"],
           ["notif",  "Notifikasi & WA"],
           ["system", "System Info"],
         ].map(([k, l]) => (
@@ -354,6 +356,7 @@ export default function SuperadminPage() {
         {/* Jalur kedua penetapan PLH: dipakai bila Kabag mendadak berhalangan
             dan belum sempat menunjuk pengampu sebelum cuti. */}
         {tab === "plh"    && <PlhManagement user={user} isMobile={false} />}
+        {tab === "struktur" && <StrukturOrganisasi user={user} T={T} />}
         {tab === "notif"  && <NotifTab user={user} />}
         {tab === "system" && <SystemTab user={user} T={T} />}
       </div>
