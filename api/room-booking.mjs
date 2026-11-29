@@ -973,14 +973,68 @@ export default async function handler(req, res) {
           // langganannya (dilewati saat pengiriman), agar pulih bila mode dikembalikan.
           if (!c.ke.disabled) await sbPatch(`push_subscriptions?username=eq.${un}`, { role: c.ke.role }).catch(() => {});
         };
-        const terapkanTugas = async (t) => {
-          const baris = ((await sbGet(`jadwal?id=eq.${encodeURIComponent(t.id)}&select=data`)) || [])[0];
-          if (!baris) return;
-          await sbPatch(`jadwal?id=eq.${encodeURIComponent(t.id)}`, { data: { ...(baris.data || {}), ...t.ubah } });
+        // Agenda dialihkan dengan mencatat nilai lamanya LEBIH DULU di catatan
+        // peralihan, agar dapat dikembalikan bila peralihan dibatalkan.
+        const alihkanAgenda = async (kerja, catatan) => {
+          const siap = [];
+          for (const t of kerja) {
+            const baris = ((await sbGet(`jadwal?id=eq.${encodeURIComponent(t.id)}&select=data`)) || [])[0];
+            if (!baris) continue;
+            const d = baris.data || {};
+            siap.push({ t, d, log: {
+              id: t.id, namaAcara: t.namaAcara || d.namaAcara || "",
+              sebelum: Object.fromEntries(Object.keys(t.ubah).map((k) => [k, d[k] === undefined ? null : d[k]])),
+              kosong: Object.keys(t.ubah).filter((k) => d[k] === undefined),   // kolom yang semula tidak ada
+              sesudah: t.ubah,
+            } });
+          }
+          if (!siap.length) return catatan;
+          const baru = { ...catatan, dialihkan: [...(catatan.dialihkan || []), ...siap.map((x) => x.log)] };
+          await simpan(baru);
+          for (const x of siap) await sbPatch(`jadwal?id=eq.${encodeURIComponent(x.t.id)}`, { data: { ...x.d, ...x.t.ubah } });
+          return baru;
         };
-        const terapkan = async (langkah, tugas) => {
+        const terapkan = async (langkah, tugas, catatan) => {
           for (const c of langkah) await terapkanAkun(c);
-          for (const t of tugas) await terapkanTugas(t);
+          return alihkanAgenda(tugas, catatan);
+        };
+
+        // ── Pembatalan: kembali ke keadaan sebelum peralihan yang terhenti ──
+        const sama = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
+        const kembalikanAkun = async (c) => {
+          const un = encodeURIComponent(c.username);
+          const u = ((await sbGet(`users?username=eq.${un}&select=role,disabled,jabatan`)) || [])[0];
+          if (!u) return;
+          const diKe = u.role === c.ke.role && !!u.disabled === c.ke.disabled;
+          const ubahPeran = c.ke.role !== c.dari.role || c.ke.disabled !== c.dari.disabled;
+          const patch = {};
+          if (diKe && ubahPeran) { patch.role = c.dari.role; patch.disabled = c.dari.disabled; }
+          if (c.jabatan && (u.jabatan || "") === c.jabatan.ke) patch.jabatan = c.jabatan.dari;
+          if (!Object.keys(patch).length) return;
+          await sbPatch(`users?username=eq.${un}`, patch);
+          if ("role" in patch) {
+            await sbDelete(`sesi?username=eq.${un}`).catch(() => {});
+            if (!c.dari.disabled) await sbPatch(`push_subscriptions?username=eq.${un}`, { role: c.dari.role }).catch(() => {});
+          }
+        };
+        // Agenda yang masih berisi nilai hasil pengalihan → nilai lamanya.
+        const agendaUntukDikembalikan = async (catatan) => {
+          const log = (catatan.dialihkan || []).slice().reverse();
+          if (!log.length) return [];
+          const ids = [...new Set(log.map((e) => String(e.id)))];
+          const rows = (await sbGet(`jadwal?id=in.(${ids.map(encodeURIComponent).join(",")})&select=id,data`)) || [];
+          const data = new Map(rows.map((r) => [String(r.id), r.data || {}]));
+          const hasil = [], sudah = new Set();
+          for (const e of log) {
+            const d = data.get(String(e.id));
+            if (!d || sudah.has(String(e.id))) continue;
+            const pulih = {};
+            for (const k of Object.keys(e.sesudah || {})) {
+              if (sama(d[k], e.sesudah[k]) && !sama(e.sebelum[k], e.sesudah[k])) pulih[k] = e.sebelum[k];
+            }
+            if (Object.keys(pulih).length) { hasil.push({ id: e.id, d, pulih, kosong: (e.kosong || []).filter((k) => k in pulih) }); sudah.add(String(e.id)); }
+          }
+          return hasil;
         };
 
         // ── Peralihan bertahap (untuk layar kemajuan di konsol Superadmin) ──
@@ -991,7 +1045,7 @@ export default async function handler(req, res) {
         // Tiap tahap idempoten, sehingga tahap yang gagal cukup diulang.
         const tahap = String((body && body.tahap) || "");
         const sedangBerjalan = !!tersimpan && tersimpan.status === "berjalan" && modeKini === mode;
-        if (tahap === "akun" || tahap === "agenda" || tahap === "selesai") {
+        if (["akun", "agenda", "selesai", "batal_akun", "batal_agenda", "batal_selesai"].includes(tahap)) {
           if (!sedangBerjalan) return res.status(409).json({ error: "Tidak ada peralihan yang sedang berjalan." });
           try {
             if (tahap === "akun") {
@@ -1005,8 +1059,32 @@ export default async function handler(req, res) {
               const tugas = await hitungTugas(tersimpan.perubahan || []);
               const batas = Math.max(1, Math.min(10, Number(body.batas) || 5));
               const kerja = tugas.slice(0, batas);
-              for (const t of kerja) await terapkanTugas(t);
+              await alihkanAgenda(kerja, tersimpan);
               return res.status(200).json({ ok: true, dikerjakan: kerja.length, sisa: tugas.length - kerja.length });
+            }
+            if (tahap === "batal_akun") {
+              const c = (tersimpan.langkah || [])[Number(body.indeks)];
+              if (!c) return res.status(400).json({ error: "Langkah akun tidak dikenal." });
+              await kembalikanAkun(c);
+              return res.status(200).json({ ok: true, akun: c.nama || c.username });
+            }
+            if (tahap === "batal_agenda") {
+              const daftar = await agendaUntukDikembalikan(tersimpan);
+              const batas = Math.max(1, Math.min(10, Number(body.batas) || 5));
+              const kerja = daftar.slice(0, batas);
+              for (const x of kerja) {
+                const data = { ...x.d, ...x.pulih };
+                for (const k of x.kosong) delete data[k];
+                await sbPatch(`jadwal?id=eq.${encodeURIComponent(x.id)}`, { data });
+              }
+              return res.status(200).json({ ok: true, dikerjakan: kerja.length, sisa: daftar.length - kerja.length });
+            }
+            if (tahap === "batal_selesai") {
+              // Pengaturan kembali seperti sebelum peralihan dimulai.
+              const dulu = tersimpan.sebelumnya || { mode: MODE_LAMA };
+              const nilai = { ...dulu, dibatalkan: { mode: tersimpan.mode, oleh: pemohon.username, pada: new Date().toISOString() } };
+              await simpan(nilai);
+              return res.status(200).json({ ok: true, nilai });
             }
             const nilai = { ...tersimpan, status: "selesai", selesai_pada: new Date().toISOString() };
             await simpan(nilai);
@@ -1021,8 +1099,8 @@ export default async function handler(req, res) {
           if (tersimpan && tersimpan.status === "berjalan" && body.lanjutkan) {
             try {
               const tugas = mode === MODE_BARU ? await hitungTugas(tersimpan.perubahan || []) : [];
-              await terapkan(tersimpan.langkah || [], tugas);
-              const nilai = { ...tersimpan, status: "selesai", selesai_pada: new Date().toISOString() };
+              const catatan = await terapkan(tersimpan.langkah || [], tugas, tersimpan);
+              const nilai = { ...catatan, status: "selesai", selesai_pada: new Date().toISOString() };
               await simpan(nilai);
               return res.status(200).json({ ok: true, nilai, dilanjutkan: true });
             } catch (e) {
@@ -1031,7 +1109,11 @@ export default async function handler(req, res) {
           }
           return res.status(409).json({ error: "Struktur sudah dalam mode " + LABEL_MODE[mode] + "." });
         }
+        if (tersimpan && tersimpan.status === "berjalan")
+          return res.status(409).json({ error: "Masih ada peralihan yang belum tuntas. Lanjutkan atau batalkan dulu." });
 
+        // Catatan sebelumnya disimpan satu tingkat saja (tanpa rantai sebelumnya-nya).
+        const dulu = tersimpan ? (({ sebelumnya: _abaikan, ...x }) => x)(tersimpan) : null;
         const users = await sbGet("users?select=username,nama,role,disabled,jabatan,plh_untuk,plh_mulai,plh_selesai");
         const pada = new Date().toISOString();
         let rencana, tugas = [], nilai;
@@ -1042,11 +1124,11 @@ export default async function handler(req, res) {
           nilai = {
             mode, kasubbag: body.kasubbag, lainnya: body.lainnya, perubahan: rencana.perubahan, langkah: rencana.perubahan,
             tugas: tugas.map(({ id, namaAcara, tanggal, ket }) => ({ id, namaAcara, tanggal, ket })),
-            status: "berjalan", oleh: pemohon.username, pada,
+            dialihkan: [], status: "berjalan", oleh: pemohon.username, pada, sebelumnya: dulu,
           };
         } else {
           rencana = rencanaPemulihan(users, tersimpan && tersimpan.perubahan);
-          nilai = { mode, langkah: rencana.perubahan, status: "berjalan", oleh: pemohon.username, pada, sebelumnya: tersimpan };
+          nilai = { mode, langkah: rencana.perubahan, status: "berjalan", oleh: pemohon.username, pada, sebelumnya: dulu };
         }
 
         // Urutan aman: rencana dicatat lebih dulu, baru akun & agenda diubah, lalu
@@ -1060,7 +1142,7 @@ export default async function handler(req, res) {
             akun: rencana.perubahan.map((c) => c.nama || c.username), peringatan: rencana.peringatan || [],
           });
         }
-        try { await terapkan(rencana.perubahan, tugas); }
+        try { nilai = await terapkan(rencana.perubahan, tugas, nilai); }
         catch (e) { return res.status(500).json({ error: "Peralihan terhenti di tengah: " + e.message + ". Buka lagi tab ini lalu tekan Lanjutkan peralihan." }); }
         nilai = { ...nilai, status: "selesai", selesai_pada: new Date().toISOString() };
         await simpan(nilai).catch(() => {});

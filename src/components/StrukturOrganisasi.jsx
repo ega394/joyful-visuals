@@ -96,7 +96,7 @@ function TabelPerubahan({ perubahan }) {
 
 
 /** Layar kemajuan peralihan: menutupi konsol sampai selesai atau gagal. */
-function LayarPeralihan({ proses, sibuk, onTutup, onLanjutkan }) {
+function LayarPeralihan({ proses, sibuk, onTutup, onLanjutkan, onBatalkan }) {
   const persen = Math.min(100, Math.round((proses.selesai / Math.max(1, proses.total)) * 100));
   const ikon = { menunggu: "○", jalan: "", selesai: "✓", gagal: "✕" };
   const warna = { menunggu: "#CBD5E1", jalan: C.primary, selesai: C.ok, gagal: C.danger };
@@ -107,7 +107,8 @@ function LayarPeralihan({ proses, sibuk, onTutup, onLanjutkan }) {
       <div style={{ background: "white", borderRadius: 16, width: "100%", maxWidth: 480, padding: 24, boxShadow: "0 24px 64px rgba(0,0,0,0.35)" }}>
         <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.2, color: C.muted, textTransform: "uppercase" }}>Struktur Organisasi</div>
         <div style={{ fontSize: 19, fontWeight: 800, color: C.text, margin: "4px 0 16px" }}>
-          {proses.tuntas ? "Peralihan selesai" : proses.galat ? "Peralihan terhenti" : proses.judul}
+          {proses.tuntas ? (proses.dibatalkan ? "Peralihan dibatalkan" : "Peralihan selesai")
+            : proses.galat ? (proses.dibatalkan ? "Pembatalan terhenti" : "Peralihan terhenti") : proses.judul}
         </div>
 
         <div aria-label={"Kemajuan " + persen + " persen"} style={{ height: 12, borderRadius: 6, background: "#E2E8F0", overflow: "hidden" }}>
@@ -146,19 +147,27 @@ function LayarPeralihan({ proses, sibuk, onTutup, onLanjutkan }) {
         )}
         {proses.tuntas && (
           <div style={{ marginTop: 14, padding: "10px 12px", background: "#ECFDF5", color: C.ok, borderRadius: 8, fontSize: 13, lineHeight: 1.5 }}>
-            {proses.ringkas.akun} akun diperbarui dan {proses.ringkas.agenda} agenda dialihkan. Akun yang perannya berubah perlu masuk ulang;
-            pengguna lain melihat perubahan dalam beberapa menit atau saat membuka ulang aplikasi.
+            {proses.dibatalkan
+              ? "Semua perubahan sudah dikembalikan ke keadaan sebelum peralihan. Akun yang perannya sempat berubah perlu masuk ulang."
+              : proses.ringkas.akun + " akun diperbarui dan " + proses.ringkas.agenda + " agenda dialihkan. Akun yang perannya berubah perlu masuk ulang; pengguna lain melihat perubahan dalam beberapa menit atau saat membuka ulang aplikasi."}
           </div>
         )}
         {proses.galat && (
           <div style={{ marginTop: 14, padding: "10px 12px", background: "#FEE2E2", color: C.danger, borderRadius: 8, fontSize: 13, lineHeight: 1.5 }}>
-            {proses.galat}<br />Langkah yang sudah selesai tetap tersimpan. Tekan <b>Lanjutkan</b> untuk meneruskan dari tempat terhenti.
+            {proses.galat}<br />
+            {proses.dibatalkan
+              ? <>Tekan <b>Batalkan &amp; kembalikan</b> lagi untuk meneruskan pembatalan.</>
+              : <>Langkah yang sudah selesai tetap tersimpan. Pilih <b>Lanjutkan</b> untuk meneruskan dari tempat terhenti, atau <b>Batalkan &amp; kembalikan</b> untuk mengembalikan semuanya ke keadaan semula.</>}
           </div>
         )}
 
         {(proses.tuntas || proses.galat) && (
           <div style={{ display: "flex", gap: 8, marginTop: 16, justifyContent: "flex-end" }}>
             {proses.galat && (
+              <button type="button" disabled={sibuk} onClick={onBatalkan}
+                style={{ padding: "10px 16px", borderRadius: 9, border: "1.5px solid " + C.danger, background: "white", color: C.danger, fontWeight: 800, cursor: "pointer" }}>Batalkan &amp; kembalikan</button>
+            )}
+            {proses.galat && !proses.dibatalkan && (
               <button type="button" disabled={sibuk} onClick={onLanjutkan}
                 style={{ padding: "10px 16px", borderRadius: 9, border: "none", background: C.warn, color: "white", fontWeight: 800, cursor: "pointer" }}>Lanjutkan</button>
             )}
@@ -356,6 +365,70 @@ export default function StrukturOrganisasi({ user, T }) {
     setKirim(false);
   };
 
+  // ── Pembatalan: mengembalikan akun, agenda, dan pengaturan ke keadaan
+  // sebelum peralihan yang terhenti. Bertahap juga, dengan layar kemajuan.
+  const batalkan = async () => {
+    const catatan = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq." + KUNCI_PENGATURAN + "&select=nilai", { headers: H() })
+      .then((r) => (r.ok ? r.json() : [])).then((d) => (d && d[0] && d[0].nilai) || null).catch(() => null);
+    if (!catatan || catatan.status !== "berjalan") {
+      // Rencana belum sempat tercatat: belum ada yang berubah.
+      setProses({ judul: "Peralihan dibatalkan", galat: "", tuntas: true, dibatalkan: true,
+        langkah: [{ k: "cek", label: "Memeriksa catatan peralihan", status: "selesai", detail: "Belum ada perubahan yang tersimpan" }],
+        selesai: 1, total: 1, ringkas: { akun: 0, agenda: 0 } });
+      return;
+    }
+    if (!window.confirm("Kembalikan semua akun, agenda, dan pengaturan ke keadaan sebelum peralihan ini dimulai?")) return;
+    const target = modeDari(catatan);
+    const langkahAkun = catatan.langkah || [];
+    let st = {
+      judul: "Membatalkan peralihan", dibatalkan: true,
+      langkah: [
+        { k: "akun", label: "Mengembalikan akun", status: "menunggu" },
+        { k: "agenda", label: "Mengembalikan agenda", status: "menunggu" },
+        { k: "akhir", label: "Memulihkan pengaturan struktur", status: "menunggu" },
+      ],
+      selesai: 0, total: langkahAkun.length + 1, galat: "", tuntas: false, ringkas: { akun: 0, agenda: 0 },
+    };
+    const ubah = (fn) => { st = fn(st); setProses(st); };
+    const tandai = (k, status, detail) => ubah((x) => ({
+      ...x, langkah: x.langkah.map((l) => (l.k === k ? { ...l, status, ...(detail !== undefined ? { detail } : {}) } : l)),
+    }));
+    setKirim(true); setProses(st);
+    let aktif = "akun";
+    try {
+      tandai("akun", "jalan");
+      for (let i = 0; i < langkahAkun.length; i++) {
+        tandai("akun", "jalan", (i + 1) + " dari " + langkahAkun.length + ": " + (langkahAkun[i].nama || langkahAkun[i].username));
+        await kirimTahap({ mode: target, tahap: "batal_akun", indeks: i });
+        ubah((x) => ({ ...x, selesai: x.selesai + 1 }));
+      }
+      tandai("akun", "selesai", langkahAkun.length + " akun diperiksa dan dikembalikan");
+      ubah((x) => ({ ...x, ringkas: { ...x.ringkas, akun: langkahAkun.length } }));
+
+      aktif = "agenda"; tandai("agenda", "jalan");
+      let n = 0, sisa = 1, putaran = 0, total = null;
+      while (sisa > 0 && putaran < 200) {
+        const d = await kirimTahap({ mode: target, tahap: "batal_agenda", batas: 3 });
+        if (total == null) { total = (d.dikerjakan || 0) + (d.sisa || 0); ubah((x) => ({ ...x, total: x.total + total })); }
+        n += d.dikerjakan || 0; sisa = d.sisa || 0; putaran++;
+        ubah((x) => ({ ...x, selesai: x.selesai + (d.dikerjakan || 0) }));
+        tandai("agenda", "jalan", n + " dari " + Math.max(total, n) + " agenda");
+        if (!d.dikerjakan) break;
+      }
+      tandai("agenda", "selesai", n ? n + " agenda dikembalikan" : "Tidak ada agenda yang perlu dikembalikan");
+      ubah((x) => ({ ...x, ringkas: { ...x.ringkas, agenda: n } }));
+
+      aktif = "akhir"; tandai("akhir", "jalan");
+      const d = await kirimTahap({ mode: target, tahap: "batal_selesai" });
+      tandai("akhir", "selesai", "Mode " + LABEL_MODE[modeDari(d.nilai)] + " aktif kembali");
+      ubah((x) => ({ ...x, tuntas: true, selesai: x.total }));
+    } catch (e) {
+      tandai(aktif, "gagal");
+      ubah((x) => ({ ...x, galat: e.message }));
+    }
+    setKirim(false);
+  };
+
   const tutupProses = async () => {
     const berhasil = proses && proses.tuntas;
     setProses(null);
@@ -379,7 +452,7 @@ export default function StrukturOrganisasi({ user, T }) {
 
   return (
     <div style={{ maxWidth: 900 }}>
-      {proses && <LayarPeralihan proses={proses} sibuk={kirim} onTutup={tutupProses} onLanjutkan={() => jalankan(true)} />}
+      {proses && <LayarPeralihan proses={proses} sibuk={kirim} onTutup={tutupProses} onLanjutkan={() => jalankan(true)} onBatalkan={batalkan} />}
       {galat && <div style={{ background: "#FEE2E2", color: C.danger, padding: 12, borderRadius: 8, marginBottom: 14, fontSize: 13 }}>{galat}</div>}
       {terhenti && (
         <div style={{ background: "#FEF3C7", border: "1.5px solid #F59E0B", color: C.warn, padding: 14, borderRadius: 10, marginBottom: 14, fontSize: 13, lineHeight: 1.55 }}>
@@ -388,6 +461,10 @@ export default function StrukturOrganisasi({ user, T }) {
             <button type="button" disabled={kirim} onClick={() => jalankan(true)}
               style={{ padding: "9px 16px", borderRadius: 8, border: "none", background: C.warn, color: "white", fontWeight: 800, cursor: kirim ? "default" : "pointer" }}>
               {kirim ? "Memproses…" : "Lanjutkan peralihan"}
+            </button>
+            <button type="button" disabled={kirim} onClick={batalkan}
+              style={{ marginLeft: 8, padding: "9px 16px", borderRadius: 8, border: "1.5px solid " + C.danger, background: "white", color: C.danger, fontWeight: 800, cursor: kirim ? "default" : "pointer" }}>
+              Batalkan &amp; kembalikan
             </button>
           </div>
         </div>
@@ -406,6 +483,11 @@ export default function StrukturOrganisasi({ user, T }) {
         {nilai && nilai.pada && (
           <div style={{ fontSize: 12, color: C.muted, marginTop: 12 }}>
             Terakhir diubah {fmtPada(nilai.pada)} oleh {nilai.oleh}.
+          </div>
+        )}
+        {nilai && nilai.dibatalkan && (
+          <div style={{ fontSize: 12, color: C.warn, marginTop: 4 }}>
+            Peralihan ke mode {LABEL_MODE[nilai.dibatalkan.mode] || nilai.dibatalkan.mode} dibatalkan {fmtPada(nilai.dibatalkan.pada)} oleh {nilai.dibatalkan.oleh}; semua perubahan sudah dikembalikan.
           </div>
         )}
       </div>
