@@ -19,7 +19,7 @@ import { createPortal } from "react-dom";
 import { TombolNaskah, PembacaBerkas, jenisLampiran } from "./NaskahSambutan.jsx";
 import {
   statusNaskah, STATUS, LABEL_STATUS, bolehPeriksa, bolehPutuskan, bolehSusun, bolehAjukan, bolehTelaah,
-  bolehTunjukPenyusun, bolehBukaKembali, suntingPemeriksa, adalahPenyusun, pemegangSusun, adalahPenyelia, catatanAktif, poinBelumSelesai,
+  bolehTunjukPenyusun, bolehBukaKembali, suntingPemeriksa, tenggatNaskah, adalahPenyusun, pemegangSusun, adalahPenyelia, catatanAktif, poinBelumSelesai,
   periksaLampiran, bersihkanPoin, patchAjukan, patchTeruskan, patchKembalikan, patchSahkan, patchBukaKembali, patchTandaiPoin,
   MAKS_CATATAN, MAKS_POIN, MAKS_TEKS_POIN,
 } from "../lib/naskah.js";
@@ -502,7 +502,16 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
 // ingatan ini butir yang sedang diperiksa ikut tertutup.
 const _terbukaKotak = {};
 
-const MODE_AKSI = ["periksa", "telaah", "penugasan", "perbaikan"];
+const MODE_AKSI = ["periksa", "telaah", "penugasan", "unggah", "perbaikan"];
+const WARNA_TENGGAT = { merah: ["#FEE2E2", "#B91C1C"], jingga: ["#FFEDD5", "#C2410C"], kuning: ["#FEF9C3", "#A16207"] };
+
+/** Lencana tenggat: "Acara hari ini" / "Acara besok" / "H-2". */
+function Tenggat({ ev }) {
+  const t = tenggatNaskah(ev);
+  if (!t) return null;
+  const [bg, fg] = WARNA_TENGGAT[t.nada];
+  return <span style={{ fontSize: 11.5, fontWeight: 800, padding: "3px 9px", borderRadius: 20, background: bg, color: fg, whiteSpace: "nowrap" }}>⏰ {t.teks}</span>;
+}
 
 /** Apakah agenda `e` menunggu tindakan `user` pada kotak `mode`? */
 export function saringNaskah(mode, e, user, ctx) {
@@ -511,6 +520,7 @@ export function saringNaskah(mode, e, user, ctx) {
   if (mode === "periksa") return st === STATUS.DIAJUKAN && bolehPutuskan(user, e);
   if (mode === "telaah") return bolehTelaah(user, e);
   // draf/perbaikan tanpa penyusun sudah ada di kotak "perbaikan" Kasubbag
+  if (mode === "unggah") return st === STATUS.KOSONG && adalahPenyusun(user, e);
   if (mode === "penugasan") return adalahPenyelia(user) && !e.sambutanPenyusun && !!ctx.perluNaskah && ctx.perluNaskah(e) && (st === STATUS.KOSONG || st === STATUS.LAMA);
   return (st === STATUS.PERBAIKAN || st === STATUS.DRAF) && pemegangSusun(user, e);
 }
@@ -529,7 +539,7 @@ export function KotakNaskahMasuk({ events, ctx, mode, saring, judul: judulKotak,
   const daftar = (events || []).filter(lolos).sort((a, b) => (a.tanggal + (a.jam || "")).localeCompare(b.tanggal + (b.jam || "")));
   if (!daftar.length) return null;
 
-  const judul = judulKotak || { periksa: "Naskah menunggu pemeriksaan", telaah: "Naskah menunggu telaah", penugasan: "Naskah belum ada penyusun" }[mode] || "Naskah perlu Anda perbaiki";
+  const judul = judulKotak || { periksa: "Naskah menunggu pemeriksaan", telaah: "Naskah menunggu telaah", penugasan: "Naskah belum ada penyusun", unggah: "Naskah perlu Anda tulis/unggah" }[mode] || "Naskah perlu Anda perbaiki";
   const abu = nada === "abu";
   return (
     <div style={{ background: abu ? "#F8FAFC" : "#FAF5FF", border: "1.5px solid " + (abu ? "#E2E8F0" : "#DDD6FE"), borderRadius: 14, padding: "12px 12px 6px", marginBottom: 14 }}>
@@ -548,7 +558,7 @@ export function KotakNaskahMasuk({ events, ctx, mode, saring, judul: judulKotak,
                 <span style={{ display: "block", fontSize: 12, color: "#64748B", margin: "2px 0 6px" }}>
                   {e.tanggal}{e.jam ? " · " + e.jam : ""} · Penyusun: {e.sambutanPenyusun ? ctx.getNama(e.sambutanPenyusun) : "belum ditunjuk"}
                 </span>
-                <Pil status={st} />
+                <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}><Pil status={st} /><Tenggat ev={e} /></span>
               </span>
               <span style={{ color: "#94A3B8", display: "inline-block", transform: buka ? "rotate(90deg)" : "none", transition: "transform .15s" }}>›</span>
             </button>
@@ -576,7 +586,9 @@ export function HalamanNaskah({ events, ctx }) {
   const aktif = (events || []).filter((e) => e.alur === "disetujui" && !sudahSelesai(e) && ctx.perluNaskah && ctx.perluNaskah(e));
   const untukSaya = (e) => MODE_AKSI.some((m) => saringNaskah(m, e, user, ctx));
   const jumlahAksi = aktif.filter(untukSaya).length;
-  const pantau = (cocok) => (e) => aktif.includes(e) && !untukSaya(e) && cocok(statusNaskah(e), e);
+  // Penyusun biasa hanya memantau naskahnya sendiri; penyelia & pemeriksa memantau semua.
+  const lihatSemua = adalahPenyelia(user) || bolehPeriksa(user);
+  const pantau = (cocok) => (e) => aktif.includes(e) && !untukSaya(e) && (lihatSemua || e.sambutanPenyusun === user.username) && cocok(statusNaskah(e), e);
   const KELOMPOK = [
     ["pantau:telaah", "Sedang ditelaah Kasubbag", (st) => st === STATUS.TELAAH],
     ["pantau:diajukan", "Menunggu pemeriksaan Kabag", (st) => st === STATUS.DIAJUKAN || st === STATUS.LAMA],
@@ -594,9 +606,9 @@ export function HalamanNaskah({ events, ctx }) {
         </div>
       )}
       {MODE_AKSI.map((m) => <KotakNaskahMasuk key={m} events={events} ctx={ctx} mode={m} />)}
-      <div style={{ fontSize: 12, fontWeight: 800, color: "#475569", letterSpacing: 1, textTransform: "uppercase", margin: "18px 2px 10px" }}>Pantau semua naskah</div>
+      <div style={{ fontSize: 12, fontWeight: 800, color: "#475569", letterSpacing: 1, textTransform: "uppercase", margin: "18px 2px 10px" }}>{lihatSemua ? "Pantau semua naskah" : "Naskah saya lainnya"}</div>
       {KELOMPOK.map(([m, judul, cocok]) => <KotakNaskahMasuk key={m} events={events} ctx={ctx} mode={m} judul={judul} nada="abu" saring={pantau(cocok)} />)}
-      {aktif.length === 0 && <div style={{ textAlign: "center", padding: "28px 12px", color: "#94A3B8", fontSize: 14 }}>Belum ada agenda bersambutan yang akan datang.</div>}
+      {aktif.filter((e) => lihatSemua || e.sambutanPenyusun === user.username).length === 0 && <div style={{ textAlign: "center", padding: "28px 12px", color: "#94A3B8", fontSize: 14 }}>Belum ada agenda bersambutan yang akan datang.</div>}
     </div>
   );
 }

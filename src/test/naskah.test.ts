@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { aturKasubbagGabungan } from "../lib/plh.js";
 import {
   statusNaskah, naskahTerlihat, aksesNaskahFinal, timNaskah, bolehPeriksa, bolehPutuskan, bolehUnduhNaskah, catatanAktif, poinBelumSelesai,
+  tenggatNaskah, sisaHari, daftarPengingatNaskah, perluNaskah,
   bolehSusun, bolehHapus, bolehAjukan, bolehTelaah, bolehTunjukPenyusun, bolehBukaKembali, bolehSunting, suntingPemeriksa, patchSunting,
   periksaLampiran, bersihkanPoin, patchNaskahBaru, patchAjukan, patchTeruskan, patchKembalikan, patchSahkan, patchBukaKembali,
   patchTandaiPoin, ringkasCatatan,
@@ -314,5 +315,62 @@ describe("poin dan ringkasan", () => {
     expect(ringkasCatatan(r)).toBe("Perbaiki sapaan. — 2 poin: Sapaan; Anggaran");
     expect(ringkasCatatan({ catatan: "x".repeat(400) }, 50)).toHaveLength(50);
     expect(ringkasCatatan(null)).toBe("");
+  });
+});
+
+describe("tenggat naskah", () => {
+  const H = "2026-10-06";
+  it("label menurut sisa hari", () => {
+    expect(sisaHari({ tanggal: "2026-10-08" }, H)).toBe(2);
+    expect(tenggatNaskah({ tanggal: "2026-10-06" }, H)).toEqual({ teks: "Acara hari ini", nada: "merah" });
+    expect(tenggatNaskah({ tanggal: "2026-10-07" }, H)).toEqual({ teks: "Acara besok", nada: "jingga" });
+    expect(tenggatNaskah({ tanggal: "2026-10-09" }, H)).toEqual({ teks: "H-3", nada: "kuning" });
+    expect(tenggatNaskah({ tanggal: "2026-10-10" }, H)).toBeNull();
+    expect(tenggatNaskah({ tanggal: "x" }, H)).toBeNull();
+  });
+});
+
+describe("pengingat naskah tertahan (cron)", () => {
+  const H = "2026-10-06";
+  const users = [
+    U("kabag"), U("kasubbag_komdokpim", "kdp"), U("timkom", "nanda"), U("timkom", "agus"),
+    U("kasubbag_protokol", "ksp", { can_sahkan_naskah: true }), U("staf", "rina", { can_sahkan_naskah: true }),
+    U("timkom", "mati", { disabled: true }),
+  ];
+  const ag = (o: object) => ({ id: Math.random(), alur: "disetujui", jenisKegiatan: "Sambutan", tanggal: "2026-10-07", ...o });
+  const siapa = (d: any[]) => Object.fromEntries(d.map((x) => [x.user.username, x.butir.map((b: any) => b.tugas)]));
+  it("menentukan pemegang tahap", () => {
+    const j = [
+      ag({ namaAcara: "A", sambutanFile: "f", sambutanStatus: "telaah", sambutanPenyusun: "nanda" }),
+      ag({ namaAcara: "B", sambutanFile: "f", sambutanStatus: "diajukan", sambutanPenyusun: "agus" }),
+      ag({ namaAcara: "C", sambutanFile: "f", sambutanStatus: "perbaikan", sambutanPenyusun: "nanda" }),
+      ag({ namaAcara: "D" }),                                            // belum ada penyusun
+      ag({ namaAcara: "E", sambutanPenyusun: "agus" }),                  // ditunjuk, belum unggah
+    ];
+    expect(siapa(daftarPengingatNaskah(j, users, H))).toEqual({
+      kdp: ["telaah", "tunjuk"],
+      kabag: ["periksa"], ksp: ["periksa"],       // pengesah pengganti Kasubbag; staf lama tidak
+      nanda: ["susun"], agus: ["susun"],
+    });
+  });
+  it("melewatkan yang sah, naskah lama, bukan sambutan, terlalu jauh, sudah lewat, akun nonaktif", () => {
+    const j = [
+      ag({ sambutanFile: "f", sambutanSah: true }),
+      ag({ sambutanFile: "f" }),                                          // lama
+      ag({ jenisKegiatan: "Menghadiri" }),
+      ag({ tanggal: "2026-10-09" }),                                     // H-3
+      ag({ tanggal: "2026-10-05" }),
+      ag({ sambutanPenyusun: "mati" }),
+      ag({ alur: "menunggu_kabag" }),
+    ];
+    expect(daftarPengingatNaskah(j, users, H)).toEqual([]);
+  });
+  it("penyusun tidak diingatkan memeriksa naskahnya sendiri", () => {
+    const j = [ag({ sambutanFile: "f", sambutanStatus: "diajukan", sambutanPenyusun: "ksp" })];
+    expect(siapa(daftarPengingatNaskah(j, users, H))).toEqual({ kabag: ["periksa"] });
+  });
+  it("jenis kegiatan bersambutan", () => {
+    expect(perluNaskah({ jenisKegiatan: "Sambutan membuka acara" })).toBe(true);
+    expect(perluNaskah({ jenisKegiatan: "Pengarahan" })).toBe(false);
   });
 });

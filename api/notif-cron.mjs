@@ -48,6 +48,8 @@ import { BERITA_TERBIT_SEJAK } from "../src/lib/indikatorKinerja.js";
 // CommonJS (lihat kepala _walog.js) — impor bawaan, lalu ambil fungsinya.
 import walog from "./_walog.js";
 import struktur from "./_struktur.js";
+import { daftarPengingatNaskah, LABEL_TUGAS_PENGINGAT } from "../src/lib/naskah.js";
+import { aturKasubbagGabungan } from "../src/lib/plh.js";
 const { catatWA, hasilFonnte } = walog;
 
 const SUPA_URL  = process.env.SUPABASE_URL  || process.env.VITE_SUPABASE_URL;
@@ -154,6 +156,24 @@ async function sendPushRole(role, { title, body, url, tag }) {
     }
   }));
   console.log(`[PUSH] ${role}: ${terkirim}/${subs.length} terkirim — ${title}`);
+  return terkirim;
+}
+
+/** Push ke semua perangkat satu akun. */
+async function sendPushUser(username, { title, body, url, tag }) {
+  if (!pushSiap() || !username) return 0;
+  const subs = (await sbGet(`push_subscriptions?select=endpoint,subscription&username=eq.${encodeURIComponent(username)}`)) || [];
+  const payload = JSON.stringify({ title, body, url: url || "/", tag: tag || "prokopim" });
+  let terkirim = 0;
+  await Promise.all(subs.map(async (row) => {
+    try { await webpush.sendNotification(row.subscription, payload); terkirim++; }
+    catch (e) {
+      if (e.statusCode === 410 || e.statusCode === 404) {
+        const ep = row.subscription?.endpoint;
+        if (ep) await fetch(`${SUPA_URL}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(ep)}`, { method: "DELETE", headers: H() }).catch(() => {});
+      }
+    }
+  }));
   return terkirim;
 }
 
@@ -360,7 +380,8 @@ async function loadUsers() {
   // sampai migrasinya dijalankan.
   // Akun nonaktif tidak dikirimi apa pun. `not.is.true`, bukan `is.false`:
   // baris lama yang kolom disabled-nya NULL tetap pengguna aktif.
-  const rows = await sbGet(`users?select=username,nama,jabatan,role,noWA,plh_untuk,plh_mulai,plh_selesai,disabled&disabled=not.is.true`)
+  const rows = await sbGet(`users?select=username,nama,jabatan,role,noWA,plh_untuk,plh_mulai,plh_selesai,can_sahkan_naskah,disabled&disabled=not.is.true`)
+    || await sbGet(`users?select=username,nama,jabatan,role,noWA,plh_untuk,plh_mulai,plh_selesai,disabled&disabled=not.is.true`)
     || await sbGet(`users?select=username,nama,jabatan,role,noWA`);
   return (rows || []).filter(u => !u.disabled);
 }
@@ -444,6 +465,34 @@ async function notifPagi(jadwal, users, tamu = []) {
             (tambahan ? ` · ${tambahan}` : ""),
       url: "/", tag: "rekap-pagi",
     });
+  }
+}
+
+// ── Pengingat naskah sambutan yang tertahan menjelang acara ─────────────
+// Pagi (rekap) dan sore (pending): naskah untuk acara hari ini s.d. H-2 yang
+// belum disahkan diingatkan ke pemegang tahapnya lewat WhatsApp dan push.
+// Aturan penerimanya ada di src/lib/naskah.js (daftarPengingatNaskah, diuji).
+async function pengingatNaskah(jadwal, users, waktu) {
+  aturKasubbagGabungan(await struktur.modeBaru());
+  const daftar = daftarPengingatNaskah(jadwal, users, localDateWITA(0), 2);
+  for (const { user: u, butir } of daftar) {
+    const isi = butir.map(({ ev, tugas }) =>
+      `• *${ev.namaAcara}*\n  ${fmtTgl(ev.tanggal)}${ev.jam ? " " + String(ev.jam).slice(0, 5).replace(":", ".") : ""} — ${LABEL_TUGAS_PENGINGAT[tugas]}`
+    ).join("\n\n");
+    const msg =
+      `🎤 *Pengingat Naskah Sambutan*\n` +
+      `${butir.length} naskah untuk acara dalam 2 hari ke depan masih menunggu tindakan Anda:\n\n` +
+      isi +
+      `\n\nBuka Prokopim Hibot → tab *Naskah*.\n_Prokopim Kota Tarakan_`;
+    if (u.noWA) {
+      const ok = await sendWA(u.noWA, msg, "pengingat_naskah", u.role, { nama: u.nama, username: u.username });
+      console.log(`[NASKAH] ${waktu} ${ok ? "Terkirim" : "GAGAL"} → ${u.nama} (${butir.length})`);
+    }
+    await sendPushUser(u.username, {
+      title: `🎤 ${butir.length} naskah menunggu tindakan Anda`,
+      body: butir[0].ev.namaAcara + (butir.length > 1 ? ` dan ${butir.length - 1} lainnya` : ""),
+      url: "/", tag: "pengingat-naskah",
+    }).catch(() => {});
   }
 }
 
@@ -834,6 +883,11 @@ export default async function handler(req, res) {
     const [jadwal, users, tamu] = await Promise.all([loadJadwal(), loadUsers(), loadTamuAntre()]);
     console.log(`[CRON] Data: ${jadwal.length} jadwal, ${users.length} users, ${tamu.length} permohonan tamu berjalan`);
 
+    // Pengingat naskah: terbungkus sendiri agar tidak menggagalkan notifikasi utama.
+    if (type === "pagi" || type === "pending") {
+      try { await pengingatNaskah(jadwal, users, type); }
+      catch (e) { console.error("[NASKAH] Pengingat gagal:", e?.message || e); }
+    }
     if      (type === "pagi")     await notifPagi(jadwal, users, tamu);
     else if (type === "pimpinan") await notifPimpinan(jadwal, users, tamu);
     else if (type === "reminder") await notifReminder(jadwal, users);

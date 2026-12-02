@@ -32,7 +32,7 @@
  *
  * Modul murni: tanpa peramban, tanpa jaringan.
  */
-import { punyaPeran } from "./plh.js";
+import { punyaPeran, hariIniWita } from "./plh.js";
 
 export const STATUS = { KOSONG: "kosong", DRAF: "draf", TELAAH: "telaah", DIAJUKAN: "diajukan", PERBAIKAN: "perbaikan", SAH: "sah", LAMA: "lama" };
 
@@ -349,3 +349,71 @@ export function ringkasCatatan(entri, maks = 220) {
   const s = bagian.join(" — ");
   return s.length > maks ? s.slice(0, maks - 1).trimEnd() + "…" : s;
 }
+
+// ── Tenggat & pengingat ───────────────────────────────────────────────
+
+/** Jenis kegiatan yang memerlukan naskah sambutan (sama dengan needsSambutan di aplikasi). */
+export const JENIS_SAMBUTAN = ["Sambutan", "Sambutan membuka acara"];
+export const perluNaskah = (ev) => !!ev && JENIS_SAMBUTAN.includes(ev.jenisKegiatan);
+
+/** Selisih hari kalender (WITA) dari hari ini ke tanggal acara. */
+export function sisaHari(ev, hariIni = hariIniWita()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/;
+  if (!ev || !m.test(ev.tanggal || "") || !m.test(hariIni)) return null;
+  return Math.round((Date.parse(ev.tanggal + "T00:00:00Z") - Date.parse(hariIni + "T00:00:00Z")) / 86400000);
+}
+
+/**
+ * Penanda tenggat untuk daftar naskah: { teks, nada } atau null bila masih jauh.
+ * nada: "merah" (hari ini/lewat), "jingga" (besok), "kuning" (H-2, H-3).
+ */
+export function tenggatNaskah(ev, hariIni) {
+  const n = sisaHari(ev, hariIni);
+  if (n == null || n > 3) return null;
+  if (n <= 0) return { teks: "Acara hari ini", nada: "merah" };
+  if (n === 1) return { teks: "Acara besok", nada: "jingga" };
+  return { teks: "H-" + n, nada: "kuning" };
+}
+
+/**
+ * Pengingat naskah yang tertahan menjelang acara (dipakai cron peladen).
+ * Untuk agenda bersambutan yang disetujui dengan acara hari ini s.d. H-`batas`
+ * dan belum disahkan, menentukan siapa pemegang tahapnya:
+ *   telaah          → Kasubbag Komdokpim (termasuk PLH / Kasubbag gabungan)
+ *   diajukan        → Kabag (termasuk PLH) dan pengesah pengganti
+ *   kosong/draf/perbaikan → penyusun; bila belum ada penyusun, Kasubbag Komdokpim
+ * Penyusun naskah tidak diingatkan untuk memeriksa naskahnya sendiri.
+ * Mengembalikan [{ user, butir: [{ ev, tugas }] }], tugas: telaah|periksa|susun|tunjuk.
+ */
+export function daftarPengingatNaskah(jadwal, users, hariIni = hariIniWita(), batas = 2) {
+  const aktif = (users || []).filter((u) => u && !u.disabled);
+  const per = new Map();
+  const tambah = (u, ev, tugas) => {
+    if (!per.has(u.username)) per.set(u.username, { user: u, butir: [] });
+    per.get(u.username).butir.push({ ev, tugas });
+  };
+  const penyelia = aktif.filter((u) => adalahPenyelia(u));
+  for (const ev of jadwal || []) {
+    if (!ev || ev.alur !== "disetujui" || !perluNaskah(ev)) continue;
+    const n = sisaHari(ev, hariIni);
+    if (n == null || n < 0 || n > batas) continue;
+    const st = statusNaskah(ev);
+    if (st === STATUS.SAH) continue;
+    const bukanPenyusun = (u) => u.username !== ev.sambutanPenyusun;
+    if (st === STATUS.TELAAH) penyelia.filter(bukanPenyusun).forEach((u) => tambah(u, ev, "telaah"));
+    else if (st === STATUS.LAMA) continue;   // naskah lama (sebelum ada alur) tidak diingatkan
+    else if (st === STATUS.DIAJUKAN) aktif.filter((u) => bolehPeriksa(u) && bukanPenyusun(u)).forEach((u) => tambah(u, ev, "periksa"));
+    else if (ev.sambutanPenyusun) {
+      const u = aktif.find((x) => x.username === ev.sambutanPenyusun);
+      if (u) tambah(u, ev, "susun");
+    } else penyelia.forEach((u) => tambah(u, ev, "tunjuk"));
+  }
+  return [...per.values()].map((x) => ({ ...x, butir: x.butir.sort((a, b) => (a.ev.tanggal + (a.ev.jam || "")).localeCompare(b.ev.tanggal + (b.ev.jam || ""))) }));
+}
+
+export const LABEL_TUGAS_PENGINGAT = {
+  telaah: "menunggu telaah Anda",
+  periksa: "menunggu pemeriksaan Anda",
+  susun: "perlu Anda unggah/perbaiki lalu ajukan",
+  tunjuk: "belum ada penyusun — mohon tunjuk penyusun",
+};

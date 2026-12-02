@@ -30,6 +30,7 @@ const JENIS = {
   ruangan_minta_batal: "Permintaan batal ruangan (internal)",
   ruangan_survei: "Survei kepuasan ruangan",
   rekap_pagi_ajudan: "Rekap pagi ajudan",
+  pengingat_naskah: "Pengingat naskah sambutan",
   rekap_ajudan_besok: "Rekap ajudan untuk besok",
   briefing_pimpinan: "Briefing pimpinan",
   ringkasan_sore: "Ringkasan sore",
