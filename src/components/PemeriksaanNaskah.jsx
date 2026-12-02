@@ -543,7 +543,13 @@ export function KotakNaskahMasuk({ events, ctx, mode }) {
               </span>
               <span style={{ color: "#94A3B8", display: "inline-block", transform: buka ? "rotate(90deg)" : "none", transition: "transform .15s" }}>›</span>
             </button>
-            {buka && <div style={{ padding: "0 8px 10px" }}><AlurNaskah ev={e} ctx={ctx} polos /></div>}
+            {buka && (
+              <div style={{ padding: "0 8px 10px" }}>
+                {/* Penyusun memperbaiki di sini juga: lihat, sunting, ganti, hapus berkas */}
+                {ctx.BlokBerkas && bolehSusun(user, e) && <div style={{ margin: "2px 2px 8px" }}><ctx.BlokBerkas ev={e} /></div>}
+                <AlurNaskah ev={e} ctx={ctx} polos />
+              </div>
+            )}
           </div>
         );
       })}

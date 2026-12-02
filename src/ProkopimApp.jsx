@@ -5886,7 +5886,18 @@ function useNaskahCtx(){
       kabarNaskah("disunting",ev,patch.sambutanRiwayat[patch.sambutanRiwayat.length-1]);
     },
     kredit:ev=>sambutanKredit(ev).map(getNamaByUsername).join(" · "),
+    BlokBerkas:BlokBerkasNaskah,
   }),[user,role,updAndSync,showT,askConfirm,getNamaByUsername]);
+}
+// Berkas naskah sambutan (lihat, unggah, tulis/sunting, ganti, hapus) untuk satu
+// agenda. Dipakai di rincian kartu agenda dan di kotak antrean naskah dasbor,
+// supaya penyusun bisa memperbaiki naskah dari tempat ia melihat tugasnya.
+function BlokBerkasNaskah({ev}){
+  const {role,user,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,showT,askConfirm}=React.useContext(AppCtx);
+  return (
+        <SambutanBlock ev={ev} pimpinan={role==="walikota"||role==="wakilwalikota"} canHapus={bolehHapus(user,ev)}
+          canUpload={ev.alur==="disetujui"&&bolehSusun(user,ev)} onSimpanEditor={async(hasil)=>{const berkas=await unggahHasilEditor(ev.id,hasil);commitSambutan(ev.id,berkas);}} onUploadPdf={(f,name)=>handleSambutanUpload(ev.id,f,name)} onCommit={(patch)=>commitSambutan(ev.id,patch)} onDiscard={(patch)=>discardSambutan(patch)} onRemove={()=>askConfirm("Hapus Naskah Sambutan?","Berkas PDF dan DOCX naskah dihapus dari agenda ini. Penyusun perlu mengunggah ulang, dan penghapusan tercatat di jejak audit.",()=>{if(ev.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev.sambutanDocx&&!ev.sambutanDocx.startsWith("data:")&&!ev.sambutanDocx.startsWith("blob:"))storageDelete("sambutan",ev.sambutanDocx).catch(e=>console.warn("Sync:",e?.message||e));updAndSync(ev.id,{sambutanFile:null,sambutanNama:"",sambutanDocx:null,sambutanDocxNama:"",sambutanSah:false,sambutanKabag:null,sambutanSelesaiAt:null,sambutanStatus:ev.sambutanStatus==="perbaikan"?"perbaikan":null});showT("Naskah sambutan dihapus","warn");},"Ya, Hapus","#DC2626")}/>
+  );
 }
 function NaskahMasukBox({mode}){
   const ctx=useNaskahCtx();
@@ -7049,8 +7060,7 @@ function ExpandedDetail({ev,hariEv}){
         </div>
       </div>
       {needsSambutan(ev)&&<div>
-        <SambutanBlock ev={ev} pimpinan={role==="walikota"||role==="wakilwalikota"} canHapus={bolehHapus(user,ev)}
-          canUpload={ev.alur==="disetujui"&&bolehSusun(user,ev)} onSimpanEditor={async(hasil)=>{const berkas=await unggahHasilEditor(ev.id,hasil);commitSambutan(ev.id,berkas);}} onUploadPdf={(f,name)=>handleSambutanUpload(ev.id,f,name)} onCommit={(patch)=>commitSambutan(ev.id,patch)} onDiscard={(patch)=>discardSambutan(patch)} onRemove={()=>askConfirm("Hapus Naskah Sambutan?","Berkas PDF dan DOCX naskah dihapus dari agenda ini. Penyusun perlu mengunggah ulang, dan penghapusan tercatat di jejak audit.",()=>{if(ev.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev.sambutanDocx&&!ev.sambutanDocx.startsWith("data:")&&!ev.sambutanDocx.startsWith("blob:"))storageDelete("sambutan",ev.sambutanDocx).catch(e=>console.warn("Sync:",e?.message||e));updAndSync(ev.id,{sambutanFile:null,sambutanNama:"",sambutanDocx:null,sambutanDocxNama:"",sambutanSah:false,sambutanKabag:null,sambutanSelesaiAt:null,sambutanStatus:ev.sambutanStatus==="perbaikan"?"perbaikan":null});showT("Naskah sambutan dihapus","warn");},"Ya, Hapus","#DC2626")}/>
+        <BlokBerkasNaskah ev={ev}/>
         {ev.alur==="disetujui"&&timNaskah(user,ev)&&<AlurNaskahPanel ev={ev}/>}
       </div>}
     </div>
