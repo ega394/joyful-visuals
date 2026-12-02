@@ -20,6 +20,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { JendelaPdf, BilahAtas } from "./PratinjauPdf.jsx";
+import { LayarWord } from "./PratinjauWord.jsx";
 import { useTombolKembali } from "../lib/kembali.js";
 import { getPenggunaSesi } from "../roomAuth.js";
 import { statusNaskah, naskahTerlihat, timNaskah, bolehUnduhNaskah, STATUS, LABEL_STATUS } from "../lib/naskah.js";
@@ -43,10 +44,17 @@ const namaPdf = (ev) => {
 };
 
 /**
- * Layar penuh pembaca berkas: PDF (pdf.js) atau gambar. Berkas lain (mis. Word)
- * tidak bisa ditampilkan di peramban, jadi diunduh langsung oleh pemanggil.
+ * Layar penuh pembaca berkas: PDF (pdf.js), gambar, atau Word (.docx, lewat
+ * PratinjauWord). Berkas lain (mis. .doc lama) diunduh langsung oleh pemanggil.
  */
-export function PembacaBerkas({ url, nama, judul, subjudul, jenis = "pdf", tambahan = [], onTutup, showT, unduh = true, ketUnduh = "" }) {
+export function PembacaBerkas(props) {
+  if (props.jenis === "word") {
+    return <LayarWord sumber={props.url} nama={props.nama} judul={props.judul} subjudul={props.subjudul} unduh={props.unduh !== false} onTutup={props.onTutup} />;
+  }
+  return <PembacaBerkasInti {...props} />;
+}
+
+function PembacaBerkasInti({ url, nama, judul, subjudul, jenis = "pdf", tambahan = [], onTutup, showT, unduh = true, ketUnduh = "" }) {
   const [blob, setBlob] = useState(null);
   const [galat, setGalat] = useState("");
   const [ulang, setUlang] = useState(0);
@@ -127,17 +135,21 @@ function LayarGambar({ blob, nama, judul, subjudul, onTutup }) {
 
 /** Naskah sambutan di layar penuh. */
 export function PembacaNaskah({ ev, onTutup, showT }) {
+  const [word, setWord] = useState(false);
   const st = statusNaskah(ev);
-  // Unduh, bagikan, dan DOCX: siapa pun yang berhak mengakses naskahnya (lib/naskah.js).
+  // Unduh, bagikan, dan Word: siapa pun yang berhak mengakses naskahnya (lib/naskah.js).
   const unduh = bolehUnduhNaskah(getPenggunaSesi(), ev);
-  const docx = unduh && ev.sambutanDocx && !String(ev.sambutanDocx).startsWith("blob:")
-    ? [{ label: "📝 DOCX", onClick: () => { const a = document.createElement("a"); a.href = ev.sambutanDocx; a.download = ev.sambutanDocxNama || "naskah.docx"; document.body.appendChild(a); a.click(); a.remove(); } }]
-    : [];
+  const adaWord = unduh && ev.sambutanDocx && !String(ev.sambutanDocx).startsWith("blob:");
   const bukanFinal = st !== STATUS.SAH && st !== STATUS.LAMA;
+  const judul = bukanFinal ? "Naskah Sambutan · " + LABEL_STATUS[st] : "Naskah Sambutan";
+  // Tampilan Word dibuka di atas PDF; Kembali dari Word kembali ke PDF.
   return (
-    <PembacaBerkas url={ev.sambutanFile} nama={namaPdf(ev)} jenis="pdf"
-      judul={bukanFinal ? "Naskah Sambutan · " + LABEL_STATUS[st] : "Naskah Sambutan"}
-      subjudul={ev.namaAcara} tambahan={docx} showT={showT} onTutup={onTutup} unduh={unduh} />
+    <>
+      <PembacaBerkas url={ev.sambutanFile} nama={namaPdf(ev)} jenis="pdf" judul={judul}
+        subjudul={ev.namaAcara} tambahan={adaWord ? [{ label: "📝 Tampilan Word", onClick: () => setWord(true) }] : []}
+        showT={showT} onTutup={onTutup} unduh={unduh} />
+      {word && <LayarWord sumber={ev.sambutanDocx} nama={ev.sambutanDocxNama || "naskah.docx"} judul={judul + " · Word"} subjudul={ev.namaAcara} onTutup={() => setWord(false)} />}
+    </>
   );
 }
 
@@ -178,10 +190,11 @@ export function TombolBerkas({ url, nama, judul, subjudul, style, children, onBu
   );
 }
 
-/** Jenis berkas lampiran menurut namanya: pdf | gambar | lain. */
+/** Jenis berkas lampiran menurut namanya: pdf | gambar | word (.docx) | lain. */
 export const jenisLampiran = (nama) => {
   const n = String(nama || "").toLowerCase();
   if (/\.pdf$/.test(n)) return "pdf";
+  if (/\.docx$/.test(n)) return "word";
   if (/\.(png|jpe?g|webp|gif|heic)$/.test(n)) return "gambar";
   return "lain";
 };

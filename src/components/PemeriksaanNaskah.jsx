@@ -19,11 +19,13 @@ import { createPortal } from "react-dom";
 import { TombolNaskah, PembacaBerkas, jenisLampiran } from "./NaskahSambutan.jsx";
 import {
   statusNaskah, STATUS, LABEL_STATUS, bolehPeriksa, bolehPutuskan, bolehSusun, bolehAjukan, bolehTelaah,
-  bolehTunjukPenyusun, bolehBukaKembali, adalahPenyusun, adalahPenyelia, catatanAktif, poinBelumSelesai,
+  bolehTunjukPenyusun, bolehBukaKembali, suntingPemeriksa, adalahPenyusun, adalahPenyelia, catatanAktif, poinBelumSelesai,
   periksaLampiran, bersihkanPoin, patchAjukan, patchTeruskan, patchKembalikan, patchSahkan, patchBukaKembali, patchTandaiPoin,
   MAKS_CATATAN, MAKS_POIN, MAKS_TEKS_POIN,
 } from "../lib/naskah.js";
 import { sudahSelesai } from "../lib/zona.js";
+// Editor naskah (membawa TipTap) dimuat hanya saat pemeriksa menyunting.
+const EditorNaskah = React.lazy(() => import("./EditorNaskah.jsx"));
 import { samaPeran } from "../lib/plh.js";
 
 const UNGU = "#6D28D9";
@@ -38,6 +40,7 @@ const fmtWaktu = (iso) => {
 const LABEL_AKSI = {
   diajukan: ["Diajukan untuk diperiksa", "#1D4ED8"],
   diteruskan: ["Ditelaah & diteruskan ke Kabag", "#4338CA"],
+  disunting: ["Disunting langsung oleh pemeriksa", "#7C3AED"],
   dikembalikan: ["Dikembalikan untuk diperbaiki", "#B45309"],
   disahkan: ["Disahkan", "#047857"],
   pengesahan_dibatalkan: ["Pengesahan dibatalkan", "#B45309"],   // data lama
@@ -255,6 +258,32 @@ function FormPeriksa({ ev, ctx, tingkat = "periksa" }) {
   );
 }
 
+/**
+ * Pemeriksa menyunting langsung naskah di mejanya. Sumbernya Word naskah itu
+ * (diimpor ke editor); naskah yang hanya berupa PDF tidak dapat disunting.
+ */
+function SuntingLangsung({ ev, ctx }) {
+  const [buka, setBuka] = useState(false);
+  const adaWord = ev.sambutanDocx && !String(ev.sambutanDocx).startsWith("blob:");
+  if (!adaWord) {
+    return <div style={{ fontSize: 12, color: "#64748B", margin: "8px 0 0", lineHeight: 1.5 }}>Naskah ini diunggah sebagai PDF sehingga tidak dapat disunting langsung. Bila perlu perubahan, kembalikan dengan catatan.</div>;
+  }
+  return (
+    <>
+      <button type="button" onClick={() => setBuka(true)}
+        style={{ width: "100%", minHeight: 44, marginTop: 8, borderRadius: 11, border: "1.5px solid #C4B5FD", background: "white", color: UNGU, fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}>
+        ✏️ Sunting langsung
+      </button>
+      {buka && (
+        <React.Suspense fallback={null}>
+          <EditorNaskah ev={ev} sumber={{ docx: ev.sambutanDocx, baku: !!ev.sambutanBaku }} peran="pemeriksa" showT={ctx.showT}
+            onSimpan={(hasil) => ctx.simpanSuntingan(ev, hasil)} onTutup={() => setBuka(false)} />
+        </React.Suspense>
+      )}
+    </>
+  );
+}
+
 /** Membuka kembali naskah yang sudah sah — hanya pemeriksa, alasan wajib. */
 function BukaKembali({ ev, ctx }) {
   const { user, updAndSync, showT, kabar } = ctx;
@@ -314,6 +343,7 @@ function Riwayat({ ev, ctx }) {
                   </ul>
                 )}
                 {r.lampiran && <div style={{ marginTop: 6 }}><Lampiran lampiran={r.lampiran} /></div>}
+                {r.sebelumnya && r.sebelumnya.url && <div style={{ marginTop: 6 }}><Lampiran lampiran={{ url: r.sebelumnya.url, nama: "Versi sebelum disunting.pdf" }} /></div>}
               </div>
             );
           })}
@@ -440,6 +470,7 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
       {periksa && (st === STATUS.DIAJUKAN || st === STATUS.LAMA) && (
         <>
           {st === STATUS.LAMA && <div style={{ fontSize: 12, color: "#64748B", margin: "4px 0 0", lineHeight: 1.5 }}>Naskah ini diunggah sebelum ada alur pemeriksaan, jadi masih terlihat oleh semua. Sahkan untuk mencatatnya, atau kembalikan untuk diperbaiki (naskah lalu disembunyikan dari pimpinan sampai disahkan).</div>}
+          {suntingPemeriksa(user, ev) && ctx.simpanSuntingan && <SuntingLangsung ev={ev} ctx={ctx} />}
           <FormPeriksa ev={ev} ctx={ctx} tingkat="periksa" />
         </>
       )}
@@ -466,9 +497,15 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
  *   mode "periksa"   : Kabag & pengesah pengganti — naskah yang diteruskan
  *   mode "perbaikan" : penyusun — draf dan naskah yang dikembalikan
  */
+// Butir yang sedang dibuka diingat per kotak: dasbor sering memasang ulang
+// kotak ini saat data berubah (mis. sesudah menyimpan suntingan), dan tanpa
+// ingatan ini butir yang sedang diperiksa ikut tertutup.
+const _terbukaKotak = {};
+
 export function KotakNaskahMasuk({ events, ctx, mode }) {
   const { user } = ctx;
-  const [terbuka, setTerbuka] = useState(null);
+  const [terbuka, setTerbukaLokal] = useState(() => _terbukaKotak[mode] ?? null);
+  const setTerbuka = (id) => { _terbukaKotak[mode] = id; setTerbukaLokal(id); };
   if (!user) return null;
   if (mode === "periksa" && !bolehPeriksa(user)) return null;
   if ((mode === "telaah" || mode === "penugasan") && !adalahPenyelia(user)) return null;

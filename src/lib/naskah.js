@@ -167,6 +167,21 @@ export function bolehBukaKembali(user, ev) {
   return statusNaskah(ev) === STATUS.SAH && bolehPutuskan(user, ev);
 }
 
+/**
+ * Menyunting naskah di editor aplikasi:
+ *   - penyusun, selama boleh menyusun (sebelum diajukan) → versi baru biasa;
+ *   - pemeriksa (Kabag/PLH/pengganti), saat naskah di mejanya (diajukan/lama)
+ *     → "disunting", tercatat di riwayat, penyusun diberi kabar, versi lama disimpan.
+ */
+export function bolehSunting(user, ev) {
+  if (bolehSusun(user, ev)) return true;
+  const st = statusNaskah(ev);
+  return (st === STATUS.DIAJUKAN || st === STATUS.LAMA) && bolehPutuskan(user, ev);
+}
+
+/** Suntingan pemeriksa sebagai pengecualian yang tercatat (bukan pengganti penyusun). */
+export const suntingPemeriksa = (user, ev) => bolehSunting(user, ev) && !bolehSusun(user, ev);
+
 /** @deprecated nama lama — sama dengan bolehSusun. */
 export const bolehKelola = bolehSusun;
 
@@ -285,6 +300,23 @@ export function patchBukaKembali(ev, user, alasan, at) {
     sambutanRiwayat: tambah(ev, {
       id: idBaru(at, (ev.sambutanRiwayat || []).length), aksi: "dikembalikan", dibuka: true,
       oleh: user.username, at, catatan: teks, poin: [],
+    }),
+  };
+}
+
+/**
+ * Pemeriksa menyunting langsung naskah yang ada di mejanya. Berkas lama
+ * dicatat di riwayat (versi sebelum disunting tetap dapat dibuka). Naskah
+ * lama (sebelum ada alur) masuk ke "diajukan" agar disahkan dulu.
+ */
+export function patchSunting(ev, user, at, berkasBaru) {
+  return {
+    ...berkasBaru,
+    sambutanStatus: statusNaskah(ev) === STATUS.LAMA ? "diajukan" : ev.sambutanStatus,
+    sambutanSah: false,
+    sambutanRiwayat: tambah(ev, {
+      id: idBaru(at, (ev.sambutanRiwayat || []).length), aksi: "disunting", oleh: user.username, at,
+      sebelumnya: { url: ev.sambutanFile || null, nama: ev.sambutanNama || "naskah.pdf", docx: ev.sambutanDocx || null },
     }),
   };
 }

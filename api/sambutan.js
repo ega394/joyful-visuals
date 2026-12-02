@@ -415,6 +415,28 @@ function fmtTanggal(iso) {
 // ────────────────────────────────────────────────────────────────────────────
 const { rateLimit } = require("./_middleware");
 const { namaBagian: namaBagianStruktur } = require("./_struktur.js");
+const naskahBaku = require("./_naskahBaku.js");
+
+// Nama berkas terurut: 20260310_sambutan_hut_kota_tarakan
+function namaBerkas(tanggal, namaAcara) {
+  const datePfx = (tanggal || new Date().toISOString().slice(0, 10)).replace(/-/g, "");
+  const safeName = (namaAcara || "sambutan")
+    .toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .slice(0, 45);
+  return `${datePfx}_sambutan_${safeName}`;
+}
+
+function bacaDocx(docxBase64, res) {
+  if (!docxBase64 || typeof docxBase64 !== "string") { res.status(400).json({ error: "Field 'docxBase64' wajib diisi" }); return null; }
+  let buf;
+  try { buf = Buffer.from(docxBase64, "base64"); } catch { res.status(400).json({ error: "Format base64 tidak valid" }); return null; }
+  if (buf.length > 5 * 1024 * 1024) { res.status(413).json({ error: "File terlalu besar — maks 5 MB" }); return null; }
+  if (buf[0] !== 0x50 || buf[1] !== 0x4B) { res.status(422).json({ error: "File bukan format DOCX yang valid" }); return null; }
+  return buf;
+}
 
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -431,6 +453,46 @@ module.exports = async function handler(req, res) {
     const retryAfter = Math.ceil((rl.resetAt - Date.now()) / 1000);
     res.setHeader("Retry-After", String(retryAfter));
     return res.status(429).json({ error: `Rate limit — coba lagi dalam ${retryAfter} detik` });
+  }
+
+  // ── Naskah terstruktur (editor di aplikasi) ─────────────────────────────
+  //   aksi "impor" : { docxBase64 }            → { naskah }
+  //   aksi "cetak" : { naskah, namaAcara, tanggal } → { pdfBase64, docxBase64, fileName, naskah }
+  const aksi = (req.body || {}).aksi;
+  if (aksi === "impor") {
+    try {
+      const buf = bacaDocx((req.body || {}).docxBase64, res);
+      if (!buf) return;
+      let html = "";
+      try {
+        const r = await mammoth.convertToHtml({ buffer: buf }, { styleMap: ["u => u"], ignoreEmptyParagraphs: false });
+        html = r.value || "";
+      } catch (err) {
+        return res.status(422).json({ error: "Gagal membaca DOCX: " + err.message });
+      }
+      const naskah = naskahBaku.imporHtml(html);
+      if (!naskah.blok.length) return res.status(422).json({ error: "Isi naskah tidak terbaca dari berkas Word ini." });
+      return res.status(200).json({ ok: true, naskah });
+    } catch (err) {
+      console.error("[api/sambutan] impor:", err);
+      return res.status(500).json({ error: "Gagal mengimpor naskah." });
+    }
+  }
+  if (aksi === "cetak") {
+    try {
+      const { naskah, namaAcara = "", tanggal = "" } = req.body || {};
+      const n = naskahBaku.rapikan(naskah);
+      if (!n.blok.length) return res.status(400).json({ error: "Isi naskah masih kosong." });
+      const meta = { judul: String(namaAcara).slice(0, 200), bagian: await namaBagianStruktur() };
+      const [pdf, docx] = await Promise.all([naskahBaku.cetakPdf(n, meta), naskahBaku.cetakDocx(n, meta)]);
+      return res.status(200).json({
+        ok: true, naskah: n, fileName: namaBerkas(tanggal, namaAcara),
+        pdfBase64: Buffer.from(pdf).toString("base64"), docxBase64: Buffer.from(docx).toString("base64"),
+      });
+    } catch (err) {
+      console.error("[api/sambutan] cetak:", err);
+      return res.status(500).json({ error: "Gagal mencetak naskah." });
+    }
   }
 
   try {

@@ -27,6 +27,8 @@ import BookingDashboard from "./components/BookingDashboard.jsx";
 import RoomManagement from "./components/RoomManagement.jsx";
 import PengesahNaskah from "./components/PengesahNaskah.jsx";
 const PlhManagement = React.lazy(() => imporSegar(() => import("./components/PlhManagement.jsx")));
+// Editor naskah sambutan (membawa TipTap) — dimuat hanya saat dibuka.
+const EditorNaskah = React.lazy(() => imporSegar(() => import("./components/EditorNaskah.jsx")));
 import { clearAdminToken, adminFetch, sesiFetch, setPenggunaSesi, getPenggunaSesi, simpanTokenSesi } from "./roomAuth";
 import { passkeyDidukung, dibatalkan, konfigMasuk, masukPasskey, daftarPasskey, daftarCaraMasuk, hapusPasskey, putuskanGoogle, pasangTombolGoogle } from "./lib/caraMasuk.js";
 import { JADWAL_STATUS } from "./lib/statusColors.js";
@@ -44,7 +46,8 @@ import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
 import { teksPimpinanKartu } from "./lib/disposisi.js";
 import { createPortal } from "react-dom";
 import { AlurNaskah, KotakNaskahMasuk } from "./components/PemeriksaanNaskah.jsx";
-import { naskahTerlihat, timNaskah, patchNaskahBaru, ringkasCatatan, statusNaskah, bolehSusun, bolehHapus } from "./lib/naskah.js";
+import { naskahTerlihat, timNaskah, patchNaskahBaru, ringkasCatatan, statusNaskah, bolehSusun, bolehHapus, patchSunting } from "./lib/naskah.js";
+import { blobDari } from "./lib/naskahEditor.js";
 import { DAFTAR_ZONA, zonaAcara, zonaPerangkat, jamMenurut, fmtJamZona, fmtJamDuaZona, epochMulai, epochSelesai, sudahSelesai, sedangBerlangsung, urutAcara, waktuBertumpuk, tebakZonaLokasi } from "./lib/zona.js";
 
 // ═══════════════════════════════════════════════════════
@@ -588,6 +591,10 @@ function kabarNaskah(jenis,ev,entri){
     kirimWAUnik(penerima,{...infoWA(ev),event:"naskah_dikembalikan",catatanNaskah:ringkasCatatan(entri,500),jabatanPengirim:jabatanKabag()});
     return;
   }
+  if(jenis==="disunting"){
+    if(ev.sambutanPenyusun)sendPush({targetUser:ev.sambutanPenyusun,title:"✏️ Naskah Anda disunting langsung",body:nama+" — buka riwayat untuk melihat versi sebelumnya",url:"/",tag});
+    return;
+  }
   if(jenis==="disahkan"){
     un.forEach(u=>sendPush({targetUser:u,title:"✅ Naskah sambutan disahkan",body:nama+" — naskah final tercatat sebagai kinerja",url:"/",tag}));
   }
@@ -815,6 +822,24 @@ async function storageUpload(bucket,evId,file,hintNama){
     console.warn("[storageUpload] exception:",e.message);
     return null;
   }
+}
+// Hasil editor naskah (PDF + Word format baku dari peladen) → penyimpanan.
+// Word hasil editor menjadi sumber suntingan berikutnya (impor ulangnya persis
+// sama), ditandai sambutanBaku. Mengembalikan patch berkas untuk agenda.
+const DOCX_MIME_NASKAH="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+async function unggahHasilEditor(evId,hasil){
+  const pdfName=hasil.fileName+".pdf",docxName=hasil.fileName+".docx";
+  const pdf=new File([blobDari(hasil.pdfBase64,"application/pdf")],pdfName,{type:"application/pdf"});
+  const docx=new File([blobDari(hasil.docxBase64,DOCX_MIME_NASKAH)],docxName,{type:DOCX_MIME_NASKAH});
+  const [pdfUrl,docxUrl]=await Promise.all([storageUpload("sambutan",evId+"/pdf",pdf),storageUpload("sambutan",evId+"/docx",docx)]);
+  if(!pdfUrl||!docxUrl){
+    if(SUPA_OK){
+      [pdfUrl,docxUrl].forEach(u=>{if(u)storageDelete("sambutan",u).catch(()=>{});});
+      throw new Error("Naskah gagal diunggah. Periksa sambungan internet, lalu coba lagi.");
+    }
+    return {sambutanFile:"data:application/pdf;base64,"+hasil.pdfBase64,sambutanNama:pdfName,sambutanDocx:null,sambutanDocxNama:"",sambutanBaku:false};
+  }
+  return {sambutanFile:pdfUrl,sambutanNama:pdfName,sambutanDocx:docxUrl,sambutanDocxNama:docxName,sambutanBaku:true};
 }
 // Kompresi file ke maks 1MB sebelum upload
 // - Gambar: iterasi turunkan kualitas JPEG sampai ≤1MB
@@ -1275,6 +1300,10 @@ function appendTimelineEntries(prevEv, patch, actor) {
   if (patch.sambutanStatus === "perbaikan" && prevEv.sambutanStatus !== "perbaikan") {
     out.push({ ...base, action: _bukaKembali ? "sambutan_dibuka_kembali" : "sambutan_dikembalikan", note: ringkasCatatan((patch.sambutanRiwayat || []).slice(-1)[0], 160) });
   }
+  const _entriAkhir = (patch.sambutanRiwayat || []).slice(-1)[0];
+  if (_entriAkhir && _entriAkhir.aksi === "disunting" && patch.sambutanFile && patch.sambutanFile !== prevEv.sambutanFile) {
+    out.push({ ...base, action: "sambutan_disunting" });
+  }
   if (patch.sambutanFile === null && prevEv.sambutanFile) {
     out.push({ ...base, action: "sambutan_dihapus", note: prevEv.sambutanNama || "" });
   } else if (patch.sambutanSah === false && prevEv.sambutanSah && !_bukaKembali) {
@@ -1386,6 +1415,7 @@ const TIMELINE_LABEL = {
   sambutan_diajukan:  { label: "Naskah sambutan diajukan untuk diperiksa", color: "#1D4ED8", icon: "📤" },
   sambutan_dikembalikan: { label: "Naskah sambutan dikembalikan untuk diperbaiki", color: "#B45309", icon: "↩" },
   sambutan_diteruskan:{ label: "Naskah sambutan ditelaah & diteruskan ke Kabag", color: "#4338CA", icon: "➡" },
+  sambutan_disunting:{ label: "Naskah sambutan disunting langsung oleh pemeriksa", color: "#7C3AED", icon: "✏️" },
   sambutan_dibuka_kembali:{ label: "Naskah sambutan yang sah dibuka kembali", color: "#B45309", icon: "↩" },
   sambutan_dibatalkan:{ label: "Pengesahan naskah sambutan dibatalkan", color: "#B45309", icon: "↩" },
   sambutan_dihapus:   { label: "Naskah sambutan dihapus",           color: "#B91C1C", icon: "🗑" },
@@ -1408,7 +1438,7 @@ const TIMELINE_PELAKSANAAN = {
   wk_hadir:1, wk_tidak_hadir:1, wk_diwakilkan:1, wk_update:1, wk_ganti_wakil:1, wk_batal:1,
   wwk_hadir:1, wwk_tidak_hadir:1, wwk_diwakilkan:1, wwk_update:1, wwk_ganti_wakil:1, wwk_batal:1,
   delegasi_to_wwk:1, cancel_delegasi:1, delegasi_jajaran:1,
-  penugasan_personil:1, sambutan_disahkan:1, sambutan_diajukan:1, sambutan_dikembalikan:1, sambutan_diteruskan:1, sambutan_dibuka_kembali:1, sambutan_dibatalkan:1, sambutan_dihapus:1, evaluasi_diisi:1,
+  penugasan_personil:1, sambutan_disahkan:1, sambutan_diajukan:1, sambutan_dikembalikan:1, sambutan_diteruskan:1, sambutan_disunting:1, sambutan_dibuka_kembali:1, sambutan_dibatalkan:1, sambutan_dihapus:1, evaluasi_diisi:1,
   arahan_pimpinan:1, arahan_dihapus:1,
   caption_diajukan:1, caption_disetujui:1, caption_revisi:1, rilis_diajukan:1, rilis_disetujui:1, rilis_revisi:1,
   berita_dipilih:1, berita_pilihan_dibatalkan:1, berita_ditolak:1,
@@ -1624,7 +1654,21 @@ function UndanganBlock({ev,canEdit,onUpload,onRemove}){
 }
 
 // ==================== SAMBUTAN BLOCK (DOCX→PDF) ====================
-function SambutanBlock({ev,pimpinan,canUpload,canHapus,onUploadDocx,onUploadPdf,onRemove,onCommit,onDiscard}){
+// Naskah sambutan di kartu agenda: unggah PDF, tulis/sunting di editor
+// (Word diimpor dan dirapikan ke format baku), ganti, dan hapus.
+function SambutanBlock(props){
+  const[editor,setEditor]=React.useState(null);   // null | sumber editor
+  const {ev,onSimpanEditor}=props;
+  return <>
+    <SambutanBlockInti {...props} bukaEditor={setEditor}/>
+    {editor&&<React.Suspense fallback={<_LazyFallback/>}>
+      <EditorNaskah ev={ev} sumber={editor} peran="penyusun" showT={globalToast}
+        onSimpan={async(hasil)=>{await onSimpanEditor(hasil);globalToast("✅ Naskah tersimpan dalam format baku","ok");}}
+        onTutup={()=>setEditor(null)}/>
+    </React.Suspense>}
+  </>;
+}
+function SambutanBlockInti({ev,pimpinan,canUpload,canHapus,onUploadPdf,onRemove,onCommit,onDiscard,bukaEditor}){
   const NAVY_="#0A1628",GREEN_="#0D6B4F",GOLD_="#C9A84C";
   const ref=useRef();
   const[step,setStep]=React.useState("idle");
@@ -1650,6 +1694,9 @@ function SambutanBlock({ev,pimpinan,canUpload,canHapus,onUploadDocx,onUploadPdf,
       globalToast("Ukuran naskah maksimal 1MB. Berkas Anda "+(f.size/1048576).toFixed(1)+"MB — kecilkan dulu (mis. kompres gambar di dalamnya).");
       return;
     }
+    // Word dibuka di editor: isinya dirapikan ke format baku, penyusun memeriksa,
+    // lalu PDF + Word format baku dibuat saat disimpan.
+    if(isDocx){bukaEditor({docx:f});return;}
     if(isPdf){
       setStep("processing");setErrMsg("");setProgress("Mengupload PDF...");
       try{
@@ -1661,17 +1708,6 @@ function SambutanBlock({ev,pimpinan,canUpload,canHapus,onUploadDocx,onUploadPdf,
       catch(e){setStep("error");setErrMsg(e.message||"Gagal upload PDF");}
       return;
     }
-    setStep("processing");setErrMsg("");
-    try{
-      setProgress("Membaca dokumen DOCX...");await new Promise(r=>setTimeout(r,300));
-      setProgress("Mengolah isi naskah...");await new Promise(r=>setTimeout(r,400));
-      setProgress("Membuat PDF resmi...");
-      const result=await onUploadDocx(f);
-      if(result?.pdfBase64)setPdfPreview("data:application/pdf;base64,"+result.pdfBase64);
-      else if(result?.pdfUrl)setPdfPreview(result.pdfUrl);
-      setPending({patch:result?.patch,nama:f.name});
-      setStep("review");setProgress("");
-    }catch(e){setStep("error");setErrMsg(e.message||"Gagal memproses file");}
   };
 
   // Konfirmasi: baru di sinilah naskah tercatat di agenda
@@ -1695,7 +1731,8 @@ function SambutanBlock({ev,pimpinan,canUpload,canHapus,onUploadDocx,onUploadPdf,
 
   const handleDrop=e=>{e.preventDefault();setDrag(false);handleFile(e.dataTransfer.files[0]);};
 
-  if(ev.sambutanFile&&naskahTerlihat(ev,getPenggunaSesi())){
+  const sedangGanti=step==="processing"||step==="review"||step==="error";
+  if(ev.sambutanFile&&naskahTerlihat(ev,getPenggunaSesi())&&!(canUpload&&sedangGanti)){
     // Satu baris yang membuka pembaca layar penuh. Unduh, bagikan, cetak, dan DOCX
     // asli ada DI DALAM pembaca — tidak lagi diulang di kartu ini. Tindakan
     // pengelolaan (ganti/hapus) hanya untuk penyusun sebelum naskah diajukan,
@@ -1706,6 +1743,7 @@ function SambutanBlock({ev,pimpinan,canUpload,canHapus,onUploadDocx,onUploadPdf,
     return <div>
       <TombolNaskah ev={ev} varian="baris"/>
       {adaAksi&&<div style={{display:"flex",gap:16,flexWrap:"wrap",marginTop:2,paddingLeft:56}}>
+        {canUpload&&ev.sambutanDocx&&!String(ev.sambutanDocx).startsWith("blob:")&&<button onClick={()=>bukaEditor({docx:ev.sambutanDocx,baku:!!ev.sambutanBaku})} style={{...aksi,fontSize:12.5,color:"#6D28D9"}}>✏️ Sunting</button>}
         {canUpload&&!ev.sambutanSah&&<><button onClick={()=>{if(ref.current)ref.current.click();}} style={{...aksi,fontSize:12.5,color:"#475569"}}>Ganti berkas</button><input ref={ref} type="file" accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" onChange={e=>{handleFile(e.target.files[0]);e.target.value="";}} style={{display:"none"}}/></>}
         {canHapus&&<button onClick={onRemove} style={{...aksi,fontSize:12.5,color:"#DC2626"}}>Hapus</button>}
       </div>}
@@ -1760,11 +1798,14 @@ function SambutanBlock({ev,pimpinan,canUpload,canHapus,onUploadDocx,onUploadPdf,
             <div style={{fontSize:32,marginBottom:8}}>📝</div>
             <div style={{fontSize:13,fontWeight:700,color:"#4F46E5",marginBottom:6}}>Upload Naskah Sambutan</div>
             <div style={{display:"flex",gap:8,justifyContent:"center",marginBottom:12,flexWrap:"wrap"}}>
-              <span style={{fontSize:12,padding:"3px 9px",borderRadius:10,background:"#EDE9FE",color:"#5B21B6",fontWeight:700}}>📝 DOCX → PDF Otomatis</span>
+              <span style={{fontSize:12,padding:"3px 9px",borderRadius:10,background:"#EDE9FE",color:"#5B21B6",fontWeight:700}}>📝 Word → format baku</span>
               <span style={{fontSize:12,padding:"3px 9px",borderRadius:10,background:"#E0F2FE",color:"#0369A1",fontWeight:700}}>📄 PDF Langsung</span>
             </div>
-            <button onClick={()=>ref.current.click()} style={{padding:"10px 22px",borderRadius:9,border:"none",background:"linear-gradient(135deg,#6366F1,#4F46E5)",color:"white",cursor:"pointer",fontSize:13,fontWeight:700,boxShadow:"0 3px 10px rgba(99,102,241,0.35)"}}>Pilih File</button>
-            <div style={{fontSize:12,color:"#9CA3AF",marginTop:8}}>DOCX atau PDF · Maks 1MB · atau seret & lepas di sini</div>
+            <div style={{display:"flex",gap:8,justifyContent:"center",flexWrap:"wrap"}}>
+              <button onClick={()=>ref.current.click()} style={{padding:"10px 22px",borderRadius:9,border:"none",background:"linear-gradient(135deg,#6366F1,#4F46E5)",color:"white",cursor:"pointer",fontSize:13,fontWeight:700,boxShadow:"0 3px 10px rgba(99,102,241,0.35)"}}>Pilih File</button>
+              <button onClick={()=>bukaEditor({})} style={{padding:"10px 18px",borderRadius:9,border:"1.5px solid #C4B5FD",background:"white",color:"#6D28D9",cursor:"pointer",fontSize:13,fontWeight:800}}>✏️ Tulis di aplikasi</button>
+            </div>
+            <div style={{fontSize:12,color:"#9CA3AF",marginTop:8}}>Word atau PDF · Maks 1MB · atau seret & lepas di sini</div>
           </>
         }
       </div>
@@ -5836,6 +5877,14 @@ function useNaskahCtx(){
   return React.useMemo(()=>({
     user,role,updAndSync,showT,askConfirm,getNama:getNamaByUsername,
     kandidat:kandidatPenyusun(),unggahLampiran:unggahLampiranNaskah,kabar:kabarNaskah,perluNaskah:needsSambutan,
+    // Pemeriksa menyunting langsung: versi baru + catatan riwayat + kabar ke penyusun.
+    simpanSuntingan:async(ev,hasil)=>{
+      const berkas=await unggahHasilEditor(ev.id,hasil);
+      const patch=patchSunting(ev,user,new Date().toISOString(),berkas);
+      updAndSync(ev.id,patch);
+      showT("✏️ Suntingan tersimpan; penyusun diberi kabar");
+      kabarNaskah("disunting",ev,patch.sambutanRiwayat[patch.sambutanRiwayat.length-1]);
+    },
     kredit:ev=>sambutanKredit(ev).map(getNamaByUsername).join(" · "),
   }),[user,role,updAndSync,showT,askConfirm,getNamaByUsername]);
 }
@@ -5854,7 +5903,7 @@ function AlurNaskahPanel({ev}){
 
 // ==================== EVENT CARD (mobile) ====================
 function EventCard({ev}){
-  const {expandedId,setExp,role,user,isMobile,getHari,fmt,fmtShort,todayStr,handleUndanganUpload,handleSambutanDocx,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,showT,upd,setDelegTarget,setTab,setForm,setEditId,setPenugasanEv,setEvaluasiEv,rejectTexts,setRT,askConfirm,deleteAndSync,PersonilBanner,cabutPersonilSatu}=React.useContext(AppCtx);
+  const {expandedId,setExp,role,user,isMobile,getHari,fmt,fmtShort,todayStr,handleUndanganUpload,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,showT,upd,setDelegTarget,setTab,setForm,setEditId,setPenugasanEv,setEvaluasiEv,rejectTexts,setRT,askConfirm,deleteAndSync,PersonilBanner,cabutPersonilSatu}=React.useContext(AppCtx);
   const isPimpinanRole=role==="walikota"||role==="wakilwalikota";
   const exp=expandedId===ev.id;const hariEv=getHari(ev.tanggal);const isToday=ev.tanggal===todayStr();
   const ALUR_STEPS=[
@@ -6081,7 +6130,7 @@ function GroupedEventList({ evList, isMobile, viewMode, pimpinan }) {
 
 // ==================== DESKTOP TABLE ROW ====================
 function TableView({evList}){
-  const {expandedId,setExp,role,user,isMobile,getHari,fmt,fmtShort,todayStr,handleUndanganUpload,handleSambutanDocx,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,showT,upd,setDelegTarget,setTab,setForm,setEditId,setPenugasanEv,setEvaluasiEv,rejectTexts,setRT,askConfirm,deleteAndSync,PersonilBanner}=React.useContext(AppCtx);
+  const {expandedId,setExp,role,user,isMobile,getHari,fmt,fmtShort,todayStr,handleUndanganUpload,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,showT,upd,setDelegTarget,setTab,setForm,setEditId,setPenugasanEv,setEvaluasiEv,rejectTexts,setRT,askConfirm,deleteAndSync,PersonilBanner}=React.useContext(AppCtx);
   return <div style={{background:"white",borderRadius:12,boxShadow:"0 1px 8px rgba(0,0,0,0.07)",overflow:"hidden"}}>
   <table className="ev-table">
     <thead><tr>
@@ -6942,7 +6991,7 @@ function KeputusanBatal({ev,tahap,upd,showT,askConfirm,deleteAndSync,rejectTexts
 function ExpandedDetail({ev,hariEv}){
   const [periksa,setPeriksa]=React.useState({siap:false,ringkasan:""});
   const simpanPeriksa=(v)=>setPeriksa(p=>(p.siap===v.siap&&p.ringkasan===v.ringkasan)?p:v);
-  const {role,user,isMobile,events,handleUndanganUpload,handleSambutanDocx,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,showT,upd,setDelegTarget,setTab,setForm,setEditId,setUsulanMode,setPenugasanEv,setEvaluasiEv,rejectTexts,setRT,askConfirm,deleteAndSync,getNamaByUsername,setExp}=React.useContext(AppCtx);
+  const {role,user,isMobile,events,handleUndanganUpload,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,showT,upd,setDelegTarget,setTab,setForm,setEditId,setUsulanMode,setPenugasanEv,setEvaluasiEv,rejectTexts,setRT,askConfirm,deleteAndSync,getNamaByUsername,setExp}=React.useContext(AppCtx);
   // Membuka form dalam mode usulan, terisi nilai jadwal yang sedang tayang.
   const bukaUsulanEdit=()=>{
     setForm({tanggal:ev.tanggal,jam:ev.jam,jamSelesai:ev.jamSelesai||"",namaAcara:ev.namaAcara,
@@ -7001,7 +7050,7 @@ function ExpandedDetail({ev,hariEv}){
       </div>
       {needsSambutan(ev)&&<div>
         <SambutanBlock ev={ev} pimpinan={role==="walikota"||role==="wakilwalikota"} canHapus={bolehHapus(user,ev)}
-          canUpload={ev.alur==="disetujui"&&bolehSusun(user,ev)} onUploadDocx={(f)=>handleSambutanDocx(ev.id,f,ev)} onUploadPdf={(f,name)=>handleSambutanUpload(ev.id,f,name)} onCommit={(patch)=>commitSambutan(ev.id,patch)} onDiscard={(patch)=>discardSambutan(patch)} onRemove={()=>askConfirm("Hapus Naskah Sambutan?","Berkas PDF dan DOCX naskah dihapus dari agenda ini. Penyusun perlu mengunggah ulang, dan penghapusan tercatat di jejak audit.",()=>{if(ev.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev.sambutanDocx&&!ev.sambutanDocx.startsWith("data:")&&!ev.sambutanDocx.startsWith("blob:"))storageDelete("sambutan",ev.sambutanDocx).catch(e=>console.warn("Sync:",e?.message||e));updAndSync(ev.id,{sambutanFile:null,sambutanNama:"",sambutanDocx:null,sambutanDocxNama:"",sambutanSah:false,sambutanKabag:null,sambutanSelesaiAt:null,sambutanStatus:ev.sambutanStatus==="perbaikan"?"perbaikan":null});showT("Naskah sambutan dihapus","warn");},"Ya, Hapus","#DC2626")}/>
+          canUpload={ev.alur==="disetujui"&&bolehSusun(user,ev)} onSimpanEditor={async(hasil)=>{const berkas=await unggahHasilEditor(ev.id,hasil);commitSambutan(ev.id,berkas);}} onUploadPdf={(f,name)=>handleSambutanUpload(ev.id,f,name)} onCommit={(patch)=>commitSambutan(ev.id,patch)} onDiscard={(patch)=>discardSambutan(patch)} onRemove={()=>askConfirm("Hapus Naskah Sambutan?","Berkas PDF dan DOCX naskah dihapus dari agenda ini. Penyusun perlu mengunggah ulang, dan penghapusan tercatat di jejak audit.",()=>{if(ev.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev.sambutanDocx&&!ev.sambutanDocx.startsWith("data:")&&!ev.sambutanDocx.startsWith("blob:"))storageDelete("sambutan",ev.sambutanDocx).catch(e=>console.warn("Sync:",e?.message||e));updAndSync(ev.id,{sambutanFile:null,sambutanNama:"",sambutanDocx:null,sambutanDocxNama:"",sambutanSah:false,sambutanKabag:null,sambutanSelesaiAt:null,sambutanStatus:ev.sambutanStatus==="perbaikan"?"perbaikan":null});showT("Naskah sambutan dihapus","warn");},"Ya, Hapus","#DC2626")}/>
         {ev.alur==="disetujui"&&timNaskah(user,ev)&&<AlurNaskahPanel ev={ev}/>}
       </div>}
     </div>
@@ -8486,49 +8535,16 @@ export default function App(){
   const upd=(id,patch)=>updAndSync(id,patch);
   const getNamaByUsername=un=>loadUsers().find(u=>u.username===un)?.nama||un;
 
-  // ── DOCX → PDF via /api/sambutan ──
-  const handleSambutanDocx=useCallback(async(evId,file,ev)=>{
-    // 1. Baca DOCX sebagai base64
-    const docxBase64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(e.target.result.split(",")[1]);r.onerror=rej;r.readAsDataURL(file);});
-    // 2. Kirim ke /api/sambutan
-    const resp=await fetch("/api/sambutan",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({docxBase64,namaAcara:ev.namaAcara,tanggal:ev.tanggal,penyelenggara:ev.penyelenggara,lokasi:ev.lokasi||""})
-    });
-    if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error||"Gagal konversi");}
-    const {pdfBase64,fileName}=await resp.json();
-    // 3. Upload ke Supabase storage
-    const pdfName=fileName+".pdf";
-    const docxName=fileName+".docx";
-    let pdfUrl=null,docxUrl=null;
-    if(SUPA_OK){
-      // Upload PDF
-      const pdfBlob=new Blob([Uint8Array.from(atob(pdfBase64),ch=>ch.charCodeAt(0))],{type:"application/pdf"});
-      const pdfFile=new File([pdfBlob],pdfName,{type:"application/pdf"});
-      pdfUrl=await storageUpload("sambutan",evId+"/pdf",pdfFile).catch(()=>null);
-      // Upload DOCX asli
-      const docxFile=new File([file],docxName,{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
-      docxUrl=await storageUpload("sambutan",evId+"/docx",docxFile).catch(()=>null);
-    }
-    // Fallback ke data-URI jika storage belum aktif
-    if(!pdfUrl) pdfUrl="data:application/pdf;base64,"+pdfBase64;
-    if(!docxUrl) docxUrl=URL.createObjectURL(file);
-    // Tidak langsung disimpan — pengunggah memeriksa pratinjau dulu, lalu menekan
-    // "Simpan Naskah" (commitSambutan) atau "Batal" (discardSambutan).
-    const patch={sambutanFile:pdfUrl,sambutanNama:pdfName,sambutanDocx:docxUrl,sambutanDocxNama:docxName};
-    return {pdfBase64,pdfUrl,patch};
-  },[]);
-
   const handleSambutanUpload = useCallback(async (evId, file, name) => {
     // Upload naskah sambutan ke Supabase Storage
     if(SUPA_OK){
       const url=await storageUpload("sambutan",evId,file);
-      if(url) return {pdfUrl:url,patch:{sambutanFile:url,sambutanNama:name}};
+      // PDF pengganti: Word lama (bila ada) tidak lagi sesuai isinya.
+      if(url) return {pdfUrl:url,patch:{sambutanFile:url,sambutanNama:name,sambutanDocx:null,sambutanDocxNama:"",sambutanBaku:false}};
     }
     // Fallback: simpan sebagai Base64
     const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.onerror=rej;r.readAsDataURL(file);});
-    return {pdfUrl:b64,patch:{sambutanFile:b64,sambutanNama:name}};
+    return {pdfUrl:b64,patch:{sambutanFile:b64,sambutanNama:name,sambutanDocx:null,sambutanDocxNama:"",sambutanBaku:false}};
   }, []);
 
   // Tahap 2: naskah baru tercatat di agenda setelah dikonfirmasi pengunggah
@@ -12821,7 +12837,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
   const _ctxValue={
     expandedId,setExp,role,user,isMobile,events,
     getHari,fmt,fmtShort,todayStr,
-    handleUndanganUpload,handleSambutanDocx,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,
+    handleUndanganUpload,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,
     showT,upd,setDelegTarget,setTab,setForm,setEditId,setUsulanMode,setPenugasanEv,setEvaluasiEv,
     rejectTexts,setRT,askConfirm,deleteAndSync,PersonilBanner,cabutPersonilSatu,
     getNamaByUsername,
