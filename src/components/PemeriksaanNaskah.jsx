@@ -19,7 +19,7 @@ import { createPortal } from "react-dom";
 import { TombolNaskah, PembacaBerkas, jenisLampiran } from "./NaskahSambutan.jsx";
 import {
   statusNaskah, STATUS, LABEL_STATUS, bolehPeriksa, bolehPutuskan, bolehSusun, bolehAjukan, bolehTelaah,
-  bolehTunjukPenyusun, bolehBukaKembali, suntingPemeriksa, adalahPenyusun, adalahPenyelia, catatanAktif, poinBelumSelesai,
+  bolehTunjukPenyusun, bolehBukaKembali, suntingPemeriksa, adalahPenyusun, pemegangSusun, adalahPenyelia, catatanAktif, poinBelumSelesai,
   periksaLampiran, bersihkanPoin, patchAjukan, patchTeruskan, patchKembalikan, patchSahkan, patchBukaKembali, patchTandaiPoin,
   MAKS_CATATAN, MAKS_POIN, MAKS_TEKS_POIN,
 } from "../lib/naskah.js";
@@ -367,7 +367,7 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
   const ajukanBoleh = bolehAjukan(user, ev);
   const telaah = bolehTelaah(user, ev);
   const periksa = bolehPutuskan(user, ev);   // pemeriksa, dan bukan penyusun naskah ini
-  const penyusunIni = adalahPenyusun(user, ev);
+  const penyusunIni = pemegangSusun(user, ev);
   const penyusun = ev.sambutanPenyusun || "";
   const aktif = catatanAktif(ev);
   const telaahCatatan = st === STATUS.DIAJUKAN ? catatanTelaah(ev) : null;
@@ -443,7 +443,7 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
         </button>
       )}
       {ajukanBoleh && st === STATUS.DRAF && <div style={{ fontSize: 12, color: "#64748B", marginTop: 6 }}>Naskah baru diperiksa setelah diajukan; sebelum itu Anda masih bisa mengganti atau menghapusnya.</div>}
-      {(st === STATUS.DRAF || st === STATUS.PERBAIKAN) && !penyusunIni && <div style={info(st === STATUS.PERBAIKAN ? "#B45309" : "#64748B")}>{st === STATUS.PERBAIKAN ? "Menunggu perbaikan dari penyusun." : "Masih draf penyusun, belum diajukan."}</div>}
+      {(st === STATUS.DRAF || st === STATUS.PERBAIKAN) && !penyusunIni && <div style={info(st === STATUS.PERBAIKAN ? "#B45309" : "#64748B")}>{st === STATUS.PERBAIKAN ? (penyusun ? "Menunggu perbaikan dari penyusun." : "Belum ada penyusun — Kasubbag Komdokpim memperbaiki sendiri atau menunjuk penyusun.") : "Masih draf penyusun, belum diajukan."}</div>}
       {terkunci && penyusunIni && <div style={info("#475569")}>🔒 Berkas terkunci selama diperiksa. Anda akan diberi kabar bila dikembalikan atau disahkan.</div>}
 
       {/* Tahap telaah: Kasubbag */}
@@ -514,8 +514,9 @@ export function KotakNaskahMasuk({ events, ctx, mode }) {
     const st = statusNaskah(e);
     if (mode === "periksa") return st === STATUS.DIAJUKAN && bolehPutuskan(user, e);
     if (mode === "telaah") return bolehTelaah(user, e);
-    if (mode === "penugasan") return !e.sambutanPenyusun && !!ctx.perluNaskah && ctx.perluNaskah(e) && st !== STATUS.SAH;
-    return (st === STATUS.PERBAIKAN || st === STATUS.DRAF) && adalahPenyusun(user, e);
+    // draf/perbaikan tanpa penyusun sudah ada di kotak "perbaikan" Kasubbag
+    if (mode === "penugasan") return !e.sambutanPenyusun && !!ctx.perluNaskah && ctx.perluNaskah(e) && (st === STATUS.KOSONG || st === STATUS.LAMA);
+    return (st === STATUS.PERBAIKAN || st === STATUS.DRAF) && pemegangSusun(user, e);
   };
   const daftar = (events || []).filter(lolos).sort((a, b) => (a.tanggal + (a.jam || "")).localeCompare(b.tanggal + (b.jam || "")));
   if (!daftar.length) return null;

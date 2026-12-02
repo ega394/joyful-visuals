@@ -111,6 +111,16 @@ export function adalahPenyusun(user, ev) {
   return !!(user && ev && ev.sambutanPenyusun && ev.sambutanPenyusun === user.username);
 }
 
+/**
+ * Pemegang tahap penyusunan: penyusun yang ditunjuk. Bila naskah belum punya
+ * penyusun (mis. diunggah sebelum penunjukan diwajibkan), Kasubbag Komdokpim
+ * yang memegangnya, agar naskah yang dikembalikan tetap bisa diperbaiki.
+ */
+export function pemegangSusun(user, ev) {
+  if (adalahPenyusun(user, ev)) return true;
+  return !!(ev && !ev.sambutanPenyusun) && adalahPenyelia(user);
+}
+
 /** Kasubbag Komdokpim (termasuk PLH-nya; di mode Bagian Umum: Kasubbag gabungan). */
 export function adalahPenyelia(user) {
   return !!user && punyaPeran(user, "kasubbag_komdokpim");
@@ -142,19 +152,19 @@ export function bolehTunjukPenyusun(user, ev) {
 /** Mengunggah/mengganti berkas dan menandai poin perbaikan: hanya penyusun, sebelum diajukan. */
 export function bolehSusun(user, ev) {
   const st = statusNaskah(ev);
-  return adalahPenyusun(user, ev) && [STATUS.KOSONG, STATUS.DRAF, STATUS.PERBAIKAN].includes(st);
+  return pemegangSusun(user, ev) && [STATUS.KOSONG, STATUS.DRAF, STATUS.PERBAIKAN].includes(st);
 }
 
 /** Menghapus naskah: hanya penyusun, dan hanya draf/perbaikan (sebelum diajukan). */
 export function bolehHapus(user, ev) {
   const st = statusNaskah(ev);
-  return adalahPenyusun(user, ev) && (st === STATUS.DRAF || st === STATUS.PERBAIKAN);
+  return pemegangSusun(user, ev) && (st === STATUS.DRAF || st === STATUS.PERBAIKAN);
 }
 
 /** Mengajukan: hanya penyusun, dari draf atau perbaikan. */
 export function bolehAjukan(user, ev) {
   const st = statusNaskah(ev);
-  return adalahPenyusun(user, ev) && (st === STATUS.DRAF || st === STATUS.PERBAIKAN);
+  return pemegangSusun(user, ev) && (st === STATUS.DRAF || st === STATUS.PERBAIKAN);
 }
 
 /** Menelaah (teruskan/kembalikan): penyelia, bukan penyusun naskah ini. */

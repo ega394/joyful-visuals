@@ -165,6 +165,23 @@ describe("hak tindakan: satu pemegang per tahap", () => {
   });
 });
 
+describe("naskah tanpa penyusun (diunggah sebelum penunjukan diwajibkan)", () => {
+  const e = ev({ sambutanStatus: "perbaikan" });     // tanpa sambutanPenyusun
+  it("Kasubbag Komdokpim memegang tahap perbaikan: ganti, sunting, hapus, ajukan", () => {
+    expect(bolehSusun(komdok, e)).toBe(true);
+    expect(bolehHapus(komdok, e)).toBe(true);
+    expect(bolehAjukan(komdok, e)).toBe(true);
+    expect(patchAjukan(e, komdok, T0).sambutanStatus).toBe("diajukan");   // langsung ke Kabag
+    expect(bolehTunjukPenyusun(komdok, e)).toBe(true);
+  });
+  it("yang lain tetap tidak, dan begitu penyusun ditunjuk hak pindah ke penyusun", () => {
+    for (const u of [timkom, kabag, U("superadmin"), protokol]) expect(bolehSusun(u, e)).toBe(false);
+    const ditunjuk = { ...e, sambutanPenyusun: "nanda" };
+    expect(bolehSusun(timkom, ditunjuk)).toBe(true);
+    expect(bolehSusun(komdok, ditunjuk)).toBe(false);
+  });
+});
+
 describe("menyunting di editor aplikasi", () => {
   const rina = U("staf", "rina");
   const e = (o: object) => ev({ sambutanPenyusun: "rina", sambutanDocx: "https://x/n.docx", ...o });
