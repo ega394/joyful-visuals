@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { aturKasubbagGabungan } from "../lib/plh.js";
 import {
   statusNaskah, naskahTerlihat, aksesNaskahFinal, timNaskah, bolehPeriksa, bolehPutuskan, bolehUnduhNaskah, catatanAktif, poinBelumSelesai,
-  bolehSusun, bolehHapus, bolehAjukan, bolehTelaah, bolehTunjukPenyusun, bolehBukaKembali,
+  bolehSusun, bolehHapus, bolehAjukan, bolehTelaah, bolehTunjukPenyusun, bolehBukaKembali, bolehSunting, suntingPemeriksa, patchSunting,
   periksaLampiran, bersihkanPoin, patchNaskahBaru, patchAjukan, patchTeruskan, patchKembalikan, patchSahkan, patchBukaKembali,
   patchTandaiPoin, ringkasCatatan,
   // @ts-expect-error — modul JS tanpa berkas tipe
@@ -162,6 +162,32 @@ describe("hak tindakan: satu pemegang per tahap", () => {
     expect(bolehBukaKembali(kabag, e)).toBe(true);
     for (const u of [komdok, protokol, sa, rina, timkom]) expect(bolehBukaKembali(u, e)).toBe(false);
     expect(bolehBukaKembali(kabag, ev({ sambutanStatus: "diajukan" }))).toBe(false);
+  });
+});
+
+describe("menyunting di editor aplikasi", () => {
+  const rina = U("staf", "rina");
+  const e = (o: object) => ev({ sambutanPenyusun: "rina", sambutanDocx: "https://x/n.docx", ...o });
+  it("penyusun menyunting sebelum diajukan; pemeriksa saat naskah di mejanya", () => {
+    expect(bolehSunting(rina, e({ sambutanStatus: "draf" }))).toBe(true);
+    expect(suntingPemeriksa(rina, e({ sambutanStatus: "draf" }))).toBe(false);
+    expect(bolehSunting(kabag, e({ sambutanStatus: "diajukan" }))).toBe(true);
+    expect(suntingPemeriksa(kabag, e({ sambutanStatus: "diajukan" }))).toBe(true);
+    expect(bolehSunting(kabag, e({}))).toBe(true);                         // naskah lama
+  });
+  it("tidak saat ditelaah, sudah sah, atau oleh yang tidak berwenang", () => {
+    expect(bolehSunting(kabag, e({ sambutanStatus: "telaah" }))).toBe(false);
+    expect(bolehSunting(kabag, e({ sambutanSah: true }))).toBe(false);
+    expect(bolehSunting(rina, e({ sambutanStatus: "diajukan" }))).toBe(false);
+    for (const u of [komdok, timkom, U("superadmin"), wk]) expect(bolehSunting(u, e({ sambutanStatus: "diajukan" }))).toBe(false);
+  });
+  it("suntingan pemeriksa tercatat dengan versi sebelumnya; naskah lama masuk antrean pengesahan", () => {
+    const lama: any = e({ sambutanNama: "lama.pdf" });
+    const p = patchSunting(lama, kabag, T0, { sambutanFile: "https://x/baru.pdf", sambutanBaku: true });
+    expect(p.sambutanFile).toBe("https://x/baru.pdf");
+    expect(p.sambutanStatus).toBe("diajukan");
+    expect(p.sambutanRiwayat.at(-1)).toMatchObject({ aksi: "disunting", oleh: "kabag", sebelumnya: { url: "https://x/naskah.pdf", nama: "lama.pdf", docx: "https://x/n.docx" } });
+    expect(patchSunting(e({ sambutanStatus: "diajukan" }), kabag, T0, {}).sambutanStatus).toBe("diajukan");
   });
 });
 

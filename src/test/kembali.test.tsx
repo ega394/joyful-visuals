@@ -47,6 +47,30 @@ describe("useTombolKembali — tombol Kembali perangkat menutup layar penuh", ()
     expect(tutup).not.toHaveBeenCalled();
   });
 
+  it("layar bertumpuk: Kembali hanya menutup layar paling atas", async () => {
+    const tutupBawah = vi.fn(), tutupAtas = vi.fn();
+    const bawah = renderHook(() => useTombolKembali(tutupBawah));
+    const atas = renderHook(() => useTombolKembali(tutupAtas));
+    await kembaliPerangkat();
+    expect(tutupAtas).toHaveBeenCalledTimes(1);
+    expect(tutupBawah).not.toHaveBeenCalled();
+    atas.unmount();
+    await kembaliPerangkat();
+    expect(tutupBawah).toHaveBeenCalledTimes(1);
+    bawah.unmount();
+  });
+
+  it("layar atas ditutup lewat tombol: layar bawah tetap terbuka", async () => {
+    const tutupBawah = vi.fn();
+    const bawah = renderHook(() => useTombolKembali(tutupBawah));
+    const atas = renderHook(() => useTombolKembali(() => {}));
+    atas.unmount();
+    await tunggu();
+    expect(tutupBawah).not.toHaveBeenCalled();
+    expect(window.history.state?.__overlay).toBeTruthy();
+    bawah.unmount();
+  });
+
   it("aktif=false tidak menyentuh riwayat", () => {
     const awal = window.history.length;
     const { unmount } = renderHook(() => useTombolKembali(() => {}, false));

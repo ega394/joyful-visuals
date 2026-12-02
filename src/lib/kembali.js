@@ -14,6 +14,10 @@
  *     supaya Kembali berikutnya tidak "kosong".
  * Entri baru menyalin state yang ada (termasuk milik React Router) sehingga
  * pengendali Router menganggapnya tidak berpindah halaman.
+ *
+ * Layar boleh bertumpuk (mis. tampilan Word di atas PDF naskah). Setiap entri
+ * membawa nomor urut; saat Kembali, hanya layar yang entrinya sudah terlepas
+ * (nomornya di atas nomor entri yang kini aktif) yang menutup diri.
  */
 import { useEffect, useRef } from "react";
 
@@ -25,16 +29,20 @@ export function useTombolKembali(onTutup, aktif = true) {
 
   useEffect(() => {
     if (!aktif || typeof window === "undefined") return undefined;
-    const id = "ov" + ++_urut;
+    const urut = ++_urut;
+    const id = "ov" + urut;
     let terlepasOlehKembali = false;
 
     try {
-      window.history.pushState({ ...(window.history.state || {}), __overlay: id }, "");
+      window.history.pushState({ ...(window.history.state || {}), __overlay: id, __urut: urut }, "");
     } catch {
       return undefined; // lingkungan tanpa History API: layar tetap bisa ditutup dengan tombolnya
     }
 
     const saatKembali = () => {
+      // Entri layar ini masih ada (yang terlepas milik layar di atasnya): abaikan.
+      const kini = (window.history.state && window.history.state.__urut) || 0;
+      if (kini >= urut) return;
       terlepasOlehKembali = true;
       tutup.current();
     };
