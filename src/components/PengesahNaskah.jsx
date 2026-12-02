@@ -4,8 +4,11 @@
  * Kasubbag Komdokpim saat Kabag berhalangan. Polanya sama dengan
  * RoomManagement (peninjau permohonan ruangan).
  *
- * Kabag dan PLH Kabag selalu berwenang dan tidak perlu ditunjuk. Pengesah tidak
- * pernah memutus naskah yang ia susun sendiri (lib/naskah.js → bolehPutuskan).
+ * Kabag dan PLH Kabag selalu berwenang dan tidak perlu ditunjuk. Pengganti
+ * hanya dari para Kasubbag (alur dua tingkat, Desember 2026). Wewenang lama yang
+ * pernah diberikan ke peran lain tidak berlaku lagi; akunnya tetap tampil agar
+ * dapat dicabut. Pengesah tidak pernah memutus naskah yang ia susun sendiri
+ * (lib/naskah.js → bolehPutuskan).
  */
 import React, { useCallback, useEffect, useState } from "react";
 import { sesiFetch } from "../roomAuth";
@@ -14,7 +17,7 @@ import { labelPeran } from "../lib/plh.js";
 const SUPA_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPA_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-const PERAN_LAYAK = ["kasubbag_komdokpim", "kasubbag_protokol", "timkom", "staf", "admin_rk", "admin_undangan"];
+const PERAN_LAYAK = ["kasubbag_komdokpim", "kasubbag_protokol"];
 const LABEL_PERAN = {
   kasubbag_komdokpim: "Kasubbag Komdokpim",
   kasubbag_protokol: "Kasubbag Protokol",
@@ -27,7 +30,7 @@ const urutan = (r) => { const i = PERAN_LAYAK.indexOf(r); return i < 0 ? 99 : i;
 
 async function ambilCalon() {
   const r = await fetch(
-    `${SUPA_URL}/rest/v1/users?role=in.(${PERAN_LAYAK.join(",")})&disabled=neq.true&select=username,nama,role,can_sahkan_naskah&order=nama`,
+    `${SUPA_URL}/rest/v1/users?or=(role.in.(${PERAN_LAYAK.join(",")}),can_sahkan_naskah.is.true)&disabled=neq.true&select=username,nama,role,can_sahkan_naskah&order=nama`,
     { headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}` } }
   );
   const t = await r.text();
@@ -79,13 +82,13 @@ export default function PengesahNaskah({ showT }) {
     setProses(null);
   };
 
-  const aktif = daftar.filter((u) => u.can_sahkan_naskah);
+  const aktif = daftar.filter((u) => u.can_sahkan_naskah && PERAN_LAYAK.includes(u.role));
   return (
     <div>
       <div style={{ background: "#FAF5FF", border: "1.5px solid #E9D5FF", borderRadius: 12, padding: "12px 14px", marginBottom: 14, fontSize: 13, color: "#4C1D95", lineHeight: 1.6 }}>
         <div style={{ fontWeight: 800, marginBottom: 4 }}>✍️ Pengesah Naskah Sambutan</div>
-        Kabag dan PLH Kabag selalu dapat memeriksa dan mengesahkan naskah. Tunjuk pejabat lain di sini bila Bapak berhalangan, misalnya Kasubbag Komdokpim.
-        Yang ditunjuk mendapat antrean "Naskah menunggu pemeriksaan" dan notifikasi saat naskah diajukan, tetapi tidak dapat mengesahkan naskah yang ia susun sendiri.
+        Kabag dan PLH Kabag selalu dapat memeriksa dan mengesahkan naskah. Bila Bapak berhalangan, tunjuk salah satu Kasubbag sebagai pengganti.
+        Yang ditunjuk mendapat antrean "Naskah menunggu pemeriksaan" dan notifikasi saat naskah diteruskan, tetapi tidak dapat mengesahkan naskah yang ia susun sendiri.
         <div style={{ marginTop: 6, color: "#6D28D9" }}>Perubahan berlaku setelah aplikasi yang bersangkutan dibuka ulang.</div>
       </div>
 
@@ -99,11 +102,12 @@ export default function PengesahNaskah({ showT }) {
         <div style={{ textAlign: "center", padding: 20, color: "#94A3B8", fontSize: 13 }}>Memuat…</div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {daftar.map((u) => (
+          {daftar.map((u) => { const layak = PERAN_LAYAK.includes(u.role); return (
             <div key={u.username} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 11, border: "1.5px solid " + (u.can_sahkan_naskah ? "#C4B5FD" : "#E2E8F0"), background: u.can_sahkan_naskah ? "#F5F3FF" : "white" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 700, color: "#0F172A" }}>{u.nama || u.username}</div>
-                <div style={{ fontSize: 12, color: "#64748B" }}>{(["kasubbag_protokol", "kasubbag_komdokpim"].includes(u.role) ? labelPeran(u.role) : LABEL_PERAN[u.role]) || u.role}</div>
+                <div style={{ fontSize: 12, color: "#64748B" }}>{(layak ? labelPeran(u.role) : LABEL_PERAN[u.role]) || u.role}</div>
+                {!layak && <div style={{ fontSize: 11.5, color: "#B45309", fontWeight: 600, marginTop: 2 }}>Wewenang lama — tidak berlaku lagi karena pengganti kini hanya dari Kasubbag. Silakan cabut.</div>}
               </div>
               <button type="button" onClick={() => ubah(u)} disabled={proses === u.username} aria-pressed={!!u.can_sahkan_naskah}
                 style={{ minWidth: 92, minHeight: 38, borderRadius: 9, cursor: "pointer", fontSize: 12.5, fontWeight: 800, fontFamily: "inherit",
@@ -113,7 +117,7 @@ export default function PengesahNaskah({ showT }) {
                 {proses === u.username ? "…" : u.can_sahkan_naskah ? "Cabut" : "Tunjuk"}
               </button>
             </div>
-          ))}
+          ); })}
           {!daftar.length && !galat && <div style={{ textAlign: "center", padding: 20, color: "#94A3B8", fontSize: 13 }}>Tidak ada pengguna yang dapat ditunjuk.</div>}
         </div>
       )}

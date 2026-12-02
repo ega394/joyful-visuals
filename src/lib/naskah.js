@@ -5,14 +5,24 @@
  * Naskah yang baru diunggah langsung terlihat oleh semua orang, termasuk
  * pimpinan, sebelum diperiksa.
  *
- * Kini naskah melewati tahapan:
+ * Kini naskah melewati dua tingkat pemeriksaan, dengan SATU pemegang
+ * kewenangan di setiap tahap (keputusan Kabag, Desember 2026):
  *
- *   draf ──Ajukan──▶ diajukan ──Sahkan──▶ sah
- *     ▲                 │
- *     └── perbaikan ◀───┘  (Kabag mengembalikan dengan catatan + poin perbaikan)
+ *   penugasan   Kasubbag Komdokpim menunjuk penyusun
+ *   draf        penyusun mengunggah/mengganti/menghapus draf  ──Ajukan──▶
+ *   telaah      Kasubbag Komdokpim menelaah: Teruskan ke Kabag / Kembalikan
+ *   diajukan    Kabag (atau PLH / pengesah pengganti dari Kasubbag) memeriksa:
+ *               Sahkan / Kembalikan. Kabag boleh mengambil alih tahap telaah.
+ *   sah         terkunci; hanya pemeriksa yang dapat "Buka kembali" dengan
+ *               alasan, dan naskah turun ke perbaikan.
+ *   perbaikan   kembali ke penyusun (catatan + poin perbaikan), lalu diajukan ulang.
+ *
+ * Sejak diajukan, berkas terkunci: tidak bisa diganti atau dihapus siapa pun.
+ * Penyusun yang juga Kasubbag mengajukan langsung ke Kabag (tidak menelaah
+ * naskahnya sendiri). Superadmin hanya dapat melihat.
  *
  * Bidang pada agenda (tersimpan di JSON agenda; tidak perlu migrasi SQL):
- *   sambutanStatus   "draf" | "diajukan" | "perbaikan"   (kosong = naskah lama)
+ *   sambutanStatus   "draf" | "telaah" | "diajukan" | "perbaikan" | "sah"  (kosong = naskah lama)
  *   sambutanRiwayat  [{id, aksi, oleh, at, catatan?, poin?, lampiran?}]
  *   sambutanSah      true setelah disahkan Kabag (sudah ada sejak dulu)
  *
@@ -24,11 +34,12 @@
  */
 import { punyaPeran } from "./plh.js";
 
-export const STATUS = { KOSONG: "kosong", DRAF: "draf", DIAJUKAN: "diajukan", PERBAIKAN: "perbaikan", SAH: "sah", LAMA: "lama" };
+export const STATUS = { KOSONG: "kosong", DRAF: "draf", TELAAH: "telaah", DIAJUKAN: "diajukan", PERBAIKAN: "perbaikan", SAH: "sah", LAMA: "lama" };
 
 export const LABEL_STATUS = {
   draf: "Draf",
-  diajukan: "Menunggu pemeriksaan",
+  telaah: "Ditelaah Kasubbag",
+  diajukan: "Diperiksa Kabag",
   perbaikan: "Perlu perbaikan",
   sah: "Disahkan",
   lama: "Belum disahkan",
@@ -44,18 +55,19 @@ export function statusNaskah(ev) {
   if (!ev || !ev.sambutanFile) return STATUS.KOSONG;
   if (ev.sambutanSah) return STATUS.SAH;
   const s = ev.sambutanStatus;
-  if (s === "draf" || s === "diajukan" || s === "perbaikan") return s;
+  if (s === "draf" || s === "telaah" || s === "diajukan" || s === "perbaikan") return s;
   return STATUS.LAMA;
 }
 
-// Peran yang mengurus naskah: tim komunikasi, kedua pejabat penyelia, superadmin.
+// Peran yang mengurus naskah: tim komunikasi, kedua pejabat penyelia, dan
+// superadmin (hanya melihat; tidak memegang tahap mana pun).
 const PERAN_TIM = ["timkom", "kasubbag_komdokpim", "kabag", "superadmin"];
 
 /** Anggota tim naskah: peran di atas (termasuk PLH-nya) atau penyusun yang ditunjuk. */
 export function timNaskah(user, ev) {
   if (!user) return false;
   if (PERAN_TIM.includes(user.role)) return true;
-  if (user.can_sahkan_naskah === true) return true;
+  if (bolehPeriksa(user)) return true;             // pengesah pengganti dari Kasubbag
   if (punyaPeran(user, "kabag") || punyaPeran(user, "kasubbag_komdokpim")) return true;
   return !!(ev && ev.sambutanPenyusun && ev.sambutanPenyusun === user.username);
 }
@@ -75,7 +87,7 @@ export function aksesNaskahFinal(user, ev) {
   if (["kabag", "kasubbag_protokol", "kasubbag_komdokpim"].some((r) => punyaPeran(user, r))) return true;
   if (ev && (ev.personil || []).includes(user.username)) return true;          // staf yang bertugas
   if (ev && ev.sambutanPenyusun && ev.sambutanPenyusun === user.username) return true;
-  return user.can_sahkan_naskah === true;
+  return bolehPeriksa(user);
 }
 
 /**
@@ -92,27 +104,71 @@ export function naskahTerlihat(ev, user) {
   return timNaskah(user, ev);
 }
 
+// ── Kewenangan: satu pemegang per tahap ───────────────────────────────
+
+/** Penyusun yang ditunjuk untuk naskah ini. */
+export function adalahPenyusun(user, ev) {
+  return !!(user && ev && ev.sambutanPenyusun && ev.sambutanPenyusun === user.username);
+}
+
+/** Kasubbag Komdokpim (termasuk PLH-nya; di mode Bagian Umum: Kasubbag gabungan). */
+export function adalahPenyelia(user) {
+  return !!user && punyaPeran(user, "kasubbag_komdokpim");
+}
+
 /**
- * Pemeriksa dan pengesah: Kabag (termasuk PLH-nya), superadmin, dan siapa pun
- * yang diberi wewenang oleh Kabag (users.can_sahkan_naskah — mis. Kasubbag
- * Komdokpim saat Kabag berhalangan). Polanya sama dengan peninjau ruangan.
+ * Pemeriksa dan pengesah: Kabag (termasuk PLH-nya) dan pengesah pengganti
+ * yang ditunjuk Kabag (users.can_sahkan_naskah) — hanya dari para Kasubbag.
+ * Superadmin tidak ikut memutus.
  */
 export function bolehPeriksa(user) {
-  return !!user && (user.role === "superadmin" || punyaPeran(user, "kabag") || user.can_sahkan_naskah === true);
+  if (!user) return false;
+  if (punyaPeran(user, "kabag")) return true;
+  return user.can_sahkan_naskah === true &&
+    (punyaPeran(user, "kasubbag_protokol") || punyaPeran(user, "kasubbag_komdokpim"));
 }
 
 /** Boleh memutus naskah ini? Pemeriksa tidak memeriksa naskah yang ia susun sendiri. */
 export function bolehPutuskan(user, ev) {
-  return bolehPeriksa(user) && !(ev && ev.sambutanPenyusun && ev.sambutanPenyusun === user.username);
+  return bolehPeriksa(user) && !adalahPenyusun(user, ev);
 }
 
-/** Yang mengunggah, mengajukan, dan menandai poin perbaikan. */
-export function bolehKelola(user, ev) {
-  if (!user) return false;
-  if (user.role === "timkom" || user.role === "superadmin") return true;
-  if (punyaPeran(user, "kasubbag_komdokpim")) return true;
-  return !!(ev && ev.sambutanPenyusun && ev.sambutanPenyusun === user.username);
+/** Menunjuk/mengganti penyusun: penyelia, dan tidak saat naskah sedang diperiksa atau sudah sah. */
+export function bolehTunjukPenyusun(user, ev) {
+  const st = statusNaskah(ev);
+  return adalahPenyelia(user) && [STATUS.KOSONG, STATUS.DRAF, STATUS.PERBAIKAN, STATUS.LAMA].includes(st);
 }
+
+/** Mengunggah/mengganti berkas dan menandai poin perbaikan: hanya penyusun, sebelum diajukan. */
+export function bolehSusun(user, ev) {
+  const st = statusNaskah(ev);
+  return adalahPenyusun(user, ev) && [STATUS.KOSONG, STATUS.DRAF, STATUS.PERBAIKAN].includes(st);
+}
+
+/** Menghapus naskah: hanya penyusun, dan hanya draf/perbaikan (sebelum diajukan). */
+export function bolehHapus(user, ev) {
+  const st = statusNaskah(ev);
+  return adalahPenyusun(user, ev) && (st === STATUS.DRAF || st === STATUS.PERBAIKAN);
+}
+
+/** Mengajukan: hanya penyusun, dari draf atau perbaikan. */
+export function bolehAjukan(user, ev) {
+  const st = statusNaskah(ev);
+  return adalahPenyusun(user, ev) && (st === STATUS.DRAF || st === STATUS.PERBAIKAN);
+}
+
+/** Menelaah (teruskan/kembalikan): penyelia, bukan penyusun naskah ini. */
+export function bolehTelaah(user, ev) {
+  return statusNaskah(ev) === STATUS.TELAAH && adalahPenyelia(user) && !adalahPenyusun(user, ev);
+}
+
+/** Membuka kembali naskah yang sudah sah: hanya pemeriksa. */
+export function bolehBukaKembali(user, ev) {
+  return statusNaskah(ev) === STATUS.SAH && bolehPutuskan(user, ev);
+}
+
+/** @deprecated nama lama — sama dengan bolehSusun. */
+export const bolehKelola = bolehSusun;
 
 /** Unduh & bagikan: siapa pun yang boleh mengakses naskahnya. */
 export function bolehUnduhNaskah(user, ev) {
@@ -165,11 +221,28 @@ export function patchNaskahBaru(ev) {
   };
 }
 
-/** Penyusun mengajukan naskah untuk diperiksa. */
+/**
+ * Penyusun mengajukan naskah: ke Kasubbag untuk ditelaah, atau langsung ke
+ * Kabag bila penyusunnya sendiri Kasubbag (tidak menelaah naskahnya sendiri).
+ */
 export function patchAjukan(ev, user, at) {
+  const langsung = adalahPenyelia(user);
+  return {
+    sambutanStatus: langsung ? "diajukan" : "telaah",
+    sambutanRiwayat: tambah(ev, {
+      id: idBaru(at, (ev.sambutanRiwayat || []).length), aksi: "diajukan", oleh: user.username, at,
+      ke: langsung ? "kabag" : "kasubbag",
+    }),
+  };
+}
+
+/** Kasubbag meneruskan naskah hasil telaah ke Kabag. */
+export function patchTeruskan(ev, user, at, catatan) {
+  const teks = String(catatan || "").trim().slice(0, MAKS_CATATAN);
   return {
     sambutanStatus: "diajukan",
-    sambutanRiwayat: tambah(ev, { id: idBaru(at, (ev.sambutanRiwayat || []).length), aksi: "diajukan", oleh: user.username, at }),
+    sambutanPenelaah: user.username,
+    sambutanRiwayat: tambah(ev, { id: idBaru(at, (ev.sambutanRiwayat || []).length), aksi: "diteruskan", oleh: user.username, at, ...(teks ? { catatan: teks } : {}) }),
   };
 }
 
@@ -199,11 +272,20 @@ export function patchSahkan(ev, user, at, catatan) {
   };
 }
 
-/** Pengesahan dibatalkan: naskah kembali menunggu pemeriksaan Kabag. */
-export function patchBatalSah(ev, user, at) {
+/**
+ * Naskah yang sudah sah dibuka kembali oleh pemeriksa, dengan alasan wajib.
+ * Naskah turun ke perbaikan; alasannya menjadi catatan bagi penyusun.
+ * Mengembalikan null bila alasan kosong.
+ */
+export function patchBukaKembali(ev, user, alasan, at) {
+  const teks = String(alasan || "").trim().slice(0, MAKS_CATATAN);
+  if (!teks) return null;
   return {
-    sambutanStatus: "diajukan", sambutanSah: false, sambutanKabag: null, sambutanSelesaiAt: null,
-    sambutanRiwayat: tambah(ev, { id: idBaru(at, (ev.sambutanRiwayat || []).length), aksi: "pengesahan_dibatalkan", oleh: user.username, at }),
+    sambutanStatus: "perbaikan", sambutanSah: false, sambutanKabag: null, sambutanSelesaiAt: null,
+    sambutanRiwayat: tambah(ev, {
+      id: idBaru(at, (ev.sambutanRiwayat || []).length), aksi: "dikembalikan", dibuka: true,
+      oleh: user.username, at, catatan: teks, poin: [],
+    }),
   };
 }
 

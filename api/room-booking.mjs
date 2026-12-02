@@ -430,8 +430,8 @@ export default async function handler(req, res) {
   }
 
   // ?op=set_pengesah_naskah (PUT) → Kabag memberi/mencabut wewenang memeriksa
-  // dan mengesahkan naskah sambutan (users.can_sahkan_naskah), mis. kepada
-  // Kasubbag Komdokpim saat Kabag berhalangan. Polanya sama dengan set_manager.
+  // dan mengesahkan naskah sambutan (users.can_sahkan_naskah) kepada salah satu
+  // Kasubbag saat Kabag berhalangan. Polanya sama dengan set_manager.
   if (query.op === "set_pengesah_naskah") {
     if (method !== "PUT") return res.status(405).json({ error: "Method not allowed" });
     try {
@@ -445,8 +445,10 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: "Field 'target' wajib ada." });
       const tgt = (await sbGet(`users?username=eq.${encodeURIComponent(target)}&select=username,role,disabled`))?.[0];
       if (!tgt) return res.status(404).json({ error: "Pengguna tidak ditemukan." });
-      if (["walikota", "wakilwalikota", "mitra_kerja", "walpri"].includes(tgt.role))
-        return res.status(400).json({ error: "Peran ini tidak dapat diberi wewenang mengesahkan naskah." });
+      // Pengganti hanya dari para Kasubbag. Mencabut tetap boleh untuk peran
+      // apa pun, agar wewenang lama yang pernah diberikan dapat dibersihkan.
+      if (value && !["kasubbag_protokol", "kasubbag_komdokpim"].includes(tgt.role))
+        return res.status(400).json({ error: "Pengesah pengganti hanya dapat ditunjuk dari Kasubbag." });
       try {
         await sbPatch(`users?username=eq.${encodeURIComponent(target)}`, { can_sahkan_naskah: !!value });
       } catch (e) {
