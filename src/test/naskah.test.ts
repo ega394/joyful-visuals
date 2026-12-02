@@ -1,7 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
+import { aturKasubbagGabungan } from "../lib/plh.js";
 import {
-  statusNaskah, naskahTerlihat, aksesNaskahFinal, timNaskah, bolehPeriksa, bolehPutuskan, bolehKelola, bolehUnduhNaskah, catatanAktif, poinBelumSelesai,
-  periksaLampiran, bersihkanPoin, patchNaskahBaru, patchAjukan, patchKembalikan, patchSahkan, patchBatalSah,
+  statusNaskah, naskahTerlihat, aksesNaskahFinal, timNaskah, bolehPeriksa, bolehPutuskan, bolehUnduhNaskah, catatanAktif, poinBelumSelesai,
+  bolehSusun, bolehHapus, bolehAjukan, bolehTelaah, bolehTunjukPenyusun, bolehBukaKembali,
+  periksaLampiran, bersihkanPoin, patchNaskahBaru, patchAjukan, patchTeruskan, patchKembalikan, patchSahkan, patchBukaKembali,
   patchTandaiPoin, ringkasCatatan,
   // @ts-expect-error — modul JS tanpa berkas tipe
 } from "../lib/naskah.js";
@@ -52,7 +54,8 @@ describe("siapa boleh melihat berkas naskah", () => {
   it("disahkan: penyusun naskah itu dan pengesah yang ditunjuk tetap bisa membuka", () => {
     const e = ev({ sambutanSah: true, sambutanStatus: "sah", sambutanPenyusun: "nanda" });
     expect(naskahTerlihat(e, timkom)).toBe(true);                       // nanda = penyusun
-    expect(naskahTerlihat(e, U("staf", "rina", { can_sahkan_naskah: true }))).toBe(true);
+    expect(naskahTerlihat(e, U("kasubbag_protokol", "ksp", { can_sahkan_naskah: true }))).toBe(true);
+    expect(naskahTerlihat(e, U("staf", "rina", { can_sahkan_naskah: true }))).toBe(false);   // wewenang lama di luar Kasubbag tidak berlaku
   });
   it("naskah lama: aturan akses final yang sama (pimpinan tetap melihat)", () => {
     for (const u of [wk, ajudan, kabag]) expect(naskahTerlihat(ev(), u)).toBe(true);
@@ -74,13 +77,19 @@ describe("siapa boleh melihat berkas naskah", () => {
   });
 });
 
-describe("pengesah yang diberi wewenang Kabag", () => {
+describe("pengesah pengganti yang ditunjuk Kabag (hanya Kasubbag)", () => {
   const delegasi = U("kasubbag_komdokpim", "kdp", { can_sahkan_naskah: true });
+  const protokolDelegasi = U("kasubbag_protokol", "ksp", { can_sahkan_naskah: true });
   const stafDelegasi = U("staf", "rina", { can_sahkan_naskah: true });
-  it("boleh memeriksa dan mengesahkan, serta melihat draf", () => {
+  it("Kasubbag yang ditunjuk boleh memeriksa dan mengesahkan, serta melihat naskah yang diajukan", () => {
     expect(bolehPeriksa(delegasi)).toBe(true);
-    expect(bolehPeriksa(stafDelegasi)).toBe(true);
-    expect(naskahTerlihat(ev({ sambutanStatus: "diajukan" }), stafDelegasi)).toBe(true);
+    expect(bolehPeriksa(protokolDelegasi)).toBe(true);
+    expect(naskahTerlihat(ev({ sambutanStatus: "diajukan" }), protokolDelegasi)).toBe(true);
+  });
+  it("wewenang lama pada peran selain Kasubbag tidak berlaku", () => {
+    expect(bolehPeriksa(stafDelegasi)).toBe(false);
+    expect(bolehPeriksa(U("timkom", "nanda", { can_sahkan_naskah: true }))).toBe(false);
+    expect(naskahTerlihat(ev({ sambutanStatus: "diajukan" }), stafDelegasi)).toBe(false);
   });
   it("tanpa wewenang (false/kosong) tidak boleh", () => {
     expect(bolehPeriksa(U("kasubbag_komdokpim", "kdp", { can_sahkan_naskah: false }))).toBe(false);
@@ -104,75 +113,128 @@ describe("unduh & bagikan naskah", () => {
   });
 });
 
-describe("hak tindakan", () => {
-  it("tanpa wewenang tambahan, hanya Kabag yang memeriksa dan mengesahkan", () => {
+describe("hak tindakan: satu pemegang per tahap", () => {
+  const sa = U("superadmin");
+  const rina = U("staf", "rina");
+  it("tanpa wewenang tambahan, hanya Kabag yang memeriksa dan mengesahkan — superadmin tidak", () => {
     expect(bolehPeriksa(kabag)).toBe(true);
-    for (const u of [komdok, timkom, wk, ajudan, staf, protokol, null]) expect(bolehPeriksa(u)).toBe(false);
+    for (const u of [komdok, timkom, wk, ajudan, staf, protokol, sa, null]) expect(bolehPeriksa(u)).toBe(false);
   });
-  it("mengunggah, mengajukan, dan menandai poin: timkom, Kasubbag Komdokpim, penyusun", () => {
-    const e = ev({ sambutanPenyusun: "rina" });
-    expect(bolehKelola(timkom, e)).toBe(true);
-    expect(bolehKelola(komdok, e)).toBe(true);
-    expect(bolehKelola(U("staf", "rina"), e)).toBe(true);
-    expect(bolehKelola(kabag, e)).toBe(false);
-    expect(bolehKelola(wk, e)).toBe(false);
-    expect(bolehKelola(staf, e)).toBe(false);
+  it("superadmin tetap dapat melihat naskah yang sedang diproses", () => {
+    expect(naskahTerlihat(ev({ sambutanStatus: "telaah" }), sa)).toBe(true);
+  });
+  it("menunjuk penyusun: hanya Kasubbag Komdokpim, dan tidak saat diperiksa atau sudah sah", () => {
+    for (const st of [{}, { sambutanStatus: "draf" }, { sambutanStatus: "perbaikan" }]) expect(bolehTunjukPenyusun(komdok, ev(st))).toBe(true);
+    expect(bolehTunjukPenyusun(komdok, {})).toBe(true);                      // belum ada berkas
+    for (const st of ["telaah", "diajukan"]) expect(bolehTunjukPenyusun(komdok, ev({ sambutanStatus: st }))).toBe(false);
+    expect(bolehTunjukPenyusun(komdok, ev({ sambutanSah: true }))).toBe(false);
+    for (const u of [kabag, timkom, sa, protokol]) expect(bolehTunjukPenyusun(u, {})).toBe(false);
+  });
+  it("mengunggah, mengganti, menandai poin: hanya penyusun yang ditunjuk, sebelum diajukan", () => {
+    const e = (st?: string) => ev({ sambutanPenyusun: "rina", ...(st ? { sambutanStatus: st } : {}) });
+    expect(bolehSusun(rina, { sambutanPenyusun: "rina" })).toBe(true);       // belum ada berkas
+    expect(bolehSusun(rina, e("draf"))).toBe(true);
+    expect(bolehSusun(rina, e("perbaikan"))).toBe(true);
+    for (const st of ["telaah", "diajukan"]) expect(bolehSusun(rina, e(st))).toBe(false);   // terkunci
+    expect(bolehSusun(rina, ev({ sambutanPenyusun: "rina", sambutanSah: true }))).toBe(false);
+    for (const u of [timkom, komdok, kabag, sa]) expect(bolehSusun(u, e("draf"))).toBe(false);  // bukan penyusun
+  });
+  it("menghapus: hanya penyusun, hanya draf/perbaikan — tidak setelah diajukan atau disahkan", () => {
+    const e = (o: object) => ev({ sambutanPenyusun: "rina", ...o });
+    expect(bolehHapus(rina, e({ sambutanStatus: "draf" }))).toBe(true);
+    expect(bolehHapus(rina, e({ sambutanStatus: "perbaikan" }))).toBe(true);
+    for (const o of [{ sambutanStatus: "telaah" }, { sambutanStatus: "diajukan" }, { sambutanSah: true }]) expect(bolehHapus(rina, e(o))).toBe(false);
+    for (const u of [kabag, komdok, sa]) expect(bolehHapus(u, e({ sambutanStatus: "draf" }))).toBe(false);
+  });
+  it("mengajukan: hanya penyusun", () => {
+    expect(bolehAjukan(rina, ev({ sambutanPenyusun: "rina", sambutanStatus: "draf" }))).toBe(true);
+    expect(bolehAjukan(komdok, ev({ sambutanPenyusun: "rina", sambutanStatus: "draf" }))).toBe(false);
+  });
+  it("menelaah: Kasubbag Komdokpim, bukan penyusunnya; Kabag tidak menelaah (tetapi boleh mengambil alih)", () => {
+    const e = ev({ sambutanPenyusun: "rina", sambutanStatus: "telaah" });
+    expect(bolehTelaah(komdok, e)).toBe(true);
+    for (const u of [kabag, timkom, protokol, sa, rina]) expect(bolehTelaah(u, e)).toBe(false);
+    expect(bolehTelaah(komdok, ev({ sambutanPenyusun: "rina", sambutanStatus: "diajukan" }))).toBe(false);
+    expect(bolehPutuskan(kabag, e)).toBe(true);                               // ambil alih
+  });
+  it("membuka kembali naskah sah: hanya pemeriksa", () => {
+    const e = ev({ sambutanPenyusun: "rina", sambutanSah: true });
+    expect(bolehBukaKembali(kabag, e)).toBe(true);
+    for (const u of [komdok, protokol, sa, rina, timkom]) expect(bolehBukaKembali(u, e)).toBe(false);
+    expect(bolehBukaKembali(kabag, ev({ sambutanStatus: "diajukan" }))).toBe(false);
   });
 });
 
-describe("alur: unggah → ajukan → kembalikan → perbaiki → ajukan → sahkan", () => {
-  it("menjalankan seluruh putaran dan merekam riwayat", () => {
-    let e: any = ev({ sambutanPenyusun: "nanda" });
-    // unggah naskah baru
+describe("mode Bagian Umum: Kasubbag gabungan memegang tahap telaah", () => {
+  afterEach(() => aturKasubbagGabungan(false));
+  it("Kasubbag gabungan (kode kasubbag_protokol) menunjuk penyusun dan menelaah", () => {
+    aturKasubbagGabungan(true);
+    const e = ev({ sambutanPenyusun: "rina", sambutanStatus: "telaah" });
+    expect(bolehTelaah(protokol, e)).toBe(true);
+    expect(bolehTunjukPenyusun(protokol, {})).toBe(true);
+  });
+});
+
+describe("alur: unggah → ajukan → telaah → periksa → sahkan", () => {
+  it("menjalankan seluruh putaran dua tingkat dan merekam riwayat", () => {
+    const rina = U("staf", "rina");
+    let e: any = ev({ sambutanPenyusun: "rina", sambutanKasubbag: "kasubbag_komdokpim" });
     e = { ...e, ...patchNaskahBaru(e) };
     expect(statusNaskah(e)).toBe("draf");
-    // ajukan
-    e = { ...e, ...patchAjukan(e, timkom, T0) };
-    expect(statusNaskah(e)).toBe("diajukan");
-    // Kabag mengembalikan
-    e = { ...e, ...patchKembalikan(e, kabag, { catatan: "Perbaiki sapaan.", poin: ["Sapaan  pembuka ", "", "Data anggaran"], lampiran: { url: "u", nama: "cat.pdf" } }, T0) };
+    // penyusun mengajukan → telaah Kasubbag
+    e = { ...e, ...patchAjukan(e, rina, T0) };
+    expect(statusNaskah(e)).toBe("telaah");
+    expect(e.sambutanRiwayat.at(-1)).toMatchObject({ aksi: "diajukan", ke: "kasubbag" });
+    // Kasubbag mengembalikan
+    e = { ...e, ...patchKembalikan(e, komdok, { catatan: "Perbaiki sapaan.", poin: ["Sapaan  pembuka ", "", "Data anggaran"], lampiran: { url: "u", nama: "cat.pdf" } }, T0) };
     expect(statusNaskah(e)).toBe("perbaikan");
     expect(naskahTerlihat(e, wk)).toBe(false);
     const c = catatanAktif(e);
     expect(c.poin.map((p: any) => p.teks)).toEqual(["Sapaan pembuka", "Data anggaran"]);
     expect(c.lampiran.nama).toBe("cat.pdf");
     expect(poinBelumSelesai(e)).toBe(2);
-    // penyusun menandai poin
     e = { ...e, ...patchTandaiPoin(e, c.id, c.poin[0].id, true) };
     expect(poinBelumSelesai(e)).toBe(1);
     // unggah perbaikan: tetap perbaikan sampai diajukan ulang
     e = { ...e, ...patchNaskahBaru(e) };
     expect(statusNaskah(e)).toBe("perbaikan");
-    e = { ...e, ...patchAjukan(e, timkom, T0) };
+    e = { ...e, ...patchAjukan(e, rina, T0) };
+    expect(statusNaskah(e)).toBe("telaah");
+    // Kasubbag meneruskan dengan catatan untuk Kabag
+    e = { ...e, ...patchTeruskan(e, komdok, T0, "Data anggaran sudah dicek ke BPKAD.") };
     expect(statusNaskah(e)).toBe("diajukan");
-    // sahkan
+    expect(e.sambutanPenelaah).toBe("kasubbag_komdokpim");
+    // Kabag mengesahkan
     e = { ...e, ...patchSahkan(e, kabag, T0, "Sudah baik.") };
     expect(statusNaskah(e)).toBe("sah");
     expect(e.sambutanKabag).toBe("kabag");
     expect(e.sambutanSelesaiAt).toBe(T0);
     expect(naskahTerlihat(e, wk)).toBe(true);
-    expect(e.sambutanRiwayat.map((r: any) => r.aksi)).toEqual(["diajukan", "dikembalikan", "diajukan", "disahkan"]);
-    // id putaran unik
-    expect(new Set(e.sambutanRiwayat.map((r: any) => r.id)).size).toBe(4);
+    expect(e.sambutanRiwayat.map((r: any) => r.aksi)).toEqual(["diajukan", "dikembalikan", "diajukan", "diteruskan", "disahkan"]);
+    expect(new Set(e.sambutanRiwayat.map((r: any) => r.id)).size).toBe(5);
   });
 
-  it("mengganti naskah yang sudah disahkan mencabut pengesahan dan kembali ke draf", () => {
-    const sah = ev({ sambutanSah: true, sambutanStatus: "sah", sambutanKabag: "kabag" });
-    const e = { ...sah, ...patchNaskahBaru(sah) };
-    expect(statusNaskah(e)).toBe("draf");
+  it("penyusun yang juga Kasubbag mengajukan langsung ke Kabag", () => {
+    const e: any = ev({ sambutanPenyusun: "kasubbag_komdokpim", sambutanStatus: "draf" });
+    const p = patchAjukan(e, komdok, T0);
+    expect(p.sambutanStatus).toBe("diajukan");
+    expect(p.sambutanRiwayat.at(-1).ke).toBe("kabag");
+  });
+
+  it("Kabag mengambil alih tahap telaah dan langsung mengesahkan", () => {
+    let e: any = ev({ sambutanPenyusun: "rina", sambutanStatus: "telaah" });
+    e = { ...e, ...patchSahkan(e, kabag, T0) };
+    expect(statusNaskah(e)).toBe("sah");
+  });
+
+  it("buka kembali: alasan wajib, turun ke perbaikan, tersembunyi dari pimpinan", () => {
+    const sah: any = ev({ sambutanSah: true, sambutanStatus: "sah", sambutanKabag: "kabag" });
+    expect(patchBukaKembali(sah, kabag, "   ", T0)).toBeNull();
+    const e = { ...sah, ...patchBukaKembali(sah, kabag, "Susunan acara berubah.", T0) };
+    expect(statusNaskah(e)).toBe("perbaikan");
     expect(e.sambutanKabag).toBeNull();
-  });
-
-  it("mengganti naskah yang sedang diajukan mengembalikannya ke draf (keluar dari antrean Kabag)", () => {
-    const e = { ...ev({ sambutanStatus: "diajukan" }), ...patchNaskahBaru(ev({ sambutanStatus: "diajukan" })) };
-    expect(statusNaskah(e)).toBe("draf");
-  });
-
-  it("batal pengesahan: menunggu pemeriksaan lagi dan tercatat", () => {
-    let e: any = ev({ sambutanSah: true, sambutanStatus: "sah", sambutanKabag: "kabag" });
-    e = { ...e, ...patchBatalSah(e, kabag, T0) };
-    expect(statusNaskah(e)).toBe("diajukan");
-    expect(e.sambutanRiwayat.at(-1).aksi).toBe("pengesahan_dibatalkan");
+    expect(naskahTerlihat(e, wk)).toBe(false);
+    expect(catatanAktif(e)).toMatchObject({ dibuka: true, catatan: "Susunan acara berubah." });
   });
 
   it("naskah lama bisa dikembalikan: lalu tersembunyi dari pimpinan sampai disahkan", () => {

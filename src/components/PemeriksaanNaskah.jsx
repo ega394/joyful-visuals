@@ -4,7 +4,11 @@
  *   <AlurNaskah/>       panel per agenda: status, penyusun, catatan pemeriksaan,
  *                       poin perbaikan, pengajuan, pengesahan, dan riwayat.
  *   <KotakNaskahMasuk/> daftar naskah yang menunggu tindakan di dasbor
- *                       (pemeriksa: menunggu diperiksa; tim: perlu perbaikan/draf).
+ *                       (penugasan, telaah Kasubbag, pemeriksaan Kabag,
+ *                       perbaikan oleh penyusun).
+ *
+ * Setiap tahap punya satu pemegang kewenangan; panel hanya menampilkan
+ * tombol milik pemegang tahap yang sedang berjalan.
  *
  * Aturan alur dan hak ada di lib/naskah.js (diuji); komponen ini hanya
  * menampilkan dan memanggilnya. Semua ketergantungan aplikasi (updAndSync,
@@ -14,15 +18,16 @@ import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { TombolNaskah, PembacaBerkas, jenisLampiran } from "./NaskahSambutan.jsx";
 import {
-  statusNaskah, STATUS, LABEL_STATUS, bolehPeriksa, bolehPutuskan, bolehKelola, catatanAktif, poinBelumSelesai,
-  periksaLampiran, bersihkanPoin, patchAjukan, patchKembalikan, patchSahkan, patchBatalSah, patchTandaiPoin,
+  statusNaskah, STATUS, LABEL_STATUS, bolehPeriksa, bolehPutuskan, bolehSusun, bolehAjukan, bolehTelaah,
+  bolehTunjukPenyusun, bolehBukaKembali, adalahPenyusun, adalahPenyelia, catatanAktif, poinBelumSelesai,
+  periksaLampiran, bersihkanPoin, patchAjukan, patchTeruskan, patchKembalikan, patchSahkan, patchBukaKembali, patchTandaiPoin,
   MAKS_CATATAN, MAKS_POIN, MAKS_TEKS_POIN,
 } from "../lib/naskah.js";
 import { sudahSelesai } from "../lib/zona.js";
 import { samaPeran } from "../lib/plh.js";
 
 const UNGU = "#6D28D9";
-const WARNA = { draf: ["#F1F5F9", "#475569"], diajukan: ["#DBEAFE", "#1D4ED8"], perbaikan: ["#FEF3C7", "#B45309"], sah: ["#D1FAE5", "#047857"], lama: ["#F1F5F9", "#64748B"], kosong: ["#F1F5F9", "#94A3B8"] };
+const WARNA = { draf: ["#F1F5F9", "#475569"], telaah: ["#E0E7FF", "#4338CA"], diajukan: ["#DBEAFE", "#1D4ED8"], perbaikan: ["#FEF3C7", "#B45309"], sah: ["#D1FAE5", "#047857"], lama: ["#F1F5F9", "#64748B"], kosong: ["#F1F5F9", "#94A3B8"] };
 
 const fmtWaktu = (iso) => {
   try {
@@ -32,10 +37,25 @@ const fmtWaktu = (iso) => {
 
 const LABEL_AKSI = {
   diajukan: ["Diajukan untuk diperiksa", "#1D4ED8"],
+  diteruskan: ["Ditelaah & diteruskan ke Kabag", "#4338CA"],
   dikembalikan: ["Dikembalikan untuk diperbaiki", "#B45309"],
   disahkan: ["Disahkan", "#047857"],
-  pengesahan_dibatalkan: ["Pengesahan dibatalkan", "#B45309"],
+  pengesahan_dibatalkan: ["Pengesahan dibatalkan", "#B45309"],   // data lama
 };
+/** Label satu entri riwayat (beberapa aksi punya varian). */
+function labelAksi(r) {
+  if (r.aksi === "diajukan" && r.ke === "kasubbag") return ["Diajukan ke Kasubbag untuk ditelaah", "#4338CA"];
+  if (r.aksi === "diajukan" && r.ke === "kabag") return ["Diajukan ke Kabag", "#1D4ED8"];
+  if (r.aksi === "dikembalikan" && r.dibuka) return ["Pengesahan dibuka kembali", "#B45309"];
+  return LABEL_AKSI[r.aksi] || [r.aksi, "#475569"];
+}
+/** Catatan telaah Kasubbag untuk putaran ini (entri terakhir bila "diteruskan"). */
+function catatanTelaah(ev) {
+  const r = (ev && ev.sambutanRiwayat) || [];
+  const t = r[r.length - 1];
+  return t && t.aksi === "diteruskan" && t.catatan ? t : null;
+}
+const info = (warna) => ({ fontSize: 13, color: warna, fontWeight: 600, marginTop: 6, lineHeight: 1.5 });
 
 const tombolTeks = (warna) => ({ background: "none", border: "none", padding: "8px 2px", cursor: "pointer", fontSize: 12.5, fontWeight: 600, fontFamily: "inherit", color: warna });
 const kotakInput = { width: "100%", boxSizing: "border-box", borderRadius: 10, border: "1.5px solid #D8B4FE", padding: "10px 12px", fontSize: 14, fontFamily: "inherit", background: "white", color: "#1E293B" };
@@ -87,8 +107,13 @@ function DaftarPoin({ putaran, bisaTandai, onTandai }) {
   );
 }
 
-/** Formulir pemeriksaan Kabag: catatan, poin perbaikan, lampiran, lalu putusan. */
-function FormPeriksa({ ev, ctx }) {
+/**
+ * Formulir pemeriksaan: catatan, poin perbaikan, lampiran, lalu putusan.
+ *   tingkat "telaah"  : Kasubbag — Kembalikan / Teruskan ke Kabag
+ *   tingkat "periksa" : Kabag & pengesah — Kembalikan / Sahkan
+ */
+function FormPeriksa({ ev, ctx, tingkat = "periksa" }) {
+  const telaah = tingkat === "telaah";
   const { user, updAndSync, showT, askConfirm, unggahLampiran, kabar } = ctx;
   const [catatan, setCatatan] = useState("");
   const [poin, setPoin] = useState([]);
@@ -129,6 +154,22 @@ function FormPeriksa({ ev, ctx }) {
     setSibuk(false);
   };
 
+  const teruskan = () => {
+    if (poin.length || poinBaru.trim()) { setGalat("Poin perbaikan hanya dipakai saat mengembalikan. Hapus poinnya, atau pilih Kembalikan."); return; }
+    askConfirm(
+      "Teruskan ke Kabag?",
+      "Naskah dinyatakan layak dari sisi telaah dan masuk antrean pemeriksaan Kabag." + (catatan.trim() ? " Catatan Anda ikut terbaca oleh Kabag." : ""),
+      () => {
+        const patch = patchTeruskan(ev, user, new Date().toISOString(), catatan);
+        updAndSync(ev.id, patch);
+        showT("➡ Naskah diteruskan ke Kabag");
+        kabar("diteruskan", ev, patch.sambutanRiwayat[patch.sambutanRiwayat.length - 1]);
+        setCatatan("");
+      },
+      "Ya, Teruskan", "#4338CA"
+    );
+  };
+
   const sahkan = () => askConfirm(
     "Sahkan Naskah Final?",
     "Naskah akan terlihat oleh pimpinan, ajudan, dan rekan terkait, serta tercatat sebagai kinerja penyusun, penyelia, dan pengesah.",
@@ -143,12 +184,14 @@ function FormPeriksa({ ev, ctx }) {
 
   return (
     <div style={{ background: "white", border: "1.5px solid #DDD6FE", borderRadius: 12, padding: "12px 12px 10px", marginTop: 8 }}>
-      <div style={{ fontSize: 11, fontWeight: 800, color: UNGU, letterSpacing: 1, textTransform: "uppercase", marginBottom: 8 }}>Pemeriksaan Naskah</div>
+      <div style={{ fontSize: 11, fontWeight: 800, color: UNGU, letterSpacing: 1, textTransform: "uppercase", marginBottom: 8 }}>{telaah ? "Telaah Naskah" : "Pemeriksaan Naskah"}</div>
       <TombolNaskah ev={ev} varian="baris" />
 
-      <label style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: "#475569", margin: "12px 0 5px" }}>Catatan pemeriksaan</label>
+      <label style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: "#475569", margin: "12px 0 5px" }}>{telaah ? "Catatan telaah" : "Catatan pemeriksaan"}</label>
       <textarea value={catatan} onChange={(e) => setCatatan(e.target.value.slice(0, MAKS_CATATAN))} rows={4}
-        placeholder="Tulis catatan untuk penyusun, mis. gaya bahasa, data yang perlu dicek, atau bagian yang perlu dipersingkat…"
+        placeholder={telaah
+          ? "Untuk penyusun bila dikembalikan, atau untuk Kabag bila diteruskan (mis. hal yang perlu diperhatikan saat memeriksa)…"
+          : "Tulis catatan untuk penyusun, mis. gaya bahasa, data yang perlu dicek, atau bagian yang perlu dipersingkat…"}
         style={{ ...kotakInput, resize: "vertical", lineHeight: 1.5 }} />
       <div style={{ textAlign: "right", fontSize: 11, color: "#94A3B8" }}>{catatan.length}/{MAKS_CATATAN}</div>
 
@@ -196,10 +239,49 @@ function FormPeriksa({ ev, ctx }) {
           style={{ minHeight: 46, borderRadius: 11, border: "1.5px solid #F59E0B", background: "#FFFBEB", color: "#92400E", fontWeight: 800, fontSize: 14, cursor: sibuk ? "default" : "pointer", fontFamily: "inherit" }}>
           {sibuk ? "Mengirim…" : "↩ Kembalikan untuk diperbaiki"}
         </button>
-        <button type="button" onClick={sahkan} disabled={sibuk}
-          style={{ minHeight: 46, borderRadius: 11, border: "none", background: "linear-gradient(135deg,#7C3AED,#6D28D9)", color: "white", fontWeight: 800, fontSize: 14, cursor: sibuk ? "default" : "pointer", fontFamily: "inherit" }}>
-          ✅ Sahkan naskah final
-        </button>
+        {telaah ? (
+          <button type="button" onClick={teruskan} disabled={sibuk}
+            style={{ minHeight: 46, borderRadius: 11, border: "none", background: "linear-gradient(135deg,#4F46E5,#4338CA)", color: "white", fontWeight: 800, fontSize: 14, cursor: sibuk ? "default" : "pointer", fontFamily: "inherit" }}>
+            ➡ Teruskan ke Kabag
+          </button>
+        ) : (
+          <button type="button" onClick={sahkan} disabled={sibuk}
+            style={{ minHeight: 46, borderRadius: 11, border: "none", background: "linear-gradient(135deg,#7C3AED,#6D28D9)", color: "white", fontWeight: 800, fontSize: 14, cursor: sibuk ? "default" : "pointer", fontFamily: "inherit" }}>
+            ✅ Sahkan naskah final
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Membuka kembali naskah yang sudah sah — hanya pemeriksa, alasan wajib. */
+function BukaKembali({ ev, ctx }) {
+  const { user, updAndSync, showT, kabar } = ctx;
+  const [buka, setBuka] = useState(false);
+  const [alasan, setAlasan] = useState("");
+  const [galat, setGalat] = useState("");
+  if (!buka) return <button type="button" onClick={() => setBuka(true)} style={{ ...tombolTeks("#B45309"), marginTop: 4 }}>Buka kembali…</button>;
+  const kirim = () => {
+    const patch = patchBukaKembali(ev, user, alasan, new Date().toISOString());
+    if (!patch) { setGalat("Tuliskan alasan membuka kembali naskah ini."); return; }
+    updAndSync(ev.id, patch);
+    showT("↩ Naskah dibuka kembali dan dikembalikan ke penyusun", "warn");
+    kabar("dikembalikan", ev, patch.sambutanRiwayat[patch.sambutanRiwayat.length - 1]);
+    setBuka(false); setAlasan("");
+  };
+  return (
+    <div style={{ background: "#FFFBEB", border: "1.5px solid #FCD34D", borderRadius: 11, padding: "11px 12px", marginTop: 8 }}>
+      <div style={{ fontSize: 12.5, fontWeight: 800, color: "#92400E" }}>Buka kembali naskah yang sudah sah</div>
+      <div style={{ fontSize: 12, color: "#B45309", margin: "2px 0 8px", lineHeight: 1.5 }}>Naskah disembunyikan lagi dari pimpinan dan kembali ke penyusun untuk diperbaiki. Alasan Anda menjadi catatan perbaikan.</div>
+      <textarea value={alasan} onChange={(e) => { setAlasan(e.target.value.slice(0, MAKS_CATATAN)); setGalat(""); }} rows={3}
+        placeholder="Alasan, mis. ada perubahan susunan acara / data terbaru dari OPD…" style={{ ...kotakInput, borderColor: "#FCD34D", resize: "vertical", lineHeight: 1.5 }} />
+      {galat && <div role="alert" style={{ marginTop: 6, color: "#B91C1C", fontSize: 12.5 }}>{galat}</div>}
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <button type="button" onClick={() => { setBuka(false); setAlasan(""); setGalat(""); }}
+          style={{ flex: 1, minHeight: 42, borderRadius: 10, border: "1.5px solid #E2E8F0", background: "white", color: "#475569", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>Batal</button>
+        <button type="button" onClick={kirim}
+          style={{ flex: 2, minHeight: 42, borderRadius: 10, border: "none", background: "#D97706", color: "white", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>Buka kembali</button>
       </div>
     </div>
   );
@@ -220,7 +302,7 @@ function Riwayat({ ev, ctx }) {
       {buka && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {daftar.map((r) => {
-            const [label, warna] = LABEL_AKSI[r.aksi] || [r.aksi, "#475569"];
+            const [label, warna] = labelAksi(r);
             return (
               <div key={r.id} style={{ borderLeft: "3px solid " + warna, paddingLeft: 10 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: warna }}>{label}</div>
@@ -247,39 +329,42 @@ function Riwayat({ ev, ctx }) {
  *   unggahLampiran(evId, file) → {url, nama}, kabar(jenis, ev, entri), kredit(ev) → teks
  */
 export function AlurNaskah({ ev, ctx, polos = false }) {
-  const { user, role, updAndSync, showT, askConfirm, getNama, kandidat = [], kabar, kredit } = ctx;
+  const { user, updAndSync, showT, askConfirm, getNama, kandidat = [], kabar, kredit } = ctx;
+  const [ambilAlih, setAmbilAlih] = useState(false);
   const st = statusNaskah(ev);
-  const pemeriksa = bolehPeriksa(user);
+  const tunjuk = bolehTunjukPenyusun(user, ev);
+  const susun = bolehSusun(user, ev);
+  const ajukanBoleh = bolehAjukan(user, ev);
+  const telaah = bolehTelaah(user, ev);
   const periksa = bolehPutuskan(user, ev);   // pemeriksa, dan bukan penyusun naskah ini
-  const kelola = bolehKelola(user, ev);
-  const isKomdok = samaPeran(role, "kasubbag_komdokpim");
+  const penyusunIni = adalahPenyusun(user, ev);
   const penyusun = ev.sambutanPenyusun || "";
   const aktif = catatanAktif(ev);
+  const telaahCatatan = st === STATUS.DIAJUKAN ? catatanTelaah(ev) : null;
+  const terkunci = st === STATUS.TELAAH || st === STATUS.DIAJUKAN;
 
   const setPenyusun = (un) => {
     updAndSync(ev.id, { sambutanPenyusun: un || null, sambutanKasubbag: un ? (user && user.username) || null : (ev.sambutanKasubbag || null) });
     showT(un ? "Penyusun ditunjuk: " + getNama(un) : "Penyusun dikosongkan");
   };
 
+  const keKabag = adalahPenyelia(user);
   const ajukan = () => {
     const kirim = () => {
       const patch = patchAjukan(ev, user, new Date().toISOString());
       updAndSync(ev.id, patch);
-      showT("📤 Naskah diajukan untuk diperiksa");
+      showT(keKabag ? "📤 Naskah diajukan ke Kabag" : "📤 Naskah diajukan ke Kasubbag untuk ditelaah");
       kabar("diajukan", ev, patch.sambutanRiwayat[patch.sambutanRiwayat.length - 1]);
     };
     const sisa = poinBelumSelesai(ev);
+    const lanjut = () => askConfirm(
+      keKabag ? "Ajukan ke Kabag?" : "Ajukan untuk ditelaah?",
+      "Setelah diajukan, berkas terkunci dan tidak dapat diganti atau dihapus sampai dikembalikan oleh pemeriksa.",
+      kirim, "Ya, Ajukan", "#1D4ED8");
     if (st === STATUS.PERBAIKAN && sisa > 0) {
-      askConfirm("Masih ada poin belum ditandai selesai", sisa + " poin perbaikan belum ditandai selesai. Tetap ajukan untuk diperiksa?", kirim, "Ya, Ajukan", "#1D4ED8");
-    } else kirim();
+      askConfirm("Masih ada poin belum ditandai selesai", sisa + " poin perbaikan belum ditandai selesai. Tetap ajukan?", kirim, "Ya, Ajukan", "#1D4ED8");
+    } else lanjut();
   };
-
-  const batalSah = () => askConfirm(
-    "Batalkan Pengesahan?",
-    "Naskah tetap tersimpan, tetapi kembali menunggu pemeriksaan dan tidak terlihat oleh pimpinan sampai disahkan ulang.",
-    () => { updAndSync(ev.id, patchBatalSah(ev, user, new Date().toISOString())); showT("Pengesahan dibatalkan", "warn"); },
-    "Ya, Batalkan", "#B45309"
-  );
 
   const tandai = (idPutaran, idPoin, selesai) => updAndSync(ev.id, patchTandaiPoin(ev, idPutaran, idPoin, selesai));
 
@@ -292,7 +377,7 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
 
       <div style={{ marginBottom: 8 }}>
         <div style={{ fontSize: 11.5, fontWeight: 700, color: "#6B21A8", marginBottom: 4 }}>Penyusun naskah</div>
-        {isKomdok && st !== STATUS.SAH ? (
+        {tunjuk ? (
           <select value={penyusun} onChange={(e) => setPenyusun(e.target.value)}
             style={{ width: "100%", padding: "10px 11px", borderRadius: 9, border: "1.5px solid #D8B4FE", fontSize: 14, color: "#1e293b", background: "white", fontWeight: 600, fontFamily: "inherit" }}>
             <option value="">— Pilih penyusun —</option>
@@ -303,43 +388,68 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
         )}
       </div>
 
-      {st === STATUS.KOSONG && <div style={{ fontSize: 12.5, color: "#94A3B8", fontStyle: "italic" }}>Naskah belum diunggah.</div>}
+      {st === STATUS.KOSONG && (
+        <div style={{ fontSize: 12.5, color: "#94A3B8", fontStyle: "italic" }}>
+          {!penyusun ? "Menunggu Kasubbag menunjuk penyusun." : penyusunIni ? "Silakan unggah naskah pada kotak di atas." : "Naskah belum diunggah penyusun."}
+        </div>
+      )}
 
       {/* Catatan pemeriksaan yang harus ditindaklanjuti penyusun */}
       {st === STATUS.PERBAIKAN && aktif && (
         <div style={{ background: "#FFFBEB", border: "1.5px solid #FCD34D", borderRadius: 11, padding: "11px 12px", margin: "8px 0" }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: "#92400E", marginBottom: 2 }}>Catatan pemeriksaan</div>
+          <div style={{ fontSize: 12, fontWeight: 800, color: "#92400E", marginBottom: 2 }}>{aktif.dibuka ? "Alasan dibuka kembali" : "Catatan pemeriksaan"}</div>
           <div style={{ fontSize: 12, color: "#B45309", marginBottom: 6 }}>{getNama(aktif.oleh)} · {fmtWaktu(aktif.at)}</div>
           {aktif.catatan && <div style={{ fontSize: 14, color: "#1E293B", lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{aktif.catatan}</div>}
-          <DaftarPoin putaran={aktif} bisaTandai={kelola} onTandai={tandai} />
+          <DaftarPoin putaran={aktif} bisaTandai={susun} onTandai={tandai} />
           {aktif.lampiran && <div style={{ marginTop: 6 }}><Lampiran lampiran={aktif.lampiran} /></div>}
         </div>
       )}
 
-      {/* Penyusun: ajukan / ajukan ulang */}
-      {kelola && (st === STATUS.DRAF || st === STATUS.PERBAIKAN) && (
+      {/* Tahap penyusun: ajukan / ajukan ulang */}
+      {ajukanBoleh && (
         <button type="button" onClick={ajukan}
           style={{ width: "100%", minHeight: 46, borderRadius: 11, border: "none", background: "linear-gradient(135deg,#2563EB,#1D4ED8)", color: "white", fontWeight: 800, fontSize: 14, cursor: "pointer", marginTop: 6, fontFamily: "inherit" }}>
-          {st === STATUS.PERBAIKAN ? "📤 Ajukan kembali untuk diperiksa" : "📤 Ajukan untuk diperiksa"}
+          {"📤 " + (st === STATUS.PERBAIKAN ? "Ajukan kembali " : "Ajukan ") + (keKabag ? "ke Kabag" : "ke Kasubbag untuk ditelaah")}
         </button>
       )}
-      {kelola && st === STATUS.DRAF && <div style={{ fontSize: 12, color: "#64748B", marginTop: 6 }}>Naskah baru masuk antrean pemeriksa setelah diajukan.</div>}
-      {st === STATUS.DIAJUKAN && !periksa && <div style={{ fontSize: 13, color: "#1D4ED8", fontWeight: 600, marginTop: 4 }}>{pemeriksa ? "Anda penyusun naskah ini — pemeriksaan dilakukan pengesah lain." : "Menunggu pemeriksaan pengesah."}</div>}
+      {ajukanBoleh && st === STATUS.DRAF && <div style={{ fontSize: 12, color: "#64748B", marginTop: 6 }}>Naskah baru diperiksa setelah diajukan; sebelum itu Anda masih bisa mengganti atau menghapusnya.</div>}
+      {(st === STATUS.DRAF || st === STATUS.PERBAIKAN) && !penyusunIni && <div style={info(st === STATUS.PERBAIKAN ? "#B45309" : "#64748B")}>{st === STATUS.PERBAIKAN ? "Menunggu perbaikan dari penyusun." : "Masih draf penyusun, belum diajukan."}</div>}
+      {terkunci && penyusunIni && <div style={info("#475569")}>🔒 Berkas terkunci selama diperiksa. Anda akan diberi kabar bila dikembalikan atau disahkan.</div>}
 
-      {/* Kabag: periksa */}
+      {/* Tahap telaah: Kasubbag */}
+      {st === STATUS.TELAAH && telaah && <FormPeriksa ev={ev} ctx={ctx} tingkat="telaah" />}
+      {st === STATUS.TELAAH && !telaah && periksa && (
+        ambilAlih ? <>
+          <div style={info("#4338CA")}>Anda mengambil alih tahap telaah — putusan Anda langsung berlaku.</div>
+          <FormPeriksa ev={ev} ctx={ctx} tingkat="periksa" />
+          <button type="button" onClick={() => setAmbilAlih(false)} style={tombolTeks("#64748B")}>Batal ambil alih</button>
+        </> : <>
+          <div style={info("#4338CA")}>Sedang ditelaah Kasubbag. Naskah masuk ke Anda setelah diteruskan.</div>
+          <button type="button" onClick={() => setAmbilAlih(true)} style={tombolTeks("#4338CA")}>Ambil alih telaah…</button>
+        </>
+      )}
+      {st === STATUS.TELAAH && !telaah && !periksa && !penyusunIni && <div style={info("#4338CA")}>Menunggu telaah Kasubbag.</div>}
+
+      {/* Tahap pemeriksaan: Kabag / pengesah */}
+      {telaahCatatan && (periksa || adalahPenyelia(user)) && (
+        <div style={{ background: "#EEF2FF", border: "1px solid #C7D2FE", borderRadius: 10, padding: "9px 11px", margin: "8px 0 0" }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: "#4338CA" }}>Catatan telaah · {getNama(telaahCatatan.oleh)}</div>
+          <div style={{ fontSize: 13.5, color: "#1E293B", lineHeight: 1.5, whiteSpace: "pre-wrap", marginTop: 3 }}>{telaahCatatan.catatan}</div>
+        </div>
+      )}
       {periksa && (st === STATUS.DIAJUKAN || st === STATUS.LAMA) && (
         <>
           {st === STATUS.LAMA && <div style={{ fontSize: 12, color: "#64748B", margin: "4px 0 0", lineHeight: 1.5 }}>Naskah ini diunggah sebelum ada alur pemeriksaan, jadi masih terlihat oleh semua. Sahkan untuk mencatatnya, atau kembalikan untuk diperbaiki (naskah lalu disembunyikan dari pimpinan sampai disahkan).</div>}
-          <FormPeriksa ev={ev} ctx={ctx} />
+          <FormPeriksa ev={ev} ctx={ctx} tingkat="periksa" />
         </>
       )}
-      {periksa && st === STATUS.PERBAIKAN && <div style={{ fontSize: 13, color: "#B45309", fontWeight: 600, marginTop: 4 }}>Menunggu perbaikan dari penyusun.</div>}
+      {st === STATUS.DIAJUKAN && !periksa && !penyusunIni && <div style={info("#1D4ED8")}>{bolehPeriksa(user) ? "Anda penyusun naskah ini — pemeriksaan dilakukan pengesah lain." : "Menunggu pemeriksaan Kabag."}</div>}
 
       {st === STATUS.SAH && (
         <div style={{ marginTop: 4 }}>
           <div style={{ fontSize: 13, color: "#047857", fontWeight: 700 }}>✓ Disahkan oleh {getNama(ev.sambutanKabag)}{ev.sambutanSelesaiAt ? " · " + fmtWaktu(ev.sambutanSelesaiAt) : ""}</div>
           <div style={{ fontSize: 12, color: "#7C3AED", marginTop: 3 }}>Tercatat sebagai kinerja: {kredit ? kredit(ev) : ""}</div>
-          {periksa && <button type="button" onClick={batalSah} style={{ ...tombolTeks("#B45309"), marginTop: 4 }}>Batalkan pengesahan</button>}
+          {bolehBukaKembali(user, ev) && <BukaKembali ev={ev} ctx={ctx} />}
         </div>
       )}
 
@@ -350,27 +460,30 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
 
 /**
  * Daftar naskah yang menunggu tindakan pengguna ini di dasbor.
- *   mode "periksa"   : Kabag & pengesah yang diberi wewenang — naskah yang diajukan
- *   mode "perbaikan" : tim — naskah yang dikembalikan atau masih draf
+ *   mode "penugasan" : Kasubbag — agenda bersambutan yang belum punya penyusun
+ *                      (ctx.perluNaskah(ev) menentukan agenda bersambutan)
+ *   mode "telaah"    : Kasubbag — naskah yang diajukan penyusun
+ *   mode "periksa"   : Kabag & pengesah pengganti — naskah yang diteruskan
+ *   mode "perbaikan" : penyusun — draf dan naskah yang dikembalikan
  */
 export function KotakNaskahMasuk({ events, ctx, mode }) {
   const { user } = ctx;
   const [terbuka, setTerbuka] = useState(null);
+  if (!user) return null;
+  if (mode === "periksa" && !bolehPeriksa(user)) return null;
+  if ((mode === "telaah" || mode === "penugasan") && !adalahPenyelia(user)) return null;
   const lolos = (e) => {
     if (e.alur !== "disetujui" || sudahSelesai(e)) return false;
     const st = statusNaskah(e);
     if (mode === "periksa") return st === STATUS.DIAJUKAN && bolehPutuskan(user, e);
-    if (st !== STATUS.PERBAIKAN && st !== STATUS.DRAF) return false;
-    if (!bolehKelola(user, e)) return false;
-    // Anggota timkom hanya melihat miliknya (atau yang belum punya penyusun); Kasubbag melihat semua.
-    if (user.role === "timkom") return !e.sambutanPenyusun || e.sambutanPenyusun === user.username;
-    return true;
+    if (mode === "telaah") return bolehTelaah(user, e);
+    if (mode === "penugasan") return !e.sambutanPenyusun && !!ctx.perluNaskah && ctx.perluNaskah(e) && st !== STATUS.SAH;
+    return (st === STATUS.PERBAIKAN || st === STATUS.DRAF) && adalahPenyusun(user, e);
   };
-  if (mode === "periksa" && !bolehPeriksa(user)) return null;
   const daftar = (events || []).filter(lolos).sort((a, b) => (a.tanggal + (a.jam || "")).localeCompare(b.tanggal + (b.jam || "")));
   if (!daftar.length) return null;
 
-  const judul = mode === "periksa" ? "Naskah menunggu pemeriksaan" : "Naskah perlu ditindaklanjuti";
+  const judul = { periksa: "Naskah menunggu pemeriksaan", telaah: "Naskah menunggu telaah", penugasan: "Naskah belum ada penyusun" }[mode] || "Naskah perlu Anda perbaiki";
   return (
     <div style={{ background: "#FAF5FF", border: "1.5px solid #DDD6FE", borderRadius: 14, padding: "12px 12px 6px", marginBottom: 14 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>

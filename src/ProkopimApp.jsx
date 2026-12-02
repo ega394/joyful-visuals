@@ -44,7 +44,7 @@ import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
 import { teksPimpinanKartu } from "./lib/disposisi.js";
 import { createPortal } from "react-dom";
 import { AlurNaskah, KotakNaskahMasuk } from "./components/PemeriksaanNaskah.jsx";
-import { naskahTerlihat, timNaskah, patchNaskahBaru, patchBatalSah, ringkasCatatan, statusNaskah } from "./lib/naskah.js";
+import { naskahTerlihat, timNaskah, patchNaskahBaru, ringkasCatatan, statusNaskah, bolehSusun, bolehHapus } from "./lib/naskah.js";
 import { DAFTAR_ZONA, zonaAcara, zonaPerangkat, jamMenurut, fmtJamZona, fmtJamDuaZona, epochMulai, epochSelesai, sudahSelesai, sedangBerlangsung, urutAcara, waktuBertumpuk, tebakZonaLokasi } from "./lib/zona.js";
 
 // ═══════════════════════════════════════════════════════
@@ -560,15 +560,22 @@ function sambutanPeran(ev,username){
   return p.join(" & ");
 }
 // ── Alur pemeriksaan naskah: pemberitahuan, unggah lampiran, konteks bersama ──
-// Hanya yang berkepentingan diberi kabar: Kabag saat diajukan; penyusun dan
-// penunjuknya saat dikembalikan atau disahkan. Pimpinan dan ajudan tidak diberi
-// kabar (mereka baru melihat naskahnya setelah disahkan).
+// Hanya pemegang tahap berikutnya yang diberi kabar: Kasubbag saat penyusun
+// mengajukan; Kabag & pengesah pengganti saat diteruskan (atau diajukan
+// langsung oleh Kasubbag); penyusun dan penunjuknya saat dikembalikan atau
+// disahkan. Pimpinan dan ajudan tidak diberi kabar (mereka baru melihat
+// naskahnya setelah disahkan).
 function kabarNaskah(jenis,ev,entri){
   const tag="naskah-"+jenis+"-"+ev.id;
   const nama=ev.namaAcara;
-  if(jenis==="diajukan"){
+  if(jenis==="diajukan"&&entri&&entri.ke==="kasubbag"){
+    // peranTujuan di peladen mengalihkan ke Kasubbag gabungan di mode Bagian Umum
+    sendPush({targetRole:"kasubbag_komdokpim",title:"📝 Naskah menunggu telaah",body:nama+" — "+ev.tanggal,url:"/",tag});
+    return;
+  }
+  if(jenis==="diajukan"||jenis==="diteruskan"){
     sendPush({targetRole:"kabag",title:"📝 Naskah menunggu diperiksa",body:nama+" — "+ev.tanggal,url:"/",tag});
-    loadUsers().filter(u=>u.can_sahkan_naskah===true&&!u.disabled&&u.role!=="kabag"&&u.username!==ev.sambutanPenyusun)
+    loadUsers().filter(u=>u.can_sahkan_naskah===true&&!u.disabled&&KASUBBAG_ROLES.includes(u.role)&&u.username!==ev.sambutanPenyusun)
       .forEach(u=>sendPush({targetUser:u.username,title:"📝 Naskah menunggu diperiksa",body:nama+" — "+ev.tanggal,url:"/",tag}));
     return;
   }
@@ -591,7 +598,7 @@ async function unggahLampiranNaskah(evId,file){
   return {url,nama:file.name};
 }
 function kandidatPenyusun(){
-  const arr=loadUsers().filter(u=>u.role==="timkom");
+  const arr=loadUsers().filter(u=>u.role==="timkom"&&!u.disabled);
   const self=loadUsers().find(u=>!u.disabled&&samaPeran(u.role,"kasubbag_komdokpim"));
   if(self&&!arr.find(u=>u.username===self.username))arr.push(self);
   return arr;
@@ -1256,15 +1263,21 @@ function appendTimelineEntries(prevEv, patch, actor) {
     out.push({ ...base, action: "sambutan_disahkan" });
   }
   // Alur pemeriksaan: diajukan dan dikembalikan (dengan ringkasan catatan)
-  if (patch.sambutanStatus === "diajukan" && prevEv.sambutanStatus !== "diajukan") {
+  // Penyusun mengajukan (ke telaah Kasubbag, atau langsung ke Kabag bila
+  // penyusunnya Kasubbag); Kasubbag meneruskan hasil telaah ke Kabag.
+  if (patch.sambutanStatus === "telaah" && prevEv.sambutanStatus !== "telaah") {
     out.push({ ...base, action: "sambutan_diajukan" });
   }
+  if (patch.sambutanStatus === "diajukan" && prevEv.sambutanStatus !== "diajukan") {
+    out.push({ ...base, action: prevEv.sambutanStatus === "telaah" ? "sambutan_diteruskan" : "sambutan_diajukan" });
+  }
+  const _bukaKembali = patch.sambutanStatus === "perbaikan" && prevEv.sambutanSah;
   if (patch.sambutanStatus === "perbaikan" && prevEv.sambutanStatus !== "perbaikan") {
-    out.push({ ...base, action: "sambutan_dikembalikan", note: ringkasCatatan((patch.sambutanRiwayat || []).slice(-1)[0], 160) });
+    out.push({ ...base, action: _bukaKembali ? "sambutan_dibuka_kembali" : "sambutan_dikembalikan", note: ringkasCatatan((patch.sambutanRiwayat || []).slice(-1)[0], 160) });
   }
   if (patch.sambutanFile === null && prevEv.sambutanFile) {
     out.push({ ...base, action: "sambutan_dihapus", note: prevEv.sambutanNama || "" });
-  } else if (patch.sambutanSah === false && prevEv.sambutanSah) {
+  } else if (patch.sambutanSah === false && prevEv.sambutanSah && !_bukaKembali) {
     out.push({ ...base, action: "sambutan_dibatalkan" });
   }
 
@@ -1372,6 +1385,8 @@ const TIMELINE_LABEL = {
   sambutan_disahkan:  { label: "Naskah sambutan disahkan",          color: "#047857", icon: "🎤" },
   sambutan_diajukan:  { label: "Naskah sambutan diajukan untuk diperiksa", color: "#1D4ED8", icon: "📤" },
   sambutan_dikembalikan: { label: "Naskah sambutan dikembalikan untuk diperbaiki", color: "#B45309", icon: "↩" },
+  sambutan_diteruskan:{ label: "Naskah sambutan ditelaah & diteruskan ke Kabag", color: "#4338CA", icon: "➡" },
+  sambutan_dibuka_kembali:{ label: "Naskah sambutan yang sah dibuka kembali", color: "#B45309", icon: "↩" },
   sambutan_dibatalkan:{ label: "Pengesahan naskah sambutan dibatalkan", color: "#B45309", icon: "↩" },
   sambutan_dihapus:   { label: "Naskah sambutan dihapus",           color: "#B91C1C", icon: "🗑" },
   arahan_pimpinan:    { label: "Arahan pimpinan untuk tim",         color: "#4338CA", icon: "💬" },
@@ -1393,7 +1408,7 @@ const TIMELINE_PELAKSANAAN = {
   wk_hadir:1, wk_tidak_hadir:1, wk_diwakilkan:1, wk_update:1, wk_ganti_wakil:1, wk_batal:1,
   wwk_hadir:1, wwk_tidak_hadir:1, wwk_diwakilkan:1, wwk_update:1, wwk_ganti_wakil:1, wwk_batal:1,
   delegasi_to_wwk:1, cancel_delegasi:1, delegasi_jajaran:1,
-  penugasan_personil:1, sambutan_disahkan:1, sambutan_diajukan:1, sambutan_dikembalikan:1, sambutan_dibatalkan:1, sambutan_dihapus:1, evaluasi_diisi:1,
+  penugasan_personil:1, sambutan_disahkan:1, sambutan_diajukan:1, sambutan_dikembalikan:1, sambutan_diteruskan:1, sambutan_dibuka_kembali:1, sambutan_dibatalkan:1, sambutan_dihapus:1, evaluasi_diisi:1,
   arahan_pimpinan:1, arahan_dihapus:1,
   caption_diajukan:1, caption_disetujui:1, caption_revisi:1, rilis_diajukan:1, rilis_disetujui:1, rilis_revisi:1,
   berita_dipilih:1, berita_pilihan_dibatalkan:1, berita_ditolak:1,
@@ -1609,7 +1624,7 @@ function UndanganBlock({ev,canEdit,onUpload,onRemove}){
 }
 
 // ==================== SAMBUTAN BLOCK (DOCX→PDF) ====================
-function SambutanBlock({ev,pimpinan,canUpload,canHapus,canBatalSah,onBatalSah,onUploadDocx,onUploadPdf,onRemove,onCommit,onDiscard}){
+function SambutanBlock({ev,pimpinan,canUpload,canHapus,onUploadDocx,onUploadPdf,onRemove,onCommit,onDiscard}){
   const NAVY_="#0A1628",GREEN_="#0D6B4F",GOLD_="#C9A84C";
   const ref=useRef();
   const[step,setStep]=React.useState("idle");
@@ -1683,16 +1698,16 @@ function SambutanBlock({ev,pimpinan,canUpload,canHapus,canBatalSah,onBatalSah,on
   if(ev.sambutanFile&&naskahTerlihat(ev,getPenggunaSesi())){
     // Satu baris yang membuka pembaca layar penuh. Unduh, bagikan, cetak, dan DOCX
     // asli ada DI DALAM pembaca — tidak lagi diulang di kartu ini. Tindakan
-    // pengelolaan (ganti/hapus/batalkan pengesahan) hanya untuk yang berwenang,
-    // sebagai tautan teks yang tenang.
+    // pengelolaan (ganti/hapus) hanya untuk penyusun sebelum naskah diajukan,
+    // sebagai tautan teks yang tenang. Membuka kembali naskah sah ada di panel
+    // Alur Naskah (khusus pemeriksa, dengan alasan).
     const aksi={background:"none",border:"none",padding:"8px 2px",cursor:"pointer",fontSize:12.5,fontWeight:600,fontFamily:"inherit"};
-    const adaAksi=canUpload||(canBatalSah&&ev.sambutanSah)||canHapus;
+    const adaAksi=canUpload||canHapus;
     return <div>
       <TombolNaskah ev={ev} varian="baris"/>
       {adaAksi&&<div style={{display:"flex",gap:16,flexWrap:"wrap",marginTop:2,paddingLeft:56}}>
         {canUpload&&!ev.sambutanSah&&<><button onClick={()=>{if(ref.current)ref.current.click();}} style={{...aksi,fontSize:12.5,color:"#475569"}}>Ganti berkas</button><input ref={ref} type="file" accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" onChange={e=>{handleFile(e.target.files[0]);e.target.value="";}} style={{display:"none"}}/></>}
-        {canBatalSah&&ev.sambutanSah&&<button onClick={onBatalSah} style={{...aksi,fontSize:12.5,color:"#B45309"}}>Batalkan pengesahan</button>}
-        {(canUpload||canHapus)&&<button onClick={onRemove} style={{...aksi,fontSize:12.5,color:"#DC2626"}}>Hapus</button>}
+        {canHapus&&<button onClick={onRemove} style={{...aksi,fontSize:12.5,color:"#DC2626"}}>Hapus</button>}
       </div>}
     </div>;
   }
@@ -5820,7 +5835,7 @@ function useNaskahCtx(){
   const {user,role,updAndSync,showT,askConfirm,getNamaByUsername}=React.useContext(AppCtx);
   return React.useMemo(()=>({
     user,role,updAndSync,showT,askConfirm,getNama:getNamaByUsername,
-    kandidat:kandidatPenyusun(),unggahLampiran:unggahLampiranNaskah,kabar:kabarNaskah,
+    kandidat:kandidatPenyusun(),unggahLampiran:unggahLampiranNaskah,kabar:kabarNaskah,perluNaskah:needsSambutan,
     kredit:ev=>sambutanKredit(ev).map(getNamaByUsername).join(" · "),
   }),[user,role,updAndSync,showT,askConfirm,getNamaByUsername]);
 }
@@ -6985,9 +7000,8 @@ function ExpandedDetail({ev,hariEv}){
         </div>
       </div>
       {needsSambutan(ev)&&<div>
-        <SambutanBlock ev={ev} pimpinan={role==="walikota"||role==="wakilwalikota"} canHapus={role==="kabag"||samaPeran(role,"kasubbag_komdokpim")} canBatalSah={["kasubbag_protokol","kasubbag_komdokpim"].includes(role)}
-          onBatalSah={()=>askConfirm("Batalkan Pengesahan?","Naskah tetap tersimpan, tetapi kembali berstatus belum disahkan dan perlu disahkan ulang oleh Kabag.",()=>{updAndSync(ev.id,patchBatalSah(ev,user,new Date().toISOString()));showT("Pengesahan dibatalkan","warn");},"Ya, Batalkan","#B45309")}
-          canUpload={role==="timkom"||samaPeran(role,"kasubbag_komdokpim")||(ev.sambutanPenyusun&&user&&ev.sambutanPenyusun===user.username)} onUploadDocx={(f)=>handleSambutanDocx(ev.id,f,ev)} onUploadPdf={(f,name)=>handleSambutanUpload(ev.id,f,name)} onCommit={(patch)=>commitSambutan(ev.id,patch)} onDiscard={(patch)=>discardSambutan(patch)} onRemove={()=>askConfirm("Hapus Naskah Sambutan?","Berkas PDF dan DOCX naskah dihapus dari agenda ini. Penyusun perlu mengunggah ulang, dan penghapusan tercatat di jejak audit.",()=>{if(ev.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev.sambutanDocx&&!ev.sambutanDocx.startsWith("data:")&&!ev.sambutanDocx.startsWith("blob:"))storageDelete("sambutan",ev.sambutanDocx).catch(e=>console.warn("Sync:",e?.message||e));updAndSync(ev.id,{sambutanFile:null,sambutanNama:"",sambutanDocx:null,sambutanDocxNama:"",sambutanSah:false,sambutanKabag:null,sambutanSelesaiAt:null,sambutanStatus:null});showT("Naskah sambutan dihapus","warn");},"Ya, Hapus","#DC2626")}/>
+        <SambutanBlock ev={ev} pimpinan={role==="walikota"||role==="wakilwalikota"} canHapus={bolehHapus(user,ev)}
+          canUpload={ev.alur==="disetujui"&&bolehSusun(user,ev)} onUploadDocx={(f)=>handleSambutanDocx(ev.id,f,ev)} onUploadPdf={(f,name)=>handleSambutanUpload(ev.id,f,name)} onCommit={(patch)=>commitSambutan(ev.id,patch)} onDiscard={(patch)=>discardSambutan(patch)} onRemove={()=>askConfirm("Hapus Naskah Sambutan?","Berkas PDF dan DOCX naskah dihapus dari agenda ini. Penyusun perlu mengunggah ulang, dan penghapusan tercatat di jejak audit.",()=>{if(ev.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev.sambutanDocx&&!ev.sambutanDocx.startsWith("data:")&&!ev.sambutanDocx.startsWith("blob:"))storageDelete("sambutan",ev.sambutanDocx).catch(e=>console.warn("Sync:",e?.message||e));updAndSync(ev.id,{sambutanFile:null,sambutanNama:"",sambutanDocx:null,sambutanDocxNama:"",sambutanSah:false,sambutanKabag:null,sambutanSelesaiAt:null,sambutanStatus:ev.sambutanStatus==="perbaikan"?"perbaikan":null});showT("Naskah sambutan dihapus","warn");},"Ya, Hapus","#DC2626")}/>
         {ev.alur==="disetujui"&&timNaskah(user,ev)&&<AlurNaskahPanel ev={ev}/>}
       </div>}
     </div>
@@ -8629,16 +8643,20 @@ export default function App(){
   React.useEffect(()=>{
     if(!user||role!=="kabag"){setNotifSahkan([]);return;}
     const hariIni=localDateStr(new Date());
+    // Hanya yang sudah sampai di meja Kabag (diteruskan Kasubbag / naskah lama)
     setNotifSahkan(events.filter(ev=>
-      ev.alur==="disetujui"&&needsSambutan(ev)&&!ev.sambutanSah&&
-      ev.sambutanFile&&ev.tanggal>=hariIni));
+      ev.alur==="disetujui"&&needsSambutan(ev)&&
+      ["diajukan","lama"].includes(statusNaskah(ev))&&ev.tanggal>=hariIni));
   },[events,role,user]);
 
   // ── Tugas penyusunan naskah sambutan untuk pengguna ini (badge lonceng) ──
   React.useEffect(()=>{
     if(!user||!(role==="timkom"||samaPeran(role,"kasubbag_komdokpim"))){setNotifSambutan([]);return;}
+    // Tugas yang memang menunggu penyusun (belum diunggah, draf, perbaikan);
+    // naskah yang sedang ditelaah/diperiksa terkunci dan tidak dihitung.
     setNotifSambutan(events.filter(ev=>
-      ev.alur==="disetujui"&&ev.sambutanPenyusun===user.username&&!ev.sambutanSah));
+      ev.alur==="disetujui"&&ev.sambutanPenyusun===user.username&&
+      ["kosong","draf","perbaikan"].includes(statusNaskah(ev))));
   },[events,role,user]);
 
   const handleUndanganUpload=useCallback(async(evId,file,name)=>{
@@ -11546,6 +11564,8 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
       <div style={{padding:isMobile?"12px 14px":"18px 24px"}}>
         {/* TAB ANTRIAN */}
         {activeTab==="antrian"&&<>
+          <NaskahMasukBox mode="telaah"/>
+          <NaskahMasukBox mode="penugasan"/>
           <NaskahMasukBox mode="periksa"/>
           <NaskahMasukBox mode="perbaikan"/>
           {antrian.length===0
@@ -13183,7 +13203,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         
       /* 11. Tayang / Semua — generic event list untuk semua role */
       :(tab==="tayang"||tab==="semua")
-        ?<>{role!=="kabag"&&<div style={{padding:isMobile?"12px 14px 0":"16px 24px 0"}}><NaskahMasukBox mode="periksa"/>{(role==="timkom"||samaPeran(role,"kasubbag_komdokpim"))&&<NaskahMasukBox mode="perbaikan"/>}</div>}
+        ?<>{role!=="kabag"&&<div style={{padding:isMobile?"12px 14px 0":"16px 24px 0"}}><NaskahMasukBox mode="periksa"/><NaskahMasukBox mode="telaah"/><NaskahMasukBox mode="penugasan"/><NaskahMasukBox mode="perbaikan"/></div>}
           {listEvents.length===0
           ?<EmptyState
               icon={filterDate&&filterDate!=="all" ? "🔍" : "📭"}
