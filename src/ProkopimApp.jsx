@@ -45,7 +45,7 @@ import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu 
 import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
 import { teksPimpinanKartu } from "./lib/disposisi.js";
 import { createPortal } from "react-dom";
-import { AlurNaskah, KotakNaskahMasuk } from "./components/PemeriksaanNaskah.jsx";
+import { AlurNaskah, KotakNaskahMasuk, HalamanNaskah, hitungAksiNaskah } from "./components/PemeriksaanNaskah.jsx";
 import { naskahTerlihat, timNaskah, patchNaskahBaru, ringkasCatatan, statusNaskah, bolehSusun, bolehHapus, patchSunting } from "./lib/naskah.js";
 import { blobDari } from "./lib/naskahEditor.js";
 import { DAFTAR_ZONA, zonaAcara, zonaPerangkat, jamMenurut, fmtJamZona, fmtJamDuaZona, epochMulai, epochSelesai, sudahSelesai, sedangBerlangsung, urutAcara, waktuBertumpuk, tebakZonaLokasi } from "./lib/zona.js";
@@ -5904,6 +5904,19 @@ function NaskahMasukBox({mode}){
   const {events}=React.useContext(AppCtx);
   return <KotakNaskahMasuk events={events} ctx={ctx} mode={mode}/>;
 }
+// Tab "Naskah" (Kabag & Kasubbag Komdokpim) dan lencana jumlah tindakannya.
+function HalamanNaskahTab(){
+  const ctx=useNaskahCtx();
+  const {events,isMobile}=React.useContext(AppCtx);
+  return <div style={{padding:isMobile?"12px 14px 24px":"18px 24px 32px"}}><HalamanNaskah events={events} ctx={ctx}/></div>;
+}
+function LencanaNaskah(){
+  const ctx=useNaskahCtx();
+  const {events}=React.useContext(AppCtx);
+  const n=hitungAksiNaskah(events,ctx);
+  if(!n)return null;
+  return <span style={{position:"absolute",top:6,right:"calc(50% - 16px)",background:"#7C3AED",color:"white",borderRadius:999,minWidth:16,height:16,padding:"0 4px",fontSize:11,fontWeight:900,display:"flex",alignItems:"center",justifyContent:"center"}}>{n}</span>;
+}
 function AlurNaskahPanel({ev}){
   const ctx=useNaskahCtx();
   return <AlurNaskah ev={ev} ctx={ctx}/>;
@@ -9491,13 +9504,16 @@ const TH={
 
   // Tautan formulir audiensi/tamu dan ruangan untuk dibagikan petugas ke tamu (menu Tools).
   const bolehTautan=!["walikota","wakilwalikota","mitra_kerja"].includes(role);
+  // Tab Naskah: Kabag dan Kasubbag Komdokpim (di mode Bagian Umum: Kasubbag gabungan)
+  const bolehTabNaskah=role==="kabag"||samaPeran(role,"kasubbag_komdokpim");
   const navGroups=[
-  {label:"MENU UTAMA",items:menuGabungan(
+  {label:"MENU UTAMA",items:menuGabungan([
+    ...(bolehTabNaskah?[{key:"naskah",icon:"🎤",label:"Naskah Sambutan"}]:[]),
     // ── Staf/Kasubbag dengan akses kelola ruangan ──
-    (user?.can_manage_rooms&&role!=="kabag")?[
+    ...((user?.can_manage_rooms&&role!=="kabag")?[
       {key:"ruangan",icon:"🏛️",label:"Peminjaman Ruangan"},
-    ]:[]
-  )},
+    ]:[]),
+  ])},
   {label:"LAPORAN & TOOLS",items:[
     {key:"action:summary",icon:"💬",label:"Rekap WA Hari Ini"},
     {key:"action:report", icon:"📄",label:"Cetak Rekap PDF"},
@@ -9574,6 +9590,7 @@ const TH={
   ...(r==="kabag"?[
     {key:"dashboard",    label:"Antrian", icon:"📋"},
     {key:"tayang",       label:"Agenda",  icon:"📅"},
+    {key:"naskah",       label:"Naskah",  icon:"🎤"},
     {key:"tamu",         label:"Tamu",    icon:"👥"},
     {key:"newsroom",     label:"Komdok",  icon:"📰"},
     {key:"ruangan",      label:"Ruangan", icon:"🏛️"},
@@ -9582,12 +9599,14 @@ const TH={
   ...(r==="kasubbag_protokol"?[
     {key:"dashboard",label:"Antrian", icon:"📋"},
     {key:"tayang", label:"Agenda",  icon:"📅"},
+    ...(samaPeran(r,"kasubbag_komdokpim")?[{key:"naskah",label:"Naskah",icon:"🎤"}]:[]),
     {key:"tamu",   label:"Tamu",    icon:"👥"},
     ...(samaPeran(r,"kasubbag_komdokpim")?[{key:"newsroom",label:"Newsroom",icon:"📰"}]:[]),
   ]:[]),
   // ── Kasubbag Komdokpim ──
   ...(r==="kasubbag_komdokpim"?[
     {key:"tayang",   label:"Agenda",    icon:"📅"},
+    {key:"naskah",   label:"Naskah",    icon:"🎤"},
     {key:"tamu",     label:"Tamu 👁",   icon:"👥"},
     {key:"newsroom", label:"Newsroom",  icon:"📰"},
   ]:[]),
@@ -9695,6 +9714,7 @@ const TH={
         return <button key={t.key} className={"ios-tab-btn"+(isActive?" active":"")} onClick={handleTab} style={{color:isActive?NAVY:"#94A3B8"}}>
           <span className="ios-tab-icon" style={{filter:isActive?"none":"grayscale(0.3)"}}>{t.icon}</span>
           <span className="ios-tab-label" style={{fontWeight:isActive?700:500,color:isActive?NAVY:"#94A3B8"}}>{t.label}</span>
+          {t.key==="naskah"&&<LencanaNaskah/>}
           {/* Angka antrean menempel di tab tempat antrean dikerjakan (TAB_ANTREAN),
               atau di "Lainnya" bila tab itu tidak ada. Tombol tab harus relatif; dulu
               tidak, sehingga angka melayang ke tab tengah. Pimpinan tidak diberi angka
@@ -12719,7 +12739,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
 
 
   // ==================== MAIN CONTENT ====================
-  const pageTitle=tab==="survei_ruangan"?"Survei Kepuasan Ruangan":tab==="indikator_kinerja"?"Indikator Kinerja":tab==="beranda"?"Beranda":tab==="monitor_wa"?"Monitor WA":tab==="kalender_bersama"?"Kalender Bersama":tab==="ekinerja"?"Generator E-Kinerja":tab==="tayang"?"Agenda Kegiatan Pimpinan":tab==="pantau"?"Input & Pantau Jadwal":tab==="undangan"?"Generator Undangan Resmi":tab==="form"?"Input Jadwal Baru":tab==="semua"?"Semua Jadwal":tab==="penugasan"?"Penugasan Saya":tab==="audit"?"Riwayat Alur Jadwal":tab==="dashboard"?"Dashboard":tab==="newsroom"?"Newsroom":tab==="tamu"?"Tamu":tab==="ajudan"?"Konfirmasi Kehadiran":tab==="jadwal"?KASUBBAG_ROLES.includes(role)||role==="kabag"?"Antrian Approval":"Jadwal":"Jadwal";
+  const pageTitle=tab==="naskah"?"Naskah Sambutan":tab==="survei_ruangan"?"Survei Kepuasan Ruangan":tab==="indikator_kinerja"?"Indikator Kinerja":tab==="beranda"?"Beranda":tab==="monitor_wa"?"Monitor WA":tab==="kalender_bersama"?"Kalender Bersama":tab==="ekinerja"?"Generator E-Kinerja":tab==="tayang"?"Agenda Kegiatan Pimpinan":tab==="pantau"?"Input & Pantau Jadwal":tab==="undangan"?"Generator Undangan Resmi":tab==="form"?"Input Jadwal Baru":tab==="semua"?"Semua Jadwal":tab==="penugasan"?"Penugasan Saya":tab==="audit"?"Riwayat Alur Jadwal":tab==="dashboard"?"Dashboard":tab==="newsroom"?"Newsroom":tab==="tamu"?"Tamu":tab==="ajudan"?"Konfirmasi Kehadiran":tab==="jadwal"?KASUBBAG_ROLES.includes(role)||role==="kabag"?"Antrian Approval":"Jadwal":"Jadwal";
 
   // ═══════════════════════════════════════════════════════════════
   // FITUR 1: SAPAAN CERDAS + RINGKASAN PAGI
@@ -13098,7 +13118,9 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
       </div>}
       {/* ══ CONTENT ROUTING — setiap tab×role HARUS punya handler ══ */}
       {/* 1. Penugasan (semua role yang punya tab ini) */}
-      {tab==="daftar_hadir"&&DAFTAR_HADIR_ROLES.includes(role)
+      {tab==="naskah"&&bolehTabNaskah
+        ?<HalamanNaskahTab/>
+      :tab==="daftar_hadir"&&DAFTAR_HADIR_ROLES.includes(role)
         ?<React.Suspense fallback={<_LazyFallback />}><DaftarHadirAdmin user={user} isMobile={isMobile} showT={showT}/></React.Suspense>
       :tab==="monitor_wa"&&bolehMonitorWA
         ?<React.Suspense fallback={<_LazyFallback />}><MonitorWA ambil={sesiFetch} isMobile={isMobile} showT={showT}/></React.Suspense>

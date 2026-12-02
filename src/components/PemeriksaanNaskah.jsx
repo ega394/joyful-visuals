@@ -502,31 +502,40 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
 // ingatan ini butir yang sedang diperiksa ikut tertutup.
 const _terbukaKotak = {};
 
-export function KotakNaskahMasuk({ events, ctx, mode }) {
+const MODE_AKSI = ["periksa", "telaah", "penugasan", "perbaikan"];
+
+/** Apakah agenda `e` menunggu tindakan `user` pada kotak `mode`? */
+export function saringNaskah(mode, e, user, ctx) {
+  if (!user || !e || e.alur !== "disetujui" || sudahSelesai(e)) return false;
+  const st = statusNaskah(e);
+  if (mode === "periksa") return st === STATUS.DIAJUKAN && bolehPutuskan(user, e);
+  if (mode === "telaah") return bolehTelaah(user, e);
+  // draf/perbaikan tanpa penyusun sudah ada di kotak "perbaikan" Kasubbag
+  if (mode === "penugasan") return adalahPenyelia(user) && !e.sambutanPenyusun && !!ctx.perluNaskah && ctx.perluNaskah(e) && (st === STATUS.KOSONG || st === STATUS.LAMA);
+  return (st === STATUS.PERBAIKAN || st === STATUS.DRAF) && pemegangSusun(user, e);
+}
+
+/** Jumlah agenda yang naskahnya menunggu tindakan pengguna ini (untuk lencana tab). */
+export function hitungAksiNaskah(events, ctx) {
+  return (events || []).filter((e) => MODE_AKSI.some((m) => saringNaskah(m, e, ctx.user, ctx))).length;
+}
+
+export function KotakNaskahMasuk({ events, ctx, mode, saring, judul: judulKotak, nada = "ungu" }) {
   const { user } = ctx;
   const [terbuka, setTerbukaLokal] = useState(() => _terbukaKotak[mode] ?? null);
   const setTerbuka = (id) => { _terbukaKotak[mode] = id; setTerbukaLokal(id); };
   if (!user) return null;
-  if (mode === "periksa" && !bolehPeriksa(user)) return null;
-  if ((mode === "telaah" || mode === "penugasan") && !adalahPenyelia(user)) return null;
-  const lolos = (e) => {
-    if (e.alur !== "disetujui" || sudahSelesai(e)) return false;
-    const st = statusNaskah(e);
-    if (mode === "periksa") return st === STATUS.DIAJUKAN && bolehPutuskan(user, e);
-    if (mode === "telaah") return bolehTelaah(user, e);
-    // draf/perbaikan tanpa penyusun sudah ada di kotak "perbaikan" Kasubbag
-    if (mode === "penugasan") return !e.sambutanPenyusun && !!ctx.perluNaskah && ctx.perluNaskah(e) && (st === STATUS.KOSONG || st === STATUS.LAMA);
-    return (st === STATUS.PERBAIKAN || st === STATUS.DRAF) && pemegangSusun(user, e);
-  };
+  const lolos = saring || ((e) => saringNaskah(mode, e, user, ctx));
   const daftar = (events || []).filter(lolos).sort((a, b) => (a.tanggal + (a.jam || "")).localeCompare(b.tanggal + (b.jam || "")));
   if (!daftar.length) return null;
 
-  const judul = { periksa: "Naskah menunggu pemeriksaan", telaah: "Naskah menunggu telaah", penugasan: "Naskah belum ada penyusun" }[mode] || "Naskah perlu Anda perbaiki";
+  const judul = judulKotak || { periksa: "Naskah menunggu pemeriksaan", telaah: "Naskah menunggu telaah", penugasan: "Naskah belum ada penyusun" }[mode] || "Naskah perlu Anda perbaiki";
+  const abu = nada === "abu";
   return (
-    <div style={{ background: "#FAF5FF", border: "1.5px solid #DDD6FE", borderRadius: 14, padding: "12px 12px 6px", marginBottom: 14 }}>
+    <div style={{ background: abu ? "#F8FAFC" : "#FAF5FF", border: "1.5px solid " + (abu ? "#E2E8F0" : "#DDD6FE"), borderRadius: 14, padding: "12px 12px 6px", marginBottom: 14 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-        <span style={{ fontSize: 12, fontWeight: 800, color: "#6D28D9", letterSpacing: 0.8, textTransform: "uppercase", flex: 1 }}>🎤 {judul}</span>
-        <span style={{ background: "#7C3AED", color: "white", borderRadius: 999, minWidth: 22, height: 22, padding: "0 6px", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800 }}>{daftar.length}</span>
+        <span style={{ fontSize: 12, fontWeight: 800, color: abu ? "#475569" : "#6D28D9", letterSpacing: 0.8, textTransform: "uppercase", flex: 1 }}>{abu ? "" : "🎤 "}{judul}</span>
+        <span style={{ background: abu ? "#94A3B8" : "#7C3AED", color: "white", borderRadius: 999, minWidth: 22, height: 22, padding: "0 6px", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800 }}>{daftar.length}</span>
       </div>
       {daftar.map((e) => {
         const st = statusNaskah(e), buka = terbuka === e.id;
@@ -553,6 +562,41 @@ export function KotakNaskahMasuk({ events, ctx, mode }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Tab "Naskah" (Kabag & Kasubbag Komdokpim): yang menunggu tindakan Anda di
+ * atas, lalu pantauan semua naskah agenda mendatang menurut tahapnya.
+ */
+export function HalamanNaskah({ events, ctx }) {
+  const { user } = ctx;
+  if (!user) return null;
+  const aktif = (events || []).filter((e) => e.alur === "disetujui" && !sudahSelesai(e) && ctx.perluNaskah && ctx.perluNaskah(e));
+  const untukSaya = (e) => MODE_AKSI.some((m) => saringNaskah(m, e, user, ctx));
+  const jumlahAksi = aktif.filter(untukSaya).length;
+  const pantau = (cocok) => (e) => aktif.includes(e) && !untukSaya(e) && cocok(statusNaskah(e), e);
+  const KELOMPOK = [
+    ["pantau:telaah", "Sedang ditelaah Kasubbag", (st) => st === STATUS.TELAAH],
+    ["pantau:diajukan", "Menunggu pemeriksaan Kabag", (st) => st === STATUS.DIAJUKAN || st === STATUS.LAMA],
+    ["pantau:proses", "Sedang disusun / diperbaiki", (st) => st === STATUS.DRAF || st === STATUS.PERBAIKAN],
+    ["pantau:kosong", "Penyusun ditunjuk, belum diunggah", (st, e) => st === STATUS.KOSONG && !!e.sambutanPenyusun],
+    ["pantau:tanpa", "Belum ada penyusun", (st, e) => st === STATUS.KOSONG && !e.sambutanPenyusun],
+    ["pantau:sah", "Sudah disahkan", (st) => st === STATUS.SAH],
+  ];
+  return (
+    <div style={{ maxWidth: 760, margin: "0 auto" }}>
+      <div style={{ fontSize: 12, fontWeight: 800, color: "#475569", letterSpacing: 1, textTransform: "uppercase", margin: "2px 2px 10px" }}>Perlu tindakan Anda</div>
+      {jumlahAksi === 0 && (
+        <div style={{ background: "#F0FDF4", border: "1.5px solid #BBF7D0", borderRadius: 14, padding: "14px 14px", marginBottom: 14, fontSize: 14, color: "#166534", fontWeight: 600 }}>
+          ✅ Tidak ada naskah yang menunggu tindakan Anda.
+        </div>
+      )}
+      {MODE_AKSI.map((m) => <KotakNaskahMasuk key={m} events={events} ctx={ctx} mode={m} />)}
+      <div style={{ fontSize: 12, fontWeight: 800, color: "#475569", letterSpacing: 1, textTransform: "uppercase", margin: "18px 2px 10px" }}>Pantau semua naskah</div>
+      {KELOMPOK.map(([m, judul, cocok]) => <KotakNaskahMasuk key={m} events={events} ctx={ctx} mode={m} judul={judul} nada="abu" saring={pantau(cocok)} />)}
+      {aktif.length === 0 && <div style={{ textAlign: "center", padding: "28px 12px", color: "#94A3B8", fontSize: 14 }}>Belum ada agenda bersambutan yang akan datang.</div>}
     </div>
   );
 }
