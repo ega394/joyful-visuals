@@ -115,13 +115,35 @@ function DaftarPoin({ putaran, bisaTandai, onTandai }) {
  *   tingkat "telaah"  : Kasubbag — Kembalikan / Teruskan ke Kabag
  *   tingkat "periksa" : Kabag & pengesah — Kembalikan / Sahkan
  */
+// Isian formulir pemeriksaan diingat per naskah & tingkat. Di HP, memilih
+// lampiran meninggalkan aplikasi sebentar; saat kembali data disegarkan dan
+// dasbor dapat memasang ulang formulir ini — tanpa ingatan ini catatan, poin,
+// dan berkas yang sudah dipilih hilang diam-diam, lalu naskah dikembalikan
+// tanpa lampiran.
+const _drafPeriksa = new Map();
+function useDraf(kunci, nama, awal) {
+  const [nilai, setNilai] = useState(() => {
+    const d = _drafPeriksa.get(kunci);
+    return d && nama in d ? d[nama] : awal;
+  });
+  const set = (v) => {
+    setNilai((lama) => {
+      const baru = typeof v === "function" ? v(lama) : v;
+      _drafPeriksa.set(kunci, { ...(_drafPeriksa.get(kunci) || {}), [nama]: baru });
+      return baru;
+    });
+  };
+  return [nilai, set];
+}
+
 function FormPeriksa({ ev, ctx, tingkat = "periksa" }) {
   const telaah = tingkat === "telaah";
   const { user, updAndSync, showT, askConfirm, unggahLampiran, kabar } = ctx;
-  const [catatan, setCatatan] = useState("");
-  const [poin, setPoin] = useState([]);
-  const [poinBaru, setPoinBaru] = useState("");
-  const [berkas, setBerkas] = useState(null);
+  const kunciDraf = ev.id + ":" + tingkat;
+  const [catatan, setCatatan] = useDraf(kunciDraf, "catatan", "");
+  const [poin, setPoin] = useDraf(kunciDraf, "poin", []);
+  const [poinBaru, setPoinBaru] = useDraf(kunciDraf, "poinBaru", "");
+  const [berkas, setBerkas] = useDraf(kunciDraf, "berkas", null);
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState("");
 
@@ -153,6 +175,7 @@ function FormPeriksa({ ev, ctx, tingkat = "periksa" }) {
       showT("↩ Naskah dikembalikan untuk diperbaiki", "warn");
       kabar("dikembalikan", ev, patch.sambutanRiwayat[patch.sambutanRiwayat.length - 1]);
       setCatatan(""); setPoin([]); setPoinBaru(""); setBerkas(null);
+      _drafPeriksa.delete(kunciDraf);
     } catch (e) { setGalat(e.message || "Gagal mengembalikan naskah."); }
     setSibuk(false);
   };
@@ -167,7 +190,7 @@ function FormPeriksa({ ev, ctx, tingkat = "periksa" }) {
         updAndSync(ev.id, patch);
         showT("➡ Naskah diteruskan ke Kabag");
         kabar("diteruskan", ev, patch.sambutanRiwayat[patch.sambutanRiwayat.length - 1]);
-        setCatatan("");
+        setCatatan(""); _drafPeriksa.delete(kunciDraf);
       },
       "Ya, Teruskan", "#4338CA"
     );
@@ -181,6 +204,7 @@ function FormPeriksa({ ev, ctx, tingkat = "periksa" }) {
       updAndSync(ev.id, patch);
       showT("✅ Naskah disahkan & tercatat di kinerja");
       kabar("disahkan", ev, patch.sambutanRiwayat[patch.sambutanRiwayat.length - 1]);
+      _drafPeriksa.delete(kunciDraf);
     },
     "Ya, Sahkan", "#7C3AED"
   );
@@ -431,7 +455,12 @@ export function AlurNaskah({ ev, ctx, polos = false }) {
           <div style={{ fontSize: 12, color: "#B45309", marginBottom: 6 }}>{getNama(aktif.oleh)} · {fmtWaktu(aktif.at)}</div>
           {aktif.catatan && <div style={{ fontSize: 14, color: "#1E293B", lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{aktif.catatan}</div>}
           <DaftarPoin putaran={aktif} bisaTandai={susun} onTandai={tandai} />
-          {aktif.lampiran && <div style={{ marginTop: 6 }}><Lampiran lampiran={aktif.lampiran} /></div>}
+          {aktif.lampiran && (
+            <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px dashed #FCD34D" }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#92400E", marginBottom: 5 }}>Lampiran dari pemeriksa — ketuk untuk membuka</div>
+              <Lampiran lampiran={aktif.lampiran} />
+            </div>
+          )}
         </div>
       )}
 
