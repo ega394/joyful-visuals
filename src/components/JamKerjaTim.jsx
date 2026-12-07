@@ -7,7 +7,7 @@
  */
 import React, { useMemo, useState } from "react";
 import {
-  rekapBulan, daftarBulan, LABEL_PENANDA, BATAS, STANDAR_MINGGU, HADIR_MINGGU,
+  rekapBulan, daftarBulan, LABEL_PENANDA, BATAS, STANDAR_MINGGU, HADIR_MINGGU, unitPeran,
 } from "../lib/jamKerja.js";
 import { hariIniWita } from "../lib/plh.js";
 
@@ -49,7 +49,7 @@ function KartuOrang({ o, buka, onBuka }) {
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 14.5, fontWeight: 800, color: NAVY, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.user.nama || o.user.username}</div>
-            <div style={{ fontSize: 12, color: "#64748B" }}>{UNIT[o.user.role] || o.user.role}</div>
+            <div style={{ fontSize: 12, color: "#64748B" }}>{(UNIT[unitPeran(o.user.role)] || o.user.role) + (o.user.role === "admin_rk" ? " · Admin RK" : "")}</div>
           </div>
           <Penanda jenis={o.penanda} />
           <span style={{ color: "#94A3B8", transform: buka ? "rotate(90deg)" : "none", transition: "transform .15s" }}>›</span>
@@ -57,8 +57,8 @@ function KartuOrang({ o, buka, onBuka }) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 8 }}>
           <Angka nilai={o.jumlah} ket="penugasan" />
           <Angka nilai={f1(o.jam)} ket="jam penugasan" />
-          <Angka nilai={f1(o.luar)} ket="jam di luar dinas" warna={o.penanda === "wajar" ? NAVY : w.fg} />
-          <Angka nilai={f1(o.kerjaMinggu)} ket={"jam/minggu (+" + f1(o.lebihMinggu) + ")"} />
+          <Angka nilai={f1(o.luar)} ket="jam di luar dinas" />
+          <Angka nilai={f1(o.kerjaMinggu)} ket={"jam kerja/minggu (+" + f1(o.lebihMinggu) + ")"} warna={o.penanda === "wajar" ? NAVY : w.fg} />
         </div>
       </button>
       {buka && (
@@ -91,8 +91,8 @@ export default function JamKerjaTim({ events, allUsers, isMobile }) {
 
   const rekap = useMemo(() => rekapBulan(events, allUsers, bulan, hariIni), [events, allUsers, bulan, hariIni]);
   const tren = useMemo(() => daftarBulan(geser(bulanIni, -5), bulanIni).map((b) => rekapBulan(events, allUsers, b, hariIni)), [events, allUsers, bulanIni, hariIni]);
-  const orang = rekap.orang.filter((o) => unit === "semua" || o.user.role === unit);
-  const adaPramu = rekap.orang.some((o) => o.user.role === "pramu_tamu");
+  const orang = rekap.orang.filter((o) => unit === "semua" || unitPeran(o.user.role) === unit);
+  const adaPramu = rekap.orang.some((o) => unitPeran(o.user.role) === "pramu_tamu");
   const pil = (aktif) => ({ padding: "7px 12px", borderRadius: 999, border: "1.5px solid " + (aktif ? NAVY : "#E2E8F0"), background: aktif ? NAVY : "white", color: aktif ? "white" : "#475569", fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" });
 
   return (
@@ -160,7 +160,8 @@ export default function JamKerjaTim({ events, allUsers, isMobile }) {
         <b>Cara menghitung.</b> Jam penugasan = durasi acara + 1 jam sebelum + 1 jam sesudah (tanpa jam selesai: 1 jam).
         Jam dinas Senin–Kamis 07.30–17.00 (istirahat ½ jam) dan Jumat 07.30–11.00 Wita = {f1(HADIR_MINGGU)} jam per minggu.
         Kerja nyata = {f1(HADIR_MINGGU)} jam + jam di luar jam dinas per minggu kerja.
-        Penanda menurut jam di luar jam dinas per minggu: Wajar di bawah {f1(BATAS.perhatian)} jam, Perlu perhatian {f1(BATAS.perhatian)}–{f1(BATAS.berlebih)} jam, Berlebih {f1(BATAS.berlebih)} jam ke atas.
+        Penanda menurut jam kerja nyata per minggu: Wajar di bawah {f1(BATAS.perhatian)} jam, Perlu perhatian {f1(BATAS.perhatian)}–{f1(BATAS.berlebih)} jam, Berlebih {f1(BATAS.berlebih)} jam ke atas (120% dari {f1(STANDAR_MINGGU)} jam).
+        Admin RK dihitung bersama Staf Protokol.
         Hanya agenda disetujui yang sudah terlaksana; hari libur nasional belum dikurangi.
       </div>
     </div>

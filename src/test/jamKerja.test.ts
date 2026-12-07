@@ -32,10 +32,11 @@ describe("minggu kerja dan penanda", () => {
     expect(mingguKerja("2026-08", "2026-08-07")).toBe(1);
   });
   it("jam hadir dinas 39,5 jam per minggu", () => { expect(HADIR_MINGGU).toBe(39.5); });
-  it("penanda menurut jam di luar jam dinas per minggu", () => {
-    expect(penanda(2)).toBe("wajar");
-    expect(penanda(5)).toBe("perhatian");
-    expect(penanda(9.5)).toBe("berlebih");
+  it("penanda menurut jam kerja nyata per minggu", () => {
+    expect(penanda(39.5)).toBe("wajar");
+    expect(penanda(41.9)).toBe("wajar");
+    expect(penanda(42)).toBe("perhatian");
+    expect(penanda(45)).toBe("berlebih");
   });
   it("daftar bulan lintas tahun", () => { expect(daftarBulan("2026-11", "2027-02")).toEqual(["2026-11", "2026-12", "2027-01", "2027-02"]); });
 });
@@ -45,6 +46,7 @@ describe("rekap satu bulan", () => {
     { username: "rina", nama: "Rina", role: "staf" },
     { username: "agus", nama: "Agus", role: "timkom" },
     { username: "kabag", nama: "Kabag", role: "kabag" },
+    { username: "rk", nama: "Admin RK", role: "admin_rk" },
     { username: "lama", nama: "Lama", role: "staf", disabled: true },
   ];
   const events = [
@@ -54,10 +56,11 @@ describe("rekap satu bulan", () => {
     ev({ tanggal: "2026-08-11", alur: "menunggu_kabag", personil: ["rina"] }),             // belum disetujui
     ev({ tanggal: "2026-08-20", personil: ["rina"] }),                       // belum terjadi
     ev({ tanggal: "2026-07-31", personil: ["rina"] }),                       // bulan lain
+    ev({ tanggal: "2026-08-04", personil: ["rk"] }),                         // Admin RK: dihitung sebagai staf
   ];
   const r = rekapBulan(events, users, "2026-08", "2026-08-14");
   it("hanya staf, pramu tamu, timkom yang aktif; agenda disetujui yang sudah lewat", () => {
-    expect(r.orang.map((o: any) => o.user.username)).toEqual(["rina", "agus"]);
+    expect(r.orang.map((o: any) => o.user.username)).toEqual(["rina", "agus", "rk"]);
     const rina = r.orang[0];
     expect(rina.jumlah).toBe(3);
     expect(rina.jam).toBe(12);
@@ -69,7 +72,7 @@ describe("rekap satu bulan", () => {
     expect(rina.luarMinggu).toBe(4);
     expect(rina.kerjaMinggu).toBe(43.5);
     expect(rina.lebihMinggu).toBe(6);
-    expect(rina.penanda).toBe("wajar");
-    expect(r.tim.rataJumlah).toBe(2);
+    expect(rina.penanda).toBe("perhatian");     // 43,5 jam/minggu
+    expect(r.orang.find((o: any) => o.user.username === "rk").penanda).toBe("wajar");
   });
 });

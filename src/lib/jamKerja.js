@@ -20,10 +20,14 @@ export const HADIR_MINGGU = 39.5;
 export const PERSIAPAN_MENIT = 60;
 // Jam hadir dinas per hari ISO (1 = Senin … 7 = Minggu), dalam menit sejak 00.00 Wita.
 export const JAM_DINAS = { 1: [450, 1020], 2: [450, 1020], 3: [450, 1020], 4: [450, 1020], 5: [450, 660] };
-export const PERAN_DIHITUNG = ["staf", "pramu_tamu", "timkom"];
+// Admin RK dihitung sebagai bagian dari Staf Protokol.
+export const PERAN_DIHITUNG = ["staf", "admin_rk", "pramu_tamu", "timkom"];
+export const UNIT = { staf: "staf", admin_rk: "staf", pramu_tamu: "pramu_tamu", timkom: "timkom" };
+export const unitPeran = (role) => UNIT[role] || role;
 
-// Penanda menurut jam di luar jam dinas per minggu (≈ 20 dan 40 jam per bulan).
-export const BATAS = { perhatian: 4.6, berlebih: 9.2 };
+// Penanda menurut jam kerja nyata per minggu: Wajar di bawah 42 jam
+// (standar 37,5 + ±4,5 jam), Perlu perhatian 42–45, Berlebih 45 ke atas (120%).
+export const BATAS = { perhatian: 42, berlebih: 45 };
 export const LABEL_PENANDA = {
   wajar: "Wajar",
   perhatian: "Perlu perhatian",
@@ -81,10 +85,10 @@ export function mingguKerja(bulan, hariIni) {
   return n / 5;
 }
 
-/** Penanda menurut jam di luar jam dinas per minggu. */
-export function penanda(luarPerMinggu) {
-  if (luarPerMinggu >= BATAS.berlebih) return "berlebih";
-  if (luarPerMinggu >= BATAS.perhatian) return "perhatian";
+/** Penanda menurut jam kerja nyata per minggu. */
+export function penanda(kerjaPerMinggu) {
+  if (kerjaPerMinggu >= BATAS.berlebih) return "berlebih";
+  if (kerjaPerMinggu >= BATAS.perhatian) return "perhatian";
   return "wajar";
 }
 
@@ -117,7 +121,7 @@ export function rekapBulan(events, users, bulan, hariIni) {
       luarMinggu,
       kerjaMinggu: HADIR_MINGGU + luarMinggu,
       lebihMinggu: HADIR_MINGGU + luarMinggu - STANDAR_MINGGU,
-      penanda: penanda(luarMinggu),
+      penanda: penanda(HADIR_MINGGU + luarMinggu),
       penugasan: o.penugasan.sort((a, b) => a.awal - b.awal),
     };
   }).sort((a, b) => b.luar - a.luar || b.jam - a.jam);
