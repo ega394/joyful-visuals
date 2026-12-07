@@ -27,6 +27,7 @@ import BookingDashboard from "./components/BookingDashboard.jsx";
 import RoomManagement from "./components/RoomManagement.jsx";
 import PengesahNaskah from "./components/PengesahNaskah.jsx";
 const PlhManagement = React.lazy(() => imporSegar(() => import("./components/PlhManagement.jsx")));
+const JamKerjaTim = React.lazy(() => imporSegar(() => import("./components/JamKerjaTim.jsx")));
 // Editor naskah sambutan (membawa TipTap) — dimuat hanya saat dibuka.
 const EditorNaskah = React.lazy(() => imporSegar(() => import("./components/EditorNaskah.jsx")));
 import { clearAdminToken, adminFetch, sesiFetch, setPenggunaSesi, getPenggunaSesi, simpanTokenSesi } from "./roomAuth";
@@ -45,8 +46,8 @@ import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu 
 import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
 import { teksPimpinanKartu } from "./lib/disposisi.js";
 import { createPortal } from "react-dom";
-import { AlurNaskah, KotakNaskahMasuk, HalamanNaskah, hitungAksiNaskah } from "./components/PemeriksaanNaskah.jsx";
-import { naskahTerlihat, timNaskah, patchNaskahBaru, ringkasCatatan, statusNaskah, bolehSusun, bolehHapus, patchSunting } from "./lib/naskah.js";
+import { AlurNaskah, HalamanNaskah, hitungAksiNaskah } from "./components/PemeriksaanNaskah.jsx";
+import { naskahTerlihat, timNaskah, patchNaskahBaru, ringkasCatatan, statusNaskah, bolehSusun, bolehHapus, patchSunting, bolehPeriksa } from "./lib/naskah.js";
 import { blobDari } from "./lib/naskahEditor.js";
 import { DAFTAR_ZONA, zonaAcara, zonaPerangkat, jamMenurut, fmtJamZona, fmtJamDuaZona, epochMulai, epochSelesai, sudahSelesai, sedangBerlangsung, urutAcara, waktuBertumpuk, tebakZonaLokasi } from "./lib/zona.js";
 
@@ -5899,12 +5900,32 @@ function BlokBerkasNaskah({ev}){
           canUpload={ev.alur==="disetujui"&&bolehSusun(user,ev)} onSimpanEditor={async(hasil)=>{const berkas=await unggahHasilEditor(ev.id,hasil);commitSambutan(ev.id,berkas);}} onUploadPdf={(f,name)=>handleSambutanUpload(ev.id,f,name)} onCommit={(patch)=>commitSambutan(ev.id,patch)} onDiscard={(patch)=>discardSambutan(patch)} onRemove={()=>askConfirm("Hapus Naskah Sambutan?","Berkas PDF dan DOCX naskah dihapus dari agenda ini. Penyusun perlu mengunggah ulang, dan penghapusan tercatat di jejak audit.",()=>{if(ev.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev.sambutanDocx&&!ev.sambutanDocx.startsWith("data:")&&!ev.sambutanDocx.startsWith("blob:"))storageDelete("sambutan",ev.sambutanDocx).catch(e=>console.warn("Sync:",e?.message||e));updAndSync(ev.id,{sambutanFile:null,sambutanNama:"",sambutanDocx:null,sambutanDocxNama:"",sambutanSah:false,sambutanKabag:null,sambutanSelesaiAt:null,sambutanStatus:ev.sambutanStatus==="perbaikan"?"perbaikan":null});showT("Naskah sambutan dihapus","warn");},"Ya, Hapus","#DC2626")}/>
   );
 }
-function NaskahMasukBox({mode}){
-  const ctx=useNaskahCtx();
-  const {events}=React.useContext(AppCtx);
-  return <KotakNaskahMasuk events={events} ctx={ctx} mode={mode}/>;
+// Tab "Naskah": Kabag, Kasubbag Komdokpim (mode Bagian Umum: Kasubbag gabungan),
+// penyusun (timkom), dan pengesah pengganti. Disisipkan sesudah tab Agenda.
+function punyaTabNaskah(role,user){
+  return role==="kabag"||samaPeran(role,"kasubbag_komdokpim")||role==="timkom"||bolehPeriksa(user);
 }
-// Tab "Naskah" (Kabag & Kasubbag Komdokpim) dan lencana jumlah tindakannya.
+function sisipTabNaskah(boleh,tabs){
+  if(!boleh||tabs.some(t=>t.key==="naskah"))return tabs;
+  const i=tabs.findIndex(t=>t.key==="tayang");
+  const tab={key:"naskah",label:"Naskah",icon:"🎤"};
+  return i<0?[...tabs.slice(0,-1),tab,tabs[tabs.length-1]]:[...tabs.slice(0,i+1),tab,...tabs.slice(i+1)];
+}
+// Pengganti kotak naskah di Antrian/Agenda: satu baris menuju tab Naskah.
+function PintasanNaskah(){
+  const ctx=useNaskahCtx();
+  const {events,role,user,setTab,isMobile}=React.useContext(AppCtx);
+  if(!punyaTabNaskah(role,user))return null;
+  const n=hitungAksiNaskah(events,ctx);
+  if(!n)return null;
+  return <button type="button" onClick={()=>{setTab("naskah");window.scrollTo&&window.scrollTo(0,0);}}
+    style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"12px 14px",marginBottom:14,borderRadius:14,border:"1.5px solid #DDD6FE",background:"#FAF5FF",cursor:"pointer",textAlign:"left",fontFamily:"inherit"}}>
+    <span style={{fontSize:20}}>🎤</span>
+    <span style={{flex:1,minWidth:0,fontSize:isMobile?13.5:14,fontWeight:700,color:"#5B21B6"}}>{n} naskah sambutan menunggu tindakan Anda</span>
+    <span style={{fontSize:13,fontWeight:800,color:"#6D28D9",whiteSpace:"nowrap"}}>Buka ›</span>
+  </button>;
+}
+// Tab "Naskah" dan lencana jumlah tindakannya.
 function HalamanNaskahTab(){
   const ctx=useNaskahCtx();
   const {events,isMobile}=React.useContext(AppCtx);
@@ -9505,7 +9526,7 @@ const TH={
   // Tautan formulir audiensi/tamu dan ruangan untuk dibagikan petugas ke tamu (menu Tools).
   const bolehTautan=!["walikota","wakilwalikota","mitra_kerja"].includes(role);
   // Tab Naskah: Kabag dan Kasubbag Komdokpim (di mode Bagian Umum: Kasubbag gabungan)
-  const bolehTabNaskah=role==="kabag"||samaPeran(role,"kasubbag_komdokpim");
+  const bolehTabNaskah=punyaTabNaskah(role,user);
   const navGroups=[
   {label:"MENU UTAMA",items:menuGabungan([
     ...(bolehTabNaskah?[{key:"naskah",icon:"🎤",label:"Naskah Sambutan"}]:[]),
@@ -9520,6 +9541,7 @@ const TH={
     ...(role!=="mitra_kerja"?[{key:"action:report_tamu", icon:"📇",label:"Cetak Rekap Tamu"}]:[]),
     ...(canReport?[{key:"action:laporan",icon:"📊",label:"Laporan Mingguan/Bulanan"}]:[]),
     ...(bolehRekapTim?[{key:"indikator_kinerja",icon:"🎯",label:"Indikator Kinerja"}]:[]),
+    ...(bolehRekapTim?[{key:"jam_kerja",icon:"⏱️",label:"Jam Kerja Tim"}]:[]),
     ...(bolehSurveiRuangan?[{key:"survei_ruangan",icon:"⭐",label:"Survei Kepuasan Ruangan"}]:[]),
     ...(bolehRekapTim?[{key:"penugasan",icon:"📈",label:"Rekap Evaluasi Kinerja"}]:[]),
     ...(bolehRekapTim?[{key:"rekap_penugasan",icon:"🏆",label:"Rekap Penugasan Bulanan"}]:[]),
@@ -9590,7 +9612,6 @@ const TH={
   ...(r==="kabag"?[
     {key:"dashboard",    label:"Antrian", icon:"📋"},
     {key:"tayang",       label:"Agenda",  icon:"📅"},
-    {key:"naskah",       label:"Naskah",  icon:"🎤"},
     {key:"tamu",         label:"Tamu",    icon:"👥"},
     {key:"newsroom",     label:"Komdok",  icon:"📰"},
     {key:"ruangan",      label:"Ruangan", icon:"🏛️"},
@@ -9599,14 +9620,12 @@ const TH={
   ...(r==="kasubbag_protokol"?[
     {key:"dashboard",label:"Antrian", icon:"📋"},
     {key:"tayang", label:"Agenda",  icon:"📅"},
-    ...(samaPeran(r,"kasubbag_komdokpim")?[{key:"naskah",label:"Naskah",icon:"🎤"}]:[]),
     {key:"tamu",   label:"Tamu",    icon:"👥"},
     ...(samaPeran(r,"kasubbag_komdokpim")?[{key:"newsroom",label:"Newsroom",icon:"📰"}]:[]),
   ]:[]),
   // ── Kasubbag Komdokpim ──
   ...(r==="kasubbag_komdokpim"?[
     {key:"tayang",   label:"Agenda",    icon:"📅"},
-    {key:"naskah",   label:"Naskah",    icon:"🎤"},
     {key:"tamu",     label:"Tamu 👁",   icon:"👥"},
     {key:"newsroom", label:"Newsroom",  icon:"📰"},
   ]:[]),
@@ -9664,7 +9683,7 @@ const TH={
   // Angka antrean ditempel pada tab tempat antrean itu dikerjakan, bukan di "Lainnya"
   // (yang isinya tidak memuat antrean tersebut).
   const TAB_ANTREAN={kabag:"dashboard",kasubbag_protokol:"dashboard",kasubbag_komdokpim:"newsroom",admin_rk:"pantau",timkom:"tayang"};
-  const mobTabs=dedupKunci([
+  const mobTabs=sisipTabNaskah(bolehTabNaskah,dedupKunci([
   ...mobTabPeran(role),
   ...(user&&user.role!==role?mobTabPeran(user.role):[]),
   // ── Peninjau Permohonan (non-kabag) ──
@@ -9672,7 +9691,7 @@ const TH={
     {key:"ruangan",label:"Ruangan",icon:"🏛️"},
   ]:[]),
   {key:"action:more", label:"Lainnya",icon:"⋯"},
-]);
+]));
  
   const TAB_BAR_H=56;
   const mobileHeaderJSX=(<>
@@ -9743,6 +9762,7 @@ const TH={
               {icon:"📇",label:"Cetak Tamu",action:()=>{setShowReportTamu(true);setMobMenu(false);}},
               ...(canReport?[{icon:"📊",label:"Laporan",action:()=>{setShowLaporan(true);setMobMenu(false);}}]:[]),
               ...(bolehRekapTim?[{icon:"🎯",label:"Indikator Kinerja",action:()=>{setTab("indikator_kinerja");setMobMenu(false);}}]:[]),
+              ...(bolehRekapTim?[{icon:"⏱️",label:"Jam Kerja Tim",action:()=>{setTab("jam_kerja");setMobMenu(false);}}]:[]),
               ...(bolehSurveiRuangan?[{icon:"⭐",label:"Survei Kepuasan",action:()=>{setTab("survei_ruangan");setMobMenu(false);}}]:[]),
               ...(bolehRekapTim?[{icon:"📈",label:"Rekap Evaluasi",action:()=>{setTab("penugasan");setMobMenu(false);}}]:[]),
               ...(bolehRekapTim?[{icon:"🏆",label:"Rekap Penugasan",action:()=>{setTab("rekap_penugasan");setMobMenu(false);}}]:[]),
@@ -11170,7 +11190,7 @@ function KabagDashboard({events, user, upd, showT, askConfirm, deleteAndSync, is
       <div style={{padding:isMobile?"12px 14px":"18px 24px"}}>
         {/* TAB ANTRIAN */}
         {activeTab==="antrian"&&<>
-          <NaskahMasukBox mode="periksa"/>
+          <PintasanNaskah/>
           {antrian.length===0
             ?<div style={{textAlign:"center",padding:"48px 20px",color:"#94A3B8"}}>
               <div style={{fontSize:40,marginBottom:10}}>✅</div>
@@ -11610,10 +11630,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
       <div style={{padding:isMobile?"12px 14px":"18px 24px"}}>
         {/* TAB ANTRIAN */}
         {activeTab==="antrian"&&<>
-          <NaskahMasukBox mode="telaah"/>
-          <NaskahMasukBox mode="penugasan"/>
-          <NaskahMasukBox mode="periksa"/>
-          <NaskahMasukBox mode="perbaikan"/>
+          <PintasanNaskah/>
           {antrian.length===0
             ?<div style={{textAlign:"center",padding:"48px 20px",color:"#94A3B8"}}>
               <div style={{fontSize:40,marginBottom:10}}>✅</div>
@@ -12739,7 +12756,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
 
 
   // ==================== MAIN CONTENT ====================
-  const pageTitle=tab==="naskah"?"Naskah Sambutan":tab==="survei_ruangan"?"Survei Kepuasan Ruangan":tab==="indikator_kinerja"?"Indikator Kinerja":tab==="beranda"?"Beranda":tab==="monitor_wa"?"Monitor WA":tab==="kalender_bersama"?"Kalender Bersama":tab==="ekinerja"?"Generator E-Kinerja":tab==="tayang"?"Agenda Kegiatan Pimpinan":tab==="pantau"?"Input & Pantau Jadwal":tab==="undangan"?"Generator Undangan Resmi":tab==="form"?"Input Jadwal Baru":tab==="semua"?"Semua Jadwal":tab==="penugasan"?"Penugasan Saya":tab==="audit"?"Riwayat Alur Jadwal":tab==="dashboard"?"Dashboard":tab==="newsroom"?"Newsroom":tab==="tamu"?"Tamu":tab==="ajudan"?"Konfirmasi Kehadiran":tab==="jadwal"?KASUBBAG_ROLES.includes(role)||role==="kabag"?"Antrian Approval":"Jadwal":"Jadwal";
+  const pageTitle=tab==="jam_kerja"?"Jam Kerja Tim":tab==="naskah"?"Naskah Sambutan":tab==="survei_ruangan"?"Survei Kepuasan Ruangan":tab==="indikator_kinerja"?"Indikator Kinerja":tab==="beranda"?"Beranda":tab==="monitor_wa"?"Monitor WA":tab==="kalender_bersama"?"Kalender Bersama":tab==="ekinerja"?"Generator E-Kinerja":tab==="tayang"?"Agenda Kegiatan Pimpinan":tab==="pantau"?"Input & Pantau Jadwal":tab==="undangan"?"Generator Undangan Resmi":tab==="form"?"Input Jadwal Baru":tab==="semua"?"Semua Jadwal":tab==="penugasan"?"Penugasan Saya":tab==="audit"?"Riwayat Alur Jadwal":tab==="dashboard"?"Dashboard":tab==="newsroom"?"Newsroom":tab==="tamu"?"Tamu":tab==="ajudan"?"Konfirmasi Kehadiran":tab==="jadwal"?KASUBBAG_ROLES.includes(role)||role==="kabag"?"Antrian Approval":"Jadwal":"Jadwal";
 
   // ═══════════════════════════════════════════════════════════════
   // FITUR 1: SAPAAN CERDAS + RINGKASAN PAGI
@@ -13118,7 +13135,9 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
       </div>}
       {/* ══ CONTENT ROUTING — setiap tab×role HARUS punya handler ══ */}
       {/* 1. Penugasan (semua role yang punya tab ini) */}
-      {tab==="naskah"&&bolehTabNaskah
+      {tab==="jam_kerja"&&bolehRekapTim
+        ?<React.Suspense fallback={<_LazyFallback />}><JamKerjaTim events={events} allUsers={loadUsers()} isMobile={isMobile}/></React.Suspense>
+      :tab==="naskah"&&bolehTabNaskah
         ?<HalamanNaskahTab/>
       :tab==="daftar_hadir"&&DAFTAR_HADIR_ROLES.includes(role)
         ?<React.Suspense fallback={<_LazyFallback />}><DaftarHadirAdmin user={user} isMobile={isMobile} showT={showT}/></React.Suspense>
@@ -13251,7 +13270,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         
       /* 11. Tayang / Semua — generic event list untuk semua role */
       :(tab==="tayang"||tab==="semua")
-        ?<>{role!=="kabag"&&<div style={{padding:isMobile?"12px 14px 0":"16px 24px 0"}}><NaskahMasukBox mode="periksa"/><NaskahMasukBox mode="telaah"/><NaskahMasukBox mode="penugasan"/><NaskahMasukBox mode="perbaikan"/></div>}
+        ?<>{role!=="kabag"&&<div style={{padding:isMobile?"12px 14px 0":"16px 24px 0"}}><PintasanNaskah/></div>}
           {listEvents.length===0
           ?<EmptyState
               icon={filterDate&&filterDate!=="all" ? "🔍" : "📭"}

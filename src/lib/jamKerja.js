@@ -1,0 +1,143 @@
+/**
+ * jamKerja.js — jam kerja nyata tim dari penugasan agenda.
+ *
+ *   jam penugasan     = durasi acara + 1 jam sebelum + 1 jam sesudah
+ *                       (acara tanpa jam selesai dianggap 1 jam; acara malam
+ *                       yang selesai lewat tengah malam dihitung sampai selesai)
+ *   jam hadir dinas   = Senin–Kamis 07.30–17.00 (istirahat ½ jam),
+ *                       Jumat 07.30–11.00 Wita → 39,5 jam per minggu
+ *   di luar jam dinas = bagian jam penugasan di luar jam hadir dinas
+ *                       (malam, Jumat siang/sore, akhir pekan, sebelum 07.30)
+ *   kerja nyata       = 39,5 jam per minggu + jam di luar jam dinas per minggu
+ *
+ * Semua waktu dihitung dalam Wita; acara di zona lain dikonversi lewat zona.js.
+ * Hari libur nasional belum dikurangi.
+ */
+import { epochMulai } from "./zona.js";
+
+export const STANDAR_MINGGU = 37.5;
+export const HADIR_MINGGU = 39.5;
+export const PERSIAPAN_MENIT = 60;
+// Jam hadir dinas per hari ISO (1 = Senin … 7 = Minggu), dalam menit sejak 00.00 Wita.
+export const JAM_DINAS = { 1: [450, 1020], 2: [450, 1020], 3: [450, 1020], 4: [450, 1020], 5: [450, 660] };
+export const PERAN_DIHITUNG = ["staf", "pramu_tamu", "timkom"];
+
+// Penanda menurut jam di luar jam dinas per minggu (≈ 20 dan 40 jam per bulan).
+export const BATAS = { perhatian: 4.6, berlebih: 9.2 };
+export const LABEL_PENANDA = {
+  wajar: "Wajar",
+  perhatian: "Perlu perhatian",
+  berlebih: "Berlebih",
+};
+
+const menit = (j) => {
+  const m = /^(\d{1,2})[:.](\d{2})/.exec(String(j || ""));
+  return m ? +m[1] * 60 + +m[2] : null;
+};
+const JAM = 3600000;
+const WITA = 8 * JAM;
+
+/** Jendela kerja satu penugasan: { awal, akhir } dalam epoch ms, atau null. */
+export function jendelaPenugasan(ev) {
+  const a = epochMulai(ev);
+  if (Number.isNaN(a)) return null;
+  const m1 = menit(ev.jam), m2 = menit(ev.jamSelesai);
+  let durasi = 60;
+  if (m2 != null && m2 > m1) durasi = m2 - m1;
+  else if (m2 != null && m2 < m1 && m1 >= 18 * 60) durasi = m2 + 1440 - m1;   // lewat tengah malam
+  return { awal: a - PERSIAPAN_MENIT * 60000, akhir: a + durasi * 60000 + PERSIAPAN_MENIT * 60000 };
+}
+
+/** Hari ISO (1–7) untuk tanggal "YYYY-MM-DD". */
+const hariIso = (tgl) => { const d = new Date(tgl + "T00:00:00Z").getUTCDay(); return d === 0 ? 7 : d; };
+const tglWita = (epoch) => new Date(epoch + WITA).toISOString().slice(0, 10);
+const tambahHari = (tgl, n) => new Date(Date.parse(tgl + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+
+/** Jam (desimal) di dalam jam dinas pada rentang [awal, akhir). */
+export function jamDalamDinas(awal, akhir) {
+  let total = 0;
+  for (let t = tglWita(awal), batas = tglWita(akhir); t <= batas; t = tambahHari(t, 1)) {
+    const dinas = JAM_DINAS[hariIso(t)];
+    if (!dinas) continue;
+    const nol = Date.parse(t + "T00:00:00+08:00");
+    const lo = Math.max(awal, nol + dinas[0] * 60000), hi = Math.min(akhir, nol + dinas[1] * 60000);
+    if (hi > lo) total += (hi - lo) / JAM;
+  }
+  return total;
+}
+
+/** Rincian satu penugasan: { jam, luar } dalam jam desimal, atau null. */
+export function hitungPenugasan(ev) {
+  const w = jendelaPenugasan(ev);
+  if (!w) return null;
+  const jam = (w.akhir - w.awal) / JAM;
+  return { jam, luar: Math.max(0, jam - jamDalamDinas(w.awal, w.akhir)), awal: w.awal, akhir: w.akhir };
+}
+
+/** Jumlah minggu kerja (hari Senin–Jumat ÷ 5) dalam bulan "YYYY-MM", dipotong sampai `hariIni`. */
+export function mingguKerja(bulan, hariIni) {
+  let n = 0;
+  for (let t = bulan + "-01"; t.startsWith(bulan) && (!hariIni || t <= hariIni); t = tambahHari(t, 1)) if (hariIso(t) <= 5) n++;
+  return n / 5;
+}
+
+/** Penanda menurut jam di luar jam dinas per minggu. */
+export function penanda(luarPerMinggu) {
+  if (luarPerMinggu >= BATAS.berlebih) return "berlebih";
+  if (luarPerMinggu >= BATAS.perhatian) return "perhatian";
+  return "wajar";
+}
+
+/**
+ * Rekap satu bulan "YYYY-MM" per orang.
+ * Hanya agenda disetujui yang sudah lewat sampai `hariIni` (Wita, "YYYY-MM-DD").
+ * Mengembalikan { bulan, minggu, orang: [...], tim } — orang diurutkan dari
+ * jam di luar jam dinas terbanyak.
+ */
+export function rekapBulan(events, users, bulan, hariIni) {
+  const minggu = mingguKerja(bulan, hariIni);
+  const daftar = (users || []).filter((u) => u && !u.disabled && PERAN_DIHITUNG.includes(u.role));
+  const per = new Map(daftar.map((u) => [u.username, { user: u, penugasan: [], jam: 0, luar: 0 }]));
+  for (const ev of events || []) {
+    if (!ev || ev.alur !== "disetujui" || !ev.tanggal || !ev.tanggal.startsWith(bulan) || ev.tanggal > hariIni) continue;
+    const h = hitungPenugasan(ev);
+    if (!h) continue;
+    for (const un of new Set(ev.personil || [])) {
+      const o = per.get(un);
+      if (!o) continue;
+      o.penugasan.push({ ev, ...h });
+      o.jam += h.jam; o.luar += h.luar;
+    }
+  }
+  const orang = [...per.values()].map((o) => {
+    const luarMinggu = minggu ? o.luar / minggu : 0;
+    return {
+      ...o,
+      jumlah: o.penugasan.length,
+      luarMinggu,
+      kerjaMinggu: HADIR_MINGGU + luarMinggu,
+      lebihMinggu: HADIR_MINGGU + luarMinggu - STANDAR_MINGGU,
+      penanda: penanda(luarMinggu),
+      penugasan: o.penugasan.sort((a, b) => a.awal - b.awal),
+    };
+  }).sort((a, b) => b.luar - a.luar || b.jam - a.jam);
+  const n = orang.length || 1;
+  const tim = {
+    rataJumlah: orang.reduce((s, o) => s + o.jumlah, 0) / n,
+    rataJam: orang.reduce((s, o) => s + o.jam, 0) / n,
+    rataLuar: orang.reduce((s, o) => s + o.luar, 0) / n,
+    rataKerjaMinggu: orang.reduce((s, o) => s + o.kerjaMinggu, 0) / n,
+    berlebih: orang.filter((o) => o.penanda === "berlebih").length,
+    perhatian: orang.filter((o) => o.penanda === "perhatian").length,
+  };
+  return { bulan, minggu, orang, tim };
+}
+
+/** Daftar "YYYY-MM" dari `dari` sampai `sampai` (inklusif). */
+export function daftarBulan(dari, sampai) {
+  const out = [];
+  let [y, m] = dari.split("-").map(Number);
+  const [y2, m2] = sampai.split("-").map(Number);
+  while (y < y2 || (y === y2 && m <= m2)) { out.push(y + "-" + String(m).padStart(2, "0")); m++; if (m > 12) { m = 1; y++; } }
+  return out;
+}
