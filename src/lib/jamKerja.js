@@ -25,9 +25,10 @@ export const PERAN_DIHITUNG = ["staf", "admin_rk", "pramu_tamu", "timkom"];
 export const UNIT = { staf: "staf", admin_rk: "staf", pramu_tamu: "pramu_tamu", timkom: "timkom" };
 export const unitPeran = (role) => UNIT[role] || role;
 
-// Penanda menurut jam kerja nyata per minggu: Wajar di bawah 42 jam
-// (standar 37,5 + ±4,5 jam), Perlu perhatian 42–45, Berlebih 45 ke atas (120%).
-export const BATAS = { perhatian: 42, berlebih: 45 };
+// Penanda menurut jam kerja nyata per minggu, ketat pada standar 37,5 jam:
+// Wajar sampai 37,5 jam, Perlu perhatian di atas 37,5 s.d. di bawah 45,
+// Berlebih 45 ke atas (120%).
+export const BATAS = { perhatian: 37.5, berlebih: 45 };
 export const LABEL_PENANDA = {
   wajar: "Wajar",
   perhatian: "Perlu perhatian",
@@ -88,7 +89,7 @@ export function mingguKerja(bulan, hariIni) {
 /** Penanda menurut jam kerja nyata per minggu. */
 export function penanda(kerjaPerMinggu) {
   if (kerjaPerMinggu >= BATAS.berlebih) return "berlebih";
-  if (kerjaPerMinggu >= BATAS.perhatian) return "perhatian";
+  if (kerjaPerMinggu > BATAS.perhatian) return "perhatian";
   return "wajar";
 }
 

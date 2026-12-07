@@ -33,9 +33,10 @@ describe("minggu kerja dan penanda", () => {
   });
   it("jam hadir dinas 39,5 jam per minggu", () => { expect(HADIR_MINGGU).toBe(39.5); });
   it("penanda menurut jam kerja nyata per minggu", () => {
-    expect(penanda(39.5)).toBe("wajar");
-    expect(penanda(41.9)).toBe("wajar");
-    expect(penanda(42)).toBe("perhatian");
+    expect(penanda(37.5)).toBe("wajar");
+    expect(penanda(37.6)).toBe("perhatian");
+    expect(penanda(39.5)).toBe("perhatian");
+    expect(penanda(44.9)).toBe("perhatian");
     expect(penanda(45)).toBe("berlebih");
   });
   it("daftar bulan lintas tahun", () => { expect(daftarBulan("2026-11", "2027-02")).toEqual(["2026-11", "2026-12", "2027-01", "2027-02"]); });
@@ -73,6 +74,6 @@ describe("rekap satu bulan", () => {
     expect(rina.kerjaMinggu).toBe(43.5);
     expect(rina.lebihMinggu).toBe(6);
     expect(rina.penanda).toBe("perhatian");     // 43,5 jam/minggu
-    expect(r.orang.find((o: any) => o.user.username === "rk").penanda).toBe("wajar");
+    expect(r.orang.find((o: any) => o.user.username === "rk").penanda).toBe("perhatian");   // 39,5: di atas 37,5
   });
 });

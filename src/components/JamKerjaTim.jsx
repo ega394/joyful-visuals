@@ -160,7 +160,7 @@ export default function JamKerjaTim({ events, allUsers, isMobile }) {
         <b>Cara menghitung.</b> Jam penugasan = durasi acara + 1 jam sebelum + 1 jam sesudah (tanpa jam selesai: 1 jam).
         Jam dinas Senin–Kamis 07.30–17.00 (istirahat ½ jam) dan Jumat 07.30–11.00 Wita = {f1(HADIR_MINGGU)} jam per minggu.
         Kerja nyata = {f1(HADIR_MINGGU)} jam + jam di luar jam dinas per minggu kerja.
-        Penanda menurut jam kerja nyata per minggu: Wajar di bawah {f1(BATAS.perhatian)} jam, Perlu perhatian {f1(BATAS.perhatian)}–{f1(BATAS.berlebih)} jam, Berlebih {f1(BATAS.berlebih)} jam ke atas (120% dari {f1(STANDAR_MINGGU)} jam).
+        Penanda menurut jam kerja nyata per minggu: Wajar sampai {f1(BATAS.perhatian)} jam, Perlu perhatian di atas {f1(BATAS.perhatian)} s.d. di bawah {f1(BATAS.berlebih)} jam, Berlebih {f1(BATAS.berlebih)} jam ke atas (120% dari {f1(STANDAR_MINGGU)} jam).
         Admin RK dihitung bersama Staf Protokol.
         Hanya agenda disetujui yang sudah terlaksana; hari libur nasional belum dikurangi.
       </div>
