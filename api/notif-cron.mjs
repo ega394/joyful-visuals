@@ -26,6 +26,8 @@
  *   type=pending   → "0 8 * * *"    = 16:00 WITA  ringkasan sore: SATU WA per pejabat
  *   type=survei_ruangan → "0 9 * * *" = 17:00 WITA  survei kepuasan bagi peminjam ruang rapat
  *                                                yang peminjamannya selesai hari ini (WA, _survei.mjs)
+ *                                                + agenda hari ini ke satu grup WA bila diaktifkan
+ *                                                di Monitor WA (_grupPagi.js)
  *   type=reminder  → tidak terjadwal lagi; isinya kini bagian ringkasan sore
  *
  * HEMAT KUOTA FONNTE (audit Oktober 2026):
@@ -48,6 +50,7 @@ import { BERITA_TERBIT_SEJAK } from "../src/lib/indikatorKinerja.js";
 // CommonJS (lihat kepala _walog.js) — impor bawaan, lalu ambil fungsinya.
 import walog from "./_walog.js";
 import struktur from "./_struktur.js";
+import grupPagi from "./_grupPagi.js";
 import { daftarPengingatNaskah, LABEL_TUGAS_PENGINGAT } from "../src/lib/naskah.js";
 import { aturKasubbagGabungan } from "../src/lib/plh.js";
 const { catatWA, hasilFonnte } = walog;
@@ -887,6 +890,12 @@ export default async function handler(req, res) {
     if (type === "pagi" || type === "pending") {
       try { await pengingatNaskah(jadwal, users, type); }
       catch (e) { console.error("[NASKAH] Pengingat gagal:", e?.message || e); }
+    }
+    // Agenda hari ini ke grup WhatsApp (setelan di Monitor WA). Terbungkus
+    // sendiri: kegagalannya tidak boleh menggagalkan rekap pagi.
+    if (type === "pagi") {
+      try { console.log("[GRUP] Agenda pagi:", JSON.stringify(await grupPagi.kirimAgendaPagiKeGrup(jadwal))); }
+      catch (e) { console.error("[GRUP] Agenda pagi gagal:", e?.message || e); }
     }
     if      (type === "pagi")     await notifPagi(jadwal, users, tamu);
     else if (type === "pimpinan") await notifPimpinan(jadwal, users, tamu);

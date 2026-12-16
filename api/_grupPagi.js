@@ -1,0 +1,204 @@
+// api/_grupPagi.js — agenda pimpinan hari ini, dikirim otomatis ke satu grup WhatsApp.
+//
+// Permintaan Kabag (Desember 2026): pesan pagi ke grup tidak perlu lagi
+// dikirim manual. Nomor WA yang tersambung ke Fonnte harus menjadi anggota
+// grup tujuan (admin bila grup diatur "hanya admin yang boleh kirim").
+//
+// Setelan disimpan di pengaturan_aplikasi:
+//   "wa_grup_pagi"   { aktif, id, nama, diubah_oleh, diubah_pada }
+//   "wa_grup_daftar" { grup: [{ id, nama }], diperbarui_pada }  ← tembolok daftar grup Fonnte
+//
+// Dipakai oleh:
+//   - api/_monitorwa.js (Monitor WA): ambil daftar grup, simpan setelan, kirim uji;
+//   - api/notif-cron.mjs (type=pagi, 07.30 WITA): kirim otomatis bila aktif.
+//
+// CommonJS seperti _walog.js; tidak boleh mengimpor dari src/ (scripts/cek-api.mjs).
+
+const { fmtJamDuaZona, epochMulai } = require("./_zona.js");
+const { catatWA, hasilFonnte } = require("./_walog.js");
+const { modeBaru } = require("./_struktur.js");
+
+const SUPA_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
+const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
+const H = (prefer) => ({
+  "Content-Type": "application/json", apikey: SUPA_KEY,
+  Authorization: "Bearer " + SUPA_KEY, ...(prefer ? { Prefer: prefer } : {}),
+});
+
+const KUNCI_SETELAN = "wa_grup_pagi";
+const KUNCI_DAFTAR = "wa_grup_daftar";
+const ID_GRUP = /^[\d-]{5,40}@g\.us$/;
+
+const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
+  "Agustus", "September", "Oktober", "November", "Desember"];
+
+function hariIniWita() {
+  return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+}
+function fmtTanggal(t) {
+  const d = new Date(t + "T00:00:00Z");
+  return HARI[d.getUTCDay()] + ", " + d.getUTCDate() + " " + BULAN[d.getUTCMonth()] + " " + d.getUTCFullYear();
+}
+
+// ── Teks Rekap WA: salinan teksRekapWA (src/lib/rekapWA.js) ─────────────
+// Pesan grup sama persis dengan tombol Salin di menu "Rekap WA Hari Ini".
+// Ubah keduanya bersamaan; kesamaannya dijaga src/test/grupPagi.test.ts.
+function teksRekapWA(pub, { label, bagianSingkat }) {
+  const baris = ["*AGENDA KEGIATAN PIMPINAN*", "*" + label + "*", ""];
+  pub.forEach((ev, i) => {
+    baris.push("*" + (i + 1) + ". " + ev.namaAcara + "*");
+    baris.push(fmtJamDuaZona(ev) + (ev.lokasi ? " · " + ev.lokasi : ""));
+    if (ev.penyelenggara) baris.push("Penyelenggara: " + ev.penyelenggara);
+    const forWK = (ev.untukPimpinan || []).includes("walikota");
+    const forWWK = (ev.untukPimpinan || []).includes("wakilwalikota") || ev.delegasiKeWWK;
+    const hadir = [];
+    const belum = [];
+    if (forWK) {
+      if (ev.statusWK === "hadir") hadir.push("Wali Kota" + (ev.besertaIstriWK ? " _beserta Istri_" : ""));
+      else if (ev.delegasiKeWWK) { /* sisi WWK yang menentukan tampilan */ }
+      else if (ev.statusWK === "diwakilkan" && ev.perwakilanWK) hadir.push("Wali Kota _diwakili oleh " + ev.perwakilanWK + "_");
+      else if (ev.statusWK !== "tidak_hadir") belum.push("Wali Kota _(belum konfirmasi)_");
+    }
+    if (forWWK) {
+      if (ev.statusWWK === "hadir") hadir.push("Wakil Wali Kota" + (ev.besertaIstriWWK ? " _beserta Istri_" : ""));
+      else if (ev.statusWWK === "diwakilkan" && ev.perwakilanWWK) hadir.push("Wakil Wali Kota _diwakili oleh " + ev.perwakilanWWK + "_");
+      else if (ev.statusWWK !== "tidak_hadir") belum.push("Wakil Wali Kota _(belum konfirmasi)_");
+    }
+    if (hadir.length === 0 && belum.length === 0) baris.push("⚠️ Tidak ada perwakilan Pimpinan");
+    else {
+      if (hadir.length) baris.push("✅ " + hadir.join(" & "));
+      belum.forEach((x) => baris.push(x));
+    }
+    baris.push("");
+  });
+  baris.push("_Disiapkan oleh " + bagianSingkat + " Setda Kota Tarakan_");
+  return baris.join("\n");
+}
+
+/**
+ * Susun pesan grup = Rekap WA hari ini: agenda disetujui pada `tanggal`,
+ * tanpa yang disembunyikan dari Rekap WA (`tersembunyi`), urut jam (WITA).
+ * Null bila tidak ada agenda — kecuali `uji`, yang tetap mengirim pesan pendek.
+ */
+function susunPesanGrup(jadwal, tanggal, { bagianSingkat = "Protokol & Komunikasi Pimpinan", uji = false } = {}) {
+  const pub = (jadwal || [])
+    .filter((e) => e && e.tanggal === tanggal && e.alur === "disetujui" && !e.tersembunyi)
+    .sort((a, b) => (Number.isNaN(epochMulai(a)) ? -Infinity : epochMulai(a)) - (Number.isNaN(epochMulai(b)) ? -Infinity : epochMulai(b)) || 0);
+  const tanda = uji ? "🧪 _Uji coba kirim otomatis_\n\n" : "";
+  if (!pub.length) {
+    return uji ? tanda + "*AGENDA KEGIATAN PIMPINAN*\n*" + fmtTanggal(tanggal) + "*\n\nBelum ada agenda pimpinan yang disetujui untuk hari ini.\n\n_Disiapkan oleh " + bagianSingkat + " Setda Kota Tarakan_" : null;
+  }
+  return tanda + teksRekapWA(pub, { label: fmtTanggal(tanggal), bagianSingkat });
+}
+
+const bagianSingkat = async () => ((await modeBaru()) ? "Bagian Umum" : "Protokol & Komunikasi Pimpinan");
+
+// ── Penyimpanan ──────────────────────────────────────────────────────────
+async function bacaPengaturan(kunci) {
+  try {
+    const r = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq." + kunci + "&select=nilai", { headers: H() });
+    if (!r.ok) return null;
+    return ((await r.json()) || [])[0]?.nilai || null;
+  } catch { return null; }
+}
+async function simpanPengaturan(kunci, nilai, oleh) {
+  const r = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?on_conflict=kunci", {
+    method: "POST", headers: H("resolution=merge-duplicates,return=minimal"),
+    body: JSON.stringify({ kunci, nilai, diubah_oleh: oleh || "sistem", diubah_pada: new Date().toISOString() }),
+  });
+  if (!r.ok) throw new Error("Setelan tidak tersimpan (" + r.status + ")");
+}
+const bacaSetelan = () => bacaPengaturan(KUNCI_SETELAN);
+const bacaDaftarTersimpan = () => bacaPengaturan(KUNCI_DAFTAR);
+
+async function simpanSetelan({ aktif, id, nama }, oleh) {
+  const idBersih = String(id || "").trim();
+  if (idBersih && !ID_GRUP.test(idBersih)) throw Object.assign(new Error("ID grup tidak sah."), { status: 400 });
+  if (aktif && !idBersih) throw Object.assign(new Error("Pilih grup dulu sebelum mengaktifkan."), { status: 400 });
+  const nilai = { aktif: !!aktif, id: idBersih || null, nama: String(nama || "").slice(0, 120) || null,
+    diubah_oleh: oleh || null, diubah_pada: new Date().toISOString() };
+  await simpanPengaturan(KUNCI_SETELAN, nilai, oleh);
+  return nilai;
+}
+
+// ── Fonnte ───────────────────────────────────────────────────────────────
+async function panggilFonnte(jalur, body) {
+  const token = process.env.FONNTE_TOKEN;
+  if (!token) throw Object.assign(new Error("Token Fonnte belum diatur."), { status: 503 });
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch("https://api.fonnte.com/" + jalur, {
+      method: "POST", signal: ctl.signal,
+      headers: { Authorization: token, ...(body ? { "Content-Type": "application/json" } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const d = await r.json().catch(() => ({}));
+    return { ok: r.ok && d.status !== false, d };
+  } finally { clearTimeout(t); }
+}
+const alasan = (d) => String((d && (d.reason || d.detail || d.message)) || "Fonnte menolak permintaan").slice(0, 200);
+
+/** Daftar grup dari Fonnte: [{ id, nama }]. Fonnte perlu "fetch-group" dulu agar daftarnya mutakhir. */
+function bacaDaftarFonnte(d) {
+  const data = Array.isArray(d && d.data) ? d.data : Array.isArray(d) ? d : [];
+  return data
+    .map((g) => ({ id: String(g.id || g.group_id || "").trim(), nama: String(g.name || g.subject || g.nama || "").slice(0, 120) }))
+    .filter((g) => ID_GRUP.test(g.id));
+}
+async function segarkanDaftarGrup() {
+  const ambil = await panggilFonnte("fetch-group");
+  // Penyegaran dibatasi Fonnte; bila ditolak, daftar lama tetap dapat dibaca.
+  const daftar = await panggilFonnte("get-whatsapp-group");
+  if (!daftar.ok) {
+    throw Object.assign(new Error("Fonnte: " + alasan(daftar.d) + (ambil.ok ? "" : " · penyegaran: " + alasan(ambil.d))), { status: 502 });
+  }
+  const grup = bacaDaftarFonnte(daftar.d);
+  const nilai = { grup, diperbarui_pada: new Date().toISOString(), catatan: ambil.ok ? null : alasan(ambil.d) };
+  await simpanPengaturan(KUNCI_DAFTAR, nilai).catch(() => {});
+  return nilai;
+}
+
+async function kirimKeGrup(id, pesan, { jenis = "grup_agenda_pagi", sumber = "cron", nama = "" } = {}) {
+  let h = { ok: false, detail: null };
+  try {
+    const { ok, d } = await panggilFonnte("send", { target: id, message: pesan });
+    h = { ok, detail: d };
+  } catch (e) { h = { ok: false, detail: { reason: e && e.message } }; }
+  // Nomor dikosongkan: ID grup bukan nomor telepon (dan kirim ulang otomatis
+  // hanya untuk nomor). ID grup disimpan sebagai rujukan.
+  await catatWA({ jenis, sumber, peran: "grup", berhasil: h.ok, nama: "Grup: " + (nama || id),
+    isi: pesan, rujukan: "grup:" + id, detail: h.detail });
+  return { ok: h.ok, alasan: h.ok ? null : alasan(h.detail) };
+}
+
+async function jadwalHariIni(tanggal) {
+  const r = await fetch(SUPA_URL + "/rest/v1/jadwal?select=data&data->>alur=eq.disetujui&data->>tanggal=eq." + tanggal + "&order=id", { headers: H() });
+  if (!r.ok) throw new Error("Jadwal tidak terbaca (" + r.status + ")");
+  return ((await r.json()) || []).map((x) => x.data).filter(Boolean);
+}
+
+/** Dipanggil cron pagi. `jadwal` boleh diberikan agar tidak membaca ulang. */
+async function kirimAgendaPagiKeGrup(jadwal) {
+  const s = await bacaSetelan();
+  if (!s || !s.aktif || !s.id) return { dilewati: "tidak aktif" };
+  const tanggal = hariIniWita();
+  const pesan = susunPesanGrup(jadwal || await jadwalHariIni(tanggal), tanggal, { bagianSingkat: await bagianSingkat() });
+  if (!pesan) return { dilewati: "tidak ada agenda" };
+  return kirimKeGrup(s.id, pesan, { nama: s.nama });
+}
+
+/** Tombol "Kirim uji sekarang" di Monitor WA. */
+async function kirimUjiKeGrup() {
+  const s = await bacaSetelan();
+  if (!s || !s.id) throw Object.assign(new Error("Pilih dan simpan grup tujuan dulu."), { status: 400 });
+  const tanggal = hariIniWita();
+  const pesan = susunPesanGrup(await jadwalHariIni(tanggal), tanggal, { bagianSingkat: await bagianSingkat(), uji: true });
+  return kirimKeGrup(s.id, pesan, { jenis: "grup_agenda_uji", sumber: "monitor", nama: s.nama });
+}
+
+module.exports = {
+  susunPesanGrup, teksRekapWA, bacaDaftarFonnte,
+  bacaSetelan, simpanSetelan, bacaDaftarTersimpan, segarkanDaftarGrup,
+  kirimAgendaPagiKeGrup, kirimUjiKeGrup,
+};

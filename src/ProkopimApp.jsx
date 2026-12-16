@@ -49,6 +49,7 @@ import { createPortal } from "react-dom";
 import { AlurNaskah, HalamanNaskah, hitungAksiNaskah } from "./components/PemeriksaanNaskah.jsx";
 import { naskahTerlihat, timNaskah, patchNaskahBaru, ringkasCatatan, statusNaskah, bolehSusun, bolehHapus, patchSunting, bolehPeriksa } from "./lib/naskah.js";
 import { blobDari } from "./lib/naskahEditor.js";
+import { teksRekapWA } from "./lib/rekapWA.js";
 import { DAFTAR_ZONA, zonaAcara, zonaPerangkat, jamMenurut, fmtJamZona, fmtJamDuaZona, epochMulai, epochSelesai, sudahSelesai, sedangBerlangsung, urutAcara, waktuBertumpuk, tebakZonaLokasi } from "./lib/zona.js";
 
 // ═══════════════════════════════════════════════════════
@@ -2084,50 +2085,8 @@ function SummaryModal({events,onToggleHide,onClose}){
   }).sort((a,b)=>urutAcara(a,b));
   const pub=filtered.filter(e=>!e.tersembunyi);
   const modeLabel=mode==="today"?getHari(todayStr())+", "+fmt(todayStr()):mode==="tomorrow"?getHari(tomorrowStr())+", "+fmt(tomorrowStr()):fmt(from)+" s/d "+fmt(to);
-  const NL="\n";
-  const shareLines=["*AGENDA KEGIATAN PIMPINAN*","*"+modeLabel+"*",""];
-  pub.forEach((ev,i)=>{
-    shareLines.push("*"+(i+1)+". "+ev.namaAcara+"*");
-    // Baris jam · lokasi (gabung satu baris untuk ringkas)
-    const tglPrefix = mode==="range" ? (getHari(ev.tanggal)||"")+", "+(fmt(ev.tanggal)||"")+" · " : "";
-    const lokasiSuffix = ev.lokasi ? " · "+ev.lokasi : "";
-    shareLines.push(tglPrefix + fmtJamDuaZona(ev) + lokasiSuffix);
-    if(ev.penyelenggara)shareLines.push("Penyelenggara: "+ev.penyelenggara);
-    // Baris kehadiran — kumpulkan yang konfirm hadir vs yang belum konfirmasi
-    const forWK=(ev.untukPimpinan||[]).includes("walikota");
-    const forWWK=(ev.untukPimpinan||[]).includes("wakilwalikota")||ev.delegasiKeWWK;
-    const attendees=[];
-    const pending=[];
-    if(forWK){
-      if(ev.statusWK==="hadir"){
-        attendees.push("Wali Kota"+(ev.besertaIstriWK?" _beserta Istri_":""));
-      } else if(ev.delegasiKeWWK){
-        // Delegasi internal ke WWK — biarkan WWK side yang menentukan tampilan
-      } else if(ev.statusWK==="diwakilkan"&&ev.perwakilanWK){
-        attendees.push("Wali Kota _diwakili oleh "+ev.perwakilanWK+"_");
-      } else if(ev.statusWK!=="tidak_hadir"){
-        pending.push("Wali Kota _(belum konfirmasi)_");
-      }
-    }
-    if(forWWK){
-      if(ev.statusWWK==="hadir"){
-        attendees.push("Wakil Wali Kota"+(ev.besertaIstriWWK?" _beserta Istri_":""));
-      } else if(ev.statusWWK==="diwakilkan"&&ev.perwakilanWWK){
-        attendees.push("Wakil Wali Kota _diwakili oleh "+ev.perwakilanWWK+"_");
-      } else if(ev.statusWWK!=="tidak_hadir"){
-        pending.push("Wakil Wali Kota _(belum konfirmasi)_");
-      }
-    }
-    if(attendees.length===0&&pending.length===0){
-      shareLines.push("⚠️ Tidak ada perwakilan Pimpinan");
-    } else {
-      if(attendees.length)shareLines.push("✅ "+attendees.join(" & "));
-      pending.forEach(p=>shareLines.push(p));
-    }
-    shareLines.push("");
-  });
-  shareLines.push("_Disiapkan oleh "+namaBagianSingkat()+" Setda Kota Tarakan_");
-  const shareText=shareLines.join(NL);
+  // Teks salin: src/lib/rekapWA.js (sama dengan pesan pagi otomatis ke grup WA).
+  const shareText=teksRekapWA(pub,{label:modeLabel,rentang:mode==="range",bagianSingkat:namaBagianSingkat()});
   const copy=()=>{navigator.clipboard.writeText(shareText).catch(()=>{const ta=document.createElement("textarea");ta.value=shareText;document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);});};
   const doCetak=(ukuran)=>{
     const _now=new Date();
@@ -2191,7 +2150,7 @@ function SummaryModal({events,onToggleHide,onClose}){
           </button>
         </div>)}
         {pub.length>0&&<>
-          <div style={{background:"#f8fafc",borderRadius:10,padding:12,border:"1px solid #e2e8f0",marginTop:6,marginBottom:12}}><textarea readOnly value={shareText} style={{width:"100%",border:"none",background:"transparent",resize:"none",fontSize:12,color:"#334155",fontFamily:"inherit",lineHeight:1.7,outline:"none",height:"auto",minHeight:120}} rows={shareLines.length}/></div>
+          <div style={{background:"#f8fafc",borderRadius:10,padding:12,border:"1px solid #e2e8f0",marginTop:6,marginBottom:12}}><textarea readOnly value={shareText} style={{width:"100%",border:"none",background:"transparent",resize:"none",fontSize:12,color:"#334155",fontFamily:"inherit",lineHeight:1.7,outline:"none",height:"auto",minHeight:120}} rows={shareText.split("\n").length}/></div>
           <div style={{display:"flex",flexDirection:"column",gap:8}}>
             <button onClick={copy} style={{padding:"12px",borderRadius:10,border:"none",background:NAVY,color:"white",cursor:"pointer",fontWeight:700,fontSize:13}}>Salin Teks WA</button>
             <div style={{display:"flex",gap:6}}>

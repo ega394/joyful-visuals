@@ -1,0 +1,71 @@
+import { describe, it, expect } from "vitest";
+import { createRequire } from "module";
+import { teksRekapWA, labelHari } from "../lib/rekapWA.js";
+import { urutAcara } from "../lib/zona.js";
+
+const require = createRequire(import.meta.url);
+const grup = require("../../api/_grupPagi.js");
+const { susunPesanGrup, bacaDaftarFonnte, simpanSetelan } = grup;
+
+const ev = (x: Record<string, unknown>) => ({ alur: "disetujui", tanggal: "2026-12-16", ...x });
+const CONTOH = [
+  ev({ namaAcara: "Rapat Siang", jam: "13:00", lokasi: "Ruang Rapat", penyelenggara: "Bappeda", untukPimpinan: ["wakilwalikota"], statusWWK: "hadir", besertaIstriWWK: true }),
+  ev({ namaAcara: "Upacara", jam: "08:00", jamSelesai: "09:00", lokasi: "Lapangan", untukPimpinan: ["walikota"] }),
+  ev({ namaAcara: "Zoom Pusat", jam: "09:00", zona: "WIB", untukPimpinan: ["walikota"], statusWK: "diwakilkan", perwakilanWK: "Sekda" }),
+  ev({ namaAcara: "Delegasi", jam: "10:00", untukPimpinan: ["walikota"], delegasiKeWWK: true, statusWWK: "tidak_hadir" }),
+  ev({ namaAcara: "Tanpa Pimpinan", jam: "11:00", untukPimpinan: [] }),
+  ev({ namaAcara: "Disembunyikan", jam: "12:00", tersembunyi: true }),
+  ev({ namaAcara: "Besok", jam: "08:00", tanggal: "2026-12-17" }),
+  ev({ namaAcara: "Belum Disetujui", jam: "10:00", alur: "menunggu_kabag" }),
+];
+
+describe("agenda pagi ke grup WhatsApp = Rekap WA hari ini", () => {
+  it("sama persis dengan teks salin menu Rekap WA", () => {
+    const pub = CONTOH.filter((e) => e.tanggal === "2026-12-16" && e.alur === "disetujui" && !e.tersembunyi).sort(urutAcara);
+    const diApp = teksRekapWA(pub, { label: labelHari("2026-12-16"), bagianSingkat: "Bagian Umum" });
+    expect(susunPesanGrup(CONTOH, "2026-12-16", { bagianSingkat: "Bagian Umum" })).toBe(diApp);
+    expect(diApp).toContain("*AGENDA KEGIATAN PIMPINAN*\n*Rabu, 16 Desember 2026*");
+    expect(diApp.indexOf("Upacara")).toBeLessThan(diApp.indexOf("Zoom Pusat"));
+    expect(diApp).toContain("✅ Wali Kota _diwakili oleh Sekda_");
+    expect(diApp).toContain("✅ Wakil Wali Kota _beserta Istri_");
+    expect(diApp).not.toContain("Disembunyikan");
+    expect(diApp).not.toContain("Besok");
+    expect(diApp).not.toContain("Belum Disetujui");
+    expect(diApp.endsWith("_Disiapkan oleh Bagian Umum Setda Kota Tarakan_")).toBe(true);
+  });
+
+  it("label tanggal sama dengan format aplikasi (getHari + fmt id-ID)", () => {
+    const fmt = new Date("2026-12-16T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+    expect(labelHari("2026-12-16")).toBe("Rabu, " + fmt);
+  });
+
+  it("salinan peladen sama dengan versi aplikasi untuk rentang tanggal tunggal", () => {
+    const pub = CONTOH.slice(0, 5);
+    expect(grup.teksRekapWA(pub, { label: "X", bagianSingkat: "B" })).toBe(teksRekapWA(pub, { label: "X", bagianSingkat: "B" }));
+  });
+
+  it("hari tanpa agenda: dilewati, kecuali kirim uji", () => {
+    expect(susunPesanGrup([], "2026-12-16")).toBeNull();
+    const uji = susunPesanGrup([], "2026-12-16", { uji: true });
+    expect(uji).toContain("Uji coba");
+    expect(uji).toContain("Belum ada agenda pimpinan");
+    expect(susunPesanGrup(CONTOH, "2026-12-16", { uji: true })!.startsWith("🧪 _Uji coba kirim otomatis_\n\n*AGENDA KEGIATAN PIMPINAN*")).toBe(true);
+  });
+
+  it("membaca daftar grup Fonnte dan membuang ID yang bukan grup", () => {
+    expect(bacaDaftarFonnte({ status: true, data: [
+      { id: "120363012345678901@g.us", name: "Prokopim" },
+      { id: "6281234567890@s.whatsapp.net", name: "Bukan grup" },
+      { id: "1234567890-1600000000@g.us", subject: "Grup Lama" },
+    ] })).toEqual([
+      { id: "120363012345678901@g.us", nama: "Prokopim" },
+      { id: "1234567890-1600000000@g.us", nama: "Grup Lama" },
+    ]);
+    expect(bacaDaftarFonnte({ status: false })).toEqual([]);
+  });
+
+  it("menolak setelan yang tidak sah sebelum menyimpan", async () => {
+    await expect(simpanSetelan({ aktif: true, id: "" })).rejects.toThrow(/Pilih grup/);
+    await expect(simpanSetelan({ aktif: true, id: "6281234567890" })).rejects.toThrow(/tidak sah/);
+  });
+});
