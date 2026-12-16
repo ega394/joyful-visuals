@@ -41,6 +41,8 @@ const JENIS = {
   penugasan: "Penugasan",
   kabar_lapangan: "Kabar lapangan",
   konfirmasi_kehadiran: "Konfirmasi kehadiran pimpinan",
+  grup_agenda_pagi: "Agenda pagi ke grup",
+  grup_agenda_uji: "Agenda ke grup (uji)",
 };
 const labelJenis = (j) => JENIS[j] || String(j || "-").replace(/_/g, " ");
 
@@ -57,6 +59,88 @@ function statusKiriman(r) {
 }
 
 const waktu = (t) => t ? new Date(t).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+
+/**
+ * Agenda pimpinan hari ini → satu grup WhatsApp, otomatis 07.30 WITA
+ * (api/_grupPagi.js). Hanya untuk Kabag, Kasubbag Protokol, superadmin.
+ */
+function PanelGrupWA({ ambil, showT, kotak }) {
+  const [setelan, setSetelan] = useState(null);
+  const [daftar, setDaftar] = useState(null);
+  const [pilih, setPilih] = useState("");
+  const [sibuk, setSibuk] = useState("");
+  const [galat, setGalat] = useState("");
+
+  const panggil = useCallback(async (op, body) => {
+    const r = await ambil("/api/whatsapp?op=" + op, body === undefined ? undefined
+      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "Gagal (HTTP " + r.status + ")");
+    return d;
+  }, [ambil]);
+
+  useEffect(() => {
+    panggil("wa_grup").then((d) => {
+      setSetelan(d.setelan || { aktif: false }); setDaftar(d.daftar || null);
+      setPilih((d.setelan && d.setelan.id) || "");
+    }).catch((e) => setGalat(e.message));
+  }, [panggil]);
+
+  const jalan = async (kode, kerja, sukses) => {
+    setSibuk(kode); setGalat("");
+    try { await kerja(); if (sukses && showT) showT(sukses); }
+    catch (e) { setGalat(e.message); }
+    finally { setSibuk(""); }
+  };
+  const grup = (daftar && daftar.grup) || [];
+  const namaDari = (id) => (grup.find((g) => g.id === id) || {}).nama || (setelan && setelan.id === id ? setelan.nama : "") || id;
+  const simpan = (aktif) => jalan("simpan", async () => {
+    const d = await panggil("wa_grup_simpan", { id: pilih, nama: namaDari(pilih), aktif });
+    setSetelan(d.setelan);
+  }, aktif ? "✅ Kirim otomatis diaktifkan" : "Setelan disimpan");
+  const tombol = (warna, aktifkan = true) => ({
+    padding: "8px 12px", borderRadius: 9, border: warna ? "none" : "1.5px solid #CBD5E1",
+    background: aktifkan ? (warna || "white") : "#CBD5E1", color: warna ? "white" : "#334155",
+    fontWeight: 700, fontSize: 12.5, cursor: aktifkan ? "pointer" : "not-allowed",
+  });
+  const berubah = setelan && pilih !== (setelan.id || "");
+
+  return (
+    <div style={{ ...kotak }}>
+      <div style={{ fontSize: 14.5, fontWeight: 800, color: NAVY }}>📣 Agenda pagi ke grup WhatsApp</div>
+      <div style={{ fontSize: 12.5, color: "#475569", marginTop: 4, lineHeight: 1.6 }}>
+        Setiap pagi sekitar 07.30 WITA, agenda pimpinan hari ini yang sudah disetujui dikirim otomatis ke satu grup.
+        Nomor WA yang tersambung ke Fonnte harus menjadi anggota grup (admin bila grup hanya mengizinkan admin mengirim).
+        Hari tanpa agenda dilewati.
+      </div>
+      {setelan && (
+        <div style={{ fontSize: 13, marginTop: 8, fontWeight: 700, color: setelan.aktif ? "#15803D" : "#64748B" }}>
+          {setelan.aktif ? "🟢 Aktif → " + (setelan.nama || setelan.id) : "⚪ Belum aktif" + (setelan.id ? " (grup tersimpan: " + (setelan.nama || setelan.id) + ")" : "")}
+        </div>
+      )}
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8, alignItems: "center" }}>
+        <select value={pilih} onChange={(e) => setPilih(e.target.value)} style={{ flex: 1, minWidth: 200, padding: "8px 10px", borderRadius: 9, border: "1.5px solid #CBD5E1", fontSize: 13, fontFamily: "inherit", background: "white" }}>
+          <option value="">{grup.length ? "— Pilih grup —" : "— Ambil daftar grup dulu —"}</option>
+          {setelan && setelan.id && !grup.some((g) => g.id === setelan.id) && <option value={setelan.id}>{setelan.nama || setelan.id}</option>}
+          {grup.map((g) => <option key={g.id} value={g.id}>{g.nama || g.id}</option>)}
+        </select>
+        <button onClick={() => jalan("daftar", async () => { const d = await panggil("wa_grup_segarkan", {}); setDaftar(d.daftar); },
+          null)} disabled={!!sibuk} style={tombol("")}>{sibuk === "daftar" ? "Mengambil…" : "↻ Ambil daftar grup"}</button>
+      </div>
+      {daftar && <div style={{ fontSize: 11.5, color: "#94A3B8", marginTop: 4 }}>{grup.length} grup · diperbarui {waktu(daftar.diperbarui_pada)}{daftar.catatan ? " · " + daftar.catatan : ""}</div>}
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+        {(!setelan?.aktif || berubah) && <button onClick={() => simpan(true)} disabled={!pilih || !!sibuk} style={tombol("#16A34A", !!pilih)}>{sibuk === "simpan" ? "Menyimpan…" : "✅ Aktifkan kirim otomatis"}</button>}
+        {setelan?.aktif && !berubah && <button onClick={() => simpan(false)} disabled={!!sibuk} style={tombol("")}>⏸ Matikan</button>}
+        <button onClick={() => {
+          if (!setelan?.id || berubah) { setGalat("Simpan grup tujuan dulu (tombol Aktifkan), baru kirim uji."); return; }
+          if (!window.confirm("Kirim agenda hari ini ke grup \"" + (setelan.nama || setelan.id) + "\" sekarang? Pesan diberi tanda uji coba.")) return;
+          jalan("uji", () => panggil("wa_grup_uji", {}), "✅ Pesan uji terkirim ke grup");
+        }} disabled={!!sibuk} style={tombol(NAVY)}>{sibuk === "uji" ? "Mengirim…" : "🧪 Kirim uji sekarang"}</button>
+      </div>
+      {galat && <div style={{ fontSize: 12.5, color: "#B91C1C", marginTop: 8 }}>{galat}</div>}
+    </div>
+  );
+}
 
 export default function MonitorWA({ ambil, isMobile, showT }) {
   const [saring, setSaring] = useState("semua");
@@ -183,6 +267,8 @@ export default function MonitorWA({ ambil, isMobile, showT }) {
           </div>
         </div>
       )}
+
+      {data?.lingkup === "semua" && <PanelGrupWA ambil={ambil} showT={showT} kotak={kotak} />}
 
       {data?.ulang?.jumlah > 0 && (
         <div style={{ ...kotak, background: "#FFFBEB", borderColor: "#FDE68A" }}>

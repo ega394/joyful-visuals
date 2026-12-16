@@ -14,6 +14,10 @@
 //   POST ?op=wa_status&k=KUNCI     ← webhook "update message status" Fonnte
 //   POST ?op=wa_perangkat&k=KUNCI  ← webhook "device status" Fonnte
 //   POST ?op=wa_kirim_ulang_gagal  ← kirim ulang WA yang gagal karena perangkat terputus
+//   GET  ?op=wa_grup               ← setelan agenda pagi ke grup + daftar grup tersimpan
+//   POST ?op=wa_grup_segarkan      ← ambil ulang daftar grup dari Fonnte
+//   POST ?op=wa_grup_simpan        ← { id, nama, aktif }
+//   POST ?op=wa_grup_uji           ← kirim agenda hari ini ke grup sekarang (uji)
 //
 // Webhook Fonnte tidak bertanda tangan, jadi alamatnya membawa kunci rahasia
 // turunan kunci layanan (HMAC) — tidak perlu variabel lingkungan baru. Alamat
@@ -23,6 +27,7 @@ const crypto = require("crypto");
 const { wajibSesi, peranDipegang } = require("./_sesi.js");
 const { peringatkanAdmin } = require("./_dorong.js");
 const { catatWA, hasilFonnte } = require("./_walog.js");
+const grupPagi = require("./_grupPagi.js");
 
 const SUPA_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
@@ -299,6 +304,30 @@ async function monitor(req, res) {
   });
 }
 
+// ── Agenda pagi ke grup WhatsApp (api/_grupPagi.js) ────────────
+// Hanya Kabag (+PLH), Kasubbag Protokol, dan superadmin.
+async function grup(req, res, op) {
+  const u = await wajibSesi(req, res, { peran: PERAN_PENUH });
+  if (!u) return;
+  try {
+    if (op === "wa_grup") {
+      const [setelan, daftar] = await Promise.all([grupPagi.bacaSetelan(), grupPagi.bacaDaftarTersimpan()]);
+      return res.status(200).json({ setelan: setelan || { aktif: false }, daftar: daftar || null });
+    }
+    if (op === "wa_grup_segarkan") return res.status(200).json({ daftar: await grupPagi.segarkanDaftarGrup() });
+    if (op === "wa_grup_simpan") {
+      const b = typeof req.body === "object" && req.body ? req.body : {};
+      return res.status(200).json({ setelan: await grupPagi.simpanSetelan(b, u.username) });
+    }
+    if (op === "wa_grup_uji") {
+      const h = await grupPagi.kirimUjiKeGrup();
+      return res.status(h.ok ? 200 : 502).json(h.ok ? { ok: true } : { error: "Gagal terkirim: " + h.alasan });
+    }
+  } catch (e) {
+    return res.status(e.status || 500).json({ error: e.message || "Terjadi kesalahan." });
+  }
+}
+
 async function tanganiMonitor(req, res) {
   const op = String((req.query || {}).op || "");
   try {
@@ -309,6 +338,8 @@ async function tanganiMonitor(req, res) {
     }
     if (op === "monitor_wa" && req.method === "GET") return monitor(req, res);
     if (op === "wa_kirim_ulang_gagal" && req.method === "POST") return kirimUlangGagal(req, res);
+    if (op === "wa_grup" && req.method === "GET") return grup(req, res, op);
+    if (["wa_grup_segarkan", "wa_grup_simpan", "wa_grup_uji"].includes(op) && req.method === "POST") return grup(req, res, op);
     return res.status(404).json({ error: "Operasi tidak dikenal." });
   } catch (e) {
     console.error("[monitor WA]", op, e.message);
