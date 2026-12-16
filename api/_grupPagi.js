@@ -28,6 +28,12 @@ const H = (prefer) => ({
 const KUNCI_SETELAN = "wa_grup_pagi";
 const KUNCI_DAFTAR = "wa_grup_daftar";
 const ID_GRUP = /^[\d-]{5,40}@g\.us$/;
+// Pilihan jam kirim (WITA). Setiap jam punya cron sendiri di vercel.json
+// (type=grup&jam=HHMM, dalam UTC = WITA − 8). Paket Hobby Vercel dapat
+// menjalankan cron meleset sampai ±1 jam dari jadwal.
+const JAM_PILIHAN = ["05:30", "06:00", "06:30", "07:00", "07:30"];
+const JAM_BAWAAN = "06:30";
+const jamSetelan = (s) => (s && JAM_PILIHAN.includes(s.jam) ? s.jam : JAM_BAWAAN);
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
@@ -112,11 +118,12 @@ async function simpanPengaturan(kunci, nilai, oleh) {
 const bacaSetelan = () => bacaPengaturan(KUNCI_SETELAN);
 const bacaDaftarTersimpan = () => bacaPengaturan(KUNCI_DAFTAR);
 
-async function simpanSetelan({ aktif, id, nama }, oleh) {
+async function simpanSetelan({ aktif, id, nama, jam }, oleh) {
   const idBersih = String(id || "").trim();
   if (idBersih && !ID_GRUP.test(idBersih)) throw Object.assign(new Error("ID grup tidak sah."), { status: 400 });
   if (aktif && !idBersih) throw Object.assign(new Error("Pilih grup dulu sebelum mengaktifkan."), { status: 400 });
-  const nilai = { aktif: !!aktif, id: idBersih || null, nama: String(nama || "").slice(0, 120) || null,
+  if (jam && !JAM_PILIHAN.includes(jam)) throw Object.assign(new Error("Jam kirim tidak tersedia."), { status: 400 });
+  const nilai = { aktif: !!aktif, id: idBersih || null, nama: String(nama || "").slice(0, 120) || null, jam: jam || JAM_BAWAAN,
     diubah_oleh: oleh || null, diubah_pada: new Date().toISOString() };
   await simpanPengaturan(KUNCI_SETELAN, nilai, oleh);
   return nilai;
@@ -178,7 +185,14 @@ async function jadwalHariIni(tanggal) {
   return ((await r.json()) || []).map((x) => x.data).filter(Boolean);
 }
 
-/** Dipanggil cron pagi. `jadwal` boleh diberikan agar tidak membaca ulang. */
+/** Setelan aktif dan jamnya sama dengan slot cron "HHMM" ini? */
+async function slotCocok(slot) {
+  const s = await bacaSetelan();
+  if (!s || !s.aktif || !s.id) return false;
+  return jamSetelan(s).replace(":", "") === String(slot || "");
+}
+
+/** Dipanggil cron type=grup pada slot jam yang dipilih. */
 async function kirimAgendaPagiKeGrup(jadwal) {
   const s = await bacaSetelan();
   if (!s || !s.aktif || !s.id) return { dilewati: "tidak aktif" };
@@ -200,5 +214,5 @@ async function kirimUjiKeGrup() {
 module.exports = {
   susunPesanGrup, teksRekapWA, bacaDaftarFonnte,
   bacaSetelan, simpanSetelan, bacaDaftarTersimpan, segarkanDaftarGrup,
-  kirimAgendaPagiKeGrup, kirimUjiKeGrup,
+  kirimAgendaPagiKeGrup, kirimUjiKeGrup, slotCocok, jamSetelan, JAM_PILIHAN, JAM_BAWAAN,
 };

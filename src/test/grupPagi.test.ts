@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createRequire } from "module";
+import fs from "fs";
+import path from "path";
 import { teksRekapWA, labelHari } from "../lib/rekapWA.js";
 import { urutAcara } from "../lib/zona.js";
 
@@ -67,5 +69,21 @@ describe("agenda pagi ke grup WhatsApp = Rekap WA hari ini", () => {
   it("menolak setelan yang tidak sah sebelum menyimpan", async () => {
     await expect(simpanSetelan({ aktif: true, id: "" })).rejects.toThrow(/Pilih grup/);
     await expect(simpanSetelan({ aktif: true, id: "6281234567890" })).rejects.toThrow(/tidak sah/);
+  });
+
+  it("jam kirim: bawaan 06.30, pilihan lain divalidasi, dan setiap pilihan punya cron", async () => {
+    expect(grup.JAM_BAWAAN).toBe("06:30");
+    expect(grup.jamSetelan(null)).toBe("06:30");
+    expect(grup.jamSetelan({ jam: "07:00" })).toBe("07:00");
+    expect(grup.jamSetelan({ jam: "09:00" })).toBe("06:30");
+    await expect(simpanSetelan({ aktif: true, id: "120363012345678901@g.us", jam: "09:00" })).rejects.toThrow(/Jam kirim/);
+    const vercel = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../vercel.json"), "utf8"));
+    for (const j of grup.JAM_PILIHAN) {
+      const [h, m] = j.split(":").map(Number);
+      const utc = ((h - 8 + 24) % 24);
+      const c = vercel.crons.find((x: { path: string }) => x.path === "/api/notif-cron?type=grup&jam=" + j.replace(":", ""));
+      expect(c, j).toBeTruthy();
+      expect(c.schedule).toBe(m + " " + utc + " * * *");
+    }
   });
 });
