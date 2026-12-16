@@ -16,7 +16,7 @@
 
 const { fmtJamDuaZona, epochMulai } = require("./_zona.js");
 const { catatWA, hasilFonnte } = require("./_walog.js");
-const { namaBagian } = require("./_struktur.js");
+const { modeBaru } = require("./_struktur.js");
 
 const SUPA_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
@@ -41,60 +41,58 @@ function fmtTanggal(t) {
   return HARI[d.getUTCDay()] + ", " + d.getUTCDate() + " " + BULAN[d.getUTCMonth()] + " " + d.getUTCFullYear();
 }
 
-// ── Baris pimpinan: salinan teksPimpinanKartu (src/lib/disposisi.js) ─────
+// ── Teks Rekap WA: salinan teksRekapWA (src/lib/rekapWA.js) ─────────────
+// Pesan grup sama persis dengan tombol Salin di menu "Rekap WA Hari Ini".
 // Ubah keduanya bersamaan; kesamaannya dijaga src/test/grupPagi.test.ts.
-const NAMA_KOSONG = ["Perwakilan WK", "Perwakilan WWK"];
-const isiNama = (n) => (n && !NAMA_KOSONG.includes(n) ? n : "");
-function bagian(label, status, wakil, istri) {
-  if (status === "diwakilkan" && wakil) return label + " · diwakilkan: " + wakil;
-  if (status === "tidak_hadir") return label + " · berhalangan hadir";
-  return label + (istri ? " (beserta Istri)" : "");
-}
-function teksPimpinan(ev) {
-  const untuk = ev.untukPimpinan || [];
-  const fWK = untuk.includes("walikota");
-  const fWWK = untuk.includes("wakilwalikota") || ev.delegasiKeWWK;
-  const bag = [];
-  if (fWK) {
-    if (ev.delegasiKeWWK) {
-      const wakilWWK = isiNama(ev.perwakilanWWK);
-      if (ev.statusWWK === "diwakilkan" && wakilWWK) bag.push("Wali Kota · diwakilkan: " + wakilWWK);
-      else if (ev.statusWWK === "tidak_hadir") bag.push("Wali Kota · didelegasikan ke Wakil Wali Kota (berhalangan hadir)");
-      else bag.push("Wali Kota · didelegasikan ke Wakil Wali Kota" + (ev.besertaIstriWWK ? " (beserta Istri)" : ""));
-    } else {
-      bag.push(bagian("Wali Kota", ev.statusWK, isiNama(ev.perwakilanWK), ev.besertaIstriWK));
+function teksRekapWA(pub, { label, bagianSingkat }) {
+  const baris = ["*AGENDA KEGIATAN PIMPINAN*", "*" + label + "*", ""];
+  pub.forEach((ev, i) => {
+    baris.push("*" + (i + 1) + ". " + ev.namaAcara + "*");
+    baris.push(fmtJamDuaZona(ev) + (ev.lokasi ? " · " + ev.lokasi : ""));
+    if (ev.penyelenggara) baris.push("Penyelenggara: " + ev.penyelenggara);
+    const forWK = (ev.untukPimpinan || []).includes("walikota");
+    const forWWK = (ev.untukPimpinan || []).includes("wakilwalikota") || ev.delegasiKeWWK;
+    const hadir = [];
+    const belum = [];
+    if (forWK) {
+      if (ev.statusWK === "hadir") hadir.push("Wali Kota" + (ev.besertaIstriWK ? " _beserta Istri_" : ""));
+      else if (ev.delegasiKeWWK) { /* sisi WWK yang menentukan tampilan */ }
+      else if (ev.statusWK === "diwakilkan" && ev.perwakilanWK) hadir.push("Wali Kota _diwakili oleh " + ev.perwakilanWK + "_");
+      else if (ev.statusWK !== "tidak_hadir") belum.push("Wali Kota _(belum konfirmasi)_");
     }
-  }
-  if (fWWK && !ev.delegasiKeWWK) {
-    bag.push(bagian("Wakil Wali Kota", ev.statusWWK, isiNama(ev.perwakilanWWK), ev.besertaIstriWWK));
-  }
-  return bag.join(" dan ");
+    if (forWWK) {
+      if (ev.statusWWK === "hadir") hadir.push("Wakil Wali Kota" + (ev.besertaIstriWWK ? " _beserta Istri_" : ""));
+      else if (ev.statusWWK === "diwakilkan" && ev.perwakilanWWK) hadir.push("Wakil Wali Kota _diwakili oleh " + ev.perwakilanWWK + "_");
+      else if (ev.statusWWK !== "tidak_hadir") belum.push("Wakil Wali Kota _(belum konfirmasi)_");
+    }
+    if (hadir.length === 0 && belum.length === 0) baris.push("⚠️ Tidak ada perwakilan Pimpinan");
+    else {
+      if (hadir.length) baris.push("✅ " + hadir.join(" & "));
+      belum.forEach((x) => baris.push(x));
+    }
+    baris.push("");
+  });
+  baris.push("_Disiapkan oleh " + bagianSingkat + " Setda Kota Tarakan_");
+  return baris.join("\n");
 }
 
 /**
- * Susun pesan grup. `jadwal` = agenda berstatus disetujui (boleh berisi hari
- * lain; yang dipakai hanya `tanggal`). Mengembalikan null bila tidak ada
- * agenda — kecuali `uji`, yang tetap mengirim pesan pendek.
+ * Susun pesan grup = Rekap WA hari ini: agenda disetujui pada `tanggal`,
+ * tanpa yang disembunyikan dari Rekap WA (`tersembunyi`), urut jam (WITA).
+ * Null bila tidak ada agenda — kecuali `uji`, yang tetap mengirim pesan pendek.
  */
-function susunPesanGrup(jadwal, tanggal, { bagian: namaBag = "Bagian Protokol dan Komunikasi Pimpinan", uji = false } = {}) {
-  const evs = (jadwal || [])
-    .filter((e) => e && e.tanggal === tanggal && e.alur === "disetujui")
-    .sort((a, b) => (epochMulai(a) || 0) - (epochMulai(b) || 0));
-  const kepala = (uji ? "🧪 _Uji coba kirim otomatis_\n\n" : "") +
-    "📋 *AGENDA PIMPINAN HARI INI*\n" + fmtTanggal(tanggal);
-  const kaki = "\n\n_" + namaBag + "_\n_Setda Kota Tarakan_";
-  if (!evs.length) {
-    return uji ? kepala + "\n\nBelum ada agenda pimpinan yang disetujui untuk hari ini." + kaki : null;
+function susunPesanGrup(jadwal, tanggal, { bagianSingkat = "Protokol & Komunikasi Pimpinan", uji = false } = {}) {
+  const pub = (jadwal || [])
+    .filter((e) => e && e.tanggal === tanggal && e.alur === "disetujui" && !e.tersembunyi)
+    .sort((a, b) => (Number.isNaN(epochMulai(a)) ? -Infinity : epochMulai(a)) - (Number.isNaN(epochMulai(b)) ? -Infinity : epochMulai(b)) || 0);
+  const tanda = uji ? "🧪 _Uji coba kirim otomatis_\n\n" : "";
+  if (!pub.length) {
+    return uji ? tanda + "*AGENDA KEGIATAN PIMPINAN*\n*" + fmtTanggal(tanggal) + "*\n\nBelum ada agenda pimpinan yang disetujui untuk hari ini.\n\n_Disiapkan oleh " + bagianSingkat + " Setda Kota Tarakan_" : null;
   }
-  const isi = evs.map((e, i) => [
-    `*${i + 1}. ${String(e.namaAcara || "Kegiatan").trim()}*`,
-    e.jam ? "🕐 " + fmtJamDuaZona(e) : "",
-    e.lokasi ? "📍 " + e.lokasi : "",
-    teksPimpinan(e) ? "👤 " + teksPimpinan(e) : "",
-    e.pakaian ? "👔 " + e.pakaian : "",
-  ].filter(Boolean).join("\n")).join("\n\n");
-  return kepala + " | " + evs.length + " kegiatan\n\n" + isi + kaki;
+  return tanda + teksRekapWA(pub, { label: fmtTanggal(tanggal), bagianSingkat });
 }
+
+const bagianSingkat = async () => ((await modeBaru()) ? "Bagian Umum" : "Protokol & Komunikasi Pimpinan");
 
 // ── Penyimpanan ──────────────────────────────────────────────────────────
 async function bacaPengaturan(kunci) {
@@ -185,7 +183,7 @@ async function kirimAgendaPagiKeGrup(jadwal) {
   const s = await bacaSetelan();
   if (!s || !s.aktif || !s.id) return { dilewati: "tidak aktif" };
   const tanggal = hariIniWita();
-  const pesan = susunPesanGrup(jadwal || await jadwalHariIni(tanggal), tanggal, { bagian: await namaBagian() });
+  const pesan = susunPesanGrup(jadwal || await jadwalHariIni(tanggal), tanggal, { bagianSingkat: await bagianSingkat() });
   if (!pesan) return { dilewati: "tidak ada agenda" };
   return kirimKeGrup(s.id, pesan, { nama: s.nama });
 }
@@ -195,12 +193,12 @@ async function kirimUjiKeGrup() {
   const s = await bacaSetelan();
   if (!s || !s.id) throw Object.assign(new Error("Pilih dan simpan grup tujuan dulu."), { status: 400 });
   const tanggal = hariIniWita();
-  const pesan = susunPesanGrup(await jadwalHariIni(tanggal), tanggal, { bagian: await namaBagian(), uji: true });
+  const pesan = susunPesanGrup(await jadwalHariIni(tanggal), tanggal, { bagianSingkat: await bagianSingkat(), uji: true });
   return kirimKeGrup(s.id, pesan, { jenis: "grup_agenda_uji", sumber: "monitor", nama: s.nama });
 }
 
 module.exports = {
-  susunPesanGrup, teksPimpinan, bacaDaftarFonnte,
+  susunPesanGrup, teksRekapWA, bacaDaftarFonnte,
   bacaSetelan, simpanSetelan, bacaDaftarTersimpan, segarkanDaftarGrup,
   kirimAgendaPagiKeGrup, kirimUjiKeGrup,
 };

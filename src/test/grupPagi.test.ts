@@ -1,27 +1,47 @@
 import { describe, it, expect } from "vitest";
 import { createRequire } from "module";
-import { teksPimpinanKartu } from "../lib/disposisi.js";
+import { teksRekapWA, labelHari } from "../lib/rekapWA.js";
+import { urutAcara } from "../lib/zona.js";
 
 const require = createRequire(import.meta.url);
-const { susunPesanGrup, teksPimpinan, bacaDaftarFonnte, simpanSetelan } = require("../../api/_grupPagi.js");
+const grup = require("../../api/_grupPagi.js");
+const { susunPesanGrup, bacaDaftarFonnte, simpanSetelan } = grup;
 
 const ev = (x: Record<string, unknown>) => ({ alur: "disetujui", tanggal: "2026-12-16", ...x });
+const CONTOH = [
+  ev({ namaAcara: "Rapat Siang", jam: "13:00", lokasi: "Ruang Rapat", penyelenggara: "Bappeda", untukPimpinan: ["wakilwalikota"], statusWWK: "hadir", besertaIstriWWK: true }),
+  ev({ namaAcara: "Upacara", jam: "08:00", jamSelesai: "09:00", lokasi: "Lapangan", untukPimpinan: ["walikota"] }),
+  ev({ namaAcara: "Zoom Pusat", jam: "09:00", zona: "WIB", untukPimpinan: ["walikota"], statusWK: "diwakilkan", perwakilanWK: "Sekda" }),
+  ev({ namaAcara: "Delegasi", jam: "10:00", untukPimpinan: ["walikota"], delegasiKeWWK: true, statusWWK: "tidak_hadir" }),
+  ev({ namaAcara: "Tanpa Pimpinan", jam: "11:00", untukPimpinan: [] }),
+  ev({ namaAcara: "Disembunyikan", jam: "12:00", tersembunyi: true }),
+  ev({ namaAcara: "Besok", jam: "08:00", tanggal: "2026-12-17" }),
+  ev({ namaAcara: "Belum Disetujui", jam: "10:00", alur: "menunggu_kabag" }),
+];
 
-describe("agenda pagi ke grup WhatsApp", () => {
-  it("menyusun agenda hari ini berurutan jam, tanpa agenda hari lain atau yang belum disetujui", () => {
-    const p = susunPesanGrup([
-      ev({ namaAcara: "Rapat Siang", jam: "13:00", lokasi: "Ruang Rapat", untukPimpinan: ["wakilwalikota"] }),
-      ev({ namaAcara: "Upacara", jam: "08:00", jamSelesai: "09:00", lokasi: "Lapangan", untukPimpinan: ["walikota"], pakaian: "PDU" }),
-      ev({ namaAcara: "Besok", jam: "08:00", tanggal: "2026-12-17" }),
-      ev({ namaAcara: "Belum Disetujui", jam: "10:00", alur: "menunggu_kabag" }),
-    ], "2026-12-16", { bagian: "Bagian Umum" });
-    expect(p).toContain("*AGENDA PIMPINAN HARI INI*\nRabu, 16 Desember 2026 | 2 kegiatan");
-    expect(p.indexOf("*1. Upacara*")).toBeLessThan(p.indexOf("*2. Rapat Siang*"));
-    expect(p).toContain("🕐 08:00 – 09:00 WITA\n📍 Lapangan\n👤 Wali Kota\n👔 PDU");
-    expect(p).not.toContain("Besok");
-    expect(p).not.toContain("Belum Disetujui");
-    expect(p).toContain("_Bagian Umum_\n_Setda Kota Tarakan_");
-    expect(p).not.toContain("Uji coba");
+describe("agenda pagi ke grup WhatsApp = Rekap WA hari ini", () => {
+  it("sama persis dengan teks salin menu Rekap WA", () => {
+    const pub = CONTOH.filter((e) => e.tanggal === "2026-12-16" && e.alur === "disetujui" && !e.tersembunyi).sort(urutAcara);
+    const diApp = teksRekapWA(pub, { label: labelHari("2026-12-16"), bagianSingkat: "Bagian Umum" });
+    expect(susunPesanGrup(CONTOH, "2026-12-16", { bagianSingkat: "Bagian Umum" })).toBe(diApp);
+    expect(diApp).toContain("*AGENDA KEGIATAN PIMPINAN*\n*Rabu, 16 Desember 2026*");
+    expect(diApp.indexOf("Upacara")).toBeLessThan(diApp.indexOf("Zoom Pusat"));
+    expect(diApp).toContain("✅ Wali Kota _diwakili oleh Sekda_");
+    expect(diApp).toContain("✅ Wakil Wali Kota _beserta Istri_");
+    expect(diApp).not.toContain("Disembunyikan");
+    expect(diApp).not.toContain("Besok");
+    expect(diApp).not.toContain("Belum Disetujui");
+    expect(diApp.endsWith("_Disiapkan oleh Bagian Umum Setda Kota Tarakan_")).toBe(true);
+  });
+
+  it("label tanggal sama dengan format aplikasi (getHari + fmt id-ID)", () => {
+    const fmt = new Date("2026-12-16T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+    expect(labelHari("2026-12-16")).toBe("Rabu, " + fmt);
+  });
+
+  it("salinan peladen sama dengan versi aplikasi untuk rentang tanggal tunggal", () => {
+    const pub = CONTOH.slice(0, 5);
+    expect(grup.teksRekapWA(pub, { label: "X", bagianSingkat: "B" })).toBe(teksRekapWA(pub, { label: "X", bagianSingkat: "B" }));
   });
 
   it("hari tanpa agenda: dilewati, kecuali kirim uji", () => {
@@ -29,19 +49,7 @@ describe("agenda pagi ke grup WhatsApp", () => {
     const uji = susunPesanGrup([], "2026-12-16", { uji: true });
     expect(uji).toContain("Uji coba");
     expect(uji).toContain("Belum ada agenda pimpinan");
-  });
-
-  it("baris pimpinan sama dengan kartu agenda (src/lib/disposisi.js)", () => {
-    const kasus = [
-      { untukPimpinan: ["walikota"] },
-      { untukPimpinan: ["walikota"], statusWK: "diwakilkan", perwakilanWK: "Sekda" },
-      { untukPimpinan: ["walikota", "wakilwalikota"], statusWWK: "tidak_hadir" },
-      { untukPimpinan: ["walikota"], delegasiKeWWK: true, besertaIstriWWK: true },
-      { untukPimpinan: ["walikota"], delegasiKeWWK: true, statusWWK: "diwakilkan", perwakilanWWK: "Asisten I" },
-      { untukPimpinan: ["wakilwalikota"], statusWWK: "diwakilkan", perwakilanWWK: "Perwakilan WWK" },
-      { untukPimpinan: [] },
-    ];
-    for (const k of kasus) expect(teksPimpinan(k)).toBe(teksPimpinanKartu(k));
+    expect(susunPesanGrup(CONTOH, "2026-12-16", { uji: true })!.startsWith("🧪 _Uji coba kirim otomatis_\n\n*AGENDA KEGIATAN PIMPINAN*")).toBe(true);
   });
 
   it("membaca daftar grup Fonnte dan membuang ID yang bukan grup", () => {

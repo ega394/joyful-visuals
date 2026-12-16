@@ -109,7 +109,7 @@ function PanelGrupWA({ ambil, showT, kotak }) {
     <div style={{ ...kotak }}>
       <div style={{ fontSize: 14.5, fontWeight: 800, color: NAVY }}>📣 Agenda pagi ke grup WhatsApp</div>
       <div style={{ fontSize: 12.5, color: "#475569", marginTop: 4, lineHeight: 1.6 }}>
-        Setiap pagi sekitar 07.30 WITA, agenda pimpinan hari ini yang sudah disetujui dikirim otomatis ke satu grup.
+        Setiap pagi sekitar 07.30 WITA, isi <b>Rekap WA Hari Ini</b> dikirim otomatis ke satu grup (agenda yang disembunyikan dari Rekap WA tidak ikut).
         Nomor WA yang tersambung ke Fonnte harus menjadi anggota grup (admin bila grup hanya mengizinkan admin mengirim).
         Hari tanpa agenda dilewati.
       </div>
