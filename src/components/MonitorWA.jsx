@@ -64,8 +64,14 @@ const waktu = (t) => t ? new Date(t).toLocaleString("id-ID", { day: "numeric", m
  * Agenda pimpinan hari ini → satu grup WhatsApp, otomatis 07.30 WITA
  * (api/_grupPagi.js). Hanya untuk Kabag, Kasubbag Protokol, superadmin.
  */
+// Sama dengan JAM_PILIHAN di api/_grupPagi.js (setiap jam punya cron di vercel.json).
+const JAM_GRUP = ["05:30", "06:00", "06:30", "07:00", "07:30"];
+const JAM_GRUP_BAWAAN = "06:30";
+const jamTitik = (j) => String(j || JAM_GRUP_BAWAAN).replace(":", ".");
+
 function PanelGrupWA({ ambil, showT, kotak }) {
   const [setelan, setSetelan] = useState(null);
+  const [jam, setJam] = useState(JAM_GRUP_BAWAAN);
   const [daftar, setDaftar] = useState(null);
   const [pilih, setPilih] = useState("");
   const [sibuk, setSibuk] = useState("");
@@ -83,6 +89,7 @@ function PanelGrupWA({ ambil, showT, kotak }) {
     panggil("wa_grup").then((d) => {
       setSetelan(d.setelan || { aktif: false }); setDaftar(d.daftar || null);
       setPilih((d.setelan && d.setelan.id) || "");
+      setJam((d.setelan && JAM_GRUP.includes(d.setelan.jam) && d.setelan.jam) || JAM_GRUP_BAWAAN);
     }).catch((e) => setGalat(e.message));
   }, [panggil]);
 
@@ -95,27 +102,29 @@ function PanelGrupWA({ ambil, showT, kotak }) {
   const grup = (daftar && daftar.grup) || [];
   const namaDari = (id) => (grup.find((g) => g.id === id) || {}).nama || (setelan && setelan.id === id ? setelan.nama : "") || id;
   const simpan = (aktif) => jalan("simpan", async () => {
-    const d = await panggil("wa_grup_simpan", { id: pilih, nama: namaDari(pilih), aktif });
+    const d = await panggil("wa_grup_simpan", { id: pilih, nama: namaDari(pilih), aktif, jam });
     setSetelan(d.setelan);
-  }, aktif ? "✅ Kirim otomatis diaktifkan" : "Setelan disimpan");
+  }, !aktif ? "Kirim otomatis dimatikan" : setelan?.aktif ? "✅ Perubahan disimpan" : "✅ Kirim otomatis diaktifkan");
   const tombol = (warna, aktifkan = true) => ({
     padding: "8px 12px", borderRadius: 9, border: warna ? "none" : "1.5px solid #CBD5E1",
     background: aktifkan ? (warna || "white") : "#CBD5E1", color: warna ? "white" : "#334155",
     fontWeight: 700, fontSize: 12.5, cursor: aktifkan ? "pointer" : "not-allowed",
   });
-  const berubah = setelan && pilih !== (setelan.id || "");
+  const jamTersimpan = (setelan && JAM_GRUP.includes(setelan.jam) && setelan.jam) || JAM_GRUP_BAWAAN;
+  const berubah = setelan && (pilih !== (setelan.id || "") || jam !== jamTersimpan);
 
   return (
     <div style={{ ...kotak }}>
       <div style={{ fontSize: 14.5, fontWeight: 800, color: NAVY }}>📣 Agenda pagi ke grup WhatsApp</div>
       <div style={{ fontSize: 12.5, color: "#475569", marginTop: 4, lineHeight: 1.6 }}>
-        Setiap pagi sekitar 07.30 WITA, isi <b>Rekap WA Hari Ini</b> dikirim otomatis ke satu grup (agenda yang disembunyikan dari Rekap WA tidak ikut).
+        Setiap pagi pada jam yang dipilih (bawaan 06.30 WITA), isi <b>Rekap WA Hari Ini</b> dikirim otomatis ke satu grup (agenda yang disembunyikan dari Rekap WA tidak ikut).
+        Jadwal server dapat meleset hingga sekitar 1 jam.
         Nomor WA yang tersambung ke Fonnte harus menjadi anggota grup (admin bila grup hanya mengizinkan admin mengirim).
         Hari tanpa agenda dilewati.
       </div>
       {setelan && (
         <div style={{ fontSize: 13, marginTop: 8, fontWeight: 700, color: setelan.aktif ? "#15803D" : "#64748B" }}>
-          {setelan.aktif ? "🟢 Aktif → " + (setelan.nama || setelan.id) : "⚪ Belum aktif" + (setelan.id ? " (grup tersimpan: " + (setelan.nama || setelan.id) + ")" : "")}
+          {setelan.aktif ? "🟢 Aktif → " + (setelan.nama || setelan.id) + " · pukul " + jamTitik(jamTersimpan) + " WITA" : "⚪ Belum aktif" + (setelan.id ? " (grup tersimpan: " + (setelan.nama || setelan.id) + ")" : "")}
         </div>
       )}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8, alignItems: "center" }}>
@@ -127,12 +136,18 @@ function PanelGrupWA({ ambil, showT, kotak }) {
         <button onClick={() => jalan("daftar", async () => { const d = await panggil("wa_grup_segarkan", {}); setDaftar(d.daftar); },
           null)} disabled={!!sibuk} style={tombol("")}>{sibuk === "daftar" ? "Mengambil…" : "↻ Ambil daftar grup"}</button>
       </div>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8, fontSize: 13, color: "#334155" }}>
+        <span style={{ fontWeight: 700 }}>Jam kirim</span>
+        <select value={jam} onChange={(e) => setJam(e.target.value)} style={{ padding: "7px 10px", borderRadius: 9, border: "1.5px solid #CBD5E1", fontSize: 13, fontFamily: "inherit", background: "white" }}>
+          {JAM_GRUP.map((j) => <option key={j} value={j}>{jamTitik(j)} WITA{j === JAM_GRUP_BAWAAN ? " (bawaan)" : ""}</option>)}
+        </select>
+      </div>
       {daftar && <div style={{ fontSize: 11.5, color: "#94A3B8", marginTop: 4 }}>{grup.length} grup · diperbarui {waktu(daftar.diperbarui_pada)}{daftar.catatan ? " · " + daftar.catatan : ""}</div>}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
-        {(!setelan?.aktif || berubah) && <button onClick={() => simpan(true)} disabled={!pilih || !!sibuk} style={tombol("#16A34A", !!pilih)}>{sibuk === "simpan" ? "Menyimpan…" : "✅ Aktifkan kirim otomatis"}</button>}
+        {(!setelan?.aktif || berubah) && <button onClick={() => simpan(true)} disabled={!pilih || !!sibuk} style={tombol("#16A34A", !!pilih)}>{sibuk === "simpan" ? "Menyimpan…" : setelan?.aktif ? "💾 Simpan perubahan" : "✅ Aktifkan kirim otomatis"}</button>}
         {setelan?.aktif && !berubah && <button onClick={() => simpan(false)} disabled={!!sibuk} style={tombol("")}>⏸ Matikan</button>}
         <button onClick={() => {
-          if (!setelan?.id || berubah) { setGalat("Simpan grup tujuan dulu (tombol Aktifkan), baru kirim uji."); return; }
+          if (!setelan?.id || pilih !== setelan.id) { setGalat("Simpan grup tujuan dulu (tombol Aktifkan), baru kirim uji."); return; }
           if (!window.confirm("Kirim agenda hari ini ke grup \"" + (setelan.nama || setelan.id) + "\" sekarang? Pesan diberi tanda uji coba.")) return;
           jalan("uji", () => panggil("wa_grup_uji", {}), "✅ Pesan uji terkirim ke grup");
         }} disabled={!!sibuk} style={tombol(NAVY)}>{sibuk === "uji" ? "Mengirim…" : "🧪 Kirim uji sekarang"}</button>

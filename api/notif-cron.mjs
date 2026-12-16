@@ -26,8 +26,8 @@
  *   type=pending   → "0 8 * * *"    = 16:00 WITA  ringkasan sore: SATU WA per pejabat
  *   type=survei_ruangan → "0 9 * * *" = 17:00 WITA  survei kepuasan bagi peminjam ruang rapat
  *                                                yang peminjamannya selesai hari ini (WA, _survei.mjs)
- *                                                + agenda hari ini ke satu grup WA bila diaktifkan
- *                                                di Monitor WA (_grupPagi.js)
+ *   type=grup&jam=HHMM → 05.30/06.00/06.30/07.00/07.30 WITA  Rekap WA hari ini ke satu grup;
+ *                    hanya slot yang sama dengan pilihan di Monitor WA yang mengirim (_grupPagi.js)
  *   type=reminder  → tidak terjadwal lagi; isinya kini bagian ringkasan sore
  *
  * HEMAT KUOTA FONNTE (audit Oktober 2026):
@@ -833,6 +833,27 @@ export default async function handler(req, res) {
   }
 
   const type = req.query.type || "pagi";
+
+  // Rekap WA ke grup (setelan & jam di Monitor WA). Satu cron per pilihan
+  // jam; hanya slot yang cocok dengan setelan yang mengirim, paling banyak
+  // sekali sehari. Ditangani lebih dulu supaya slot yang tidak dipakai tidak
+  // ikut menjalankan pencocokan kalender dan sinkron Instagram di bawah.
+  if (type === "grup") {
+    try {
+      if (!(await grupPagi.slotCocok(req.query.jam))) {
+        return res.status(200).json({ ok: true, skipped: true, reason: "Bukan jam kirim yang dipilih / tidak aktif" });
+      }
+      if (await isDuplicate("grup")) {
+        return res.status(200).json({ ok: true, skipped: true, reason: "Rekap grup sudah terkirim hari ini" });
+      }
+      const hasil = await grupPagi.kirimAgendaPagiKeGrup();
+      console.log("[GRUP] Rekap WA ke grup:", JSON.stringify(hasil));
+      return res.status(200).json({ ok: true, type, ...hasil });
+    } catch (e) {
+      console.error("[GRUP] gagal:", e?.message || e);
+      return res.status(500).json({ error: e?.message || "Internal error" });
+    }
+  }
   // ?force=1 melewati deduplikasi harian — khusus untuk uji manual, dan hanya
   // dengan CRON_SECRET (tanpanya siapa pun dapat memicu kirim ulang massal).
   const force = !!CRON_SEC && secret === CRON_SEC && (req.query.force === "1" || req.query.force === "true");
@@ -890,12 +911,6 @@ export default async function handler(req, res) {
     if (type === "pagi" || type === "pending") {
       try { await pengingatNaskah(jadwal, users, type); }
       catch (e) { console.error("[NASKAH] Pengingat gagal:", e?.message || e); }
-    }
-    // Agenda hari ini ke grup WhatsApp (setelan di Monitor WA). Terbungkus
-    // sendiri: kegagalannya tidak boleh menggagalkan rekap pagi.
-    if (type === "pagi") {
-      try { console.log("[GRUP] Agenda pagi:", JSON.stringify(await grupPagi.kirimAgendaPagiKeGrup(jadwal))); }
-      catch (e) { console.error("[GRUP] Agenda pagi gagal:", e?.message || e); }
     }
     if      (type === "pagi")     await notifPagi(jadwal, users, tamu);
     else if (type === "pimpinan") await notifPimpinan(jadwal, users, tamu);
