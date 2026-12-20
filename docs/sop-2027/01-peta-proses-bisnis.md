@@ -54,9 +54,9 @@ dipanggil dari rantai utama bila kegiatan memerlukan ruangan, daftar hadir, atau
 | PU.04 | Naskah sambutan dan pidato | Pasal 19 ayat (3) huruf m | Kasubbag PKDP | Naskah sah ≤ 24 jam sebelum acara | SOP 1.19–1.25; JT-03; JT-09; IK-08, IK-09 |
 | PU.05 | Undangan kedinasan Pimpinan | Pasal 19 ayat (3) huruf f; Pasal 20 | Kasubbag PKDP | Undangan ber-TTE terdistribusi | SOP 1.26–1.29; IK-10 |
 | PU.06 | Dokumentasi, peliputan, dan publikasi | Pasal 19 ayat (3) huruf e, n, p | Kasubbag PKDP | Berita terbit ≤ 24 jam sesudah acara | SOP 1.34–1.37; JT-03; JT-10; IK-11 |
-| PU.07 | Permohonan audiensi | Pasal 19 ayat (3) huruf a | Kasubbag PKDP | Keputusan Pimpinan diterima pemohon | **SP-1**; SOP 2; IK-01 |
+| PU.07 | Permohonan audiensi | Pasal 19 ayat (3) huruf a | Kasubbag PKDP | Permohonan tersampaikan kepada Pimpinan; keputusannya diteruskan kepada pemohon | **SP-1**; SOP 2; IK-01 |
 | PU.08 | Informasi jadwal kegiatan Pimpinan | Pasal 19 ayat (3) huruf d, e | Kasubbag PKDP | Rekap harian; agenda publik | Pengantar Bagian I; JT-01 |
-| PD.01 | Peminjaman ruangan dan survei kepuasan | Pasal 18 ayat (3) huruf g | Pengelola Ruangan (Kasubbag RTP) | Ruangan terpakai sesuai izin; IKM | **SP-2**; SOP 3; JT-07; IK-12 |
+| PD.01 | Peminjaman ruangan dan survei kepuasan | Pasal 19 ayat (3) huruf f, q | Kasubbag PKDP (dijalankan Pengelola Ruangan) | Ruangan terpakai sesuai izin; IKM | **SP-2**; SOP 3; JT-07; IK-12 |
 | PD.02 | Daftar hadir digital | Pasal 19 ayat (3) huruf b, q | Kasubbag PKDP | Rekapitulasi kehadiran | SOP 4; IK-13 |
 | PD.03 | Buku Pejabat dan data kontak | Pasal 19 ayat (3) huruf q | Kabag Umum | Data kontak mutakhir dan terlindungi | JT-04; JT-05; IK-16 |
 | PD.04 | Pengguna, hak akses, dan aplikasi | Pasal 19 ayat (3) huruf q | Kabag Umum | Akun sesuai jabatan | JT-01; JT-06 |
@@ -85,7 +85,7 @@ unit ada pada SOP yang disebut di kolom Keterangan.
 | 4 | Menerima penunjukan dan mengonfirmasi kehadiran | Pejabat yang mewakili | Pesan WhatsApp dan tautan konfirmasi | Seketika | Konfirmasi tercatat | PU.02; SOP 1.14–1.17 |
 | 5 | Menugaskan petugas dan menyusun naskah sambutan | Subbagian PKDP | Jadwal dan disposisi | Naskah ≤ 24 jam sebelum acara | Petugas dan naskah sah | PU.03, PU.04; SOP 1.18–1.25 |
 | 6 | Menomori dan mengarsipkan undangan kedinasan | Subbagian TUP | Konsep undangan | 1 hari kerja | Undangan bernomor dan ber-TTE | PU.05, PD.05; SOP 1.26–1.29 |
-| 7 | Menyiapkan ruangan dan sarana kegiatan | Subbagian RTP | Kebutuhan kegiatan | H-1 | Ruangan dan sarana siap | PD.01; SOP 3 |
+| 7 | Menyiapkan sarana dan prasarana pendukung kegiatan | Subbagian RTP | Kebutuhan kegiatan | H-1 | Sarana siap | Pasal 18 ayat (3) huruf g. Ruangan dipesan melalui SOP 3 (Subbagian PKDP) |
 | 8 | Melaksanakan kegiatan beserta pendampingan dan peliputan | Pimpinan, Subbagian PKDP | Kesiapan kegiatan | Sesuai jadwal | Kegiatan terlaksana | PU.03, PU.06; SOP 1.33–1.34 |
 | 9 | Menerbitkan berita kegiatan | Subbagian PKDP | Bahan publikasi | ≤ 24 jam sesudah acara | Berita terbit | PU.06; SOP 1.35–1.37 |
 | 10 | Menerima informasi kegiatan Pimpinan | Masyarakat | Berita dan agenda publik | — | Informasi diterima | PU.08 |
@@ -103,7 +103,7 @@ unit ada pada SOP yang disebut di kolom Keterangan.
 | PU.04 Naskah sambutan | — | SOP 1 Tahap C | JT-03, JT-09 | IK-08, IK-09 | **IKU 3**: sah ≤ 24 jam sebelum |
 | PU.05 Undangan kedinasan | — | SOP 1 Tahap C | — | IK-10 | Undangan terkirim sebelum H-3 |
 | PU.06 Publikasi | — | SOP 1 Tahap E | JT-03, JT-10 | IK-11 | **IKU 3**: terbit ≤ 24 jam sesudah |
-| PU.07 Audiensi | **SP-1** | SOP 2 | JT-05, JT-08 | IK-01 | Pemohon menerima keputusan |
+| PU.07 Audiensi | **SP-1** | SOP 2 | JT-05, JT-08 | IK-01 | Permohonan lengkap tersampaikan kepada Pimpinan |
 | PD.01 Ruangan dan SKM | **SP-2** | SOP 3 | JT-05, JT-07, JT-08 | IK-12 | IKM ≥ 88,31 (mutu A) |
 | PD.02 Daftar hadir | — | SOP 4 | JT-05 | IK-13 | Rekap diserahkan ≤ 1 hari kerja |
 | PM.03 Kinerja | — | SOP 1 Tahap F | JT-03, JT-07 | IK-15 | Laporan tepat waktu |

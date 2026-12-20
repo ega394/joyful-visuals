@@ -10,8 +10,8 @@
 | **Tanggal Efektif** | ......................................... |
 | **Disahkan oleh** | Sekretaris Daerah Kota Tarakan |
 | **Nama SOP** | Pelayanan Peminjaman Ruangan dan Survei Kepuasan |
-| **Unit Kerja** | Subbagian Rumah Tangga dan Perlengkapan bersama Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan |
-| **Dasar Hukum** | 1. Undang-Undang Nomor 25 Tahun 2009 tentang Pelayanan Publik<br>2. Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi<br>3. Peraturan Menteri Pendayagunaan Aparatur Negara dan Reformasi Birokrasi Nomor 35 Tahun 2012 tentang Pedoman Penyusunan Standar Operasional Prosedur Administrasi Pemerintahan<br>4. Peraturan Menteri Pendayagunaan Aparatur Negara dan Reformasi Birokrasi Nomor 14 Tahun 2017 tentang Pedoman Penyusunan Survei Kepuasan Masyarakat Unit Penyelenggara Pelayanan Publik<br>5. Peraturan Wali Kota Tarakan Nomor 20 Tahun 2026, Pasal 18 ayat (3) huruf g |
+| **Unit Kerja** | Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan |
+| **Dasar Hukum** | 1. Undang-Undang Nomor 25 Tahun 2009 tentang Pelayanan Publik<br>2. Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi<br>3. Peraturan Menteri Pendayagunaan Aparatur Negara dan Reformasi Birokrasi Nomor 35 Tahun 2012 tentang Pedoman Penyusunan Standar Operasional Prosedur Administrasi Pemerintahan<br>4. Peraturan Menteri Pendayagunaan Aparatur Negara dan Reformasi Birokrasi Nomor 14 Tahun 2017 tentang Pedoman Penyusunan Survei Kepuasan Masyarakat Unit Penyelenggara Pelayanan Publik<br>5. Peraturan Wali Kota Tarakan Nomor 20 Tahun 2026, Pasal 19 ayat (3) huruf f dan huruf q |
 | **Kualifikasi Pelaksana** | 1. Memahami ketentuan penggunaan ruangan di lingkungan Sekretariat Daerah<br>2. Mengetahui kapasitas dan kelengkapan setiap ruangan<br>3. Mampu mengoperasikan Aplikasi Prokopim Hibot<br>4. Memahami cara menghitung IKM |
 | **Keterkaitan** | 1. Standar Pelayanan SP-2<br>2. Peta Proses Bisnis PD.01<br>3. SOP 1 — Pengelolaan Terpadu Kegiatan Pimpinan (dipanggil dari langkah 30)<br>4. SOP 4 — Penyelenggaraan Daftar Hadir Digital<br>5. Petunjuk Teknis JT-05, JT-07, dan JT-08 |
 | **Peralatan/Perlengkapan** | 1. Aplikasi Prokopim Hibot: kalender ketersediaan, formulir daring, dan halaman survei<br>2. Perangkat komputer atau telepon pintar dengan sambungan internet<br>3. Surat permohonan resmi bernomor<br>4. Sambungan WhatsApp untuk pemberitahuan dan tautan survei |
@@ -32,7 +32,7 @@
 | 6 | Menyetujui permohonan | Pengelola Ruangan | Hasil telaah | 5 menit | Permohonan berstatus **Disetujui** | Keputusan dikirim otomatis melalui WhatsApp. Lanjut ke langkah 8 |
 | 7 | Menolak permohonan disertai alasan | Pengelola Ruangan | Alasan | 10 menit | Permohonan berstatus **Ditolak** | Keputusan dikirim otomatis melalui WhatsApp. Prosedur berhenti |
 | 8 | Mencetak surat konfirmasi peminjaman | Pemohon | Permohonan disetujui | 10 menit | Surat konfirmasi |  |
-| 9 | Menyiapkan ruangan dan kelengkapannya | Pengelola Ruangan | Jadwal peminjaman | Sebelum sesi dimulai | Ruangan siap | Daftar hadir digital, bila diperlukan, mengikuti SOP 4 |
+| 9 | Menyiapkan ruangan dan kelengkapannya | Pengelola Ruangan | Jadwal peminjaman | Sebelum sesi dimulai | Ruangan siap | Kebersihan dan perlengkapan ruangan dikoordinasikan dengan Subbagian Rumah Tangga dan Perlengkapan. Daftar hadir digital, bila diperlukan, mengikuti SOP 4 |
 | 10 | Menggunakan ruangan sesuai tanggal dan sesi yang disetujui | Pemohon | Surat konfirmasi | Sesuai jadwal | Ruangan terpakai |  |
 | 11 | Menerima tautan survei kepuasan | Pemohon | Pesan WhatsApp otomatis | 17.00 WITA hari terakhir peminjaman | Tautan diterima | Tautan pribadi, berlaku 7 hari |
 | 12 | Mengisi sembilan unsur survei beserta saran | Pemohon | Tautan survei | 5 menit | Jawaban tercatat | Pengisian bersifat sukarela |

@@ -9,7 +9,7 @@ SESUAI DENGAN KETENTUAN PERATURAN PERUNDANG-UNDANGAN YANG BERLAKU.
 
 | Janji Layanan | |
 |---|---|
-| Permohonan audiensi diperiksa paling lama **1 hari kerja** dan diteruskan kepada Pimpinan paling lama **3 hari kerja** sejak lengkap | SP-1 |
+| Permohonan audiensi yang lengkap **disampaikan kepada Pimpinan**, dan keputusannya diteruskan kepada pemohon | SP-1 |
 | Permohonan peminjaman ruangan diputuskan paling lama **1 hari kerja** | SP-2 |
 | Keputusan dikirim **seketika** melalui WhatsApp | SP-1, SP-2 |
 | Seluruh layanan **tidak dipungut biaya** | SP-1, SP-2 |

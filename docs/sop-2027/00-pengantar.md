@@ -11,8 +11,8 @@ Bagian Umum membawahkan tiga Subbagian:
 
 | Subbagian | Pasal | Kaitan dengan dokumen ini |
 |---|---|---|
-| Subbagian Rumah Tangga dan Perlengkapan | 18 | Penyiapan sarana dan prasarana kegiatan Pimpinan, termasuk ruangan (SOP 3) |
-| **Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan** | **19** | **Pelaksana utama seluruh proses dalam dokumen ini** |
+| Subbagian Rumah Tangga dan Perlengkapan | 18 | Penyiapan sarana dan prasarana pendukung kegiatan Pimpinan |
+| **Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan** | **19** | **Pelaksana utama seluruh proses dalam dokumen ini, termasuk peminjaman ruangan (SOP 3)** |
 | Subbagian Tata Usaha Pimpinan, Staf Ahli dan Kepegawaian | 20 | Persuratan, rapat dinas, dan kearsipan (penomoran dan arsip undangan) |
 
 Pasal 19 ayat (3) memberi Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan delapan belas
@@ -63,7 +63,7 @@ Matriks keterkaitan lengkap dimuat pada bagian akhir Peta Proses Bisnis.
 |---|---|---|---|
 | 1 | **SOP Terpadu Pengelolaan Kegiatan Pimpinan** | Satu alur bersambung dari surat masuk sampai laporan kinerja | Kabag Umum dan Subbagian PKDP |
 | 2 | Pelayanan Permohonan Audiensi | Layanan publik (SP-1); permohonan yang disetujui bersambung ke SOP 1 | Subbagian PKDP |
-| 3 | Pelayanan Peminjaman Ruangan dan Survei Kepuasan | Layanan publik (SP-2), berdiri sendiri | Pengelola Ruangan |
+| 3 | Pelayanan Peminjaman Ruangan dan Survei Kepuasan | Layanan publik (SP-2), berdiri sendiri | Pengelola Ruangan pada Subbagian PKDP |
 | 4 | Penyelenggaraan Daftar Hadir Digital | Layanan pendukung, berdiri sendiri | Subbagian PKDP |
 
 **SOP 1** menyatukan tujuh tahap yang pada tahun 2026 diatur dalam SOP terpisah, yaitu
@@ -181,7 +181,7 @@ Tenggat bertahap naskah sambutan, agar pengesahan umumnya selesai dalam jam kerj
 | Ajudan | Ajudan Wali Kota / Wakil Wali Kota | Mencatat disposisi kehadiran atas nama Pimpinan; menerima naskah sambutan |
 | Sespri | Sekretaris Pribadi | Memantau disposisi dan memastikan pesan penunjukan atau pembatalan sampai kepada pejabat |
 | Pejabat yang mewakili | Pejabat yang ditunjuk | Mengonfirmasi kehadiran dan mewakili Pimpinan |
-| Pengelola Ruangan | Kasubbag RTP, atau pejabat/pelaksana lain yang ditunjuk Kabag Umum | Menelaah dan memutuskan permohonan peminjaman ruangan |
+| Pengelola Ruangan | Pejabat atau pelaksana pada Subbagian PKDP yang ditunjuk Kabag Umum | Menelaah dan memutuskan permohonan peminjaman ruangan |
 | Pejabat TTD | Pejabat penanda tangan menurut tata naskah dinas | Menandatangani undangan kedinasan |
 
 Apabila pejabat yang berwenang berhalangan, kewenangannya dijalankan **Pelaksana Harian (PLH)**
