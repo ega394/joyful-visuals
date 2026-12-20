@@ -31,7 +31,7 @@ describe("agenda pagi ke grup WhatsApp = Rekap WA hari ini", () => {
     expect(keGrup).toBe(diApp.slice(0, -kaki.length) + catatanGrup("Bagian Umum") + "\n\n" + kaki);
     expect(keGrup).toContain("*acuan penugasan mewakili Pimpinan* dan dimonitor oleh Bagian Umum Setda Kota Tarakan");
     expect(keGrup).toContain("berlaku sesuai keadaan pada saat pesan ini dikirimkan dan *dapat berubah sewaktu-waktu*");
-    expect(keGrup).toContain("Ajudan, Sespri, atau staf yang diperbantukan");
+    expect(keGrup).not.toContain("Ajudan");
     expect(diApp).toContain("*AGENDA KEGIATAN PIMPINAN*\n*Rabu, 16 Desember 2026*");
     expect(diApp.indexOf("Upacara")).toBeLessThan(diApp.indexOf("Zoom Pusat"));
     expect(diApp).toContain("✅ Wali Kota _diwakili oleh Sekda_");

@@ -101,13 +101,11 @@ function susunPesanGrup(jadwal, tanggal, { bagianSingkat = "Protokol & Komunikas
 // Catatan untuk grup perangkat daerah, disisipkan tepat di atas baris
 // "Disiapkan oleh ..." (baris terakhir teks Rekap WA).
 // Pesan grup adalah acuan penugasan mewakili Pimpinan yang dimonitor,
-// tetapi berlaku sesuai keadaan saat dikirim: perubahan lewat ajudan/sespri.
+// tetapi berlaku sesuai keadaan saat dikirim dan dapat berubah.
 const catatanGrup = (bagian) => [
   "⚠️ *PERHATIAN*",
   "Pesan ini merupakan *acuan penugasan mewakili Pimpinan* dan dimonitor oleh " + bagian + " Setda Kota Tarakan. " +
     "Penugasan dan status kehadiran berlaku sesuai keadaan pada saat pesan ini dikirimkan dan *dapat berubah sewaktu-waktu*.",
-  "Setiap perubahan disampaikan melalui Ajudan, Sespri, atau staf yang diperbantukan dalam pelaksanaan tugas. " +
-    "Pejabat yang tercantum mewakili Pimpinan dimohon memastikan kembali sebelum kegiatan dilaksanakan.",
 ].join("\n");
 function denganCatatan(teks, bagian) {
   const i = teks.lastIndexOf("\n");
