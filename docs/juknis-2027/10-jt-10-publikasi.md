@@ -4,7 +4,7 @@
 |---|---|
 | **Tujuan** | Memastikan setiap kegiatan Pimpinan didokumentasikan dan dipublikasikan dengan benar paling lambat 24 jam sesudah acara selesai |
 | **Ruang lingkup** | Penugasan peliput, dokumentasi, penyusunan caption dan rilis, persetujuan, Mode Darurat, dan publikasi |
-| **Dasar** | Undang-Undang Nomor 14 Tahun 2008 tentang Keterbukaan Informasi Publik; Peraturan Presiden Nomor 95 Tahun 2018; Peraturan Wali Kota Tarakan Nomor 20 Tahun 2026 Pasal 19 ayat (3) huruf n dan p |
+| **Dasar** | Undang-Undang Nomor 14 Tahun 2008 tentang Keterbukaan Informasi Publik; Peraturan Presiden Nomor 95 Tahun 2018; Surat Edaran Menteri Komunikasi dan Informatika Nomor 9 Tahun 2023 tentang Etika Kecerdasan Artifisial; Peraturan Wali Kota Tarakan Nomor 20 Tahun 2026 Pasal 19 ayat (3) huruf n dan p |
 | **Pemilik** | Kasubbag PKDP |
 | **Keterkaitan** | SOP 1 langkah 34–37; JT-03; IK-07, IK-11 |
 | **Rekaman** | 1. Foto dan catatan liputan<br>2. Draf, persetujuan, dan tautan postingan |
@@ -30,7 +30,8 @@ Pernyataan Pimpinan dikutip sesuai yang disampaikan.
    Pertama)** untuk akun pribadi Pimpinan.
 3. **📰 Teks Rilis / Berita Web**: rilis untuk media dan laman resmi.
 4. Hasil kecerdasan buatan **wajib diperiksa** oleh penyusun: nama, jabatan, angka, tempat,
-   dan kutipan harus sesuai kenyataan.
+   dan kutipan harus sesuai kenyataan. Data pribadi dan informasi yang dikecualikan tidak
+   dimasukkan ke AI Newsroom (JT-05).
 5. Draf disimpan dengan **💾 Simpan Draft**, lalu diajukan dengan **📤 Ajukan ke Kasubbag**.
 
 ## C. Persetujuan
@@ -53,7 +54,5 @@ Pernyataan Pimpinan dikutip sesuai yang disampaikan.
    Kota Tarakan.
 2. Batas terbit: **24 jam sesudah jam selesai** acara. Waktu terbit Instagram dipakai untuk
    IKU 3 (JT-03).
-3. Aplikasi mencocokkan postingan dengan agenda secara otomatis. Bila tidak cocok, Staf
-   Komdok memilih postingan secara manual pada menu **Indikator Kinerja**. Bila hasil
-   otomatis keliru, tautannya ditolak.
+3. Postingan dicocokkan dengan agenda secara otomatis atau manual menurut JT-03 huruf E.
 

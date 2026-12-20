@@ -16,6 +16,13 @@
 2. **Untuk tujuan itu saja.** Data permohonan hanya dipakai untuk layanan yang dimohon.
 3. **Pemberitahuan.** Setiap formulir publik menautkan halaman **/privasi**.
 4. **Akses terbatas.** Data hanya dibuka oleh peran yang memerlukan (JT-01).
+5. **Pihak ketiga.** Layanan pihak ketiga yang ikut mengolah data (gerbang WhatsApp,
+   penyimpanan awan, dan layanan kecerdasan buatan) hanya dipakai sesudah dinilai bersama
+   Dinas yang membidangi komunikasi dan informatika. Ke layanan kecerdasan buatan tidak
+   dimasukkan data pribadi maupun informasi yang dikecualikan.
+6. **Pejabat pelindungan data.** Pemrosesan data untuk pelayanan publik dikoordinasikan dengan
+   pejabat atau petugas pelindungan data pribadi yang ditunjuk Pemerintah Kota Tarakan
+   (Pasal 53 Undang-Undang Nomor 27 Tahun 2022).
 
 ## B. Data Menurut Layanan
 

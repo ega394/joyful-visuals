@@ -1,0 +1,107 @@
+# Bagian 4. Kritik Substansi
+
+Catatan berikut bukan soal kepatuhan, tetapi soal mutu rancangan. Masing-masing memerlukan
+keputusan Kepala Bagian Umum.
+
+## S-1. Pengecualian Kegiatan Mendadak
+
+**Kritik.** Kegiatan yang disetujui kurang dari 48 jam sebelum dimulai tidak masuk rumus
+naskah sambutan. Bila porsinya besar, nilai IKU 3 tampak baik padahal banyak naskah
+terlambat.
+
+**Usulan.** Laporan bulanan memuat IKU 3 **dengan dan tanpa** pengecualian, serta porsi
+kegiatan mendadak. Bila porsinya lebih dari seperlima kegiatan, sebabnya ditelaah bersama
+penyelenggara kegiatan.
+
+**Status:** Keputusan Kabag.
+
+## S-2. Saat Selesai Publikasi
+
+**Kritik.** Bila akun Instagram belum tersambung, saat selesai publikasi diukur dari waktu
+persetujuan, bukan waktu terbit (JT-10 huruf C). Ukuran ini mudah dipenuhi tetapi tidak
+menggambarkan layanan kepada masyarakat.
+
+**Usulan.** Ketentuan ini dinyatakan **sementara** dengan batas waktu, misalnya sampai 31
+Maret 2027. Sesudah itu saat selesai adalah waktu terbit.
+
+**Status:** Keputusan Kabag.
+
+## S-3. Pembatalan oleh Pengelola dan Prioritas Pimpinan
+
+**Kritik.** SOP 3 hanya mengatur pembatalan oleh pemohon. Belum ada langkah bila ruangan
+yang sudah disetujui ternyata diperlukan untuk kegiatan Pimpinan, atau rusak.
+
+**Usulan.** Ditambahkan Bagian Prosedur C: pembatalan atau pemindahan oleh Pengelola
+Ruangan, dengan alasan tertulis, pemberitahuan paling lambat H-1, dan tawaran ruangan atau
+tanggal pengganti. Ketentuan ini juga dimuat dalam komponen Jaminan Pelayanan SP-2.
+
+**Status:** Keputusan Kabag.
+
+## S-4. Syarat Surat Bernomor
+
+**Kritik.** SP-2 mewajibkan surat permohonan bernomor. Kelompok masyarakat, komunitas, atau
+pelajar sering tidak memiliki sistem penomoran surat.
+
+**Usulan.** Untuk pemohon perorangan atau komunitas, surat dapat diganti dengan surat
+pernyataan penanggung jawab sesuai templat yang disediakan aplikasi.
+
+**Status:** Keputusan Kabag.
+
+## S-5. Survei Kepuasan Layanan Audiensi
+
+**Kritik.** SKM baru tersedia untuk peminjaman ruangan. SP-1 belum memiliki alat ukur
+kepuasan, padahal komponen evaluasi kinerja pelaksana mensyaratkannya.
+
+**Usulan.** Aplikasi mengirim tautan survei kepada pemohon audiensi sesudah keputusan
+Pimpinan diteruskan. Sampai fitur siap, survei dilakukan dengan formulir sederhana.
+
+**Status:** Keputusan Kabag.
+
+## S-6. Uji Prosedur Darurat
+
+**Kritik.** JT-01 huruf E baru ditulis dan belum pernah dijalankan.
+
+**Usulan.** Diuji sekali pada Januari 2027 dengan skenario aplikasi tidak dapat diakses
+selama setengah hari kerja. Hasilnya dimuat dalam laporan bulanan.
+
+**Status:** Keputusan Kabag.
+
+## S-7. Tenggat bagi Pimpinan
+
+**Kritik.** Tenggat disposisi kehadiran "sebelum H-1" ditujukan kepada Pimpinan. Tenggat
+ini tidak dapat ditegakkan oleh Bagian Umum.
+
+**Usulan.** Dirumuskan sebagai **sasaran layanan** dan dikawal oleh Ajudan dan Sekretaris
+Pribadi. Keterlambatan disposisi dicatat tetapi tidak dihitung sebagai kegagalan pelaksana.
+
+**Status:** Keputusan Kabag.
+
+## S-8. Instruksi Kerja Mengikuti Tampilan Aplikasi
+
+**Kritik.** Instruksi Kerja menyebut nama tombol dan menu. Setiap perubahan tampilan
+membuatnya usang.
+
+**Usulan.** Setiap Instruksi Kerja diberi **nomor versi dan tanggal**. Perubahan tampilan
+aplikasi yang mengubah langkah wajib diikuti pemutakhiran Instruksi Kerja dalam 7 hari.
+
+**Status:** Keputusan Kabag.
+
+## S-9. Ringkasan bagi Pimpinan
+
+**Kritik.** Dokumen lengkap berjumlah lebih dari 80 halaman. Pimpinan dan Ajudan hanya
+memerlukan sebagian kecil.
+
+**Usulan.** Disusun **satu halaman** bagi Pimpinan, Ajudan, dan Sekretaris Pribadi:
+kapan jadwal masuk, kapan disposisi diperlukan, dan kapan naskah tersedia.
+
+**Status:** Keputusan Kabag.
+
+## S-10. Fitur yang Masih Uji Coba
+
+**Kritik.** Beberapa ketentuan bergantung pada fitur yang belum selesai: tampilan tingkat
+urgensi di menu Antrian (JT-02) dan perhitungan otomatis kegiatan mendadak (JT-03).
+
+**Usulan.** Fitur ini diselesaikan sebelum 1 Januari 2027. Bila tidak, ketentuan yang
+bergantung padanya diberi tanda **cara manual** dan tanggal batas peralihannya.
+
+**Status:** Keputusan Kabag.

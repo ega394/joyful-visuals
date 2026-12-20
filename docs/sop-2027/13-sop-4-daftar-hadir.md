@@ -26,7 +26,7 @@
 |---|---|---|---|---|---|---|
 | 1 | Menerima permintaan daftar hadir suatu kegiatan | Staf Protokol | Jadwal kegiatan (SOP 1 langkah 30) | 10 menit | Kebutuhan diketahui | Mulai |
 | 2 | Membuat acara daftar hadir: judul, subjudul, tanggal, jam mulai, jam selesai, dan lokasi | Staf Protokol | Data kegiatan; IK-13 | 15 menit | Acara terbuat | Pembuatan acara dapat juga dilakukan Admin RK, Kasubbag PKDP, atau Kabag Umum |
-| 3 | Menentukan isian yang diminta dari peserta | Staf Protokol | Kebutuhan data | 10 menit | Susunan isian; kode acara dan poster kode QR terbit | Isian baku: jabatan, instansi, nomor telepon, dan swafoto. Mintalah data seperlunya saja (JT-05) |
+| 3 | Menentukan isian yang diminta dari peserta | Staf Protokol | Kebutuhan data | 10 menit | Susunan isian; kode acara dan poster kode QR terbit | Isian tersedia: jabatan, instansi, nomor telepon, dan swafoto. Pilih seperlunya; swafoto hanya bila bukti kehadiran memang diperlukan (JT-05) |
 | 4 | Mencetak dan memasang poster kode QR di lokasi | Staf Protokol | Poster A4 | 30 menit | Poster terpasang | Pengisian terbuka otomatis 30 menit sebelum acara |
 | 5 | Memindai kode QR dan mengisi daftar hadir | Peserta | Telepon pintar | 5 menit | Kehadiran terekam |  |
 | 6 | Memantau pengisian | Staf Protokol | Aplikasi | Sesuai jadwal | Pengisian terpantau | Tertutup otomatis 1 jam sesudah acara, atau 6 jam sesudah mulai bila jam selesai kosong |
@@ -38,7 +38,7 @@
 
 | No | Uraian Kegiatan | Pelaksana | Kelengkapan | Waktu | Output | Keterangan |
 |---|---|---|---|---|---|---|
-| 1 | Menemukan acara yang keliru dibuat atau tidak jadi dilaksanakan | Staf Protokol | Daftar acara | 10 menit | Temuan | Mulai |
+| 1 | Menemukan acara yang keliru dibuat atau tidak jadi dilaksanakan | Staf Protokol | Daftar acara | 10 menit | Temuan | Mulai. Daftar hadir kegiatan yang sudah terlaksana tidak dihapus, tetapi disimpan sebagai arsip (JT-05) |
 | 2 | Mencadangkan data kehadiran | Staf Protokol | Rekapitulasi kehadiran | 15 menit | Data tercadangkan | **Wajib** |
 | 3 | Mengajukan penghapusan disertai alasan | Staf Protokol | Alasan | 10 menit | Pengajuan tercatat | Dapat ditarik kembali selama belum diputuskan |
 | 4 | Menelaah pengajuan penghapusan | Kabag Umum | Pengajuan dan alasan | ≤ 1 hari kerja | Hasil telaah | **Keputusan:** disetujui → langkah 5; tidak disetujui → pengajuan ditolak dan prosedur berhenti |

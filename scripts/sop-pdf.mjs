@@ -350,6 +350,8 @@ h1 { font-size: 15pt; margin: 0 0 10pt; letter-spacing: .2px; }
 h2 { font-size: 10.5pt; margin: 14pt 0 5pt; padding-bottom: 3pt;
      border-bottom: 1.2pt solid #0A1628; text-transform: uppercase; letter-spacing: .6px; }
 h3 { font-size: 9.5pt; margin: 10pt 0 4pt; }
+/* Judul tidak dibiarkan sendirian di dasar halaman. */
+h2, h3, p:has(+ ol), p:has(+ ul) { break-after: avoid; page-break-after: avoid; }
 p  { margin: 4pt 0; text-align: justify; }
 ol, ul { margin: 4pt 0 4pt 16pt; padding: 0; }
 li { margin: 2pt 0; }
@@ -608,6 +610,8 @@ const KK = KONFIG?.keputusan;
 // Dokumen tingkat Bagian (Petunjuk Teknis, Instruksi Kerja) tidak memakai
 // Keputusan Sekda, melainkan lembar pengesahan yang ditandatangani pejabatnya.
 const PS = KONFIG?.pengesahan;
+// Bahan kerja (mis. catatan telaah) tidak memuat penetapan maupun pengesahan.
+const TANPA = KONFIG?.tanpaPenetapan === true;
 const ttdKolom = (t) => `<td style="width:50%;text-align:center;vertical-align:top;border:0">
     ${t.peran}<br><b>${t.jabatan},</b><div style="height:46pt"></div>
     <b><u>${t.nama}</u></b><br>${t.nip}</td>`;
@@ -622,7 +626,7 @@ const PENGESAHAN = PS ? `
   <p style="margin-top:12pt">Ditetapkan di Tarakan<br>pada tanggal ................................</p>
   <table style="margin-top:10pt;border:0"><tbody><tr style="background:none">${PS.ttd.map(ttdKolom).join("")}</tr></tbody></table>
 </section>` : "";
-const KEPUTUSAN = PS ? PENGESAHAN : KK ? `
+const KEPUTUSAN = TANPA ? "" : PS ? PENGESAHAN : KK ? `
 <section class="naskah">
   <div class="rancangan">RANCANGAN</div>
   <div class="tengah"><img src="${LOGO}" style="width:15mm" alt=""></div>
@@ -677,7 +681,7 @@ const KEPUTUSAN = PS ? PENGESAHAN : KK ? `
 
 // Daftar isi — nomor halaman diisi pada lintasan kedua.
 const DAFTAR = KONFIG ? [
-  PS ? ["Lembar Pengesahan", "LEMBAR PENGESAHAN"] : ["Keputusan Penetapan", "KEPUTUSAN SEKRETARIS DAERAH KOTA TARAKAN"],
+  ...(TANPA ? [] : [PS ? ["Lembar Pengesahan", "LEMBAR PENGESAHAN"] : ["Keputusan Penetapan", "KEPUTUSAN SEKRETARIS DAERAH KOTA TARAKAN"]]),
   ...berkas.map(f => [judulBerkas[f], judulBerkas[f]]),
 ] : [
   ["Keputusan Penetapan Standar Operasional Prosedur", "KEPUTUSAN SEKRETARIS DAERAH KOTA TARAKAN"],
@@ -694,7 +698,7 @@ const daftarIsi = (hal) => `
 
 const rakit = (hal) => `<!doctype html><html lang="id"><head><meta charset="utf-8">
 <title>${KONFIG?.judul || "SOP Bagian Prokopim Setda Kota Tarakan"}</title>
-<style>${GAYA}</style></head><body>${SAMPUL}${KEPUTUSAN}${daftarIsi(hal)}${bagian}</body></html>`;
+<style>${GAYA}${KONFIG?.gaya || ""}</style></head><body>${SAMPUL}${KEPUTUSAN}${daftarIsi(hal)}${bagian}</body></html>`;
 
 // ── Cetak ────────────────────────────────────────────────────────
 mkdirSync(dirname(TUJUAN), { recursive: true });
@@ -735,10 +739,16 @@ import sys, json, pymupdf
 d = pymupdf.open(sys.argv[1])
 teks = [" ".join(p.get_text().split()) for p in d]
 out = []
+mulai = 0   # bab tersusun berurutan: cari mulai halaman bab sebelumnya, agar
+            # judul yang sudah disebut lebih awal (mis. di tabel Pengantar) tidak salah tunjuk
 for j in json.loads(sys.argv[2]):
-    k = next((i + 1 for i, t in enumerate(teks)
-              if not t.startswith("DAFTAR ISI") and (t.startswith(j) or (" " + j) in t[:400])), None)
-    out.append(k)
+    calon = [i for i in range(mulai, len(teks)) if not teks[i].startswith("DAFTAR ISI")]
+    k = next((i for i in calon if teks[i].startswith(j)), None)
+    if k is None:
+        k = next((i for i in calon if (" " + j) in teks[i][:400]), None)
+    out.append(None if k is None else k + 1)
+    if k is not None:
+        mulai = k
 print(json.dumps(out))
 `, TUJUAN, JSON.stringify(DAFTAR.map(d => d[1].replace(/\*\*/g, "")))], { encoding: "utf8" });
 const hal = JSON.parse(cari);

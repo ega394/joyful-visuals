@@ -58,7 +58,7 @@ dipanggil dari rantai utama bila kegiatan memerlukan ruangan, daftar hadir, atau
 | PU.06 | Dokumentasi, peliputan, dan publikasi | Pasal 19 ayat (3) huruf e, n, p | Kasubbag PKDP | Berita terbit ≤ 24 jam sesudah acara | SOP 1.34–1.37; JT-03; JT-10; IK-11 |
 | PU.07 | Permohonan audiensi | Pasal 19 ayat (3) huruf a | Kasubbag PKDP | Permohonan tersampaikan kepada Pimpinan; keputusannya diteruskan kepada pemohon | **SP-1**; SOP 2; IK-01 |
 | PU.08 | Informasi jadwal kegiatan Pimpinan | Pasal 19 ayat (3) huruf d, e | Kasubbag PKDP | Rekap harian; agenda publik | Pengantar Bagian I; JT-01 |
-| PD.01 | Peminjaman ruangan dan survei kepuasan | Pasal 19 ayat (3) huruf f, q | Kasubbag PKDP (dijalankan Pengelola Ruangan) | Ruangan terpakai sesuai izin; IKM | **SP-2**; SOP 3; JT-07; IK-12 |
+| PD.01 | Peminjaman ruangan dan survei kepuasan | Pasal 19 ayat (3) huruf q, r | Kasubbag PKDP (dijalankan Pengelola Ruangan) | Ruangan terpakai sesuai izin; IKM | **SP-2**; SOP 3; JT-07; IK-12 |
 | PD.02 | Daftar hadir digital | Pasal 19 ayat (3) huruf b, q | Kasubbag PKDP | Rekapitulasi kehadiran | SOP 4; IK-13 |
 | PD.03 | Buku Pejabat dan data kontak | Pasal 19 ayat (3) huruf q | Kabag Umum | Data kontak mutakhir dan terlindungi | JT-04; JT-05; IK-16 |
 | PD.04 | Pengguna, hak akses, dan aplikasi | Pasal 19 ayat (3) huruf q | Kabag Umum | Akun sesuai jabatan | JT-01; JT-06 |

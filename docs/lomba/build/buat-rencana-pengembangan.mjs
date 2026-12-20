@@ -166,7 +166,7 @@ function isi() {
   t(P("Prokopim Hibot diajukan dalam Lomba Inovasi Daerah Kota Tarakan 2026 melalui proposal dengan data per 5 Oktober 2026, dan ditindaklanjuti dengan paparan serta wawancara finalis pada awal November 2026. Prokopim Hibot meraih **Juara 1 tingkat Kota Tarakan** dan **Juara 1 tingkat Provinsi Kalimantan Utara** Tahun 2026. Proposal tersebut memuat rencana pengembangan berjadwal (Bagian 10.1) dan beberapa catatan terbuka, antara lain rendahnya pemanfaatan modul naskah sambutan, ketergantungan pada satu pengembang, pengelolaan data pribadi, dan ketergantungan pada kuota layanan tanpa biaya."));
   t(P("Penghargaan tersebut menjadi pengakuan sekaligus tanggung jawab: inovasi perlu dijaga keberlanjutannya, ditetapkan secara resmi, dan disiapkan untuk direplikasi. Dokumen ini disusun untuk menjawab tanggung jawab tersebut."));
   t(P("Sejak proposal disusun, berbagai pengembangan dirancang berdasarkan masukan Pimpinan dan pengguna, hasil pemeriksaan per peran, serta arahan Kepala Bagian. Pengembangan tersebut dihimpun sebagai **rencana pengembangan tahun 2027**. Sebagian komponennya telah dibangun dan **diuji coba secara terbatas** di aplikasi agar alur kerjanya dapat dinilai sebelum dibakukan. Uji coba tersebut **belum ditetapkan** sebagai prosedur resmi."));
-  t(P("Perubahan struktur organisasi yang berlaku mulai 1 Januari 2027 juga mengharuskan prosedur disusun ulang. Karena itu, penetapan komponen uji coba direncanakan bersamaan dengan pengesahan **SOP Terpadu** yang disesuaikan dengan struktur terbaru."));
+  t(P("Peraturan Wali Kota Tarakan Nomor 20 Tahun 2026, yang berlaku sejak 4 Desember 2026, menempatkan fungsi protokol dan komunikasi pimpinan pada Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan di Bagian Umum, sehingga prosedur perlu disusun ulang. Karena itu, penetapan komponen uji coba direncanakan bersamaan dengan pengesahan **SOP Terpadu** yang disesuaikan dengan struktur terbaru."));
   t(H2("B. Maksud dan Tujuan"));
   t(P("Dokumen ini dimaksudkan sebagai rencana pengembangan inovasi tahun 2027 yang disampaikan kepada Sekretaris Daerah dan perangkat daerah pengampu inovasi, dengan tujuan:"));
   t(huruf([
@@ -198,7 +198,7 @@ function isi() {
     ["Catatan pada proposal", "Komponen rencana (dalam uji coba)"],
     ["Pengesahan naskah sambutan melalui aplikasi baru 3 naskah", "Pemeriksaan naskah dibuat utuh di aplikasi: pratinjau Word, editor format baku, alur dua tingkat, catatan dan poin perbaikan, pengesah pengganti, tab Naskah, penanda tenggat, dan pengingat WA. Naskah final kini juga sampai kepada pejabat yang mewakili melalui tautan konfirmasi."],
     ["Risiko ketergantungan pada satu pengembang", "Buku Petunjuk Prokopim Hibot (36 halaman) serta panduan pemohon audiensi dan peminjaman ruang tersedia di dalam aplikasi. Aturan inti dipisahkan menjadi modul yang diuji otomatis sebagai bekal alih pengetahuan."],
-    ["Pengelolaan data pribadi", "Nomor WhatsApp pejabat disimpan di tabel tertutup yang hanya dapat dibaca peladen. Tautan konfirmasi bertanda tangan dan hanya membuka data acara yang bersangkutan, dan aset tanda tangan dipindahkan ke penyimpanan privat."],
+    ["Pengelolaan data pribadi", "Nomor WhatsApp pejabat disimpan di tabel tertutup yang hanya dapat dibaca peladen. Tautan konfirmasi diamankan dengan kode unik dan hanya membuka data acara yang bersangkutan, dan aset tanda tangan dipindahkan ke penyimpanan privat."],
     ["Ketergantungan pada kuota layanan", "Rekap besok untuk ajudan cukup melalui notifikasi aplikasi (hemat ±106 pesan per bulan). Kebutuhan pesan WhatsApp dihitung ulang menjadi ±920–940 pesan per bulan."],
   ] }));
 
@@ -258,7 +258,7 @@ function isi() {
     ["Laporan dampak triwulanan (waktu tayang agenda, konfirmasi kehadiran pejabat, IKM ruang rapat, IKU 3)", "Hasil uji coba dan kinerja terpantau berkala", "2027"],
   ]));
   t(H2("F. Kesiapan Kelembagaan"));
-  t(P("Mulai 1 Januari 2027 Bagian Protokol dan Komunikasi Pimpinan beralih ke struktur Bagian Umum. Agar inovasi tidak terputus, aplikasi disiapkan untuk beralih melalui satu pengaturan oleh Superadmin."));
+  t(P("Sesuai Peraturan Wali Kota Tarakan Nomor 20 Tahun 2026, Bagian Protokol dan Komunikasi Pimpinan beralih ke struktur Bagian Umum; pejabat lama tetap melaksanakan tugas sampai pejabat baru dilantik (Pasal 296). Agar inovasi tidak terputus, aplikasi disiapkan untuk beralih per 1 Januari 2027 melalui satu pengaturan oleh Superadmin."));
   t(rincian("Persiapan peralihan struktur organisasi", [
     ["Pengaturan struktur Prokopim ⇄ Bagian Umum di konsol Superadmin", "Peralihan dilakukan sekali tanpa mengubah kode", "Nov"],
     ["Sebutan jabatan (Kasubbag Protokol, Komunikasi, dan Dokumentasi Pimpinan), alur kerja, halaman publik, dan cetakan mengikuti struktur aktif", "Dokumen yang terbit sesuai nomenklatur yang berlaku", "Nov"],
@@ -292,7 +292,7 @@ function isi() {
     ["Waktu", "Tahap", "Keluaran"],
     [`23 Oktober–${tgl(TGL_AKHIR).replace(/ 2026$/, "")} 2026`, "Uji coba terbatas komponen rencana (telah berjalan)", "Fitur uji coba dan catatan hasil awal"],
     ["Januari 2027", "Peralihan aplikasi ke struktur Bagian Umum; uji coba dilanjutkan pada struktur baru", "Aplikasi sesuai struktur baru"],
-    ["Januari–Maret 2027", "Penyusunan SOP Terpadu (satu alur bersambung dari penerimaan undangan sampai pelaporan kinerja, termasuk ketentuan keputusan di dalam dan di luar jam kerja serta standar ketepatan waktu) dan SOP layanan yang berdiri sendiri, antara lain peminjaman ruangan", "Rancangan SOP Terpadu dan SOP layanan"],
+    ["Januari–Maret 2027", "Pembahasan rancangan Tata Kelola Layanan (Peta Proses Bisnis, Standar Pelayanan, SOP Terpadu, SOP layanan yang berdiri sendiri, Petunjuk Teknis, dan Instruksi Kerja; telah disusun Desember 2026) bersama Bagian Hukum dan Bagian Organisasi, serta forum konsultasi publik Standar Pelayanan", "Rancangan final dan berita acara forum konsultasi publik"],
     ["Maret 2027", "Evaluasi uji coba; pengesahan SOP Terpadu dan SOP layanan oleh Sekretaris Daerah; penetapan komponen yang dilanjutkan", "SOP Terpadu disahkan; daftar komponen ditetapkan"],
     ["April–Desember 2027", "Pelaksanaan penuh, laporan dampak triwulanan, alih pengetahuan, dan pembaruan kebijakan privasi", "Laporan triwulan; pengelola kedua"],
     ["Juli–Desember 2027", "Paket replikasi bagi perangkat daerah dan pemerintah daerah lain", "Paket replikasi"],
@@ -304,7 +304,7 @@ function isi() {
   t(tabel({ judul: "Rencana kegiatan tahun 2027", kolom: [6, 33, 29, 14, 18], rataTengah: [0, 3], baris: [
     ["No", "Kegiatan", "Keluaran", "Waktu", "Mitra"],
     ["1", "Pelaksanaan peralihan ke struktur Bagian Umum dan pemeriksaan pascaperalihan", "Sebutan, kop, penandatangan, dan akun sesuai struktur baru", "Januari", "Bagian Organisasi"],
-    ["2", "Penyusunan dan pengesahan SOP Terpadu serta SOP layanan yang berdiri sendiri (peminjaman ruangan dan layanan lain) sesuai struktur Bagian Umum", "SOP Terpadu dan SOP layanan yang disahkan", "Januari–Maret", "Bagian Organisasi; Sekretaris Daerah"],
+    ["2", "Pembahasan dan penetapan Tata Kelola Layanan Bagian Umum: SOP Terpadu, SOP layanan yang berdiri sendiri, Standar Pelayanan, Petunjuk Teknis, dan Instruksi Kerja (rancangan telah disusun Desember 2026)", "Keputusan Sekretaris Daerah dan dokumen penjabarannya", "Januari–Maret", "Bagian Hukum; Bagian Organisasi; Sekretaris Daerah"],
     ["3", "Penyempurnaan disposisi: kabar otomatis bila jam atau tempat berubah setelah penunjukan, dan bila agenda ditarik kembali", "Pejabat yang mewakili selalu menerima keadaan terbaru", "Januari–Maret", "—"],
     ["4", "Pembaruan Kebijakan Privasi dan uji keamanan aplikasi", "Kebijakan privasi mutakhir; hasil uji dan tindak lanjutnya", "Februari–Juni", "DKISP; Bagian Hukum"],
     ["5", "Alih pengetahuan kepada pengelola kedua dan dokumentasi teknis", "Pengelola kedua mampu mengoperasikan dan memelihara aplikasi", "Januari–Juni", "DKISP"],
@@ -321,7 +321,7 @@ function isi() {
   t(huruf([
     "**Penetapan hasil uji coba.** Komponen yang telah diuji coba mohon dinilai bersama dan ditetapkan melalui pengesahan SOP Terpadu.",
     "**Kedudukan pesan WhatsApp penunjukan dan konfirmasi melalui tautan.** Perlu ditegaskan sebagai sarana penyampaian dan pemantauan disposisi yang melengkapi, bukan menggantikan, naskah dinas.",
-    "**Pengampu inovasi setelah 1 Januari 2027.** Diperlukan penegasan unit pengelola dalam struktur Bagian Umum dan pemutakhiran Keputusan Sekretaris Daerah tentang Tim Koordinasi.",
+    "**Pengampu inovasi setelah peralihan struktur.** Diperlukan penegasan unit pengelola dalam struktur Bagian Umum dan pemutakhiran Keputusan Sekretaris Daerah tentang Tim Koordinasi.",
     "**Penetapan inovasi daerah.** Diperlukan arahan mengenai penetapan Prokopim Hibot sebagai inovasi daerah sesuai ketentuan inovasi daerah yang berlaku.",
     "**Pemanfaatan nomor WhatsApp pejabat dan data jawaban konfirmasi.** Diperlukan dasar pemrosesan dan pemberitahuan kepada pejabat sesuai ketentuan pelindungan data pribadi.",
     "**Pemanfaatan laporan Jam Kerja Tim.** Laporan ini ditujukan sebagai alat pengaturan beban kerja, bukan penilaian disiplin; perlu diselaraskan dengan pengelola kepegawaian.",
