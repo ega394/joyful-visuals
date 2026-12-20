@@ -7,9 +7,10 @@
  * aplikasi, sehingga nama yang dipilih pimpinan/ajudan selalu cocok dengan
  * nomornya. Nomor tidak pernah dikirim ke peran lain.
  */
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { pejabatPerwakilan } from "../lib/sebutan.js";
 import { segarkanStatus } from "../lib/statusDisposisi.js";
+import { bisaPilihKontak, pilihKontak, bacaVCard } from "../lib/kontakHP.js";
 
 const NAVY = "#0A1628";
 const baru = (sebutan = "") => ({ sebutan, nama: "", nomor: "", aktif: true, _k: Math.random().toString(36).slice(2) });
@@ -39,6 +40,42 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
     }).catch((e) => { setGalat(e.message); setDaftar([]); });
   }, [ambil, terima]);
 
+  // ── Ambil dari kontak HP ──────────────────────────────────────────────
+  // Android: daftar kontak HP langsung. Lainnya (iPhone, komputer): berkas
+  // .vcf. `sasaran` = baris yang diisi, atau "baru" = tambah baris baru.
+  const berkas = useRef(null);
+  const sasaran = useRef("baru");
+  const pesan = (t, j) => { if (showT) showT(t, j); };
+  const terapkan = (kontak, ke) => {
+    if (!kontak.length) { pesan("Kontak tidak berisi nomor", "warn"); return; }
+    if (ke === "baru") {
+      setDaftar((p) => {
+        const ada = new Set(p.map((x) => x.nomor.replace(/\D/g, "")).filter(Boolean));
+        const tambah = kontak.filter((k) => k.nomor && !ada.has(k.nomor)).map((k) => ({ ...baru(), nama: k.nama, nomor: k.nomor }));
+        pesan(tambah.length ? "📇 " + tambah.length + " kontak ditambahkan — isi jabatannya" : "Kontak itu sudah ada di daftar", tambah.length ? "info" : "warn");
+        return [...p, ...tambah];
+      });
+      return;
+    }
+    const k = kontak[0];
+    setDaftar((p) => p.map((x, j) => (j === ke ? { ...x, nomor: k.nomor || x.nomor, nama: x.nama.trim() ? x.nama : k.nama } : x)));
+    pesan("📇 " + (k.nama || "Kontak") + " · " + (k.nomor || "tanpa nomor") + (k.lain.length ? " (nomor lain: " + k.lain.join(", ") + ")" : ""), "info");
+  };
+  const dariKontak = async (ke) => {
+    sasaran.current = ke;
+    if (!bisaPilihKontak()) { berkas.current && berkas.current.click(); return; }
+    try { terapkan(await pilihKontak({ banyak: ke === "baru" }), ke); }
+    catch (e) { if (e && e.name !== "AbortError" && e.name !== "InvalidStateError") pesan("Kontak HP tidak dapat dibuka: " + (e.message || e), "error"); }
+  };
+  const bacaBerkas = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    if (f.size > 2_000_000) { pesan("Berkas kontak terlalu besar", "error"); return; }
+    const kontak = bacaVCard(await f.text());
+    terapkan(sasaran.current === "baru" ? kontak : kontak.slice(0, 1), sasaran.current);
+  };
+
   const ubah = (i, medan, nilai) => setDaftar((p) => p.map((x, j) => (j === i ? { ...x, [medan]: nilai } : x)));
   const geser = (i, arah) => setDaftar((p) => {
     const j = i + arah; if (j < 0 || j >= p.length) return p;
@@ -47,6 +84,7 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
   const bersih = (daftar || []).map(({ _k, ...p }) => p);
   const berubah = daftar && JSON.stringify([bersih, otomatis, jeda]) !== tersimpan;
   const tanpaNomor = bersih.filter((p) => p.sebutan.trim() && p.aktif && !p.nomor.trim()).length;
+  const tanpaJabatan = bersih.filter((p) => !p.sebutan.trim() && (p.nama.trim() || p.nomor.trim())).length;
 
   const simpan = async () => {
     setSibuk(true); setGalat("");
@@ -104,9 +142,12 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
             <div key={p._k} style={isMobile
               ? { display: "grid", gap: 6, padding: 10, borderRadius: 10, border: "1px solid #E2E8F0", background: p.aktif ? "white" : "#F8FAFC" }
               : { display: "grid", gridTemplateColumns: "1.2fr 1.4fr 1fr 64px 96px", gap: 6, alignItems: "center" }}>
-              <input value={p.sebutan} onChange={(e) => ubah(i, "sebutan", e.target.value)} placeholder="mis. Asisten I" style={{ ...masukan, fontWeight: 700 }} aria-label="Jabatan" />
+              <input value={p.sebutan} onChange={(e) => ubah(i, "sebutan", e.target.value)} placeholder="mis. Asisten I" style={{ ...masukan, fontWeight: 700, borderColor: !p.sebutan.trim() && (p.nama.trim() || p.nomor.trim()) ? "#F97316" : "#CBD5E1" }} aria-label="Jabatan" />
               <input value={p.nama} onChange={(e) => ubah(i, "nama", e.target.value)} placeholder="Nama & gelar (opsional)" style={masukan} aria-label="Nama pejabat" />
-              <input value={p.nomor} onChange={(e) => ubah(i, "nomor", e.target.value)} placeholder="08…" inputMode="tel" style={{ ...masukan, borderColor: p.aktif && p.sebutan.trim() && !p.nomor.trim() ? "#FDBA74" : "#CBD5E1" }} aria-label="Nomor WA" />
+              <span style={{ display: "flex", gap: 4, minWidth: 0 }}>
+                <input value={p.nomor} onChange={(e) => ubah(i, "nomor", e.target.value)} placeholder="08…" inputMode="tel" style={{ ...masukan, borderColor: p.aktif && p.sebutan.trim() && !p.nomor.trim() ? "#FDBA74" : "#CBD5E1" }} aria-label="Nomor WA" />
+                <button onClick={() => dariKontak(i)} style={{ ...kecil, width: 34, height: "auto", fontSize: 15 }} title="Ambil dari kontak HP" aria-label="Ambil nomor dari kontak HP">📇</button>
+              </span>
               <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: isMobile ? "space-between" : "flex-start" }}>
                 <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "#334155", cursor: "pointer" }}>
                   <input type="checkbox" checked={p.aktif} onChange={(e) => ubah(i, "aktif", e.target.checked)} style={{ width: 17, height: 17 }} />
@@ -125,10 +166,20 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
               </span>}
             </div>
           ))}
-          <button onClick={() => setDaftar((x) => [...x, baru()])} style={{ padding: "8px 12px", borderRadius: 9, border: "1.5px dashed #CBD5E1", background: "white", color: "#334155", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>+ Tambah pejabat</button>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <button onClick={() => setDaftar((x) => [...x, baru()])} style={{ padding: "8px 12px", borderRadius: 9, border: "1.5px dashed #CBD5E1", background: "white", color: "#334155", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>+ Tambah pejabat</button>
+            <button onClick={() => dariKontak("baru")} style={{ padding: "8px 12px", borderRadius: 9, border: "1.5px solid #93C5FD", background: "#EFF6FF", color: "#1D4ED8", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>📇 Tambah dari kontak HP</button>
+          </div>
+          <div style={{ fontSize: 11.5, color: "#64748B", lineHeight: 1.5 }}>
+            {bisaPilihKontak()
+              ? "📇 membuka daftar kontak HP ini; hanya kontak yang Bapak/Ibu pilih yang diambil. Nomor baru tersimpan setelah menekan Simpan."
+              : "HP/peramban ini belum dapat membuka daftar kontak langsung (iPhone & komputer). 📇 akan meminta berkas kontak (.vcf): di iPhone buka Kontak → pilih pejabat → Bagikan Kontak → Simpan ke File."}
+          </div>
+          <input ref={berkas} type="file" accept=".vcf,text/vcard,text/x-vcard" onChange={bacaBerkas} style={{ display: "none" }} />
         </div>
       )}
 
+      {tanpaJabatan > 0 && <div style={{ fontSize: 12, color: "#C2410C", marginTop: 8 }}>⚠️ {tanpaJabatan} baris belum diisi jabatannya — baris tanpa jabatan tidak ikut tersimpan.</div>}
       {tanpaNomor > 0 && <div style={{ fontSize: 12, color: "#B45309", marginTop: 8 }}>⚠️ {tanpaNomor} pejabat aktif belum bernomor — kabar untuknya diteruskan Sespri secara manual.</div>}
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10 }}>
         <button onClick={simpan} disabled={!berubah || sibuk} style={{ padding: "9px 14px", borderRadius: 9, border: "none", background: berubah ? "#16A34A" : "#CBD5E1", color: "white", fontWeight: 700, fontSize: 13, cursor: berubah ? "pointer" : "not-allowed" }}>
