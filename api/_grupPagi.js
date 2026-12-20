@@ -95,7 +95,18 @@ function susunPesanGrup(jadwal, tanggal, { bagianSingkat = "Protokol & Komunikas
   if (!pub.length) {
     return uji ? tanda + "*AGENDA KEGIATAN PIMPINAN*\n*" + fmtTanggal(tanggal) + "*\n\nBelum ada agenda pimpinan yang disetujui untuk hari ini.\n\n_Disiapkan oleh " + bagianSingkat + " Setda Kota Tarakan_" : null;
   }
-  return tanda + teksRekapWA(pub, { label: fmtTanggal(tanggal), bagianSingkat });
+  return tanda + denganCatatan(teksRekapWA(pub, { label: fmtTanggal(tanggal), bagianSingkat }));
+}
+
+// Catatan untuk grup perangkat daerah, disisipkan tepat di atas baris
+// "Disiapkan oleh ..." (baris terakhir teks Rekap WA).
+const CATATAN_GRUP =
+  "_Catatan: Konfirmasi kehadiran Pimpinan di atas berlaku sesuai keadaan pada saat pesan ini dikirimkan " +
+  "dan dapat berubah sewaktu-waktu. Informasi terkini mengenai kehadiran Pimpinan disampaikan melalui " +
+  "Ajudan, Sespri, atau staf yang diperbantukan dalam pelaksanaan tugas._";
+function denganCatatan(teks) {
+  const i = teks.lastIndexOf("\n");
+  return teks.slice(0, i + 1) + CATATAN_GRUP + "\n\n" + teks.slice(i + 1);
 }
 
 const bagianSingkat = async () => ((await modeBaru()) ? "Bagian Umum" : "Protokol & Komunikasi Pimpinan");
@@ -212,7 +223,7 @@ async function kirimUjiKeGrup() {
 }
 
 module.exports = {
-  susunPesanGrup, teksRekapWA, bacaDaftarFonnte,
+  susunPesanGrup, teksRekapWA, bacaDaftarFonnte, CATATAN_GRUP,
   bacaSetelan, simpanSetelan, bacaDaftarTersimpan, segarkanDaftarGrup,
   kirimAgendaPagiKeGrup, kirimUjiKeGrup, slotCocok, jamSetelan, JAM_PILIHAN, JAM_BAWAAN,
 };
