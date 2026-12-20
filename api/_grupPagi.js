@@ -51,13 +51,21 @@ function fmtTanggal(t) {
 // Pesan grup sama persis dengan tombol Salin di menu "Rekap WA Hari Ini".
 // Ubah keduanya bersamaan; kesamaannya dijaga src/test/grupPagi.test.ts.
 // Catatan acuan penugasan, tepat di atas baris "Disiapkan oleh ...".
-const catatanRekap = (bagian) => [
+// "Minggu, 20 Desember 2026 pukul 05.03 WITA" — saat teks disusun/dikirim.
+const waktuKirim = (ms) => {
+  const d = new Date(ms);
+  const tgl = d.toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const jam = d.toLocaleTimeString("id-ID", { timeZone: "Asia/Makassar", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).replace(":", ".");
+  return tgl + " pukul " + jam + " WITA";
+};
+const catatanRekap = (bagian, waktu) => [
   "⚠️ *PERHATIAN*",
   "Pesan ini merupakan *acuan penugasan mewakili Pimpinan* dan dimonitor oleh " + bagian + " Setda Kota Tarakan. " +
     "Penugasan dan status kehadiran berlaku sesuai keadaan pada saat pesan ini dikirimkan dan *dapat berubah sewaktu-waktu*.",
+  "_Dikirim: " + waktuKirim(waktu) + "_",
 ].join("\n");
 
-function teksRekapWA(pub, { label, bagianSingkat }) {
+function teksRekapWA(pub, { label, bagianSingkat, waktu = Date.now() }) {
   const baris = ["*AGENDA KEGIATAN PIMPINAN*", "*" + label + "*", ""];
   pub.forEach((ev, i) => {
     baris.push("*" + (i + 1) + ". " + ev.namaAcara + "*");
@@ -85,7 +93,7 @@ function teksRekapWA(pub, { label, bagianSingkat }) {
     }
     baris.push("");
   });
-  baris.push(catatanRekap(bagianSingkat), "");
+  baris.push(catatanRekap(bagianSingkat, waktu), "");
   baris.push("_Disiapkan oleh " + bagianSingkat + " Setda Kota Tarakan_");
   return baris.join("\n");
 }
@@ -95,7 +103,7 @@ function teksRekapWA(pub, { label, bagianSingkat }) {
  * tanpa yang disembunyikan dari Rekap WA (`tersembunyi`), urut jam (WITA).
  * Null bila tidak ada agenda — kecuali `uji`, yang tetap mengirim pesan pendek.
  */
-function susunPesanGrup(jadwal, tanggal, { bagianSingkat = "Protokol & Komunikasi Pimpinan", uji = false } = {}) {
+function susunPesanGrup(jadwal, tanggal, { bagianSingkat = "Protokol & Komunikasi Pimpinan", uji = false, waktu = Date.now() } = {}) {
   const pub = (jadwal || [])
     .filter((e) => e && e.tanggal === tanggal && e.alur === "disetujui" && !e.tersembunyi)
     .sort((a, b) => (Number.isNaN(epochMulai(a)) ? -Infinity : epochMulai(a)) - (Number.isNaN(epochMulai(b)) ? -Infinity : epochMulai(b)) || 0);
@@ -103,7 +111,7 @@ function susunPesanGrup(jadwal, tanggal, { bagianSingkat = "Protokol & Komunikas
   if (!pub.length) {
     return uji ? tanda + "*AGENDA KEGIATAN PIMPINAN*\n*" + fmtTanggal(tanggal) + "*\n\nBelum ada agenda pimpinan yang disetujui untuk hari ini.\n\n_Disiapkan oleh " + bagianSingkat + " Setda Kota Tarakan_" : null;
   }
-  return tanda + teksRekapWA(pub, { label: fmtTanggal(tanggal), bagianSingkat });
+  return tanda + teksRekapWA(pub, { label: fmtTanggal(tanggal), bagianSingkat, waktu });
 }
 
 
