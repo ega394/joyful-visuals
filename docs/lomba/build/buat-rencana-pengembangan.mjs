@@ -1,6 +1,6 @@
 // docs/lomba/build/buat-rencana-pengembangan.mjs
-// Laporan Perkembangan dan Rencana Pengembangan Inovasi Prokopim Hibot,
-// sejak proposal Lomba Inovasi Daerah Kota Tarakan 2026 (commit 6eab063,
+// Rencana Pengembangan Inovasi Prokopim Hibot Tahun 2027, termasuk komponen
+// yang telah diuji coba terbatas (belum ditetapkan) sejak proposal Lomba Inovasi Daerah Kota Tarakan 2026 (commit 6eab063,
 // 23 Oktober 2026). Keluaran: ../tarakan/Rencana-Pengembangan-Inovasi-Prokopim-Hibot.{docx,pdf}
 //
 //   cd docs/lomba/build && npm ci && node buat-rencana-pengembangan.mjs
@@ -128,9 +128,11 @@ function tabel({ judul, kolom, baris, sumber, rataTengah = [] }) {
   return out;
 }
 // Tabel rincian: No | Perbaikan | Manfaat | Bulan
+// Kolom Status: "Okt"/"Nov"/"Des" = uji coba sejak bulan itu (2026); "2027" = belum dimulai.
+const STATUS = { Okt: "Uji coba sejak Okt 2026", Nov: "Uji coba sejak Nov 2026", Des: "Uji coba sejak Des 2026", "2027": "Rencana 2027" };
 const rincian = (judul, baris) => tabel({
-  judul, kolom: [6, 40, 42, 12], rataTengah: [0, 3],
-  baris: [["No", "Perbaikan", "Masalah yang dijawab / manfaat", "Bulan"], ...baris.map((b, i) => [String(i + 1), ...b])],
+  judul, kolom: [6, 38, 40, 16], rataTengah: [0, 3],
+  baris: [["No", "Komponen", "Masalah yang dijawab / manfaat", "Status"], ...baris.map((b, i) => [String(i + 1), b[0], b[1], { t: STATUS[b[2]] || b[2], bold: b[2] === "2027" }])],
 });
 
 // ═══════════════════════════════════════════════════════════════════
@@ -141,11 +143,10 @@ function isi() {
   const t = (...x) => out.push(...x.flat());
 
   // ── Judul ──
-  t(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, children: [new TextRun({ text: "LAPORAN PERKEMBANGAN DAN", bold: true, size: 26, font: FONT })] }));
   t(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, children: [new TextRun({ text: "RENCANA PENGEMBANGAN INOVASI", bold: true, size: 26, font: FONT })] }));
-  t(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, children: [new TextRun({ text: "PROKOPIM HIBOT", bold: true, size: 26, font: FONT })] }));
+  t(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, children: [new TextRun({ text: "PROKOPIM HIBOT TAHUN 2027", bold: true, size: 26, font: FONT })] }));
   t(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, children: runs("Superapp Pelayanan Keprotokolan dan Komunikasi Pimpinan Pemerintah Kota Tarakan", { size: UK, italics: true, font: FONT }) }));
-  t(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 280 }, children: runs(`Periode ${PERIODE}`, { size: UK, font: FONT }) }));
+  t(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 280 }, children: runs(`Memuat komponen yang telah diuji coba terbatas sejak ${PERIODE}`, { size: UK, font: FONT }) }));
 
   t(tabel({ kolom: [30, 70], baris: [
     [{ t: "IDENTITAS", span: 2 }],
@@ -155,29 +156,32 @@ function isi() {
     ["Dasar pelaksanaan", "Surat Sekretaris Daerah Kota Tarakan Nomor 300.2.10/265/SETDA/2026; Keputusan Sekretaris Daerah Kota Tarakan Nomor 100.3.3.6/98/HK/VIII/2026; Surat Edaran Wali Kota Tarakan Nomor 000.7.2.4/70/Bappeda Litbang/2026 tentang Inovasi Daerah"],
     ["Dokumen acuan", "Proposal Lomba Inovasi Daerah Kota Tarakan 2026 (data per 5 Oktober 2026)"],
     ["Alamat aplikasi", "https://prokopim.tarakankota.go.id"],
+    ["Status dokumen", "Rencana pengembangan tahun 2027. Komponen yang telah berjalan berstatus **uji coba terbatas** dan **belum ditetapkan**; penetapannya dilakukan bersama SOP Terpadu tahun 2027"],
   ] }));
 
   // ── I. PENDAHULUAN ──
   t(H1("I. PENDAHULUAN"));
   t(H2("A. Latar Belakang"));
   t(P("Prokopim Hibot diajukan dalam Lomba Inovasi Daerah Kota Tarakan 2026 melalui proposal dengan data per 5 Oktober 2026, dan ditindaklanjuti dengan paparan serta wawancara finalis pada awal November 2026. Proposal tersebut memuat rencana pengembangan berjadwal (Bagian 10.1) dan beberapa catatan terbuka, antara lain rendahnya pemanfaatan modul naskah sambutan, ketergantungan pada satu pengembang, pengelolaan data pribadi, dan ketergantungan pada kuota layanan tanpa biaya."));
-  t(P("Sejak proposal disusun, aplikasi terus diperbaiki berdasarkan masukan Pimpinan dan pengguna, hasil pemeriksaan per peran, serta arahan Kepala Bagian. Selain itu, perubahan struktur organisasi yang berlaku mulai 1 Januari 2027 mengharuskan aplikasi siap beralih tanpa memutus layanan."));
+  t(P("Sejak proposal disusun, berbagai pengembangan dirancang berdasarkan masukan Pimpinan dan pengguna, hasil pemeriksaan per peran, serta arahan Kepala Bagian. Pengembangan tersebut dihimpun sebagai **rencana pengembangan tahun 2027**. Sebagian komponennya telah dibangun dan **diuji coba secara terbatas** di aplikasi agar alur kerjanya dapat dinilai sebelum dibakukan. Uji coba tersebut **belum ditetapkan** sebagai prosedur resmi."));
+  t(P("Perubahan struktur organisasi yang berlaku mulai 1 Januari 2027 juga mengharuskan prosedur disusun ulang. Karena itu, penetapan komponen uji coba direncanakan bersamaan dengan pengesahan **SOP Terpadu** yang disesuaikan dengan struktur terbaru."));
   t(H2("B. Maksud dan Tujuan"));
-  t(P("Laporan ini dimaksudkan sebagai bahan pelaporan perkembangan inovasi kepada Sekretaris Daerah dan perangkat daerah pengampu inovasi, dengan tujuan:"));
+  t(P("Dokumen ini dimaksudkan sebagai rencana pengembangan inovasi tahun 2027 yang disampaikan kepada Sekretaris Daerah dan perangkat daerah pengampu inovasi, dengan tujuan:"));
   t(huruf([
-    "mendokumentasikan perbaikan yang telah diterapkan sejak proposal disusun;",
-    "melaporkan kemajuan rencana pengembangan yang tercantum dalam proposal;",
-    "menyampaikan rencana pengembangan tahun 2027; dan",
+    "menyampaikan komponen rencana pengembangan inovasi tahun 2027;",
+    "melaporkan komponen yang telah diuji coba terbatas beserta hasil awalnya;",
+    "menyampaikan tahapan penetapan hasil uji coba melalui SOP Terpadu; dan",
     "menghimpun hal-hal yang memerlukan arahan atau keputusan pimpinan.",
   ]));
   t(H2("C. Ruang Lingkup"));
-  t(P(`Laporan ini mencakup perubahan aplikasi pada periode ${PERIODE}. Sumbernya adalah riwayat perubahan pada repositori kode aplikasi, yang mencatat setiap perubahan beserta tanggal dan uraiannya. Laporan ini tidak memuat data pribadi pengguna, dan angka pemanfaatan layanan tidak dimutakhirkan di sini.`));
+  t(P(`Dokumen ini mencakup rencana pengembangan tahun 2027 dan komponen yang diuji coba pada periode ${PERIODE}. Sumber uraian uji coba adalah riwayat perubahan pada repositori kode aplikasi, yang mencatat setiap perubahan beserta tanggal dan uraiannya. Dokumen ini tidak memuat data pribadi pengguna, dan angka pemanfaatan layanan tidak dimutakhirkan di sini.`));
 
   // ── II. RINGKASAN ──
-  t(H1("II. RINGKASAN PERKEMBANGAN"));
-  t(P(`Selama periode laporan telah diterapkan **${PERUBAHAN} perubahan aplikasi** yang dihimpun dalam **${PAKET} paket pembaruan** (nomor ${PR_AWAL}–${PR_AKHIR}). Setiap paket diuji secara otomatis sebelum digabungkan ke versi yang digunakan. Seluruh perubahan dikerjakan secara swakelola tanpa belanja pengadaan. Perubahan tersebut dikelompokkan dalam delapan bidang pada Tabel 1.`));
-  t(tabel({ judul: "Bidang perbaikan dan hasil utamanya", kolom: [6, 29, 65], rataTengah: [0], baris: [
-    ["No", "Bidang", "Hasil utama"],
+  t(H1("II. RINGKASAN RENCANA PENGEMBANGAN"));
+  t(P(`Rencana pengembangan tahun 2027 terdiri atas delapan bidang pada Tabel 1. Untuk menilai kelayakannya, sebagian komponen telah diuji coba terbatas melalui **${PERUBAHAN} perubahan aplikasi** dalam **${PAKET} paket pembaruan** (nomor ${PR_AWAL}–${PR_AKHIR}). Setiap paket diuji secara otomatis sebelum dipasang, dan seluruhnya dikerjakan swakelola tanpa belanja pengadaan.`));
+  t(P("Status **uji coba** berarti fitur sudah dapat dipakai untuk menguji alur kerjanya, tetapi belum menjadi prosedur resmi. Fitur tersebut dapat disesuaikan atau dihentikan berdasarkan hasil evaluasi dan arahan pimpinan sebelum ditetapkan."));
+  t(tabel({ judul: "Bidang rencana pengembangan", kolom: [6, 29, 65], rataTengah: [0], baris: [
+    ["No", "Bidang", "Komponen rencana (sebagian telah diuji coba)"],
     ["1", "Disposisi dan kehadiran Pimpinan", "Penunjukan pejabat yang mewakili kini sampai otomatis melalui WhatsApp. Pejabat mengonfirmasi kehadiran lewat tautan, dan jawabannya tercatat di aplikasi."],
     ["2", "Informasi agenda harian", "Agenda Pimpinan hari ini dikirim otomatis ke grup WhatsApp pada jam pilihan. Agenda publik tersedia sebagai *widget* untuk portal resmi."],
     ["3", "Naskah sambutan", "Alur pemeriksaan dua tingkat, catatan perbaikan, dan editor format baku. Akses naskah final dibatasi, sebagai jawaban atas catatan rendahnya pemanfaatan modul pada proposal."],
@@ -187,9 +191,9 @@ function isi() {
     ["7", "Keamanan dan keandalan", "Aset tanda tangan dan stempel dipindahkan ke penyimpanan privat, nomor pejabat disimpan tertutup, antrean pesan mencegah kiriman ganda, dan hak akses per peran ditertibkan."],
     ["8", "Kemudahan bagi Pimpinan", "Beranda Pimpinan lebih ringkas, undangan dan naskah dapat dibuka langsung dari kartu agenda di dalam aplikasi, dan tampilan pas di layar HP."],
   ] }));
-  t(P("Beberapa perbaikan langsung menjawab catatan dan risiko yang diakui dalam proposal, sebagaimana Tabel 2.", { keepNext: true }));
+  t(P("Beberapa komponen langsung menjawab catatan dan risiko yang diakui dalam proposal, sebagaimana Tabel 2.", { keepNext: true }));
   t(tabel({ judul: "Tindak lanjut atas catatan proposal", kolom: [32, 68], baris: [
-    ["Catatan pada proposal", "Tindak lanjut"],
+    ["Catatan pada proposal", "Komponen rencana (dalam uji coba)"],
     ["Pengesahan naskah sambutan melalui aplikasi baru 3 naskah", "Pemeriksaan naskah dibuat utuh di aplikasi: pratinjau Word, editor format baku, alur dua tingkat, catatan dan poin perbaikan, pengesah pengganti, tab Naskah, penanda tenggat, dan pengingat WA. Naskah final kini juga sampai kepada pejabat yang mewakili melalui tautan konfirmasi."],
     ["Risiko ketergantungan pada satu pengembang", "Buku Petunjuk Prokopim Hibot (36 halaman) serta panduan pemohon audiensi dan peminjaman ruang tersedia di dalam aplikasi. Aturan inti dipisahkan menjadi modul yang diuji otomatis sebagai bekal alih pengetahuan."],
     ["Pengelolaan data pribadi", "Nomor WhatsApp pejabat disimpan di tabel tertutup yang hanya dapat dibaca peladen. Tautan konfirmasi bertanda tangan dan hanya membuka data acara yang bersangkutan, dan aset tanda tangan dipindahkan ke penyimpanan privat."],
@@ -197,7 +201,7 @@ function isi() {
   ] }));
 
   // ── III. RINCIAN ──
-  t(H1("III. RINCIAN PERBAIKAN"));
+  t(H1("III. KOMPONEN RENCANA PER BIDANG"));
   t(H2("A. Disposisi dan Kehadiran Pimpinan"));
   t(P("Proposal berangkat dari peristiwa satu lembar disposisi yang tidak ikut terkirim. Pada periode ini alur disposisi kehadiran diperpanjang sampai kepada pejabat yang mewakili Pimpinan, dengan setiap langkahnya tercatat dan dapat diawasi."));
   t(rincian("Perbaikan disposisi dan kehadiran Pimpinan", [
@@ -212,6 +216,7 @@ function isi() {
     ["Konfirmasi kehadiran pejabat melalui tautan: \"Ya, saya hadir\" atau keterangan lain", "Jawaban tercatat di aplikasi, diteruskan kepada Sespri, dan keterangan berhalangan ditandai untuk segera ditindaklanjuti", "Des"],
     ["Halaman konfirmasi memuat undangan dan naskah sambutan final", "Pejabat yang mewakili langsung mendapat bahan acara. Naskah hanya dibagikan setelah disahkan", "Des"],
     ["Penutup pesan singkat dengan kontak Protokol Pemerintah Kota Tarakan", "Pesan lebih ringkas dan jelas ke mana konfirmasi disampaikan", "Des"],
+    ["Kabar otomatis kepada pejabat yang mewakili bila jam atau tempat berubah, dan bila agenda ditarik kembali", "Pejabat yang mewakili selalu menerima keadaan terbaru", "2027"],
   ]));
   t(H2("B. Informasi Agenda Harian"));
   t(rincian("Perbaikan informasi agenda harian", [
@@ -221,6 +226,7 @@ function isi() {
     ["Agenda Pimpinan hari ini untuk publik dalam bentuk *widget* bagi portal tarakankota.go.id", "Masyarakat dapat melihat agenda yang terbuka tanpa masuk aplikasi; tempat dan agenda tertutup tidak ditampilkan", "Nov"],
     ["Acara yang sedang berlangsung tetap di atas sampai selesai", "Acara berjalan tidak lagi tampil sebagai \"selesai\"", "Nov"],
     ["Perbaikan jadwal WhatsApp terjadwal (briefing Pimpinan dan rekap ajudan)", "Pengiriman terjadwal kembali andal", "Nov"],
+    ["Pemasangan *widget* agenda publik pada portal tarakankota.go.id", "Agenda Pimpinan yang terbuka dapat dilihat masyarakat dari portal resmi", "2027"],
   ]));
   t(H2("C. Naskah Sambutan"));
   t(rincian("Perbaikan modul naskah sambutan", [
@@ -231,6 +237,7 @@ function isi() {
     ["Alur dua tingkat (telaah Kasubbag, pengesahan Kepala Bagian) dengan satu pemegang kewenangan per tahap", "Tanggung jawab setiap tahap jelas", "Des"],
     ["Pratinjau Word dan editor naskah format baku di aplikasi", "Naskah seragam bentuknya dan dapat disunting langsung", "Des"],
     ["Tab Naskah, penanda tenggat (hari ini, besok, H-2/H-3), dan pengingat WhatsApp", "Naskah yang mendesak terlihat dan tidak terlewat", "Des"],
+    ["Penetapan tenggat bertahap naskah sambutan (penyusunan, telaah Kasubbag, pengesahan Kepala Bagian) dalam SOP Terpadu", "Naskah final siap paling lambat 24 jam sebelum acara", "2027"],
   ]));
   t(H2("D. Layanan Publik"));
   t(rincian("Perbaikan layanan publik", [
@@ -245,6 +252,8 @@ function isi() {
     ["Menu Indikator Kinerja dan IKU 3 (komunikasi pimpinan tepat waktu): naskah paling lambat 24 jam sebelum acara, berita paling lambat 24 jam sesudah acara dihitung dari jam terbit di akun Instagram resmi", "Kinerja dapat dipantau dari data, bukan laporan manual", "Okt"],
     ["Menu Jam Kerja Tim: jam penugasan, jam di luar jam dinas, dan jam kerja nyata per orang, dengan penanda terhadap 37,5 jam per minggu", "Beban kerja petugas terlihat adil dan dapat diatur ulang", "Des"],
     ["Laporan bulanan Jam Kerja Tim berkop dan bertanda tangan Kepala Bagian", "Siap dilampirkan pada laporan kepegawaian", "Des"],
+    ["Penetapan standar ketepatan waktu layanan komunikasi pimpinan: 24 jam sebelum acara (naskah sambutan) dan 24 jam sesudah acara (publikasi)", "Ukuran kinerja yang baku dan dapat diperiksa", "2027"],
+    ["Laporan dampak triwulanan (waktu tayang agenda, konfirmasi kehadiran pejabat, IKM ruang rapat, IKU 3)", "Hasil uji coba dan kinerja terpantau berkala", "2027"],
   ]));
   t(H2("F. Kesiapan Kelembagaan"));
   t(P("Mulai 1 Januari 2027 Bagian Protokol dan Komunikasi Pimpinan beralih ke struktur Bagian Umum. Agar inovasi tidak terputus, aplikasi disiapkan untuk beralih melalui satu pengaturan oleh Superadmin."));
@@ -253,6 +262,8 @@ function isi() {
     ["Sebutan jabatan (Kasubbag Protokol, Komunikasi, dan Dokumentasi Pimpinan), alur kerja, halaman publik, dan cetakan mengikuti struktur aktif", "Dokumen yang terbit sesuai nomenklatur yang berlaku", "Nov"],
     ["Kop enam cetakan serta nama dan NIP penandatangan diatur Superadmin", "Pergantian pejabat tidak memerlukan perubahan kode", "Nov"],
     ["Peralihan bertahap dengan layar kemajuan, serta pilihan Batalkan dan kembalikan bila gagal", "Risiko gangguan layanan saat peralihan dapat dipulihkan", "Nov"],
+    ["SOP Terpadu: satu alur bersambung dari penerimaan undangan sampai pelaporan kinerja, sesuai struktur Bagian Umum, memuat ketentuan keputusan di dalam dan di luar jam kerja", "Alur kegiatan Pimpinan tidak terputus antar-SOP; dasar penetapan komponen uji coba", "2027"],
+    ["SOP layanan yang berdiri sendiri, terpisah dari SOP Terpadu: peminjaman ruangan dan layanan lain yang tidak mengikuti siklus kegiatan Pimpinan", "Layanan kepada pemohon tetap memiliki prosedur dan mutu baku sendiri", "2027"],
   ]));
   t(H2("G. Keamanan dan Keandalan"));
   t(rincian("Perbaikan keamanan dan keandalan", [
@@ -261,6 +272,8 @@ function isi() {
     ["Pencabutan personil meminta konfirmasi", "Mencegah salah sentuh yang langsung mengabari petugas", "Okt"],
     ["Notifikasi: status jujur, langganan diperbarui setiap aplikasi dibuka", "Notifikasi benar-benar aktif ketika ditampilkan aktif", "Nov"],
     ["Lampiran catatan pemeriksaan tidak hilang ketika formulir dimuat ulang di HP", "Hasil pemeriksaan tidak hilang tanpa disadari", "Des"],
+    ["Pembaruan Kebijakan Privasi dan uji keamanan aplikasi bersama DKISP", "Pelindungan data pribadi dan keamanan terjamin sebelum penetapan", "2027"],
+    ["Alih pengetahuan kepada pengelola kedua dan dokumentasi teknis", "Inovasi tidak bergantung pada satu orang", "2027"],
   ]));
   t(H2("H. Kemudahan bagi Pimpinan"));
   t(rincian("Perbaikan tampilan bagi Pimpinan", [
@@ -270,22 +283,26 @@ function isi() {
     ["Tab dasbor Kepala Bagian muat di layar HP", "Seluruh tab dapat dijangkau di HP", "Nov"],
   ]));
 
-  // ── IV. STATUS RENCANA PROPOSAL ──
-  t(H1("IV. KEMAJUAN RENCANA PADA PROPOSAL"));
-  t(tabel({ judul: "Kemajuan rencana pengembangan (Proposal Bagian 10.1)", kolom: [20, 36, 44], baris: [
-    ["Waktu", "Rencana", "Kemajuan"],
-    ["Oktober–Desember 2026", "Pengesahan SOP oleh Sekretaris Daerah", "[[Isi status pengesahan sebelas SOP.]] Alur baru pada periode ini (disposisi kepada pejabat yang mewakili, naskah dua tingkat, SKM, Jam Kerja Tim, agenda ke grup WhatsApp) perlu ditambahkan pada SOP terkait."],
-    ["Januari–Juni 2027", "Pendampingan pengelola kedua dan dokumentasi teknis", "Persiapan telah dimulai: buku petunjuk dan panduan pemohon, serta aturan inti yang dipisah menjadi modul teruji. Penunjukan pengelola kedua [[belum ditetapkan]]."],
-    ["Januari–Juni 2027", "Pengetatan kebijakan akses basis data", "Dimulai lebih awal: penyimpanan privat untuk aset tanda tangan, tabel tertutup untuk nomor pejabat, unggah berkas melalui tautan dari peladen, dan tautan konfirmasi bertanda tangan."],
-    ["Juli–Desember 2027", "Paket replikasi", "Bahan awal tersedia: instrumen SKM untuk bagian lain dan *widget* agenda publik untuk portal resmi."],
+  // ── IV. TAHAPAN 2027 ──
+  t(H1("IV. TAHAPAN PELAKSANAAN DAN PENETAPAN"));
+  t(P("Komponen rencana dilaksanakan dan ditetapkan melalui tahapan pada Tabel 11. Uji coba yang sedang berjalan tetap dilanjutkan sampai penetapan, dengan pemantauan Kepala Bagian."));
+  t(tabel({ judul: "Tahapan pelaksanaan dan penetapan", kolom: [20, 44, 36], baris: [
+    ["Waktu", "Tahap", "Keluaran"],
+    [`23 Oktober–${tgl(TGL_AKHIR).replace(/ 2026$/, "")} 2026`, "Uji coba terbatas komponen rencana (telah berjalan)", "Fitur uji coba dan catatan hasil awal"],
+    ["Januari 2027", "Peralihan aplikasi ke struktur Bagian Umum; uji coba dilanjutkan pada struktur baru", "Aplikasi sesuai struktur baru"],
+    ["Januari–Maret 2027", "Penyusunan SOP Terpadu (satu alur bersambung dari penerimaan undangan sampai pelaporan kinerja, termasuk ketentuan keputusan di dalam dan di luar jam kerja serta standar ketepatan waktu) dan SOP layanan yang berdiri sendiri, antara lain peminjaman ruangan", "Rancangan SOP Terpadu dan SOP layanan"],
+    ["Maret 2027", "Evaluasi uji coba; pengesahan SOP Terpadu dan SOP layanan oleh Sekretaris Daerah; penetapan komponen yang dilanjutkan", "SOP Terpadu disahkan; daftar komponen ditetapkan"],
+    ["April–Desember 2027", "Pelaksanaan penuh, laporan dampak triwulanan, alih pengetahuan, dan pembaruan kebijakan privasi", "Laporan triwulan; pengelola kedua"],
+    ["Juli–Desember 2027", "Paket replikasi bagi perangkat daerah dan pemerintah daerah lain", "Paket replikasi"],
   ] }));
+  t(P("Tahapan ini juga melanjutkan rencana pada proposal (Bagian 10.1): pengesahan SOP dialihkan menjadi pengesahan SOP Terpadu sesuai struktur baru, sedangkan pengetatan akses data dan bahan replikasi sebagian telah diuji coba lebih awal."));
 
   // ── V. RENCANA 2027 ──
-  t(H1("V. RENCANA PENGEMBANGAN TAHUN 2027"));
-  t(tabel({ judul: "Rencana pengembangan tahun 2027", kolom: [6, 33, 29, 14, 18], rataTengah: [0, 3], baris: [
+  t(H1("V. RENCANA KEGIATAN TAHUN 2027"));
+  t(tabel({ judul: "Rencana kegiatan tahun 2027", kolom: [6, 33, 29, 14, 18], rataTengah: [0, 3], baris: [
     ["No", "Kegiatan", "Keluaran", "Waktu", "Mitra"],
     ["1", "Pelaksanaan peralihan ke struktur Bagian Umum dan pemeriksaan pascaperalihan", "Sebutan, kop, penandatangan, dan akun sesuai struktur baru", "Januari", "Bagian Organisasi"],
-    ["2", "Pemutakhiran dan pengesahan SOP, termasuk alur baru periode ini", "SOP yang disahkan", "Januari–Maret", "Bagian Organisasi; Sekretaris Daerah"],
+    ["2", "Penyusunan dan pengesahan SOP Terpadu serta SOP layanan yang berdiri sendiri (peminjaman ruangan dan layanan lain) sesuai struktur Bagian Umum", "SOP Terpadu dan SOP layanan yang disahkan", "Januari–Maret", "Bagian Organisasi; Sekretaris Daerah"],
     ["3", "Penyempurnaan disposisi: kabar otomatis bila jam atau tempat berubah setelah penunjukan, dan bila agenda ditarik kembali", "Pejabat yang mewakili selalu menerima keadaan terbaru", "Januari–Maret", "—"],
     ["4", "Pembaruan Kebijakan Privasi dan uji keamanan aplikasi", "Kebijakan privasi mutakhir; hasil uji dan tindak lanjutnya", "Februari–Juni", "DKISP; Bagian Hukum"],
     ["5", "Alih pengetahuan kepada pengelola kedua dan dokumentasi teknis", "Pengelola kedua mampu mengoperasikan dan memelihara aplikasi", "Januari–Juni", "DKISP"],
@@ -300,6 +317,7 @@ function isi() {
   t(H1("VI. HAL YANG MEMERLUKAN ARAHAN"));
   t(P("Untuk menjaga keberlanjutan dan kepastian hukum inovasi, dimohon arahan atas hal-hal berikut:"));
   t(huruf([
+    "**Penetapan hasil uji coba.** Komponen yang telah diuji coba mohon dinilai bersama dan ditetapkan melalui pengesahan SOP Terpadu.",
     "**Kedudukan pesan WhatsApp penunjukan dan konfirmasi melalui tautan.** Perlu ditegaskan sebagai sarana penyampaian dan pemantauan disposisi yang melengkapi, bukan menggantikan, naskah dinas.",
     "**Pengampu inovasi setelah 1 Januari 2027.** Diperlukan penegasan unit pengelola dalam struktur Bagian Umum dan pemutakhiran Keputusan Sekretaris Daerah tentang Tim Koordinasi.",
     "**Penetapan inovasi daerah.** Diperlukan arahan mengenai penetapan Prokopim Hibot sebagai inovasi daerah sesuai ketentuan inovasi daerah yang berlaku.",
@@ -310,20 +328,20 @@ function isi() {
 
   // ── VII. PENUTUP ──
   t(H1("VII. PENUTUP"));
-  t(P("Demikian laporan perkembangan dan rencana pengembangan inovasi ini disampaikan sebagai bahan pelaporan dan permohonan arahan. Pengembangan selanjutnya akan tetap mengutamakan kesederhanaan bagi Pimpinan, keterlacakan setiap keputusan, dan biaya berjalan yang rendah."));
-  const ttd = (teks, o = {}) => new Paragraph({ alignment: AlignmentType.LEFT, indent: { left: Math.round(LEBAR * 0.5) }, spacing: { after: o.after ?? 0 }, children: runs(teks, { size: UK, font: FONT, bold: o.bold }) });
+  t(P("Demikian rencana pengembangan inovasi tahun 2027 ini disampaikan sebagai bahan pelaporan dan permohonan arahan. Pengembangan selanjutnya akan tetap mengutamakan kesederhanaan bagi Pimpinan, keterlacakan setiap keputusan, dan biaya berjalan yang rendah."));
+  const ttd = (teks, o = {}) => new Paragraph({ alignment: AlignmentType.LEFT, indent: { left: Math.round(LEBAR * 0.5) }, spacing: { after: o.after ?? 0 }, keepNext: !o.akhir, keepLines: true, children: runs(teks, { size: UK, font: FONT, bold: o.bold }) });
   t(new Paragraph({ spacing: { after: 200 }, children: [] }));
   t(ttd("Tarakan, [[.. Desember 2026]]"));
   t(ttd("Kepala Bagian Protokol dan Komunikasi Pimpinan,", { after: 1100 }));
   t(ttd("**Anugrah Yega Pranatha, M.Si.**"));
-  t(ttd("NIP [[....................]]"));
+  t(ttd("NIP [[....................]]", { akhir: true }));
   return out;
 }
 
 const kaki = (anak) => ({ default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: anak })] }) });
 const dokumen = new Document({
   creator: "Bagian Protokol dan Komunikasi Pimpinan Setda Kota Tarakan",
-  title: "Laporan Perkembangan dan Rencana Pengembangan Inovasi Prokopim Hibot",
+  title: "Rencana Pengembangan Inovasi Prokopim Hibot Tahun 2027",
   styles: {
     default: { document: { run: { font: FONT, size: UK }, paragraph: { spacing: { line: 276, lineRule: AUTO } } } },
     paragraphStyles: [
