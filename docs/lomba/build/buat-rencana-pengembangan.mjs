@@ -154,7 +154,7 @@ function isi() {
     ["Pengelola", "Bagian Protokol dan Komunikasi Pimpinan, Sekretariat Daerah Kota Tarakan"],
     ["Mulai diterapkan", "Maret 2026"],
     ["Dasar pelaksanaan", "Surat Sekretaris Daerah Kota Tarakan Nomor 300.2.10/265/SETDA/2026; Keputusan Sekretaris Daerah Kota Tarakan Nomor 100.3.3.6/98/HK/VIII/2026; Surat Edaran Wali Kota Tarakan Nomor 000.7.2.4/70/Bappeda Litbang/2026 tentang Inovasi Daerah"],
-    ["Penghargaan", "Juara 1 Lomba Inovasi Daerah tingkat Kota Tarakan Tahun 2026; Juara 1 tingkat Provinsi Kalimantan Utara Tahun 2026 ([[nomor dan tanggal keputusan penetapan pemenang]])"],
+    ["Penghargaan", "Juara 1 Lomba Inovasi Daerah tingkat Kota Tarakan Tahun 2026; Juara 1 tingkat Provinsi Kalimantan Utara Tahun 2026"],
     ["Dokumen acuan", "Proposal Lomba Inovasi Daerah Kota Tarakan 2026 (data per 5 Oktober 2026)"],
     ["Alamat aplikasi", "https://prokopim.tarakankota.go.id"],
     ["Status dokumen", "Rencana pengembangan tahun 2027. Komponen yang telah berjalan berstatus **uji coba terbatas** dan **belum ditetapkan**; penetapannya dilakukan bersama SOP Terpadu tahun 2027"],
