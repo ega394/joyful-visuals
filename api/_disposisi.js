@@ -145,6 +145,16 @@ const penutupPesan = (label, otomatis, waktu, minta = false) => [
  * `nama` (opsional, dari Buku Pejabat) ditulis di bawah sebutan jabatannya.
  * `tautan` (opsional) = halaman konfirmasi kehadiran untuk pejabat ini.
  */
+
+// Baris kecil di bawah tautan: berkas apa yang dapat dibuka di halaman itu.
+const ADA_SAMBUTAN = (ev) => ["Sambutan", "Sambutan membuka acara"].includes(ev.jenisKegiatan) || !!ev.sambutanStatus || !!ev.sambutanPenyusun;
+function catatanBerkas(ev) {
+  const und = /^https:\/\//i.test(String(ev.undanganFile || ""));
+  const smb = ADA_SAMBUTAN(ev);
+  if (!und && !smb) return null;
+  return "_(" + [und && "undangan", smb && "naskah sambutan final"].filter(Boolean).join(" dan ") + " tersedia di tautan tersebut)_";
+}
+
 function pesanPenunjukan(ev, pim, { waktu = Date.now(), nama = "", otomatis = false, tautan = "" } = {}) {
   const label = LABEL_PIMPINAN[pim];
   const wakil = keadaanKehadiran(ev, pim).wakil;
@@ -156,7 +166,7 @@ function pesanPenunjukan(ev, pim, { waktu = Date.now(), nama = "", otomatis = fa
     "",
     rincianAcara(ev),
     "",
-    ...(tautan ? ["*Mohon konfirmasi kehadiran:*", "👉 " + tautan, ""] : []),
+    ...(tautan ? ["*Mohon konfirmasi kehadiran:*", "👉 " + tautan, catatanBerkas(ev), ""].filter((x) => x !== null) : []),
     penutupPesan(label, otomatis, waktu, !!tautan),
   ].join("\n");
 }
@@ -679,6 +689,21 @@ function bacaTokenKonfirmasi(t) {
 }
 
 /** Keadaan satu tautan konfirmasi: agenda, pejabat, masih berlaku?, jawaban terakhir. */
+// Berkas yang menyertai penunjukan: undangan dan naskah sambutan. Naskah hanya
+// diberikan bila SUDAH DISAHKAN (final); selama masih disusun/ditelaah, halaman
+// cukup menyebut bahwa naskah sedang disiapkan — pejabat membuka ulang tautan
+// yang sama nanti. Hanya alamat https (bukan data:/blob: sisa unggahan lokal).
+function berkasKonfirmasi(ev) {
+  const https = (u) => (typeof u === "string" && /^https:\/\//i.test(u) ? u : "");
+  const out = {};
+  const und = https(ev.undanganFile);
+  if (und) out.undangan = { url: und, nama: ev.undanganNama || "Undangan" };
+  const naskah = ev.sambutanSah ? https(ev.sambutanFile) : "";
+  if (naskah) out.sambutan = { url: naskah, nama: ev.sambutanNama || "Naskah sambutan" };
+  else if (ADA_SAMBUTAN(ev)) out.sambutan = { siap: false };
+  return out;
+}
+
 async function keadaanKonfirmasi(tk) {
   const ev = await bacaAgenda(tk.id);
   if (!ev || ev.alur !== "disetujui") return { berlaku: false, alasan: "Kegiatan ini tidak ditemukan atau sudah dibatalkan." };
@@ -700,7 +725,8 @@ async function keadaanKonfirmasi(tk) {
   ]);
   const kabar = [...kabarDariLog(log, ev.id, tk.pim), ...kabarDariJejak(ev, tk.pim)];
   const b = buku.find((x) => x.kunci === normalSebutan(wakil));
-  return { ...dasar, sebutan: wakil, nama: (b && b.nama) || "", berlaku: true, jawaban: jawabanPejabat(jaw, ev.id, tk.pim, wakil, kabar) };
+  return { ...dasar, sebutan: wakil, nama: (b && b.nama) || "", berlaku: true, berkas: berkasKonfirmasi(ev),
+    jawaban: jawabanPejabat(jaw, ev.id, tk.pim, wakil, kabar) };
 }
 
 async function simpanKonfirmasi(tk, { jawaban, keterangan }) {

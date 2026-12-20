@@ -46,6 +46,8 @@ export default function KonfirmasiPage() {
   };
 
   const kartu = { background: "white", borderRadius: 16, padding: "18px 18px 20px", boxShadow: "0 4px 20px rgba(10,22,40,0.08)", border: "1px solid #E2E8F0" };
+  const tautanBerkas = { display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 12, border: "1px solid #E2E8F0", textDecoration: "none", color: "#0F172A", fontSize: 14, lineHeight: 1.35 };
+  const kecil = { fontSize: 12.5, color: "#64748B", wordBreak: "break-word" };
   const tombol = { width: "100%", padding: "14px 16px", borderRadius: 12, fontSize: 16, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" };
   const j = d && d.jawaban;
 
@@ -101,6 +103,16 @@ export default function KonfirmasiPage() {
                 </div>
               </div>}
           {ubah && <button onClick={() => { setUbah(false); setMode(""); }} style={{ border: "none", background: "none", color: "#64748B", fontSize: 13, cursor: "pointer" }}>Tidak jadi mengubah</button>}
+        </div>}
+
+        {d && d.berlaku && d.berkas && (d.berkas.undangan || d.berkas.sambutan) && <div style={{ ...kartu, display: "grid", gap: 10 }}>
+          <div style={{ fontSize: 15, fontWeight: 800 }}>Berkas kegiatan</div>
+          {d.berkas.undangan && <a href={d.berkas.undangan.url} target="_blank" rel="noopener noreferrer" style={tautanBerkas}>
+            <span style={{ fontSize: 22 }}>📨</span><span style={{ flex: 1 }}><b>Undangan</b><br /><span style={kecil}>{d.berkas.undangan.nama}</span></span><span style={{ color: "#94A3B8" }}>›</span></a>}
+          {d.berkas.sambutan && d.berkas.sambutan.url && <a href={d.berkas.sambutan.url} target="_blank" rel="noopener noreferrer" style={tautanBerkas}>
+            <span style={{ fontSize: 22 }}>🎤</span><span style={{ flex: 1 }}><b>Naskah sambutan (final)</b><br /><span style={kecil}>{d.berkas.sambutan.nama}</span></span><span style={{ color: "#94A3B8" }}>›</span></a>}
+          {d.berkas.sambutan && !d.berkas.sambutan.url && <div style={{ ...tautanBerkas, background: "#F8FAFC", color: "#64748B" }}>
+            <span style={{ fontSize: 22 }}>🎤</span><span style={{ flex: 1 }}><b style={{ color: "#334155" }}>Naskah sambutan</b><br /><span style={kecil}>Sedang disiapkan. Buka kembali tautan ini nanti untuk naskah final.</span></span></div>}
         </div>}
 
         {d && galat && <div style={{ color: "#B91C1C", fontWeight: 700, fontSize: 14 }}>{galat}</div>}

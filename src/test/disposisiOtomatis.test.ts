@@ -245,6 +245,16 @@ describe("konfirmasi kehadiran lewat tautan", () => {
     await cjs.kirimDisposisi("7");
     expect(kirim[0].message).toContain("*Mohon konfirmasi kehadiran:*\n👉 https://prokopim.tarakankota.go.id/k/7.wk.");
     expect(kirim[0].message).not.toContain("tidak perlu dibalas");
+    expect(kirim[0].message).not.toContain("tersedia di tautan");          // tanpa undangan daring dan bukan acara sambutan
+  });
+  it("baris berkas di bawah tautan menyesuaikan acara; salinan peladen sama persis", () => {
+    const ev = { ...EV, statusWK: "diwakilkan", perwakilanWK: "Asisten I", timeline: [t("wk_diwakilkan", pada(0), { note: "Asisten I" })] };
+    const opsi = { waktu: Date.parse("2026-05-04T01:00:00Z"), tautan: "https://x/k/1" };
+    const k = (e: Record<string, unknown>) => esm.pesanPenunjukan(e, "wk", opsi);
+    expect(k({ ...ev, undanganFile: "https://u/1.pdf", jenisKegiatan: "Sambutan" })).toContain("_(undangan dan naskah sambutan final tersedia di tautan tersebut)_");
+    expect(k({ ...ev, undanganFile: "https://u/1.pdf" })).toContain("_(undangan tersedia di tautan tersebut)_");
+    expect(k({ ...ev, sambutanPenyusun: "admin_rk" })).toContain("_(naskah sambutan final tersedia di tautan tersebut)_");
+    for (const e of [ev, { ...ev, undanganFile: "https://u/1.pdf", jenisKegiatan: "Sambutan" }]) expect(cjs.pesanPenunjukan(e, "wk", opsi)).toBe(k(e));
   });
   it("membuka tautan (GET, juga pratinjau WhatsApp) tidak mencatat apa pun; tombol (POST) mencatat", async () => {
     process.env.SUPABASE_SERVICE_KEY = "kunci-uji";
@@ -274,6 +284,23 @@ describe("konfirmasi kehadiran lewat tautan", () => {
     await cjs.tanganiDisposisi({ method: "POST", query: { op: "konfirmasi_disposisi" }, body: { t: tk, jawaban: "hadir" }, headers: {} }, r2);
     expect(r2.kode).toBe(409);
     expect(ditulis).toHaveLength(0);
+  });
+  it("halaman memuat undangan; naskah sambutan hanya bila sudah disahkan (final)", async () => {
+    process.env.SUPABASE_SERVICE_KEY = "kunci-uji";
+    const dasar = { ...EV, statusWK: "diwakilkan", perwakilanWK: "Asisten I", timeline: [t("wk_diwakilkan", pada(0), { note: "Asisten I" })],
+      jenisKegiatan: "Sambutan", undanganFile: "https://contoh.supabase.co/storage/v1/object/public/undangan/7/u.pdf", undanganNama: "Undangan.pdf",
+      sambutanFile: "https://contoh.supabase.co/storage/v1/object/public/sambutan/7/s.pdf", sambutanNama: "Sambutan.pdf" };
+    const tk = tokenDari(cjs.tautanKonfirmasi(7, "wk", "Asisten I"));
+    const buka = async (ev: Record<string, unknown>) => { tiruDB(ev); const r = res(); await cjs.tanganiDisposisi({ method: "GET", query: { op: "konfirmasi_disposisi", t: tk }, headers: {} }, r); return r.isi as Record<string, any>; };
+    const draf = await buka({ ...dasar, sambutanSah: false, sambutanStatus: "telaah" });
+    expect(draf.berkas.undangan).toEqual({ url: dasar.undanganFile, nama: "Undangan.pdf" });
+    expect(draf.berkas.sambutan).toEqual({ siap: false });                 // draf tidak pernah dibagikan
+    const final = await buka({ ...dasar, sambutanSah: true });
+    expect(final.berkas.sambutan).toEqual({ url: dasar.sambutanFile, nama: "Sambutan.pdf" });
+    const lokal = await buka({ ...dasar, jenisKegiatan: "Pengarahan", undanganFile: "data:application/pdf;base64,AAA", sambutanFile: null });
+    expect(lokal.berkas).toEqual({});                                      // sisa data: tidak dikirim; bukan acara sambutan
+    const dialihkan = await buka({ ...dasar, sambutanSah: true, perwakilanWK: "Sekda", timeline: [...dasar.timeline, t("wk_ganti_wakil", pada(9), { from: "Asisten I", to: "Sekda" })] });
+    expect(dialihkan).not.toHaveProperty("berkas");                        // tautan lama tidak lagi membuka berkas
   });
   it("jawaban sebelum pembatalan tidak berlaku untuk penunjukan berikutnya", () => {
     const s = esm.sidikPejabat("Sekda");

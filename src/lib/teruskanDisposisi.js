@@ -89,6 +89,16 @@ const penutupPesan = (label, otomatis, waktu, minta = false) => [
   "_Konfirmasi: Protokol Pemerintah Kota Tarakan " + KONTAK_PROTOKOL + "_",
 ].join("\n");
 
+
+// Baris kecil di bawah tautan: berkas apa yang dapat dibuka di halaman itu.
+const ADA_SAMBUTAN = (ev) => ["Sambutan", "Sambutan membuka acara"].includes(ev.jenisKegiatan) || !!ev.sambutanStatus || !!ev.sambutanPenyusun;
+function catatanBerkas(ev) {
+  const und = /^https:\/\//i.test(String(ev.undanganFile || ""));
+  const smb = ADA_SAMBUTAN(ev);
+  if (!und && !smb) return null;
+  return "_(" + [und && "undangan", smb && "naskah sambutan final"].filter(Boolean).join(" dan ") + " tersedia di tautan tersebut)_";
+}
+
 /**
  * Pesan penunjukan untuk pejabat yang kini mewakili pimpinan.
  * `nama` (opsional, dari Buku Pejabat) ditulis di bawah sebutan jabatannya.
@@ -105,7 +115,7 @@ export function pesanPenunjukan(ev, pim, { waktu = Date.now(), nama = "", otomat
     "",
     rincianAcara(ev),
     "",
-    ...(tautan ? ["*Mohon konfirmasi kehadiran:*", "👉 " + tautan, ""] : []),
+    ...(tautan ? ["*Mohon konfirmasi kehadiran:*", "👉 " + tautan, catatanBerkas(ev), ""].filter((x) => x !== null) : []),
     penutupPesan(label, otomatis, waktu, !!tautan),
   ].join("\n");
 }
