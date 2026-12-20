@@ -31,7 +31,7 @@ const ID_GRUP = /^[\d-]{5,40}@g\.us$/;
 // Pilihan jam kirim (WITA). Setiap jam punya cron sendiri di vercel.json
 // (type=grup&jam=HHMM, dalam UTC = WITA − 8). Paket Hobby Vercel dapat
 // menjalankan cron meleset sampai ±1 jam dari jadwal.
-const JAM_PILIHAN = ["05:30", "06:00", "06:30", "07:00", "07:30"];
+const JAM_PILIHAN = ["05:00", "05:30", "06:00", "06:30", "07:00", "07:30"];
 const JAM_BAWAAN = "06:30";
 const jamSetelan = (s) => (s && JAM_PILIHAN.includes(s.jam) ? s.jam : JAM_BAWAAN);
 

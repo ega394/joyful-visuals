@@ -65,7 +65,7 @@ const waktu = (t) => t ? new Date(t).toLocaleString("id-ID", { day: "numeric", m
  * (api/_grupPagi.js). Hanya untuk Kabag, Kasubbag Protokol, superadmin.
  */
 // Sama dengan JAM_PILIHAN di api/_grupPagi.js (setiap jam punya cron di vercel.json).
-const JAM_GRUP = ["05:30", "06:00", "06:30", "07:00", "07:30"];
+const JAM_GRUP = ["05:00", "05:30", "06:00", "06:30", "07:00", "07:30"];
 const JAM_GRUP_BAWAAN = "06:30";
 const jamTitik = (j) => String(j || JAM_GRUP_BAWAAN).replace(":", ".");
 

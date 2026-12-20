@@ -29,6 +29,7 @@
     { "path": "/api/notif-cron?type=ajudan",   "schedule": "0 8 * * *"   },
     { "path": "/api/notif-cron?type=pending",  "schedule": "0 8 * * *"   },
     { "path": "/api/notif-cron?type=survei_ruangan", "schedule": "0 9 * * *" },
+    { "path": "/api/notif-cron?type=grup&jam=0500", "schedule": "0 21 * * *" },
     { "path": "/api/notif-cron?type=grup&jam=0530", "schedule": "30 21 * * *" },
     { "path": "/api/notif-cron?type=grup&jam=0600", "schedule": "0 22 * * *" },
     { "path": "/api/notif-cron?type=grup&jam=0630", "schedule": "30 22 * * *" },
