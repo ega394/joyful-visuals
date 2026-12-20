@@ -10,7 +10,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { pejabatPerwakilan } from "../lib/sebutan.js";
 import { segarkanStatus } from "../lib/statusDisposisi.js";
-import { bisaPilihKontak, pilihKontak, bacaVCard } from "../lib/kontakHP.js";
+import { bisaPilihKontak, pilihKontak, bacaVCard, rapikanNomor, iPhone } from "../lib/kontakHP.js";
 
 const NAVY = "#0A1628";
 const baru = (sebutan = "") => ({ sebutan, nama: "", nomor: "", aktif: true, _k: Math.random().toString(36).slice(2) });
@@ -61,8 +61,20 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
     setDaftar((p) => p.map((x, j) => (j === ke ? { ...x, nomor: k.nomor || x.nomor, nama: x.nama.trim() ? x.nama : k.nama } : x)));
     pesan("📇 " + (k.nama || "Kontak") + " · " + (k.nomor || "tanpa nomor") + (k.lain.length ? " (nomor lain: " + k.lain.join(", ") + ")" : ""), "info");
   };
+  // iPhone: Safari belum membuka daftar kontak lewat tombol, tetapi Isi
+  // Otomatis Kontak di atas keyboard dapat mengisi kolom nama & nomor
+  // (keduanya bertanda autocomplete) dari kontak yang dipilih.
+  const [bantuIOS, setBantuIOS] = useState(false);
+  const fokusNama = (k) => setTimeout(() => { const el = document.getElementById("bp-nama-" + k); if (el) el.focus(); }, 60);
   const dariKontak = async (ke) => {
     sasaran.current = ke;
+    if (!bisaPilihKontak() && iPhone()) {
+      setBantuIOS(true);
+      if (ke === "baru") { const b = baru(); setDaftar((x) => [...x, b]); fokusNama(b._k); }
+      else fokusNama(daftar[ke]._k);
+      pesan("Di atas keyboard, ketuk ikon kontak 👤 (Isi Otomatis Kontak) lalu pilih pejabatnya", "info");
+      return;
+    }
     if (!bisaPilihKontak()) { berkas.current && berkas.current.click(); return; }
     try { terapkan(await pilihKontak({ banyak: ke === "baru" }), ke); }
     catch (e) { if (e && e.name !== "AbortError" && e.name !== "InvalidStateError") pesan("Kontak HP tidak dapat dibuka: " + (e.message || e), "error"); }
@@ -139,14 +151,14 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
             </div>
           )}
           {daftar.map((p, i) => (
-            <div key={p._k} style={isMobile
+            <form key={p._k} autoComplete="on" onSubmit={(e) => e.preventDefault()} style={isMobile
               ? { display: "grid", gap: 6, padding: 10, borderRadius: 10, border: "1px solid #E2E8F0", background: p.aktif ? "white" : "#F8FAFC" }
               : { display: "grid", gridTemplateColumns: "1.2fr 1.4fr 1fr 64px 96px", gap: 6, alignItems: "center" }}>
-              <input value={p.sebutan} onChange={(e) => ubah(i, "sebutan", e.target.value)} placeholder="mis. Asisten I" style={{ ...masukan, fontWeight: 700, borderColor: !p.sebutan.trim() && (p.nama.trim() || p.nomor.trim()) ? "#F97316" : "#CBD5E1" }} aria-label="Jabatan" />
-              <input value={p.nama} onChange={(e) => ubah(i, "nama", e.target.value)} placeholder="Nama & gelar (opsional)" style={masukan} aria-label="Nama pejabat" />
+              <input value={p.sebutan} autoComplete="off" name="jabatan-pejabat" onChange={(e) => ubah(i, "sebutan", e.target.value)} placeholder="mis. Asisten I" style={{ ...masukan, fontWeight: 700, borderColor: !p.sebutan.trim() && (p.nama.trim() || p.nomor.trim()) ? "#F97316" : "#CBD5E1" }} aria-label="Jabatan" />
+              <input id={"bp-nama-" + p._k} value={p.nama} name="name" autoComplete="name" onChange={(e) => ubah(i, "nama", e.target.value)} placeholder="Nama & gelar (opsional)" style={masukan} aria-label="Nama pejabat" />
               <span style={{ display: "flex", gap: 4, minWidth: 0 }}>
-                <input value={p.nomor} onChange={(e) => ubah(i, "nomor", e.target.value)} placeholder="08…" inputMode="tel" style={{ ...masukan, borderColor: p.aktif && p.sebutan.trim() && !p.nomor.trim() ? "#FDBA74" : "#CBD5E1" }} aria-label="Nomor WA" />
-                <button onClick={() => dariKontak(i)} style={{ ...kecil, width: 34, height: "auto", fontSize: 15 }} title="Ambil dari kontak HP" aria-label="Ambil nomor dari kontak HP">📇</button>
+                <input value={p.nomor} name="tel" type="tel" autoComplete="tel" onChange={(e) => ubah(i, "nomor", /[\s()+-]/.test(e.target.value) ? rapikanNomor(e.target.value) : e.target.value)} onBlur={(e) => ubah(i, "nomor", rapikanNomor(e.target.value))} placeholder="08…" inputMode="tel" style={{ ...masukan, borderColor: p.aktif && p.sebutan.trim() && !p.nomor.trim() ? "#FDBA74" : "#CBD5E1" }} aria-label="Nomor WA" />
+                <button type="button" onClick={() => dariKontak(i)} style={{ ...kecil, width: 34, height: "auto", fontSize: 15 }} title="Ambil dari kontak HP" aria-label="Ambil nomor dari kontak HP">📇</button>
               </span>
               <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: isMobile ? "space-between" : "flex-start" }}>
                 <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "#334155", cursor: "pointer" }}>
@@ -154,17 +166,17 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
                   {isMobile && "Aktif"}
                 </label>
                 {isMobile && <span style={{ display: "flex", gap: 4 }}>
-                  <button onClick={() => geser(i, -1)} style={kecil} aria-label="Naikkan">↑</button>
-                  <button onClick={() => geser(i, 1)} style={kecil} aria-label="Turunkan">↓</button>
-                  <button onClick={() => setDaftar((x) => x.filter((_, j) => j !== i))} style={{ ...kecil, color: "#B91C1C" }} aria-label="Hapus">✕</button>
+                  <button type="button" onClick={() => geser(i, -1)} style={kecil} aria-label="Naikkan">↑</button>
+                  <button type="button" onClick={() => geser(i, 1)} style={kecil} aria-label="Turunkan">↓</button>
+                  <button type="button" onClick={() => setDaftar((x) => x.filter((_, j) => j !== i))} style={{ ...kecil, color: "#B91C1C" }} aria-label="Hapus">✕</button>
                 </span>}
               </div>
               {!isMobile && <span style={{ display: "flex", gap: 4 }}>
-                <button onClick={() => geser(i, -1)} style={kecil} aria-label="Naikkan">↑</button>
-                <button onClick={() => geser(i, 1)} style={kecil} aria-label="Turunkan">↓</button>
-                <button onClick={() => setDaftar((x) => x.filter((_, j) => j !== i))} style={{ ...kecil, color: "#B91C1C" }} aria-label="Hapus">✕</button>
+                <button type="button" onClick={() => geser(i, -1)} style={kecil} aria-label="Naikkan">↑</button>
+                <button type="button" onClick={() => geser(i, 1)} style={kecil} aria-label="Turunkan">↓</button>
+                <button type="button" onClick={() => setDaftar((x) => x.filter((_, j) => j !== i))} style={{ ...kecil, color: "#B91C1C" }} aria-label="Hapus">✕</button>
               </span>}
-            </div>
+            </form>
           ))}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             <button onClick={() => setDaftar((x) => [...x, baru()])} style={{ padding: "8px 12px", borderRadius: 9, border: "1.5px dashed #CBD5E1", background: "white", color: "#334155", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>+ Tambah pejabat</button>
@@ -173,8 +185,15 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
           <div style={{ fontSize: 11.5, color: "#64748B", lineHeight: 1.5 }}>
             {bisaPilihKontak()
               ? "📇 membuka daftar kontak HP ini; hanya kontak yang Bapak/Ibu pilih yang diambil. Nomor baru tersimpan setelah menekan Simpan."
-              : "HP/peramban ini belum dapat membuka daftar kontak langsung (iPhone & komputer). 📇 akan meminta berkas kontak (.vcf): di iPhone buka Kontak → pilih pejabat → Bagikan Kontak → Simpan ke File."}
+              : iPhone()
+                ? <>Di iPhone: ketuk 📇 (atau kolom <b>Nama</b>), lalu di atas keyboard ketuk <b>ikon kontak 👤 / “Isi Otomatis Kontak”</b> dan pilih pejabatnya — nama dan nomor WA terisi sendiri. Nomor tersimpan setelah menekan Simpan.</>
+                : "Peramban ini belum dapat membuka daftar kontak langsung. 📇 akan meminta berkas kontak (.vcf), mis. ekspor dari Google Kontak."}
           </div>
+          {bantuIOS && <div style={{ fontSize: 11.5, color: "#1E3A8A", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 9, padding: "8px 10px", lineHeight: 1.55 }}>
+            Ikon kontak tidak muncul di atas keyboard? Nyalakan <b>Pengaturan → Safari → IsiOtomatis → Gunakan Info Kontak</b>.
+            Cara lain (tombol 📇 langsung membuka daftar kontak): <b>Pengaturan → Safari → Lanjutan → Feature Flags → Contact Picker API</b>, lalu buka aplikasi ini lewat Safari.
+            {" "}<button type="button" onClick={() => berkas.current && berkas.current.click()} style={{ border: "none", background: "none", color: "#1D4ED8", textDecoration: "underline", padding: 0, fontSize: 11.5, cursor: "pointer" }}>Atau pakai berkas kontak (.vcf)</button>
+          </div>}
           <input ref={berkas} type="file" accept=".vcf,text/vcard,text/x-vcard" onChange={bacaBerkas} style={{ display: "none" }} />
         </div>
       )}
