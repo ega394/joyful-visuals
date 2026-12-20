@@ -26,12 +26,14 @@ describe("salinan peladen sama dengan aplikasi", () => {
       const opsi = { bagianSingkat: "Bagian Umum", waktu: WAKTU, ...o };
       expect(cjs.pesanPenunjukan(ev, pim, opsi)).toBe(esm.pesanPenunjukan(ev, pim, opsi));
       expect(cjs.pesanPencabutan(ev, pim, "Sekda", opsi)).toBe(esm.pesanPencabutan(ev, pim, "Sekda", opsi));
+      expect(cjs.pesanAcaraBatal(ev, pim, "Sekda", opsi)).toBe(esm.pesanAcaraBatal(ev, pim, "Sekda", opsi));
     }
   });
   it("daftar kabar dan rujukannya identik", () => {
     for (const ev of kasus) for (const pim of ["wk", "wwk"]) {
       expect(cjs.tugasTerusan(ev, pim)).toEqual(esm.tugasTerusan(ev, pim));
       expect(cjs.jejakWakil(ev, pim)).toEqual(esm.jejakWakil(ev, pim));
+      expect(cjs.penerimaAcaraBatal(ev, pim)).toEqual(esm.penerimaAcaraBatal(ev, pim));
     }
   });
 });
@@ -79,6 +81,19 @@ describe("kabar disposisi dengan masa tenang", () => {
     expect(p).toContain("Yth. Dr. H. Fulan\nAsisten I,");
     expect(p).toContain("_Pesan ini dikirim secara otomatis oleh aplikasi Prokopim dan tidak perlu dibalas. Untuk konfirmasi, silakan hubungi Sespri Wali Kota._");
   });
+  it("kegiatan dibatalkan: hanya pejabat yang kabar terakhirnya penunjukan", () => {
+    const kabar = esm.kabarDariLog([
+      { rujukan: esm.rujukanDisposisi(7, "wk", "penunjukan", "Sekda"), berhasil: true, waktu: pada(1) },
+      { rujukan: esm.rujukanDisposisi(7, "wk", "pembatalan", "Sekda"), berhasil: true, waktu: pada(40) },
+      { rujukan: esm.rujukanDisposisi(7, "wk", "penunjukan", "Asisten I"), berhasil: true, waktu: pada(41) },
+    ], 7, "wk");
+    expect(esm.penerimaAcaraBatal(EV, "wk", { kabar }).map((x) => x.ke)).toEqual(["Asisten I"]);
+    expect(esm.penerimaAcaraBatal(EV, "wk", { kabar: [] })).toEqual([]);   // belum ada yang dikabari
+    // diteruskan manual oleh Sespri juga dihitung
+    const manual = { ...EV, timeline: [...EV.timeline, t("wk_diteruskan", pada(45), { to: "Asisten I" })] };
+    expect(esm.penerimaAcaraBatal(manual, "wk").map((x) => x.ke)).toEqual(["Asisten I"]);
+    expect(esm.pesanAcaraBatal(EV, "wk", "Asisten I", { bagianSingkat: "Bagian Umum", waktu: WAKTU, otomatis: true })).toContain("*KEGIATAN DIBATALKAN*");
+  });
   it("sebutan dicocokkan tanpa peduli huruf besar dan spasi", () => {
     expect(esm.normalSebutan("  Asisten   I ")).toBe("asisten i");
   });
@@ -88,15 +103,23 @@ describe("kirim otomatis (peladen)", () => {
   const asal = globalThis.fetch;
   afterEach(() => { globalThis.fetch = asal; delete process.env.FONNTE_TOKEN; vi.restoreAllMocks(); });
 
-  function tiru({ aktif = true, jeda = 0, ev = EV as Record<string, unknown>, buku = [] as unknown[], log = [] as unknown[], antrean = [] as unknown[] }) {
+  function tiru({ aktif = true, jeda = 0, ev = EV as Record<string, unknown>, buku = [] as unknown[], log = [] as unknown[], antrean = [] as unknown[], disewa = false }) {
     const kirim: { target: string; message: string }[] = [];
     const antre: unknown[] = [];
+    const dihapus: string[] = [];
     globalThis.fetch = vi.fn(async (url: string, opsi: { body?: string; method?: string } = {}) => {
       const u = String(url);
       const jawab = (d: unknown) => new Response(JSON.stringify(d), { status: 200, headers: { "Content-Type": "application/json" } });
       if (u.includes("pengaturan_aplikasi")) return jawab(u.includes("disposisi_otomatis") ? [{ nilai: { aktif, jeda_menit: jeda } }] : []);
       if (u.includes("antrean_disposisi")) {
-        if (opsi.method === "DELETE") return jawab(antrean);
+        if (opsi.method === "DELETE") { dihapus.push(u); return jawab([]); }
+        if (opsi.method === "PATCH") {
+          const b = JSON.parse(opsi.body || "{}");
+          if (!b.diproses_sampai || disewa) return jawab([]);   // lepas sewa / sudah disewa pemroses lain
+          const m = /[?&]id=eq\.([^&]+)/.exec(u);
+          return jawab(m ? [{ id: decodeURIComponent(m[1]), jatuh_tempo: new Date().toISOString() }] : antrean);
+        }
+        if (disewa && !u.includes("on_conflict")) return new Response("{}", { status: 409 });
         antre.push(JSON.parse(opsi.body || "{}")); return jawab([]);
       }
       if (u.includes("/jadwal?")) return jawab([{ data: ev }]);
@@ -105,7 +128,7 @@ describe("kirim otomatis (peladen)", () => {
       if (u.includes("api.fonnte.com/send")) { kirim.push(JSON.parse(opsi.body || "{}")); return jawab({ status: true, id: ["1"] }); }
       return jawab([]);
     }) as unknown as typeof fetch;
-    return { kirim, antre };
+    return { kirim, antre, dihapus };
   }
   const BUKU = [{ kunci: "asisten i", sebutan: "Asisten I", nama: "Dr. Fulan", nomor: "6281100000001", aktif: true, urutan: 0 }];
 
@@ -144,9 +167,28 @@ describe("kirim otomatis (peladen)", () => {
   it("penyapu mengirim agenda yang masa tenangnya lewat", async () => {
     process.env.FONNTE_TOKEN = "uji";
     const lama = { ...EV, timeline: [t("wk_diwakilkan", new Date(Date.now() - 10 * MENIT).toISOString(), { note: "Asisten I" })] };
-    const { kirim } = tiru({ jeda: 5, ev: lama, buku: BUKU, antrean: [{ id: "7" }] });
+    const { kirim, dihapus } = tiru({ jeda: 5, ev: lama, buku: BUKU, antrean: [{ id: "7", jatuh_tempo: "2026-12-20T01:00:00+00:00" }] });
     expect(await cjs.sapuAntrean()).toBe(1);
     expect(kirim).toHaveLength(1);
+    expect(dihapus.some((u) => u.includes("id=eq.7"))).toBe(true);   // baris antrean dibuang sesudah selesai
+  });
+  it("sedang dikirim pemroses lain: tidak mengirim dua kali", async () => {
+    process.env.FONNTE_TOKEN = "uji";
+    const { kirim } = tiru({ buku: BUKU, disewa: true });
+    const h = await cjs.kirimDisposisi("7", { segera: true });
+    expect(h.sedang).toBe(true);
+    expect(kirim).toHaveLength(0);
+  });
+  it("kegiatan dihapus: pejabat yang sudah ditunjuk diberi kabar pembatalan kegiatan", async () => {
+    process.env.FONNTE_TOKEN = "uji";
+    const log = [{ rujukan: esm.rujukanDisposisi(7, "wk", "penunjukan", "Asisten I"), berhasil: true, waktu: pada(40) }];
+    const { kirim } = tiru({ buku: BUKU, log });
+    const h = await cjs.kabarAcaraBatal("7");
+    expect(h.hasil.map((x: { status: string }) => x.status)).toEqual(["terkirim"]);
+    expect(kirim[0].message).toContain("*KEGIATAN DIBATALKAN*");
+    const dua = tiru({ buku: BUKU, log, disewa: true });              // pemanggil kedua bersamaan
+    expect((await cjs.kabarAcaraBatal("7")).sedang).toBe(true);
+    expect(dua.kirim).toHaveLength(0);
   });
 });
 

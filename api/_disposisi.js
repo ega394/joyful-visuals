@@ -181,6 +181,28 @@ function pesanPencabutan(ev, pim, dicabut, { bagianSingkat, waktu = Date.now(), 
   ].join("\n");
 }
 
+/**
+ * Pesan untuk pejabat yang sudah menerima penunjukan, bila kegiatannya
+ * sendiri dibatalkan/dihapus.
+ */
+function pesanAcaraBatal(ev, pim, ke, { bagianSingkat, waktu = Date.now(), nama = "", otomatis = false } = {}) {
+  const label = LABEL_PIMPINAN[pim];
+  return [
+    "⛔ *KEGIATAN DIBATALKAN*",
+    "",
+    "Yth. " + (nama ? nama + "\n" : "") + (ke || "Bapak/Ibu") + ",",
+    "Dengan hormat, kegiatan berikut yang sedianya Bapak/Ibu hadiri mewakili *" + label + "* *dibatalkan*, sehingga penunjukan tersebut tidak berlaku lagi:",
+    "",
+    rincianAcara(ev),
+    "",
+    "Mohon maaf atas perubahan ini dan terima kasih atas perhatian Bapak/Ibu.",
+    "",
+    catatanRekap(bagianSingkat, waktu),
+    "",
+    penutupPesan(label, otomatis),
+  ].join("\n");
+}
+
 // ── Kabar yang wajib sampai, dengan masa tenang ──────────────────────
 // Penanda manual Sespri dicatat sebagai entri riwayat `wk_diteruskan` /
 // `wk_pembatalan_diteruskan` (to = nama pejabat).
@@ -267,6 +289,24 @@ function tugasTerusan(ev, pim, { kabar = kabarDariJejak(ev, pim), jedaMs = 0 } =
   }
   return out.map((t) => ({ ...t, rujukan: rujukanDisposisi(id, pim, t.jenis, t.ke), tenangPada }));
 }
+/**
+ * Pejabat yang perlu dikabari bila seluruh kegiatan dibatalkan/dihapus:
+ * yang kabar terakhirnya (otomatis maupun manual) adalah penunjukan.
+ * [{ ke, rujukan }]
+ */
+function penerimaAcaraBatal(ev, pim, { kabar = kabarDariJejak(ev, pim) } = {}) {
+  const nama = new Map();
+  for (const m of masaPenunjukan(ev, pim).masa) if (!BUKAN_PEJABAT.test(m.ke)) nama.set(sidikPejabat(m.ke), m.ke);
+  for (const e of (ev && ev.timeline) || []) if (e && e.action === aksiTerusan(pim, "penunjukan") && e.to) nama.set(sidikPejabat(e.to), String(e.to));
+  const terakhir = new Map();
+  for (const k of [...kabar].sort((a, b) => a.at - b.at)) terakhir.set(k.sidik, k);
+  const out = [];
+  for (const [s, k] of terakhir) {
+    if (k.jenis === "penunjukan" && nama.has(s)) out.push({ ke: nama.get(s), rujukan: rujukanDisposisi(ev && ev.id, pim, "pembatalan", nama.get(s)) });
+  }
+  return out;
+}
+
 // ── akhir salinan ─────────────────────────────────────────────────────
 
 const PERAN_KELOLA = ["kabag", "kasubbag_protokol", "superadmin"];
@@ -353,26 +393,63 @@ const tampilNomor = (n) => {
 // Setiap perubahan kehadiran menulis (atau menggeser) satu baris antrean
 // per agenda dengan jatuh_tempo = perubahan terakhir + jeda. Antrean
 // disapu setiap kali aplikasi meminta status (Sespri, Kabag, Kasubbag,
-// Admin RK menyegarkan tiap 2 menit; semua pengguna saat membuka aplikasi).
-// Baris diklaim dengan DELETE … RETURNING, sehingga dua penyapu yang
-// bersamaan tidak mengirim dua kali.
+// Admin RK menyegarkan tiap 2 menit; semua pengguna saat membuka aplikasi)
+// dan di setiap cron.
+//
+// Pengiriman satu agenda selalu lewat "sewa" baris antreannya: UPDATE
+// bersyarat (jatuh tempo, belum disewa) yang hanya dimenangkan satu
+// pemroses, sehingga penyapu, tombol "Kirim sekarang", dan perangkat lain
+// yang bersamaan tidak mengirim dua kali. Baris dihapus sesudah selesai;
+// bila fungsi terhenti di tengah jalan, sewa kedaluwarsa dan agenda
+// dicoba lagi (kabar yang sudah sampai tidak terkirim ulang).
+const SEWA_MS = 3 * 60000;
+const MAKS_PER_SAPU = 3;
+const iso = (t) => new Date(t).toISOString();
+const batasWaktu = (ms) => (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
+
+/** Tulis/geser jatuh tempo; sewa yang sedang berjalan tidak disentuh. */
 async function antrekan(id, jatuhTempo) {
   const r = await fetch(SUPA_URL + "/rest/v1/antrean_disposisi?on_conflict=id", {
     method: "POST", headers: H("resolution=merge-duplicates,return=minimal"),
-    body: JSON.stringify({ id: String(id), jatuh_tempo: new Date(jatuhTempo).toISOString() }),
+    body: JSON.stringify({ id: String(id), jatuh_tempo: iso(jatuhTempo) }),
   });
   if (!r.ok) throw Object.assign(new Error("Antrean disposisi belum tersedia (" + r.status + "). Jalankan supabase-migrations/2026-12-20_buku_pejabat.sql."), { status: 503 });
 }
-async function sapuAntrean() {
-  const r = await fetch(SUPA_URL + "/rest/v1/antrean_disposisi?jatuh_tempo=lte." + encodeURIComponent(new Date().toISOString()), {
-    method: "DELETE", headers: H("return=representation"),
+/** Sewa baris yang jatuh tempo (satu agenda bila `id` diisi). */
+async function sewa(id) {
+  const kini = iso(Date.now());
+  const sampai = iso(Date.now() + SEWA_MS);
+  const r = await fetch(SUPA_URL + "/rest/v1/antrean_disposisi?jatuh_tempo=lte." + encodeURIComponent(kini) +
+    "&or=(diproses_sampai.is.null,diproses_sampai.lt." + encodeURIComponent(kini) + ")" +
+    (id !== undefined ? "&id=eq." + encodeURIComponent(String(id)) : "") + "&order=jatuh_tempo.asc", {
+    method: "PATCH", headers: H("return=representation"), body: JSON.stringify({ diproses_sampai: sampai }),
   });
-  if (!r.ok) return 0;
-  const baris = (await r.json().catch(() => [])) || [];
-  for (const b of baris.slice(0, 8)) {
-    try { await prosesDisposisi(b.id); } catch (e) { console.warn("[disposisi] sapu", b.id, e.message); }
+  if (!r.ok) return [];
+  return ((await r.json().catch(() => [])) || []).map((b) => ({ ...b, sewa: sampai }));
+}
+/** Selesai: hapus baris, kecuali agenda berubah lagi selama diproses. */
+async function lepas(b, { selesai = true } = {}) {
+  const syarat = "id=eq." + encodeURIComponent(b.id) + "&diproses_sampai=eq." + encodeURIComponent(b.sewa) +
+    (selesai ? "&jatuh_tempo=eq." + encodeURIComponent(b.jatuh_tempo) : "");
+  await fetch(SUPA_URL + "/rest/v1/antrean_disposisi?" + syarat, selesai
+    ? { method: "DELETE", headers: H("return=minimal") }
+    : { method: "PATCH", headers: H("return=minimal"), body: JSON.stringify({ diproses_sampai: null }) }).catch(() => {});
+}
+/** Proses agenda yang sudah disewa. Galat → sewa dilepas, dicoba di sapuan berikutnya. */
+async function prosesSewaan(b, opsi) {
+  let h;
+  try { h = await prosesDisposisi(b.id, opsi); }
+  catch (e) { await lepas(b, { selesai: false }); throw e; }
+  await lepas(b);
+  return h;
+}
+async function sapuAntrean() {
+  const baris = await sewa();
+  for (const b of baris.slice(0, MAKS_PER_SAPU)) {
+    if (String(b.id).startsWith("batal:")) { await lepas(b); continue; }   // kunci kabarAcaraBatal yang tertinggal
+    try { await prosesSewaan(b); } catch (e) { console.warn("[disposisi] sapu", b.id, e.message); }
   }
-  for (const b of baris.slice(8)) await antrekan(b.id, Date.now()).catch(() => {});
+  for (const b of baris.slice(MAKS_PER_SAPU)) await lepas(b, { selesai: false });
   return baris.length;
 }
 
@@ -408,17 +485,21 @@ async function kirimDisposisi(id, { segera = false } = {}) {
     await antrekan(id, tenang);
     return { otomatis: true, tunda: tenang, hasil: [] };
   }
-  return prosesDisposisi(id, { segera, setelan, ev });
+  // Kirim sekarang, tetapi lewat sewa antrean (lihat di atas).
+  await antrekan(id, Date.now());
+  const [b] = await sewa(id);
+  if (!b) return { otomatis: true, sedang: true, hasil: [] };
+  return prosesSewaan(b, { segera, setelan });
 }
 
 /** Kirim kabar yang belum sampai untuk agenda `id` (masa tenang sudah lewat). */
 async function prosesDisposisi(id, { segera = false, setelan, ev } = {}) {
   setelan = setelan || (await bacaSetelan());
   if (!setelan.aktif) return { otomatis: false, hasil: [] };
-  const token = tokenDisposisi();
-  if (!token) throw Object.assign(new Error("Token Fonnte belum diatur."), { status: 503 });
   ev = ev || (await bacaAgenda(id));
   if (!agendaBerlaku(ev)) return { otomatis: true, hasil: [] };
+  const token = tokenDisposisi();
+  if (!token) throw Object.assign(new Error("Token Fonnte belum diatur."), { status: 503 });
   const jedaMs = setelan.jeda_menit * 60000;
   const tugas = (await rencana(ev, jedaMs)).filter((t) => !t.selesai);
   if (!tugas.length) return { otomatis: true, hasil: [] };
@@ -441,6 +522,7 @@ async function prosesDisposisi(id, { segera = false, setelan, ev } = {}) {
       const r = await fetch("https://api.fonnte.com/send", {
         method: "POST", headers: { Authorization: token, "Content-Type": "application/json" },
         body: JSON.stringify({ target: b.nomor, message: isi, countryCode: "62" }),
+        signal: batasWaktu(8000),
       });
       h = await hasilFonnte(r);
     } catch (e) { h = { ok: false, detail: { reason: e && e.message } }; }
@@ -452,8 +534,66 @@ async function prosesDisposisi(id, { segera = false, setelan, ev } = {}) {
   return { otomatis: true, hasil: hasil.map(({ rujukan, status }) => ({ rujukan, status })) };
 }
 
+/**
+ * Kegiatan yang sudah disetujui akan dihapus/dibatalkan (dipanggil aplikasi
+ * SEBELUM barisnya dihapus): pejabat yang sudah menerima penunjukan diberi
+ * kabar pembatalan kegiatan. Bila kirim otomatis mati atau nomor belum ada,
+ * Sespri diberi notifikasi untuk meneruskannya manual.
+ */
+async function kabarAcaraBatal(id) {
+  const ev = await bacaAgenda(id);
+  if (!ev || ev.alur !== "disetujui" || (ev.tanggal && ev.tanggal < hariIniWita())) return { hasil: [] };
+  await fetch(SUPA_URL + "/rest/v1/antrean_disposisi?id=eq." + encodeURIComponent(String(id)), { method: "DELETE", headers: H("return=minimal") }).catch(() => {});
+  // Kunci sekali jalan (baris "batal:<id>"; bentrok = sedang dikirim pemanggil
+  // lain). Bila tertinggal, penyapu membuangnya sesudah 10 menit.
+  const kunci = "batal:" + id;
+  const k = await fetch(SUPA_URL + "/rest/v1/antrean_disposisi", {
+    method: "POST", headers: H("return=minimal"), body: JSON.stringify({ id: kunci, jatuh_tempo: iso(Date.now() + 10 * 60000) }),
+  });
+  if (!k.ok) return { sedang: true, hasil: [] };
+  try {
+    const [setelan, log] = await Promise.all([
+      bacaSetelan(),
+      sbGet("wa_log?select=rujukan,berhasil,state,waktu&rujukan=like." + encodeURIComponent("dsp:" + ev.id + ":*") + "&order=waktu.asc&limit=300").catch(() => []),
+    ]);
+    const tugas = ["wk", "wwk"].flatMap((pim) =>
+      penerimaAcaraBatal(ev, pim, { kabar: [...kabarDariLog(log, ev.id, pim), ...kabarDariJejak(ev, pim)] })
+        .map((t) => ({ ...t, pim, jenis: "pembatalan" })));
+    if (!tugas.length) return { hasil: [] };
+    return await kirimAcaraBatal(ev, tugas, setelan);
+  } finally {
+    await fetch(SUPA_URL + "/rest/v1/antrean_disposisi?id=eq." + encodeURIComponent(kunci), { method: "DELETE", headers: H("return=minimal") }).catch(() => {});
+  }
+}
+async function kirimAcaraBatal(ev, tugas, setelan) {
+  const token = tokenDisposisi();
+  const kirim = setelan.aktif && !!token;
+  const [buku, bagian] = kirim ? await Promise.all([bacaBuku(), bagianSingkat()]) : [[], ""];
+  const nomorDari = new Map(buku.filter((b) => b.aktif && b.nomor).map((b) => [b.kunci, b]));
+  const hasil = [];
+  for (const t of tugas) {
+    const b = nomorDari.get(normalSebutan(t.ke));
+    if (!b) { hasil.push({ rujukan: t.rujukan, status: kirim ? "tanpa_nomor" : "manual", t }); continue; }
+    const isi = pesanAcaraBatal(ev, t.pim, t.ke, { bagianSingkat: bagian, nama: b.nama || "", otomatis: true });
+    let h = { ok: false, detail: null };
+    try {
+      const r = await fetch("https://api.fonnte.com/send", {
+        method: "POST", headers: { Authorization: token, "Content-Type": "application/json" },
+        body: JSON.stringify({ target: b.nomor, message: isi, countryCode: "62" }),
+        signal: batasWaktu(8000),
+      });
+      h = await hasilFonnte(r);
+    } catch (e) { h = { ok: false, detail: { reason: e && e.message } }; }
+    await catatWA({ jenis: "disposisi_acara_batal", sumber: "disposisi", peran: "pejabat", berhasil: h.ok,
+      nomor: b.nomor, nama: b.nama ? b.nama + " (" + b.sebutan + ")" : b.sebutan, isi, rujukan: t.rujukan, detail: h.detail });
+    hasil.push({ rujukan: t.rujukan, status: h.ok ? "terkirim" : "gagal", t });
+  }
+  await kabariSespri(ev, hasil, { acaraBatal: true });
+  return { hasil: hasil.map(({ rujukan, status }) => ({ rujukan, status })) };
+}
+
 /** Notifikasi aplikasi ke Sespri: terkirim (informasi) atau perlu manual. */
-async function kabariSespri(ev, hasil) {
+async function kabariSespri(ev, hasil, { acaraBatal = false } = {}) {
   for (const pim of ["wk", "wwk"]) {
     const baru = hasil.filter((h) => h.t && h.t.pim === pim);
     if (!baru.length) continue;
@@ -462,7 +602,9 @@ async function kabariSespri(ev, hasil) {
       (h.status === "tanpa_nomor" ? " (nomor belum ada)" : h.status === "gagal" ? " (gagal)" : ""));
     try {
       await pushKePeran([SESPRI[pim]], {
-        title: perluManual.length ? "⚠️ Disposisi perlu diteruskan manual" : "📨 Disposisi terkirim otomatis",
+        title: acaraBatal
+          ? (perluManual.length ? "⛔ Kegiatan dibatalkan — kabari pejabat yang mewakili" : "⛔ Kegiatan dibatalkan — pejabat sudah dikabari otomatis")
+          : perluManual.length ? "⚠️ Disposisi perlu diteruskan manual" : "📨 Disposisi terkirim otomatis",
         body: (ev.namaAcara || "Agenda") + " · " + (ev.tanggal || "") + ": " + baris.join("; "),
         url: "/", tag: "disposisi-" + ev.id + "-" + pim,
       });
@@ -500,6 +642,7 @@ async function tanganiDisposisi(req, res) {
       if (!(await wajibSesi(req, res, { peran: PERAN_PICU }))) return;
       const id = String(body.id || "").slice(0, 40);
       if (!/^[\w-]+$/.test(id)) return res.status(400).json({ error: "ID agenda tidak sah." });
+      if (body.batal === true) return res.status(200).json(await kabarAcaraBatal(id));
       return res.status(200).json(await kirimDisposisi(id, { segera: body.segera === true }));
     }
     if (op === "buku_pejabat" && req.method === "GET") {
@@ -530,7 +673,7 @@ async function tanganiDisposisi(req, res) {
 }
 
 module.exports = {
-  OPS, tanganiDisposisi, kirimDisposisi, prosesDisposisi, sapuAntrean, statusDisposisi, simpanBuku,
+  OPS, tanganiDisposisi, kirimDisposisi, prosesDisposisi, sapuAntrean, statusDisposisi, simpanBuku, kabarAcaraBatal,
   // untuk uji kesamaan dengan src/lib/teruskanDisposisi.js
-  pesanPenunjukan, pesanPencabutan, tugasTerusan, jejakWakil, masaPenunjukan, kabarDariLog, kabarDariJejak, rujukanDisposisi, normalSebutan,
+  pesanPenunjukan, pesanPencabutan, pesanAcaraBatal, penerimaAcaraBatal, tugasTerusan, jejakWakil, masaPenunjukan, kabarDariLog, kabarDariJejak, rujukanDisposisi, normalSebutan,
 };

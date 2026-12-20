@@ -42,7 +42,7 @@ import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARS
 import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
 import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN, keadaanKehadiran, labelKeadaan } from "./lib/jejakKehadiran.js";
 import { PIM_SESPRI, pesanPenunjukan, pesanPencabutan, tautanWA, kabarSespri, aksiTerusan } from "./lib/teruskanDisposisi.js";
-import { segarkanStatus, kirimOtomatis, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus } from "./lib/statusDisposisi.js";
+import { segarkanStatus, kirimOtomatis, kabarAcaraBatal, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus } from "./lib/statusDisposisi.js";
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
 import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
 import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
@@ -5972,6 +5972,7 @@ function PanelTeruskanSespri({ev,role}){
     e.stopPropagation();setSibuk(true);
     const h=await kirimOtomatis(ev.id,{segera:true});setSibuk(false);
     if(h?.error)showT("WA otomatis: "+h.error,"error");
+    else if(h?.sedang)showT("Sedang dikirim dari perangkat lain — status diperbarui sebentar lagi","info");
     else showT((h?.hasil||[]).some(x=>x.status==="terkirim")?"✅ WA otomatis terkirim":"Tidak ada yang terkirim — periksa Buku Pejabat atau teruskan manual","warn");
   };
   const warna=kini.status==="diwakilkan"?"#7C3AED":kini.status==="hadir"?"#059669":kini.status==="tidak_hadir"?"#DC2626":"#B45309";
@@ -8630,13 +8631,17 @@ export default function App(){
     window.addEventListener("prokopim:sesi-habis",f);
     return()=>window.removeEventListener("prokopim:sesi-habis",f);
   },[showT]);
-  // Status WA otomatis disposisi (Buku Pejabat). Pemantau menyegarkan tiap 2 menit.
+  // Status WA otomatis disposisi (Buku Pejabat). Pemantau menyegarkan tiap 2
+  // menit selama aplikasi tampil di layar (tab latar tidak ikut membebani
+  // basis data), dan sekali lagi begitu aplikasi dibuka kembali.
   useEffect(()=>{
     if(!user||!SUPA_OK)return;
     segarkanStatus();
     if(![...PERAN_SESPRI,...PERAN_PANTAU_DISPOSISI].some(r=>punyaPeran(user,r)))return;
-    const t=setInterval(segarkanStatus,120000);
-    return()=>clearInterval(t);
+    const t=setInterval(()=>{if(!document.hidden)segarkanStatus();},120000);
+    const tampil=()=>{if(!document.hidden)segarkanStatus();};
+    document.addEventListener("visibilitychange",tampil);
+    return()=>{clearInterval(t);document.removeEventListener("visibilitychange",tampil);};
   },[user]);
   _toast.fn=showT; // bridge for components without showT prop
   // Google Calendar bersama: sesudah jadwal tersimpan, peladen diminta
@@ -8682,7 +8687,7 @@ export default function App(){
     setConfirmDlg({title,body,onConfirm,confirmLabel,confirmColor});
   };
 
-  const deleteAndSync=useCallback((id)=>{setEvents(p=>{const ev=p.find(e=>e.id===id);if(ev?.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev?.undanganFile&&!ev.undanganFile.startsWith("data:"))storageDelete("undangan",ev.undanganFile).catch(e=>console.warn("Sync:",e?.message||e));dbDelete(id).then(()=>sinkronKalender(id)).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menghapus di server — coba lagi.","error");});return p.filter(e=>e.id!==id);});},[sinkronKalender]);
+  const deleteAndSync=useCallback((id)=>{setEvents(p=>{const ev=p.find(e=>e.id===id);if(ev?.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev?.undanganFile&&!ev.undanganFile.startsWith("data:"))storageDelete("undangan",ev.undanganFile).catch(e=>console.warn("Sync:",e?.message||e));(SUPA_OK?kabarAcaraBatal(ev):Promise.resolve()).then(()=>dbDelete(id)).then(()=>sinkronKalender(id)).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menghapus di server — coba lagi.","error");});return p.filter(e=>e.id!==id);});},[sinkronKalender]);
   const upd=(id,patch)=>updAndSync(id,patch);
   const getNamaByUsername=un=>loadUsers().find(u=>u.username===un)?.nama||un;
 

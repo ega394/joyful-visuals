@@ -44,6 +44,7 @@ const JENIS = {
   konfirmasi_kehadiran: "Konfirmasi kehadiran pimpinan",
   disposisi_penunjukan: "Penunjukan mewakili pimpinan (otomatis)",
   disposisi_pembatalan: "Pembatalan penunjukan (otomatis)",
+  disposisi_acara_batal: "Kegiatan dibatalkan, ke pejabat yang mewakili (otomatis)",
   grup_agenda_pagi: "Agenda pagi ke grup",
   grup_agenda_uji: "Agenda ke grup (uji)",
 };

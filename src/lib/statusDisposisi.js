@@ -27,6 +27,21 @@ export async function segarkanStatus() {
 }
 
 /**
+ * Kegiatan `ev` akan dihapus: bila pernah diwakilkan, minta peladen
+ * mengabari pejabat yang sudah menerima penunjukan SEBELUM barisnya hilang.
+ * Selalu selesai (paling lama 12 detik) supaya penghapusan tetap berjalan.
+ */
+export function kabarAcaraBatal(ev) {
+  const pernahDiwakilkan = !!ev && ev.alur === "disetujui" &&
+    (ev.timeline || []).some((t) => /^(wk|wwk)_(diwakilkan|ganti_wakil|diteruskan)$/.test(String((t && t.action) || "")));
+  if (!pernahDiwakilkan) return Promise.resolve();
+  return sesiFetch("/api/whatsapp?op=disposisi_kirim", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: ev.id, batal: true }),
+    signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined,
+  }).then(() => segarkanStatus()).catch(() => {});
+}
+
+/**
  * Minta peladen mengabari pejabat untuk agenda `id`. Biasanya peladen
  * menunda sampai masa tenang lewat (jawaban `tunda`); perangkat ini lalu
  * menyegarkan status — yang sekaligus menyapu antrean — sesudah waktunya.

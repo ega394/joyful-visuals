@@ -132,6 +132,28 @@ export function pesanPencabutan(ev, pim, dicabut, { bagianSingkat, waktu = Date.
   ].join("\n");
 }
 
+/**
+ * Pesan untuk pejabat yang sudah menerima penunjukan, bila kegiatannya
+ * sendiri dibatalkan/dihapus.
+ */
+export function pesanAcaraBatal(ev, pim, ke, { bagianSingkat, waktu = Date.now(), nama = "", otomatis = false } = {}) {
+  const label = LABEL_PIMPINAN[pim];
+  return [
+    "⛔ *KEGIATAN DIBATALKAN*",
+    "",
+    "Yth. " + (nama ? nama + "\n" : "") + (ke || "Bapak/Ibu") + ",",
+    "Dengan hormat, kegiatan berikut yang sedianya Bapak/Ibu hadiri mewakili *" + label + "* *dibatalkan*, sehingga penunjukan tersebut tidak berlaku lagi:",
+    "",
+    rincianAcara(ev),
+    "",
+    "Mohon maaf atas perubahan ini dan terima kasih atas perhatian Bapak/Ibu.",
+    "",
+    catatanRekap(bagianSingkat, waktu),
+    "",
+    penutupPesan(label, otomatis),
+  ].join("\n");
+}
+
 /** Tautan WhatsApp: membuka aplikasi WA, Sespri memilih kontak pejabatnya. */
 export const tautanWA = (teks) => "https://wa.me/?text=" + encodeURIComponent(teks);
 
@@ -234,4 +256,22 @@ export function tugasTerusan(ev, pim, { kabar = kabarDariJejak(ev, pim), jedaMs 
     else if ((k && k.jenis === "penunjukan") || sempatBertahan) out.push({ jenis: "pembatalan", ke: m.ke, selesai: null });
   }
   return out.map((t) => ({ ...t, rujukan: rujukanDisposisi(id, pim, t.jenis, t.ke), tenangPada }));
+}
+
+/**
+ * Pejabat yang perlu dikabari bila seluruh kegiatan dibatalkan/dihapus:
+ * yang kabar terakhirnya (otomatis maupun manual) adalah penunjukan.
+ * [{ ke, rujukan }]
+ */
+export function penerimaAcaraBatal(ev, pim, { kabar = kabarDariJejak(ev, pim) } = {}) {
+  const nama = new Map();
+  for (const m of masaPenunjukan(ev, pim).masa) if (!BUKAN_PEJABAT.test(m.ke)) nama.set(sidikPejabat(m.ke), m.ke);
+  for (const e of (ev && ev.timeline) || []) if (e && e.action === aksiTerusan(pim, "penunjukan") && e.to) nama.set(sidikPejabat(e.to), String(e.to));
+  const terakhir = new Map();
+  for (const k of [...kabar].sort((a, b) => a.at - b.at)) terakhir.set(k.sidik, k);
+  const out = [];
+  for (const [s, k] of terakhir) {
+    if (k.jenis === "penunjukan" && nama.has(s)) out.push({ ke: nama.get(s), rujukan: rujukanDisposisi(ev && ev.id, pim, "pembatalan", nama.get(s)) });
+  }
+  return out;
 }
