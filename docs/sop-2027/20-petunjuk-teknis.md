@@ -12,11 +12,11 @@ Setiap JT memuat tujuan, ruang lingkup, dasar hukum, ketentuan, keterkaitan, dan
 |---|---|---|---|
 | JT-01 | Peran, Akun, dan Hak Akses Aplikasi | Semua SOP | Semua IK |
 | JT-02 | Tingkat Urgensi dan Ketentuan Waktu Keputusan | SOP 1 langkah 2–10, 32, 42 | IK-01, IK-02, IK-03 |
-| JT-03 | Pengukuran Ketepatan Waktu Layanan Komunikasi Pimpinan (IKU 3) | SOP 1 langkah 24, 37, 39 | IK-09, IK-11, IK-15 |
-| JT-04 | Disposisi Kehadiran, Buku Pejabat, dan Tautan Konfirmasi | SOP 1 langkah 12–17, 43 | IK-04, IK-05, IK-06, IK-16 |
+| JT-03 | Pengukuran Ketepatan Waktu Layanan Komunikasi Pimpinan (IKU 3) | SOP 1 langkah 17, 37, 39 | IK-09, IK-11, IK-15 |
+| JT-04 | Disposisi Kehadiran, Buku Pejabat, dan Tautan Konfirmasi | SOP 1 langkah 18–23, 43 | IK-04, IK-05, IK-06, IK-16 |
 | JT-05 | Pelindungan Data Pribadi dan Keamanan Informasi | Semua SOP | Semua IK |
 | JT-06 | Pelaksana Harian dan Pengesah Pengganti | Semua SOP | IK-14 |
 | JT-07 | Survei Kepuasan Masyarakat dan Penghitungan IKM | SOP 3 langkah A.11–A.13 | IK-12, IK-15 |
 | JT-08 | Penanganan Pengaduan, Saran, dan Masukan | SP-1, SP-2 komponen 6 | IK-15 |
-| JT-09 | Penyusunan dan Pengesahan Naskah Sambutan | SOP 1 langkah 19–25 | IK-08, IK-09 |
+| JT-09 | Penyusunan dan Pengesahan Naskah Sambutan | SOP 1 langkah 12–17, 25 | IK-08, IK-09 |
 | JT-10 | Peliputan dan Publikasi Kegiatan Pimpinan | SOP 1 langkah 34–37 | IK-11 |

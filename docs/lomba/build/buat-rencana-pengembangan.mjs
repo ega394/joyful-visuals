@@ -154,6 +154,7 @@ function isi() {
     ["Pengelola", "Bagian Protokol dan Komunikasi Pimpinan, Sekretariat Daerah Kota Tarakan"],
     ["Mulai diterapkan", "Maret 2026"],
     ["Dasar pelaksanaan", "Surat Sekretaris Daerah Kota Tarakan Nomor 300.2.10/265/SETDA/2026; Keputusan Sekretaris Daerah Kota Tarakan Nomor 100.3.3.6/98/HK/VIII/2026; Surat Edaran Wali Kota Tarakan Nomor 000.7.2.4/70/Bappeda Litbang/2026 tentang Inovasi Daerah"],
+    ["Penghargaan", "Juara 1 Lomba Inovasi Daerah tingkat Kota Tarakan Tahun 2026; Juara 1 tingkat Provinsi Kalimantan Utara Tahun 2026 ([[nomor dan tanggal keputusan penetapan pemenang]])"],
     ["Dokumen acuan", "Proposal Lomba Inovasi Daerah Kota Tarakan 2026 (data per 5 Oktober 2026)"],
     ["Alamat aplikasi", "https://prokopim.tarakankota.go.id"],
     ["Status dokumen", "Rencana pengembangan tahun 2027. Komponen yang telah berjalan berstatus **uji coba terbatas** dan **belum ditetapkan**; penetapannya dilakukan bersama SOP Terpadu tahun 2027"],
@@ -162,7 +163,8 @@ function isi() {
   // ── I. PENDAHULUAN ──
   t(H1("I. PENDAHULUAN"));
   t(H2("A. Latar Belakang"));
-  t(P("Prokopim Hibot diajukan dalam Lomba Inovasi Daerah Kota Tarakan 2026 melalui proposal dengan data per 5 Oktober 2026, dan ditindaklanjuti dengan paparan serta wawancara finalis pada awal November 2026. Proposal tersebut memuat rencana pengembangan berjadwal (Bagian 10.1) dan beberapa catatan terbuka, antara lain rendahnya pemanfaatan modul naskah sambutan, ketergantungan pada satu pengembang, pengelolaan data pribadi, dan ketergantungan pada kuota layanan tanpa biaya."));
+  t(P("Prokopim Hibot diajukan dalam Lomba Inovasi Daerah Kota Tarakan 2026 melalui proposal dengan data per 5 Oktober 2026, dan ditindaklanjuti dengan paparan serta wawancara finalis pada awal November 2026. Prokopim Hibot meraih **Juara 1 tingkat Kota Tarakan** dan **Juara 1 tingkat Provinsi Kalimantan Utara** Tahun 2026. Proposal tersebut memuat rencana pengembangan berjadwal (Bagian 10.1) dan beberapa catatan terbuka, antara lain rendahnya pemanfaatan modul naskah sambutan, ketergantungan pada satu pengembang, pengelolaan data pribadi, dan ketergantungan pada kuota layanan tanpa biaya."));
+  t(P("Penghargaan tersebut menjadi pengakuan sekaligus tanggung jawab: inovasi perlu dijaga keberlanjutannya, ditetapkan secara resmi, dan disiapkan untuk direplikasi. Dokumen ini disusun untuk menjawab tanggung jawab tersebut."));
   t(P("Sejak proposal disusun, berbagai pengembangan dirancang berdasarkan masukan Pimpinan dan pengguna, hasil pemeriksaan per peran, serta arahan Kepala Bagian. Pengembangan tersebut dihimpun sebagai **rencana pengembangan tahun 2027**. Sebagian komponennya telah dibangun dan **diuji coba secara terbatas** di aplikasi agar alur kerjanya dapat dinilai sebelum dibakukan. Uji coba tersebut **belum ditetapkan** sebagai prosedur resmi."));
   t(P("Perubahan struktur organisasi yang berlaku mulai 1 Januari 2027 juga mengharuskan prosedur disusun ulang. Karena itu, penetapan komponen uji coba direncanakan bersamaan dengan pengesahan **SOP Terpadu** yang disesuaikan dengan struktur terbaru."));
   t(H2("B. Maksud dan Tujuan"));
@@ -237,7 +239,7 @@ function isi() {
     ["Alur dua tingkat (telaah Kasubbag, pengesahan Kepala Bagian) dengan satu pemegang kewenangan per tahap", "Tanggung jawab setiap tahap jelas", "Des"],
     ["Pratinjau Word dan editor naskah format baku di aplikasi", "Naskah seragam bentuknya dan dapat disunting langsung", "Des"],
     ["Tab Naskah, penanda tenggat (hari ini, besok, H-2/H-3), dan pengingat WhatsApp", "Naskah yang mendesak terlihat dan tidak terlewat", "Des"],
-    ["Penetapan tenggat bertahap naskah sambutan (penyusunan, telaah Kasubbag, pengesahan Kepala Bagian) dalam SOP Terpadu", "Naskah final siap paling lambat 24 jam sebelum acara", "2027"],
+    ["Penyusunan naskah sambutan dimulai seketika begitu jadwal disetujui Kepala Bagian, tanpa menunggu disposisi kehadiran, dengan tenggat bertahap (penyusunan, telaah Kasubbag, pengesahan Kepala Bagian) dalam SOP Terpadu", "Naskah final siap paling lambat 24 jam sebelum acara", "2027"],
   ]));
   t(H2("D. Layanan Publik"));
   t(rincian("Perbaikan layanan publik", [
@@ -309,7 +311,7 @@ function isi() {
     ["6", "Laporan dampak triwulanan: waktu tayang agenda, konfirmasi kehadiran pejabat, IKM ruang rapat, IKU 3", "Laporan triwulan", "April, Juli, Oktober", "Bappeda Litbang"],
     ["7", "Penganggaran langganan gerbang pesan WhatsApp (±920–940 pesan per bulan), dengan pertimbangan nomor kedua khusus disposisi", "Biaya berjalan tercantum dalam anggaran", "Sesuai siklus anggaran", "TAPD; Bagian Umum"],
     ["8", "Pemasangan *widget* agenda publik pada portal tarakankota.go.id", "Agenda Pimpinan terbuka bagi masyarakat", "Triwulan I", "DKISP"],
-    ["9", "Pemutakhiran profil inovasi pada basis data inovasi daerah", "Data inovasi dan bukti dukung mutakhir", "Sesuai jadwal pengampu", "Bappeda Litbang"],
+    ["9", "Pemutakhiran profil inovasi pada basis data inovasi daerah", "Data inovasi, bukti dukung, dan bukti penghargaan mutakhir", "Sesuai jadwal pengampu", "Bappeda Litbang"],
     ["10", "Paket replikasi bagi perangkat daerah dan pemerintah daerah lain", "Paket replikasi (SOP, panduan, instrumen SKM)", "Juli–Desember", "Bappeda Litbang"],
   ] }));
 
@@ -328,7 +330,7 @@ function isi() {
 
   // ── VII. PENUTUP ──
   t(H1("VII. PENUTUP"));
-  t(P("Demikian rencana pengembangan inovasi tahun 2027 ini disampaikan sebagai bahan pelaporan dan permohonan arahan. Pengembangan selanjutnya akan tetap mengutamakan kesederhanaan bagi Pimpinan, keterlacakan setiap keputusan, dan biaya berjalan yang rendah."));
+  t(P("Demikian rencana pengembangan inovasi tahun 2027 ini disampaikan sebagai bahan pelaporan dan permohonan arahan. Capaian Juara 1 tingkat Kota Tarakan dan Provinsi Kalimantan Utara diharapkan menjadi pijakan untuk menetapkan, menjaga, dan mereplikasi inovasi ini. Pengembangan selanjutnya akan tetap mengutamakan kesederhanaan bagi Pimpinan, keterlacakan setiap keputusan, dan biaya berjalan yang rendah."));
   const ttd = (teks, o = {}) => new Paragraph({ alignment: AlignmentType.LEFT, indent: { left: Math.round(LEBAR * 0.5) }, spacing: { after: o.after ?? 0 }, keepNext: !o.akhir, keepLines: true, children: runs(teks, { size: UK, font: FONT, bold: o.bold }) });
   t(new Paragraph({ spacing: { after: 200 }, children: [] }));
   t(ttd("Tarakan, [[.. Desember 2026]]"));

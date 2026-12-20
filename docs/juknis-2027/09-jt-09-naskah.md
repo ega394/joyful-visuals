@@ -6,17 +6,20 @@
 | **Ruang lingkup** | Penunjukan penyusun, bahan, susunan naskah, telaah, pengesahan, pembukaan kembali, dan penyampaian kepada Pimpinan |
 | **Dasar** | Undang-Undang Nomor 9 Tahun 2010 tentang Keprotokolan; Peraturan Pemerintah Nomor 39 Tahun 2018 tentang Pelaksanaan Undang-Undang Nomor 9 Tahun 2010 tentang Keprotokolan; Peraturan Wali Kota Tarakan Nomor 20 Tahun 2026 Pasal 19 ayat (3) huruf k, l, dan m |
 | **Pemilik** | Kasubbag PKDP |
-| **Keterkaitan** | SOP 1 langkah 19–25; JT-03; JT-06; IK-08, IK-09 |
+| **Keterkaitan** | SOP 1 langkah 12–17 dan 25; JT-03; JT-06; IK-08, IK-09 |
 | **Rekaman** | 1. Versi naskah, catatan telaah, dan waktu pengesahan<br>2. Alasan pembukaan kembali |
 
 ## A. Kapan Naskah Disusun
 
 1. Naskah disusun untuk setiap kegiatan yang mengharuskan Pimpinan memberi sambutan,
    arahan, atau membuka/menutup acara.
-2. Kasubbag PKDP menunjuk penyusun melalui **— Pilih penyusun —** paling lambat **1 jam
-   kerja** sesudah jadwal disetujui.
-3. Bila sambutan diwakilkan, naskah tetap disusun atas nama Pimpinan dan dibacakan oleh
-   pejabat yang mewakili.
+2. Penyusunan naskah **dimulai seketika** begitu jadwal disetujui Kabag Umum. Penyusunan
+   **tidak menunggu** disposisi kehadiran Pimpinan, penugasan petugas, maupun undangan kedinasan.
+3. Kasubbag PKDP menunjuk penyusun melalui **— Pilih penyusun —** seketika, paling lambat
+   **1 jam kerja** sesudah jadwal disetujui. Bila Kasubbag PKDP berhalangan, Kabag Umum menunjuk.
+4. Bila sambutan kemudian diwakilkan, naskah tetap disusun atas nama Pimpinan dan dibacakan oleh
+   pejabat yang mewakili. Bila Pimpinan memutuskan tidak hadir dan tidak diwakilkan,
+   penyusunan dihentikan.
 
 ## B. Bahan
 

@@ -49,9 +49,9 @@ Kode yang dipakai:
 |---|---|---|
 | PM, PU, PD | Proses Manajemen, Proses Utama, Proses Pendukung pada Peta Proses Bisnis | PU.02 Disposisi kehadiran Pimpinan |
 | SP-n | Standar Pelayanan | SP-2 Peminjaman Ruangan |
-| SOP n.k | Langkah *k* pada SOP *n* | SOP 1.24 Pengesahan naskah sambutan |
+| SOP n.k | Langkah *k* pada SOP *n* | SOP 1.17 Pengesahan naskah sambutan |
 | JT-n | Petunjuk Teknis | JT-02 Ketentuan Waktu Keputusan |
-| IK-n | Instruksi Kerja | IK-09 Menelaah dan mengesahkan naskah sambutan |
+| IK-n | Instruksi Kerja | IK-09 Menunjuk penyusun, menelaah, dan mengesahkan naskah sambutan |
 
 Matriks keterkaitan lengkap dimuat pada bagian akhir Peta Proses Bisnis.
 
@@ -77,9 +77,9 @@ sambungnya dengan SOP 1 disebut pada kolom Keterangan.
 
 | Tahap SOP 1 | Langkah | Isi | Diteruskan ke |
 |---|---|---|---|
-| A. Penerimaan dan penetapan jadwal | 1–11 | Surat masuk diinput, ditelaah Kasubbag PKDP, diputuskan Kabag Umum | Tahap B |
-| B. Disposisi kehadiran Pimpinan | 12–17 | Hadir, didisposisikan, diwakilkan, atau tidak hadir; konfirmasi pejabat yang mewakili | Tahap C |
-| C. Persiapan | 18–31 | Penugasan petugas, naskah sambutan, undangan kedinasan, ruangan, dan daftar hadir | Tahap D |
+| A. Penerimaan dan penetapan jadwal | 1–11 | Surat masuk diinput, ditelaah Kasubbag PKDP, diputuskan Kabag Umum | Tahap B, seketika |
+| B. Naskah sambutan dan disposisi kehadiran | 12–23 | Dua alur yang **berjalan bersamaan** sejak jadwal disetujui: penyusunan sampai pengesahan naskah sambutan (12–17), serta disposisi kehadiran dan konfirmasi pejabat yang mewakili (18–23) | Tahap C |
+| C. Persiapan | 24–31 | Penugasan petugas, undangan kedinasan, ruangan, dan daftar hadir | Tahap D |
 | D. Pemeriksaan akhir dan pelaksanaan | 32–34 | Kepastian H-1, pendampingan, dan peliputan | Tahap E |
 | E. Pascakegiatan | 35–38 | Publikasi dan evaluasi petugas | Tahap F |
 | F. Pelaporan kinerja | 39–40 | Rekapitulasi dan laporan bulanan | Selesai |
@@ -119,11 +119,11 @@ Utama (IKU) 3 dengan target **90 persen**. Cara menghitungnya dijabarkan dalam P
 | Naskah sambutan | Paling lambat **24 jam sebelum** jam mulai kegiatan | Naskah **disahkan** Kabag Umum |
 | Publikasi kegiatan | Paling lambat **24 jam sesudah** kegiatan selesai | Berita **terbit** di akun Instagram resmi Pemerintah Kota Tarakan. Bila akun belum tersambung dengan aplikasi: saat bahan publikasi disetujui Kasubbag PKDP |
 
-Tenggat bertahap naskah sambutan, agar pengesahan umumnya selesai dalam jam kerja:
+Penyusunan naskah sambutan **dimulai seketika** begitu jadwal disetujui Kabag Umum (SOP 1 langkah 10), tanpa menunggu disposisi kehadiran Pimpinan. Tenggat bertahapnya, agar pengesahan umumnya selesai dalam jam kerja:
 
 | Tahap | Pelaksana | Tenggat |
 |---|---|---|
-| Penunjukan penyusun | Kasubbag PKDP | ≤ 1 jam kerja sejak jadwal disetujui |
+| Penunjukan penyusun | Kasubbag PKDP | Seketika; paling lambat 1 jam kerja sejak jadwal disetujui |
 | Unggah dan pengajuan rancangan | Penyusun (Staf Komunikasi dan Dokumentasi) | ≤ 72 jam sebelum kegiatan |
 | Telaah | Kasubbag PKDP | ≤ 1 hari kerja sejak diajukan |
 | Pengesahan | Kabag Umum | ≤ 24 jam sebelum kegiatan |
