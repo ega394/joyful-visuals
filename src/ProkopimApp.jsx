@@ -42,7 +42,7 @@ import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARS
 import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
 import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN, keadaanKehadiran, labelKeadaan } from "./lib/jejakKehadiran.js";
 import { PIM_SESPRI, pesanPenunjukan, pesanPencabutan, tautanWA, kabarSespri, aksiTerusan } from "./lib/teruskanDisposisi.js";
-import { segarkanStatus, kirimOtomatis, kabarAcaraBatal, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus } from "./lib/statusDisposisi.js";
+import { segarkanStatus, kirimOtomatis, kabarAcaraBatal, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus, ambilTautanKonfirmasi } from "./lib/statusDisposisi.js";
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
 import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
 import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
@@ -5958,13 +5958,22 @@ function PanelTeruskanSespri({ev,role}){
   const pim=PIM_SESPRI[role];
   const kini=keadaanKehadiran(ev,pim);
   const tugas=kabarAgenda(ev,pim,st);
+  // Tautan konfirmasi untuk penunjukan yang diteruskan manual (diambil lebih
+  // dulu, supaya WhatsApp tetap terbuka langsung saat tombol ditekan).
+  const [tautan,setTautan]=useState({ke:"",url:""});
+  const perluTautan=tugas.some(t=>t.jenis==="penunjukan"&&!t.otomatisOk);
+  useEffect(()=>{
+    if(!perluTautan||!kini.wakil||tautan.ke===kini.wakil)return;
+    let hidup=true;ambilTautanKonfirmasi(ev.id,pim,kini.wakil).then(url=>{if(hidup)setTautan({ke:kini.wakil,url});});
+    return()=>{hidup=false;};
+  },[perluTautan,ev.id,pim,kini.wakil,tautan.ke]);
   const opsi={bagianSingkat:namaBagianSingkat()};
   // Membuka WhatsApp sekaligus mencatat penanda. Yang tercatat adalah
   // "sudah dibuka untuk diteruskan": aplikasi tidak dapat memastikan pesan
   // benar-benar terkirim dari WhatsApp Sespri.
   const teruskan=t=>e=>{
     e.stopPropagation();
-    const teks=t.jenis==="pembatalan"?pesanPencabutan(ev,pim,t.ke,opsi):pesanPenunjukan(ev,pim,opsi);
+    const teks=t.jenis==="pembatalan"?pesanPencabutan(ev,pim,t.ke,opsi):pesanPenunjukan(ev,pim,{...opsi,tautan:tautan.ke===t.ke?tautan.url:""});
     window.open(tautanWA(teks),"_blank","noopener");
     if(!t.selesai){updAndSync(ev.id,{_diteruskan:{pim,jenis:t.jenis,ke:t.ke}});showT("Ditandai sudah diteruskan ke "+t.ke);}
   };
@@ -6006,9 +6015,16 @@ function PanelTeruskanSespri({ev,role}){
             </div>
           </>;
         }
+        const sampai=t.otomatisOk||t.kode==="manual";
+        const jw=t.jawaban;
+        const konfirmasi=batal||!sampai?null:jw?.jawaban==="hadir"
+          ?<div style={{marginTop:4,fontSize:12.5,fontWeight:700,color:"#166534"}}>🙋 {t.ke} konfirmasi <b>hadir</b> · {jamWITA(jw.waktu)} WITA</div>
+          :jw?<div style={{marginTop:4,fontSize:12.5,fontWeight:700,color:"#92400E",background:"#FFFBEB",border:"1px solid #FDE68A",borderRadius:8,padding:"6px 8px"}}>⚠️ Keterangan {t.ke} ({jamWITA(jw.waktu)}): “{jw.keterangan}” — mohon ditindaklanjuti</div>
+          :<div style={{marginTop:4,fontSize:12,color:"#64748B"}}>⏳ {t.ke} belum konfirmasi kehadiran</div>;
         return <div key={t.jenis+t.ke}>
           {batal&&<div style={{fontSize:13,color:"#B91C1C",marginBottom:4}}>⛔ Disposisi kepada <b>{t.ke}</b> telah dicabut</div>}
           {isi}
+          {konfirmasi}
         </div>;
       })}
     </div>}
@@ -6036,7 +6052,13 @@ function TandaTerusan({ev}){
         :t.kode==="gagal"?["❌ WA otomatis gagal — menunggu "+sespri+": "+apa,"jingga"]
         :t.kode==="tanpa_nomor"?["📒 Nomor belum di Buku Pejabat — menunggu "+sespri+": "+apa,"jingga"]
         :["📨 Belum diteruskan "+sespri+": "+apa,"jingga"];
-      return <div key={t.pim+t.jenis+t.ke} style={{fontSize:12,fontWeight:700,padding:"4px 8px",borderRadius:8,...gaya[w]}}>{teks}</div>;
+      const sampai=t.otomatisOk||t.kode==="manual";
+      const jw=t.jenis==="penunjukan"&&sampai?t.jawaban:null;
+      const tambah=t.jenis!=="penunjukan"||!sampai?"":jw?.jawaban==="hadir"?" · 🙋 hadir "+jamWITA(jw.waktu):jw?"":" · ⏳ belum konfirmasi";
+      return <React.Fragment key={t.pim+t.jenis+t.ke}>
+        <div style={{fontSize:12,fontWeight:700,padding:"4px 8px",borderRadius:8,...gaya[w]}}>{teks}{tambah}</div>
+        {jw&&jw.jawaban==="lain"&&<div style={{fontSize:12,fontWeight:700,padding:"4px 8px",borderRadius:8,...gaya.jingga}}>⚠️ Keterangan {t.ke}: “{jw.keterangan}”</div>}
+      </React.Fragment>;
     })}
   </div>;
 }
@@ -8229,6 +8251,7 @@ function ArsipModal({events, onClose, user}){
 
 export default function App(){
   if (window.location.pathname === "/superadmin" || window.location.pathname.startsWith("/superadmin/")) return <SuperadminPage />;
+  // Konfirmasi kehadiran pejabat dari tautan WA penunjukan (tanpa login).
   if (window.location.pathname === "/tamu" || window.location.search.includes("tamu"))
     return <React.Suspense fallback={<_LazyFallback />}><TamuPage /></React.Suspense>;
   const width=useWindowWidth();const isMobile=width<768;
