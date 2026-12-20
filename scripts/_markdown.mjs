@@ -51,7 +51,9 @@ export function keHTML(md, opsi = {}) {
       }
       // Tabel 7 kolom boleh dirender khusus oleh pemanggil — SOP memakainya
       // untuk diagram alir bercabang, dokumen lain membiarkannya tabel biasa.
-      if (lebar === 7 && opsi.tabel7) { out.push(opsi.tabel7(isi)); continue; }
+      // Hanya tabel yang kolom keduanya "Uraian ..." — tabel tujuh kolom lain
+      // (mis. daftar proses) tetap tabel biasa.
+      if (lebar === 7 && opsi.tabel7 && /uraian/i.test(kepala[1])) { out.push(opsi.tabel7(isi, kepala)); continue; }
       // Tabel identitas SOP (kepala "Unsur | Isi") juga boleh dirender khusus.
       if (lebar === 2 && opsi.identitas && /^unsur$/i.test(kepala[0].trim())) {
         out.push(opsi.identitas(isi)); continue;
@@ -73,10 +75,13 @@ export function keHTML(md, opsi = {}) {
     // lebar dan barisnya tidak boleh dilipat.
     if (b.trim().startsWith("```")) {
       tutupDaftar(daftar); daftar = null;
+      const bahasa = b.trim().slice(3).trim();
       i++;
       const isi = [];
       while (i < baris.length && !baris[i].trim().startsWith("```")) { isi.push(baris[i]); i++; }
       i++;                                   // lewati pagar penutup
+      // Blok berbahasa tertentu (mis. ```peta) boleh digambar khusus oleh pemanggil.
+      if (bahasa && opsi.blok && opsi.blok[bahasa]) { out.push(opsi.blok[bahasa](isi)); continue; }
       out.push(`<pre class="blok">${lolos(isi.join("\n"))}</pre>`);
       continue;
     }
