@@ -95,22 +95,23 @@ function susunPesanGrup(jadwal, tanggal, { bagianSingkat = "Protokol & Komunikas
   if (!pub.length) {
     return uji ? tanda + "*AGENDA KEGIATAN PIMPINAN*\n*" + fmtTanggal(tanggal) + "*\n\nBelum ada agenda pimpinan yang disetujui untuk hari ini.\n\n_Disiapkan oleh " + bagianSingkat + " Setda Kota Tarakan_" : null;
   }
-  return tanda + denganCatatan(teksRekapWA(pub, { label: fmtTanggal(tanggal), bagianSingkat }));
+  return tanda + denganCatatan(teksRekapWA(pub, { label: fmtTanggal(tanggal), bagianSingkat }), bagianSingkat);
 }
 
 // Catatan untuk grup perangkat daerah, disisipkan tepat di atas baris
 // "Disiapkan oleh ..." (baris terakhir teks Rekap WA).
-const CATATAN_GRUP = [
+// Pesan grup adalah acuan penugasan mewakili Pimpinan yang dimonitor,
+// tetapi berlaku sesuai keadaan saat dikirim: perubahan lewat ajudan/sespri.
+const catatanGrup = (bagian) => [
   "⚠️ *PERHATIAN*",
-  "Pesan ini hanya *informasi jadwal*, *BUKAN disposisi, surat tugas, maupun perintah resmi*. " +
-    "Nama pejabat yang tercantum mewakili Pimpinan bukan merupakan penugasan; penugasan mewakili " +
-    "Pimpinan hanya berlaku melalui disposisi/surat resmi atau arahan langsung Pimpinan.",
-  "Status kehadiran berlaku pada saat pesan ini dikirimkan dan dapat berubah sewaktu-waktu. " +
-    "Konfirmasi terkini disampaikan melalui Ajudan, Sespri, atau staf yang diperbantukan dalam pelaksanaan tugas.",
+  "Pesan ini merupakan *acuan penugasan mewakili Pimpinan* dan dimonitor oleh " + bagian + " Setda Kota Tarakan. " +
+    "Penugasan dan status kehadiran berlaku sesuai keadaan pada saat pesan ini dikirimkan dan *dapat berubah sewaktu-waktu*.",
+  "Setiap perubahan disampaikan melalui Ajudan, Sespri, atau staf yang diperbantukan dalam pelaksanaan tugas. " +
+    "Pejabat yang tercantum mewakili Pimpinan dimohon memastikan kembali sebelum kegiatan dilaksanakan.",
 ].join("\n");
-function denganCatatan(teks) {
+function denganCatatan(teks, bagian) {
   const i = teks.lastIndexOf("\n");
-  return teks.slice(0, i + 1) + CATATAN_GRUP + "\n\n" + teks.slice(i + 1);
+  return teks.slice(0, i + 1) + catatanGrup(bagian) + "\n\n" + teks.slice(i + 1);
 }
 
 const bagianSingkat = async () => ((await modeBaru()) ? "Bagian Umum" : "Protokol & Komunikasi Pimpinan");
@@ -227,7 +228,7 @@ async function kirimUjiKeGrup() {
 }
 
 module.exports = {
-  susunPesanGrup, teksRekapWA, bacaDaftarFonnte, CATATAN_GRUP,
+  susunPesanGrup, teksRekapWA, bacaDaftarFonnte, catatanGrup,
   bacaSetelan, simpanSetelan, bacaDaftarTersimpan, segarkanDaftarGrup,
   kirimAgendaPagiKeGrup, kirimUjiKeGrup, slotCocok, jamSetelan, JAM_PILIHAN, JAM_BAWAAN,
 };
