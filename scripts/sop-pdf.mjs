@@ -2,6 +2,11 @@
  * scripts/sop-pdf.mjs — merangkai berkas SOP di docs/sop/ menjadi satu PDF A4.
  *
  *   node scripts/sop-pdf.mjs [keluaran.pdf]
+ *   node scripts/sop-pdf.mjs --dir docs/sop-2027 [keluaran.pdf]
+ *
+ * Bila folder sumber memuat konfig.json, kop, sampul, keputusan penetapan,
+ * kaki halaman, dan tahun diambil dari sana (lihat docs/sop-2027/konfig.json).
+ * Tanpa konfig.json, tampilannya tetap seperti SOP Bagian Prokopim 2026.
  *
  * Markdown di docs/sop/ adalah satu-satunya sumber; berkas ini hanya menata
  * tampilannya untuk cetak. Pengurai markdown-nya sengaja sederhana karena
@@ -18,8 +23,11 @@ import { dirname, resolve } from "node:path";
 import { chromium } from "playwright";
 import { keHTML as uraiMd, sebaris, lolos } from "./_markdown.mjs";
 
-const DIR    = resolve("docs/sop");
-const TUJUAN = resolve(process.argv[2] || "docs/sop/SOP-Prokopim.pdf");
+const ARG    = process.argv.slice(2);
+const iDir   = ARG.indexOf("--dir");
+const DIR    = resolve(iDir >= 0 ? ARG.splice(iDir, 2)[1] : "docs/sop");
+const KONFIG = existsSync(`${DIR}/konfig.json`) ? JSON.parse(readFileSync(`${DIR}/konfig.json`, "utf8")) : null;
+const TUJUAN = resolve(ARG[0] || KONFIG?.keluaran || "docs/sop/SOP-Prokopim.pdf");
 
 // ── Diagram alir bercabang ───────────────────────────────────────
 // PermenPAN-RB 35/2012 menghendaki satu kolom Pelaksana untuk tiap aktor,
@@ -52,6 +60,13 @@ const RINGKAS = {
   "Petugas yang ditugaskan": "Petugas",
   "Pengelola Ruangan": "Pengelola Ruang",
   "Pejabat penanda tangan": "Pejabat TTD",
+  // Sebutan struktur Bagian Umum (Perwali 20/2026)
+  "Kabag Umum": "Kabag Umum",
+  "Kasubbag PKDP": "Kasubbag PKDP",
+  "Pejabat yang mewakili": "Pejabat Wakil",
+  "Subbagian PKDP": "Subbag PKDP",
+  "Subbagian RTP": "Subbag RTP",
+  "Subbagian TUP": "Subbag TUP",
 };
 
 const bakukan = (n) => SEPADAN[n] || n;
@@ -90,11 +105,11 @@ const HURUF = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 // Perkiraan tinggi baris (pt) dari panjang teks tiap sel. Sengaja dilebihkan:
 // lebih baik satu baris pindah halaman terlalu dini daripada tabel dipenggal
 // peramban tanpa segilima.
-function tinggiBaris(r, wUraian, wKet) {
+function tinggiBaris(r, wUraian, wKet, mmPerHuruf = 1.32) {
   const lebarMm = (persen) => 277 * persen / 100;
   const baris = (teks, persen, faktor = 1) => {
     const polos = String(teks || "").replace(/\*\*|<br>/g, " ").trim();
-    const perBaris = Math.max(8, Math.floor(lebarMm(persen) / 1.32 * faktor));
+    const perBaris = Math.max(8, Math.floor(lebarMm(persen) / mmPerHuruf * faktor));
     return Math.max(1, Math.ceil(polos.length / perBaris) + (String(teks).match(/<br>/g) || []).length);
   };
   const n = Math.max(baris(r[1], wUraian), baris(r[6], wKet), baris(r[3], 10), baris(r[4], 6.5), baris(r[5], 10));
@@ -105,7 +120,10 @@ const SEGILIMA = (h) =>
   `<svg viewBox="0 0 40 22"><polygon points="8,1 32,1 32,12 20,21 8,12"/>` +
   `<text x="20" y="11" text-anchor="middle" dominant-baseline="middle">${h}</text></svg>`;
 
-function tabelAlir(isi) {
+function tabelAlir(isi, kepalaMd = []) {
+  // Peta lintas fungsi memakai kolom Masukan/Waktu/Keluaran, bukan mutu baku.
+  const sub = [3, 4, 5].map(k => (kepalaMd[k] || ["", "", "", "Kelengkapan", "Waktu", "Output"][k]).replace(/\*\*/g, ""));
+  const judulMutu = /kelengkapan/i.test(sub[0]) ? "Mutu Baku" : "Rincian";
   // Urutan kolom mengikuti urutan kemunculan pertama pada alur.
   const aktor = [];
   for (const r of isi) for (const p of pelakuDari(r[2]))
@@ -116,7 +134,9 @@ function tabelAlir(isi) {
   // Lebar kolom ditetapkan lewat <colgroup>: dengan table-layout:fixed,
   // lebar pada baris kepala kedua diabaikan karena baris pertama memakai
   // colspan, sehingga Mutu Baku sempat menyempit sampai teksnya terpenggal.
-  const wAktor = Math.min(34, N * 5);
+  // Alur dengan banyak pelaku (SOP terpadu) diberi ruang lebih supaya kolom
+  // pelaku tidak lebih sempit dari ±10 mm.
+  const wAktor = Math.min(N > 7 ? 42 : 34, N * 5);
   const sisa   = 100 - 2.6 - 26.5 - wAktor;
   const wUraian = sisa * 0.55, wKet = sisa * 0.45;
   const kolom =
@@ -132,11 +152,11 @@ function tabelAlir(isi) {
     `<th rowspan="2" class="c-no">No</th>` +
     `<th rowspan="2" class="c-uraian">Uraian Kegiatan</th>` +
     `<th colspan="${N}" class="c-pel">Pelaksana</th>` +
-    `<th colspan="3" class="c-mutu">Mutu Baku</th>` +
+    `<th colspan="3" class="c-mutu">${judulMutu}</th>` +
     `<th rowspan="2" class="c-ket">Keterangan</th>` +
     `</tr><tr>` +
     aktor.map(a => `<th class="c-aktor">${lolos(RINGKAS[a] || a)}</th>`).join("") +
-    `<th class="c-sub">Kelengkapan</th><th class="c-sub">Waktu</th><th class="c-sub">Output</th>` +
+    sub.map(t => `<th class="c-sub">${lolos(t)}</th>`).join("") +
     `</tr>`;
 
   const kolomPelaku = (r) => pelakuDari(r[2]).map(p => aktor.indexOf(p)).filter(x => x >= 0);
@@ -145,7 +165,8 @@ function tabelAlir(isi) {
   const potongan = [[]];
   let terpakai = 0, batas = 410;
   isi.forEach((r, n) => {
-    const t = tinggiBaris(r, wUraian, wKet) + (potongan.length > 1 && !potongan.at(-1).length ? 12 : 0);
+    // Kolom sempit (banyak pelaku) memenggal kata lebih boros: perkiraan dilebihkan.
+    const t = tinggiBaris(r, wUraian, wKet, N > 7 ? 1.55 : 1.32) + (potongan.length > 1 && !potongan.at(-1).length ? 12 : 0);
     if (potongan.at(-1).length && terpakai + t > batas) { potongan.push([]); terpakai = 0; batas = 460; }
     potongan.at(-1).push(n); terpakai += t;
   });
@@ -159,7 +180,9 @@ function tabelAlir(isi) {
     const pelaku = kolomPelaku(r);
     const utama  = pelaku.length ? Math.min(...pelaku) : 0;
     const brk = isi[n + 1];
-    const tujuan = brk ? (kolomPelaku(brk)[0] ?? utama) : null;
+    // Langkah "selesai" tidak dilanjutkan panah ke baris berikutnya — baris
+    // sesudahnya (mis. cabang pembatalan) punya pintu masuk sendiri.
+    const tujuan = brk && bentuk !== "selesai" ? (kolomPelaku(brk)[0] ?? utama) : null;
 
     const lapis = [];
     if (masuk) lapis.push(`<div class="segilima atas" style="left:${slot(utama) - 50 / N}%;width:${100 / N}%">${SEGILIMA(masuk)}</div>`,
@@ -198,7 +221,7 @@ function tabelAlir(isi) {
     const badan = idx.map((n, j) => baris(n,
       j === idx.length - 1 && k < potongan.length - 1 ? hurufKe[k] : null,
       j === 0 && k > 0 ? hurufKe[k - 1] : null)).join("");
-    return `<table class="alirtabel${k > 0 ? " lanjutan" : ""}">${kolom}<thead>${kepala}</thead><tbody>${badan}</tbody></table>` +
+    return `<table class="alirtabel${k > 0 ? " lanjutan" : ""}${N > 9 ? " rapat" : ""}">${kolom}<thead>${kepala}</thead><tbody>${badan}</tbody></table>` +
       (k < potongan.length - 1 ? `<div class="bersambung">Bersambung ke halaman berikutnya (penghubung ${hurufKe[k]})</div>` : "");
   }).join("");
 
@@ -248,7 +271,7 @@ function tabelIdentitas(isi) {
   return `<table class="idt-atas"><tr>` +
       `<td class="kop"><img src="${LOGO}" alt="">` +
       `<div class="kop-teks"><b>PEMERINTAH KOTA TARAKAN</b><br><b>SEKRETARIAT DAERAH</b><br>` +
-      `BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN` +
+      (KONFIG?.kop || "BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN") +
       (unit ? `<br><span class="unit">${lolos(unit.replace(/\*\*/g, "")).toUpperCase()}</span>` : "") +
       `</div></td>` +
       `<td class="kanan"><table class="idt-kanan">${kanan}</table></td>` +
@@ -258,6 +281,48 @@ function tabelIdentitas(isi) {
       pasang("Keterkaitan", "Peralatan/Perlengkapan") +
       pasang("Peringatan", "Pencatatan dan Pendataan") +
     `</table>`;
+}
+
+// ── Peta rantai nilai (```peta) ──────────────────────────────────
+// Bentuk Peta Proses Bisnis level 0 (PermenPAN-RB 19/2018): masukan di kiri,
+// keluaran di kanan, dan di tengah pita proses manajemen, utama, layanan
+// publik, serta pendukung. Proses utama digambar sebagai panah bersambung.
+function petaRantai(baris) {
+  const masuk = [], keluar = [], pita = [];
+  for (const b of baris.map(x => x.trim()).filter(Boolean)) {
+    if (/^masukan:/i.test(b)) masuk.push(...b.replace(/^masukan:/i, "").split("|").map(x => x.trim()));
+    else if (/^keluaran:/i.test(b)) keluar.push(...b.replace(/^keluaran:/i, "").split("|").map(x => x.trim()));
+    else if (b.startsWith("##")) pita.push({ judul: b.replace(/^#+\s*/, ""), isi: [] });
+    else if (pita.length) { const [kode, nama] = b.split("|").map(x => x.trim()); pita.at(-1).isi.push({ kode, nama }); }
+  }
+  const daftar = (xs) => `<ul>${xs.map(x => `<li>${sebaris(x)}</li>`).join("")}</ul>`;
+  const kelas = (j) => /utama/i.test(j) ? "pu" : /manajemen/i.test(j) ? "pm" : /publik/i.test(j) ? "pl" : "pd";
+  return `<div class="peta">
+    <div class="peta-sisi masuk"><b>Masukan</b>${daftar(masuk)}</div>
+    <div class="peta-tengah">${pita.map(p => `
+      <div class="pita ${kelas(p.judul)}"><div class="pita-judul">${lolos(p.judul)}</div>
+        <div class="pita-isi">${p.isi.map(x => `<div class="kotak"><b>${lolos(x.kode)}</b><span>${sebaris(x.nama || "")}</span></div>`).join("")}</div>
+      </div>`).join("")}
+    </div>
+    <div class="peta-sisi keluar"><b>Keluaran</b>${daftar(keluar)}</div>
+  </div>`;
+}
+
+// Baris komentar HTML di markdown dipakai sebagai petunjuk cetak:
+//   <!-- lanskap -->            halaman lanskap walau tanpa tabel prosedur
+//   <!-- maklumat -->           tata letak maklumat (satu halaman, berbingkai)
+//   <!-- ttd: a | b | c | d --> blok tanda tangan, satu baris per bagian
+function petunjuk(md) {
+  const p = { lanskap: false, maklumat: false, ttd: null };
+  const bersih = md.split("\n").filter(b => {
+    const m = b.trim().match(/^<!--\s*(.*?)\s*-->$/);
+    if (!m) return true;
+    if (m[1] === "lanskap") p.lanskap = true;
+    else if (m[1] === "maklumat") p.maklumat = true;
+    else if (m[1].startsWith("ttd:")) p.ttd = m[1].slice(4).split("|").map(x => x.trim());
+    return false;
+  }).join("\n");
+  return { ...p, md: bersih };
 }
 
 // ── Gaya cetak ───────────────────────────────────────────────────
@@ -311,6 +376,8 @@ table.alirtabel tbody tr { height: 32pt; }
    antarkata, bukan di tengah kata seperti "Kasubba / g Protokol". */
 table.alirtabel th.c-aktor { font-size: 5.8pt; line-height: 1.2; padding: 3pt .5pt;
                              overflow-wrap: break-word; }
+
+table.alirtabel.rapat th.c-aktor { font-size: 5.2pt; padding: 3pt .2pt; }
 
 /* Sel alir memuat lapisan simbol & penghubung yang diposisikan mutlak. */
 table.alirtabel td.alir { padding: 0; position: relative; }
@@ -415,7 +482,50 @@ table.alirtabel tbody tr.masuk  { height: 46pt; }
 .naskah table.isi tbody tr:nth-child(even) { background: none; }
 .naskah table.isi td.hal { width: 16mm; text-align: right; }
 
+/* ── Peta rantai nilai ──────────────────────────────────────── */
+.peta { display: flex; gap: 5pt; align-items: stretch; margin: 6pt 0 10pt; page-break-inside: avoid; }
+.peta-sisi { width: 17%; border: .8pt solid #0A1628; border-radius: 4pt; padding: 5pt 6pt;
+             font-size: 7.4pt; background: #F8FAFC; }
+.peta-sisi b { display: block; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 3pt; }
+.peta-sisi ul { margin: 0 0 0 10pt; }
+.peta-sisi.keluar { background: #ECFDF5; border-color: #065F46; }
+.peta-tengah { flex: 1; display: flex; flex-direction: column; gap: 4pt; }
+.pita { border: .8pt solid #94A3B8; border-radius: 4pt; padding: 3pt 5pt 5pt; }
+.pita-judul { font-size: 7.2pt; font-weight: 700; text-transform: uppercase; letter-spacing: .6px;
+              color: #334155; margin-bottom: 3pt; }
+.pita-isi { display: flex; gap: 4pt; }
+.pita .kotak { flex: 1; border: .7pt solid #0A1628; background: #fff; border-radius: 2pt;
+               padding: 3pt 4pt; font-size: 7pt; line-height: 1.25; }
+.pita .kotak b { display: block; font-size: 7.4pt; }
+.pita.pu { background: #EFF6FF; border-color: #1E40AF; }
+.pita.pu .kotak { border: 0; border-radius: 0; background: #1E3A8A; color: #fff; padding: 5pt 12pt 5pt 14pt;
+  clip-path: polygon(0 0, calc(100% - 8pt) 0, 100% 50%, calc(100% - 8pt) 100%, 0 100%, 8pt 50%); }
+.pita.pu .kotak:first-child { clip-path: polygon(0 0, calc(100% - 8pt) 0, 100% 50%, calc(100% - 8pt) 100%, 0 100%); padding-left: 6pt; }
+.pita.pm { background: #F1F5F9; }
+.pita.pl { background: #FEF3C7; border-color: #B45309; }
+.pita.pd { background: #F8FAFC; }
+
+/* ── Maklumat & tanda tangan ────────────────────────────────── */
+.maklumat-bingkai { border: 2.4pt double #0A1628; padding: 10mm 12mm 8mm; text-align: center; page-break-inside: avoid; }
+.maklumat-bingkai img { width: 18mm; margin-bottom: 4mm; }
+.maklumat-bingkai h1 { font-size: 20pt; letter-spacing: 3px; margin-bottom: 1mm; }
+.maklumat-bingkai h2 { border: 0; font-size: 11pt; margin: 0 0 7mm; letter-spacing: 1px; }
+.maklumat-bingkai > p { font-size: 10.5pt; line-height: 1.6; font-weight: 700; text-align: center; margin: 0 0 6mm; }
+.maklumat-bingkai .ttd-blok { margin-top: 6mm; }
+.maklumat-bingkai .ttd-blok .ruang { height: 30pt; }
+.maklumat-bingkai table { font-size: 9.5pt; text-align: left; }
+.maklumat-bingkai table thead { display: none; }
+.maklumat-bingkai table td.k1 { width: 18%; text-align: center; color: #334155; }
+.maklumat-bingkai .ttd-blok { text-align: center; margin: 10mm 0 0 50%; }
+.ttd-blok { margin: 10pt 0 0 55%; line-height: 1.5; font-size: 10pt; }
+.ttd-blok .ruang { height: 42pt; }
+
 /* Sampul */
+.sampul.ringkas { padding-top: 16mm; }
+.sampul.ringkas .sub { font-size: 10pt; line-height: 1.6; margin-bottom: 6mm; }
+.sampul.ringkas .ins { margin-bottom: 14mm; }
+.sampul.ringkas .tahun { margin-top: 14mm; }
+.sampul.ringkas .alamat { margin-top: 20mm; }
 .sampul { page: tegak; page-break-after: always; text-align: center;
           padding-top: 30mm; }
 .sampul .lambang-img { width: 34mm; display: block; margin: 0 auto 12mm; }
@@ -440,21 +550,35 @@ if (!berkas.length) { console.error("Tidak ada berkas SOP di " + DIR); process.e
 const judulBerkas = {};
 const bagian = berkas.map(f => {
   hurufSambung = 0;
-  const md = readFileSync(`${DIR}/${f}`, "utf8");
+  const p = petunjuk(readFileSync(`${DIR}/${f}`, "utf8"));
+  const md = p.md;
   judulBerkas[f] = (md.match(/^#\s+(.*)$/m) || [, f])[1].trim();
-  const isi = uraiMd(md, { tabel7: tabelAlir, identitas: tabelIdentitas })
+  let isi = uraiMd(md, { tabel7: tabelAlir, identitas: tabelIdentitas, blok: { peta: petaRantai } })
     // Bagian Prosedur selalu dimulai pada halaman baru.
     .replace(/<h2>(Bagian Prosedur)/g, `<h2 class="prosedur">$1`);
-  // Pengantar dibiarkan tegak; lembar SOP lanskap.
-  const tegak = f.startsWith("00-");
+  if (p.ttd) isi += `<div class="ttd-blok">${p.ttd[0]}<br><b>${p.ttd[1]}</b><div class="ruang"></div>` +
+                    `<b><u>${p.ttd[2]}</u></b><br>${p.ttd[3] || ""}</div>`;
+  if (p.maklumat) isi = `<div class="maklumat-bingkai"><img src="${LOGO}" alt="">${isi}</div>`;
+  // Lembar SOP (berbagian Prosedur) dan berkas bertanda lanskap dicetak
+  // lanskap; pengantar, standar, dan petunjuk dibiarkan tegak.
+  const tegak = !(p.lanskap || /^## Bagian Prosedur/m.test(md));
   return `<section class="lembar${tegak ? " tegak" : ""}">${isi}</section>`;
 }).join("\n");
 
-const TAHUN = 2026;
+const TAHUN = KONFIG?.tahun || 2026;
 const ALAMAT = "Jalan Pulau Kalimantan No. 1 Kota Tarakan 77113<br>Telp (0551) 21620, 21623 Fax (0551) 33846";
 
 // Halaman judul (PermenPAN-RB 35/2012, Gambar 2): lambang, judul, tahun, alamat.
-const SAMPUL = `
+const SAMPUL = KONFIG?.sampul ? `
+<section class="sampul ringkas">
+  <img class="lambang-img" src="${LOGO}" alt="Lambang Kota Tarakan">
+  <div class="sub">${KONFIG.sampul.sub}</div>
+  <h1>${KONFIG.sampul.judul}</h1>
+  <div class="ins">${KONFIG.sampul.ins}</div>
+  <div class="acuan">${KONFIG.sampul.acuan}</div>
+  <div class="tahun">${TAHUN}</div>
+  <div class="alamat"><b>PEMERINTAH KOTA TARAKAN<br>SEKRETARIAT DAERAH</b><br>${ALAMAT}</div>
+</section>` : `
 <section class="sampul">
   <img class="lambang-img" src="${LOGO}" alt="Lambang Kota Tarakan">
   <div class="sub">STANDAR OPERASIONAL PROSEDUR</div>
@@ -473,7 +597,30 @@ const SAMPUL = `
 // Berupa rancangan sampai ditandatangani; nomor dan tanggal sengaja kosong.
 const baris3 = (k, isi) => `<tr><td class="k">${k}</td><td class="t">:</td><td colspan="2">${isi}</td></tr>`;
 const butir = (k, n, isi) => `<tr><td class="k">${k}</td><td class="t">${k ? ":" : ""}</td><td class="n">${n}</td><td>${isi}</td></tr>`;
-const KEPUTUSAN = `
+const KK = KONFIG?.keputusan;
+const KEPUTUSAN = KK ? `
+<section class="naskah">
+  <div class="rancangan">RANCANGAN</div>
+  <div class="tengah"><img src="${LOGO}" style="width:15mm" alt=""></div>
+  <h1>KEPUTUSAN SEKRETARIS DAERAH KOTA TARAKAN<br>NOMOR ........................................</h1>
+  <p class="tengah">TENTANG</p>
+  <h1>${KK.tentang}</h1>
+  <p class="tengah" style="margin-top:6pt"><b>SEKRETARIS DAERAH KOTA TARAKAN,</b></p>
+  <table class="pasal">
+    ${KK.menimbang.map((t, k) => butir(k ? "" : "Menimbang", "abcdefgh"[k] + ".", t)).join("")}
+    ${KK.mengingat.map((t, k) => butir(k ? "" : "Mengingat", (k + 1) + ".", t)).join("")}
+  </table>
+  <p class="tengah"><b>MEMUTUSKAN:</b></p>
+  <table class="pasal">
+    ${baris3("Menetapkan", KK.menetapkan)}
+    ${KK.diktum.map(([k, t]) => baris3(k, t)).join("")}
+  </table>
+  <div class="ttd-blok" style="margin-left:52%">
+    Ditetapkan di Tarakan<br>pada tanggal ................................<br>
+    <b>${PENGESAH.jabatan},</b><div class="ruang"></div>
+    <b><u>${PENGESAH.nama}</u></b><br>${PENGESAH.pangkat}<br>${PENGESAH.nip}
+  </div>
+</section>` : `
 <section class="naskah">
   <div class="rancangan">RANCANGAN</div>
   <div class="tengah"><img src="${LOGO}" style="width:15mm" alt=""></div>
@@ -505,7 +652,10 @@ const KEPUTUSAN = `
 </section>`;
 
 // Daftar isi — nomor halaman diisi pada lintasan kedua.
-const DAFTAR = [
+const DAFTAR = KONFIG ? [
+  ["Keputusan Penetapan", "KEPUTUSAN SEKRETARIS DAERAH KOTA TARAKAN"],
+  ...berkas.map(f => [judulBerkas[f], judulBerkas[f]]),
+] : [
   ["Keputusan Penetapan Standar Operasional Prosedur", "KEPUTUSAN SEKRETARIS DAERAH KOTA TARAKAN"],
   ["Penjelasan Singkat Penggunaan", judulBerkas[berkas[0]] || "Standar Operasional Prosedur"],
   ...berkas.slice(1).map(f => [judulBerkas[f], judulBerkas[f]]),
@@ -519,7 +669,7 @@ const daftarIsi = (hal) => `
 </section>`;
 
 const rakit = (hal) => `<!doctype html><html lang="id"><head><meta charset="utf-8">
-<title>SOP Bagian Prokopim Setda Kota Tarakan</title>
+<title>${KONFIG?.judul || "SOP Bagian Prokopim Setda Kota Tarakan"}</title>
 <style>${GAYA}</style></head><body>${SAMPUL}${KEPUTUSAN}${daftarIsi(hal)}${bagian}</body></html>`;
 
 // ── Cetak ────────────────────────────────────────────────────────
@@ -527,10 +677,11 @@ mkdirSync(dirname(TUJUAN), { recursive: true });
 
 // Chromium bawaan lingkungan ini kadang berbeda versi dengan yang dicari
 // Playwright. Bila ada, pakai yang tersedia daripada mengunduh ulang.
-const BAWAAN = "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
+const BAWAAN = ["/opt/pw-browsers/chromium-1194/chrome-linux/chrome", "/opt/pw-browsers/chromium"]
+  .find(existsSync);
 const peramban = await chromium.launch({
   args: ["--no-sandbox"],
-  ...(existsSync(BAWAAN) ? { executablePath: BAWAAN } : {}),
+  ...(BAWAAN ? { executablePath: BAWAAN } : {}),
 });
 const halaman  = await peramban.newPage();
 async function cetak(hal) {
@@ -546,7 +697,7 @@ async function cetak(hal) {
     footerTemplate:
       `<div style="width:100%;font-family:Arial,sans-serif;font-size:7pt;color:#64748B;
         padding:0 12mm;display:flex;justify-content:space-between;">
-         <span>SOP Bagian Prokopim — Setda Kota Tarakan</span>
+         <span>${KONFIG?.kaki || "SOP Bagian Prokopim — Setda Kota Tarakan"}</span>
          <span>Halaman <span class="pageNumber"></span> dari <span class="totalPages"></span></span>
        </div>`,
   });

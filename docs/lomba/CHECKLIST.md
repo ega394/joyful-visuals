@@ -98,6 +98,7 @@ Penomoran lampiran di bawah mengikuti **Daftar Lampiran pada proposal baru**
 2. Ganti isi `data-statistik.json` dengan hasilnya.
 3. Pastikan font Arial terpasang (`fc-match Arial` menjawab Arial); bila belum, salin
    ARIAL.TTF, ARIALBD.TTF, ARIALI.TTF, ARIALBI.TTF ke `~/.fonts` lalu `fc-cache -f`,
-   dan buat ulang SOP: `node scripts/sop-pdf.mjs docs/sop/SOP-Prokopim.pdf`.
+   dan buat ulang SOP: `node scripts/sop-pdf.mjs docs/sop/SOP-Prokopim.pdf`
+   (rangkaian 2027: `node scripts/sop-pdf.mjs --dir docs/sop-2027`).
 4. `cd docs/lomba/build && npm install && npm run buat` — seluruh angka,
    persentase, dan daftar isi dihitung ulang.
