@@ -237,7 +237,7 @@ function isi() {
     ["Alur dua tingkat (telaah Kasubbag, pengesahan Kepala Bagian) dengan satu pemegang kewenangan per tahap", "Tanggung jawab setiap tahap jelas", "Des"],
     ["Pratinjau Word dan editor naskah format baku di aplikasi", "Naskah seragam bentuknya dan dapat disunting langsung", "Des"],
     ["Tab Naskah, penanda tenggat (hari ini, besok, H-2/H-3), dan pengingat WhatsApp", "Naskah yang mendesak terlihat dan tidak terlewat", "Des"],
-    ["Penetapan tenggat bertahap naskah sambutan (penyusunan, telaah Kasubbag, pengesahan Kepala Bagian) dalam SOP Terpadu", "Naskah final siap paling lambat 24 jam sebelum acara", "2027"],
+    ["Penyusunan naskah sambutan dimulai seketika begitu jadwal disetujui Kepala Bagian, tanpa menunggu disposisi kehadiran, dengan tenggat bertahap (penyusunan, telaah Kasubbag, pengesahan Kepala Bagian) dalam SOP Terpadu", "Naskah final siap paling lambat 24 jam sebelum acara", "2027"],
   ]));
   t(H2("D. Layanan Publik"));
   t(rincian("Perbaikan layanan publik", [

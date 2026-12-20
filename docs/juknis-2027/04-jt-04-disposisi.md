@@ -6,7 +6,7 @@
 | **Ruang lingkup** | Penetapan disposisi, Buku Pejabat, pesan WhatsApp otomatis, tautan konfirmasi, pemantauan pesan, dan agenda pagi |
 | **Dasar** | Undang-Undang Nomor 9 Tahun 2010 tentang Keprotokolan; Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi; Peraturan Wali Kota Tarakan Nomor 20 Tahun 2026 Pasal 19 ayat (3) huruf a, d, dan f |
 | **Pemilik** | Kabag Umum |
-| **Keterkaitan** | SOP 1 langkah 12–17 dan 43; JT-05; IK-04, IK-05, IK-06, IK-16 |
+| **Keterkaitan** | SOP 1 langkah 18–23 dan 43; JT-05; IK-04, IK-05, IK-06, IK-16 |
 | **Rekaman** | 1. Disposisi dan riwayat perubahannya pada jadwal<br>2. Status pesan, tanda penerusan manual, dan jawaban konfirmasi pejabat |
 
 ## A. Bentuk Disposisi
