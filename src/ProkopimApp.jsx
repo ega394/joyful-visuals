@@ -40,7 +40,8 @@ import { PANDUAN, bukaPanduan } from "./lib/panduan.js";
 import { acaraDekat, kunciNomor, penerimaUnik, perubahanMaterial, kanalKehadiran, perluWALapangan } from "./lib/aturanWA.js";
 import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARSIP, KEJUTAN } from "./lib/nuansa.js";
 import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
-import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN } from "./lib/jejakKehadiran.js";
+import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN, keadaanKehadiran, labelKeadaan } from "./lib/jejakKehadiran.js";
+import { PIM_SESPRI, wakilDicabut, pesanPenunjukan, pesanPencabutan, tautanWA, kabarSespri } from "./lib/teruskanDisposisi.js";
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
 import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
 import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
@@ -5446,7 +5447,7 @@ async function sendWA(params){
 // kiriman kedua dengan tujuan & tag yang sama dalam 10 detik dilewati agar
 // tidak ganda.
 const _pushBaru=new Map();
-async function sendPush({targetRole,targetUser,title,body,url,tag}){
+async function sendPush({targetRole,targetUser,title,body,url,tag,tanpaSespri}){
   if(targetRole==="kasubbag_komdokpim"&&samaPeran("kasubbag_protokol","kasubbag_komdokpim"))targetRole="kasubbag_protokol";
   if(targetRole&&tag){
     const k=targetRole+"|"+tag,kini=Date.now();
@@ -5463,7 +5464,7 @@ async function sendPush({targetRole,targetUser,title,body,url,tag}){
     await sesiFetch("/api/webpush",{
       method:"POST",
       headers:apiHeaders(),
-      body:JSON.stringify({action:"send",notify:{title,body,url:url||"/",targetRole,targetUser,tag}})
+      body:JSON.stringify({action:"send",notify:{title,body,url:url||"/",targetRole,targetUser,tag,tanpaSespri:!!tanpaSespri}})
     });
   }catch(e){console.warn("Push notif failed:",e);}
 }
@@ -5530,8 +5531,12 @@ function laporKehadiran(lama,baru,pelaku){
     const tag="status-"+d.pim+"-"+baru.id;   // kategori "kehadiran" (pushTagCategory)
     ["kabag","kasubbag_protokol","kasubbag_komdokpim"].forEach(r=>sendPush({targetRole:r,title:judul,body,url:"/",tag}));
     const pim=baru.untukPimpinan||[];
-    if(d.pim==="wk"||pim.includes("walikota"))sendPush({targetRole:"ajudan_walikota",title:judul,body,url:"/",tag});
-    if(d.pim==="wwk"||pim.includes("wakilwalikota")||baru.delegasiKeWWK)sendPush({targetRole:"ajudan_wakilwalikota",title:judul,body,url:"/",tag});
+    // Sespri pimpinan yang bersangkutan: bila penunjukan pejabat berubah, kabar
+    // khususnya (teruskan/kabari pembatalan) menggantikan kabar umum ajudan.
+    const ks=kabarSespri(d);
+    const kabarKhusus=r=>ks&&sendPush({targetRole:r,title:ks.judul,body:baru.namaAcara+" · "+(baru.tanggal||"")+" "+fmtJamDuaZona(baru)+": "+ks.isi,url:"/",tag});
+    if(d.pim==="wk"||pim.includes("walikota")){sendPush({targetRole:"ajudan_walikota",title:judul,body,url:"/",tag,tanpaSespri:!!ks&&d.pim==="wk"});if(d.pim==="wk")kabarKhusus("sespri_walikota");}
+    if(d.pim==="wwk"||pim.includes("wakilwalikota")||baru.delegasiKeWWK){sendPush({targetRole:"ajudan_wakilwalikota",title:judul,body,url:"/",tag,tanpaSespri:!!ks&&d.pim==="wwk"});if(d.pim==="wwk")kabarKhusus("sespri_wakilwalikota");}
     (baru.personil||[]).filter(un=>un&&un!==pelaku.username).forEach(un=>sendPush({targetUser:un,title:judul,body,url:"/",tag}));
     if(d.jenis==="batal")continue;
     const sLama=d.dari.status==="diwakilkan"&&d.pim==="wk"&&lama.delegasiKeWWK?"delegasi":(d.dari.status||null);
@@ -5916,6 +5921,30 @@ function AlurNaskahPanel({ev}){
 // ── AppCtx: provides App-scope deps to components outside App ──
 
 // ==================== EVENT CARD (mobile) ====================
+/**
+ * Sespri: status disposisi kehadiran pimpinannya dan tombol meneruskan kabar
+ * kepada pejabat yang ditunjuk — juga pembatalan bagi pejabat yang
+ * disposisinya dicabut. Dikirim dari WhatsApp Sespri sendiri (lib/teruskanDisposisi.js).
+ */
+function PanelTeruskanSespri({ev,role}){
+  const pim=PIM_SESPRI[role];
+  const kini=keadaanKehadiran(ev,pim);
+  const dicabut=wakilDicabut(ev,pim);
+  const opsi={bagianSingkat:namaBagianSingkat()};
+  const buka=teks=>e=>{e.stopPropagation();window.open(tautanWA(teks),"_blank","noopener");};
+  const warna=kini.status==="diwakilkan"?"#7C3AED":kini.status==="hadir"?"#059669":kini.status==="tidak_hadir"?"#DC2626":"#B45309";
+  const tombol={display:"flex",alignItems:"center",justifyContent:"center",gap:6,width:"100%",padding:"10px 12px",borderRadius:10,fontSize:13,fontWeight:700,cursor:"pointer"};
+  return <div onClick={e=>e.stopPropagation()} style={{marginTop:12,cursor:"default",padding:"10px 12px",borderRadius:12,background:"#F8FAFC",border:"1.5px solid #E2E8F0"}}>
+    <div style={{fontSize:11,fontWeight:800,letterSpacing:0.4,color:"#64748B"}}>DISPOSISI KEHADIRAN {LABEL_PIMPINAN[pim].toUpperCase()}</div>
+    <div style={{fontSize:14,fontWeight:700,color:warna,marginTop:3}}>{kini.status==="diwakilkan"?"🔁 ":kini.status==="hadir"?"✅ ":kini.status==="tidak_hadir"?"❌ ":"⏳ "}{labelKeadaan(kini)}</div>
+    {dicabut&&<div style={{fontSize:13,color:"#B91C1C",marginTop:3}}>⛔ Disposisi kepada <b>{dicabut}</b> telah dicabut</div>}
+    <div style={{display:"grid",gap:6,marginTop:8}}>
+      {kini.status==="diwakilkan"&&kini.wakil&&<button onClick={buka(pesanPenunjukan(ev,pim,opsi))} style={{...tombol,border:"1.5px solid #86EFAC",background:"#F0FDF4",color:"#166534"}}>📨 Teruskan penunjukan ke {kini.wakil}</button>}
+      {dicabut&&<button onClick={buka(pesanPencabutan(ev,pim,dicabut,opsi))} style={{...tombol,border:"1.5px solid #FCA5A5",background:"#FEF2F2",color:"#991B1B"}}>⛔ Kabari pembatalan ke {dicabut}</button>}
+    </div>
+  </div>;
+}
+
 function EventCard({ev}){
   const {expandedId,setExp,role,user,isMobile,getHari,fmt,fmtShort,todayStr,handleUndanganUpload,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,showT,upd,setDelegTarget,setTab,setForm,setEditId,setPenugasanEv,setEvaluasiEv,rejectTexts,setRT,askConfirm,deleteAndSync,PersonilBanner,cabutPersonilSatu}=React.useContext(AppCtx);
   const isPimpinanRole=role==="walikota"||role==="wakilwalikota";
@@ -5990,6 +6019,8 @@ function EventCard({ev}){
       {/* Undangan & naskah langsung dari kartu, sebaris selebar kartu (kolom teks
           terlalu sempit di HP). Setelah kartu dibuka, rinciannya memuat tombolnya sendiri. */}
       {!exp&&<PilBerkasKartu ev={ev} jarak={{marginTop:12}}/>}
+      {/* Sespri: disposisi kehadiran pimpinannya & tombol meneruskan, selalu tampak */}
+      {PERAN_SESPRI.includes(role)&&ev.alur==="disetujui"&&<PanelTeruskanSespri ev={ev} role={role}/>}
     </div>
     {exp&&<ExpandedDetail ev={ev} hariEv={hariEv}/>}
     {/* Progress alur — khusus admin_rk & draft/menunggu */}
