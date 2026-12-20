@@ -106,3 +106,36 @@ export function kabarSespri({ pim, dari, ke }) {
   if (lama && baru) return { judul: "🔄 Disposisi dialihkan — kabari keduanya", isi: label + ": " + lama + " → " + baru + ". Kabari pembatalan ke " + lama + " dan penunjukan ke " + baru + "." };
   return { judul: "⛔ Disposisi dicabut — kabari " + lama, isi: label + " kini " + labelKeadaan(ke).toLowerCase() + ". Kabari pembatalan ke " + lama + "." };
 }
+
+// ── Penanda "sudah diteruskan" (jejak di `timeline`) ─────────────────────
+// Dicatat sebagai entri riwayat `wk_diteruskan` / `wk_pembatalan_diteruskan`
+// (to = nama pejabat). Penanda hanya berlaku bila dibuat SESUDAH perubahan
+// kehadiran terakhir: disposisi yang berubah lagi harus diteruskan lagi.
+const UBAH = ["diwakilkan", "ganti_wakil", "hadir", "tidak_hadir", "batal", "update"];
+export const aksiTerusan = (pim, jenis) => pim + (jenis === "pembatalan" ? "_pembatalan_diteruskan" : "_diteruskan");
+
+/** Entri penanda yang masih berlaku, atau null. */
+export function tandaDiteruskan(ev, pim, jenis, ke) {
+  const tl = (ev && ev.timeline) || [];
+  let akhirUbah = -1;
+  tl.forEach((e, i) => {
+    const a = String((e && e.action) || "");
+    if (a.startsWith(pim + "_") && UBAH.includes(a.slice(pim.length + 1))) akhirUbah = i;
+  });
+  const aksi = aksiTerusan(pim, jenis);
+  for (let i = tl.length - 1; i > akhirUbah; i--) if (tl[i] && tl[i].action === aksi && tl[i].to === ke) return tl[i];
+  return null;
+}
+
+/**
+ * Kabar disposisi yang wajib diteruskan Sespri untuk satu pimpinan:
+ * [{ jenis: "penunjukan"|"pembatalan", ke, tanda }] — tanda null = belum.
+ */
+export function tugasTerusan(ev, pim) {
+  const out = [];
+  const wakil = keadaanKehadiran(ev || {}, pim).wakil;
+  if (wakil) out.push({ jenis: "penunjukan", ke: wakil, tanda: tandaDiteruskan(ev, pim, "penunjukan", wakil) });
+  const dicabut = wakilDicabut(ev, pim);
+  if (dicabut) out.push({ jenis: "pembatalan", ke: dicabut, tanda: tandaDiteruskan(ev, pim, "pembatalan", dicabut) });
+  return out;
+}

@@ -41,7 +41,7 @@ import { acaraDekat, kunciNomor, penerimaUnik, perubahanMaterial, kanalKehadiran
 import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARSIP, KEJUTAN } from "./lib/nuansa.js";
 import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
 import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN, keadaanKehadiran, labelKeadaan } from "./lib/jejakKehadiran.js";
-import { PIM_SESPRI, wakilDicabut, pesanPenunjukan, pesanPencabutan, tautanWA, kabarSespri } from "./lib/teruskanDisposisi.js";
+import { PIM_SESPRI, pesanPenunjukan, pesanPencabutan, tautanWA, kabarSespri, aksiTerusan, tugasTerusan } from "./lib/teruskanDisposisi.js";
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
 import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
 import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
@@ -1255,6 +1255,13 @@ function appendTimelineEntries(prevEv, patch, actor) {
     });
   }
 
+  // 1b. Sespri menandai disposisi kehadiran sudah diteruskan ke pejabat.
+  //     Penanda gugur sendiri bila kehadiran berubah lagi (lib/teruskanDisposisi.js).
+  const dt = patch._diteruskan;
+  if (dt && (dt.pim === "wk" || dt.pim === "wwk") && dt.ke) {
+    out.push({ ...base, action: aksiTerusan(dt.pim, dt.jenis), to: String(dt.ke) });
+  }
+
   // 2. Disposisi / delegasi WK ke WWK
   if (patch.delegasiKeWWK === true && !prevEv.delegasiKeWWK) {
     out.push({ ...base, action: "delegasi_to_wwk" });
@@ -1421,6 +1428,10 @@ const TIMELINE_LABEL = {
   wwk_update:         { label: "Kehadiran Wakil WK diperbarui",      color: "#475569", icon: "•" },
   wwk_ganti_wakil:    { label: "Perwakilan Wakil Wali Kota berganti", color: "#7C3AED", icon: "🔁" },
   wwk_batal:          { label: "Konfirmasi Wakil Wali Kota dibatalkan", color: "#B45309", icon: "↩" },
+  wk_diteruskan:      { label: "Penunjukan mewakili Wali Kota diteruskan Sespri", color: "#166534", icon: "📨" },
+  wwk_diteruskan:     { label: "Penunjukan mewakili Wakil Wali Kota diteruskan Sespri", color: "#166534", icon: "📨" },
+  wk_pembatalan_diteruskan:  { label: "Pembatalan penunjukan (Wali Kota) diteruskan Sespri", color: "#991B1B", icon: "⛔" },
+  wwk_pembatalan_diteruskan: { label: "Pembatalan penunjukan (Wakil Wali Kota) diteruskan Sespri", color: "#991B1B", icon: "⛔" },
   delegasi_jajaran:   { label: "Didisposisi ke jajaran",            color: "#7C3AED", icon: "🎯" },
   penugasan_personil: { label: "Penugasan personil",                color: "#1E40AF", icon: "👤" },
   sambutan_disahkan:  { label: "Naskah sambutan disahkan",          color: "#047857", icon: "🎤" },
@@ -1449,6 +1460,7 @@ const TIMELINE_LABEL = {
 const TIMELINE_PELAKSANAAN = {
   wk_hadir:1, wk_tidak_hadir:1, wk_diwakilkan:1, wk_update:1, wk_ganti_wakil:1, wk_batal:1,
   wwk_hadir:1, wwk_tidak_hadir:1, wwk_diwakilkan:1, wwk_update:1, wwk_ganti_wakil:1, wwk_batal:1,
+  wk_diteruskan:1, wwk_diteruskan:1, wk_pembatalan_diteruskan:1, wwk_pembatalan_diteruskan:1,
   delegasi_to_wwk:1, cancel_delegasi:1, delegasi_jajaran:1,
   penugasan_personil:1, sambutan_disahkan:1, sambutan_diajukan:1, sambutan_dikembalikan:1, sambutan_diteruskan:1, sambutan_disunting:1, sambutan_dibuka_kembali:1, sambutan_dibatalkan:1, sambutan_dihapus:1, evaluasi_diisi:1,
   arahan_pimpinan:1, arahan_dihapus:1,
@@ -5927,21 +5939,59 @@ function AlurNaskahPanel({ev}){
  * disposisinya dicabut. Dikirim dari WhatsApp Sespri sendiri (lib/teruskanDisposisi.js).
  */
 function PanelTeruskanSespri({ev,role}){
+  const {updAndSync,showT}=React.useContext(AppCtx);
   const pim=PIM_SESPRI[role];
   const kini=keadaanKehadiran(ev,pim);
-  const dicabut=wakilDicabut(ev,pim);
+  const tugas=tugasTerusan(ev,pim);
   const opsi={bagianSingkat:namaBagianSingkat()};
-  const buka=teks=>e=>{e.stopPropagation();window.open(tautanWA(teks),"_blank","noopener");};
+  // Membuka WhatsApp sekaligus mencatat penanda. Yang tercatat adalah
+  // "sudah dibuka untuk diteruskan": aplikasi tidak dapat memastikan pesan
+  // benar-benar terkirim dari WhatsApp Sespri.
+  const teruskan=t=>e=>{
+    e.stopPropagation();
+    const teks=t.jenis==="pembatalan"?pesanPencabutan(ev,pim,t.ke,opsi):pesanPenunjukan(ev,pim,opsi);
+    window.open(tautanWA(teks),"_blank","noopener");
+    if(!t.tanda){updAndSync(ev.id,{_diteruskan:{pim,jenis:t.jenis,ke:t.ke}});showT("Ditandai sudah diteruskan ke "+t.ke);}
+  };
   const warna=kini.status==="diwakilkan"?"#7C3AED":kini.status==="hadir"?"#059669":kini.status==="tidak_hadir"?"#DC2626":"#B45309";
   const tombol={display:"flex",alignItems:"center",justifyContent:"center",gap:6,width:"100%",padding:"10px 12px",borderRadius:10,fontSize:13,fontWeight:700,cursor:"pointer"};
+  const jam=iso=>{try{return new Date(iso).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Makassar"});}catch{return"";}};
   return <div onClick={e=>e.stopPropagation()} style={{marginTop:12,cursor:"default",padding:"10px 12px",borderRadius:12,background:"#F8FAFC",border:"1.5px solid #E2E8F0"}}>
     <div style={{fontSize:11,fontWeight:800,letterSpacing:0.4,color:"#64748B"}}>DISPOSISI KEHADIRAN {LABEL_PIMPINAN[pim].toUpperCase()}</div>
     <div style={{fontSize:14,fontWeight:700,color:warna,marginTop:3}}>{kini.status==="diwakilkan"?"🔁 ":kini.status==="hadir"?"✅ ":kini.status==="tidak_hadir"?"❌ ":"⏳ "}{labelKeadaan(kini)}</div>
-    {dicabut&&<div style={{fontSize:13,color:"#B91C1C",marginTop:3}}>⛔ Disposisi kepada <b>{dicabut}</b> telah dicabut</div>}
-    <div style={{display:"grid",gap:6,marginTop:8}}>
-      {kini.status==="diwakilkan"&&kini.wakil&&<button onClick={buka(pesanPenunjukan(ev,pim,opsi))} style={{...tombol,border:"1.5px solid #86EFAC",background:"#F0FDF4",color:"#166534"}}>📨 Teruskan penunjukan ke {kini.wakil}</button>}
-      {dicabut&&<button onClick={buka(pesanPencabutan(ev,pim,dicabut,opsi))} style={{...tombol,border:"1.5px solid #FCA5A5",background:"#FEF2F2",color:"#991B1B"}}>⛔ Kabari pembatalan ke {dicabut}</button>}
-    </div>
+    {tugas.length>0&&<div style={{display:"grid",gap:8,marginTop:8}}>
+      {tugas.map(t=>{
+        const batal=t.jenis==="pembatalan";
+        return <div key={t.jenis}>
+          {batal&&<div style={{fontSize:13,color:"#B91C1C",marginBottom:4}}>⛔ Disposisi kepada <b>{t.ke}</b> telah dicabut</div>}
+          {t.tanda
+            ?<div style={{display:"flex",alignItems:"center",gap:8}}>
+              <div style={{flex:1,fontSize:13,fontWeight:700,color:"#166534"}}>✅ {batal?"Pembatalan":"Penunjukan"} sudah diteruskan ke {t.ke}<div style={{fontSize:12,fontWeight:500,color:"#64748B"}}>pukul {jam(t.tanda.at)} WITA</div></div>
+              <button onClick={teruskan(t)} style={{padding:"6px 10px",borderRadius:8,border:"1px solid #CBD5E1",background:"white",fontSize:12,fontWeight:600,color:"#475569",cursor:"pointer"}}>Kirim ulang</button>
+            </div>
+            :<button onClick={teruskan(t)} style={{...tombol,...(batal?{border:"1.5px solid #FCA5A5",background:"#FEF2F2",color:"#991B1B"}:{border:"1.5px solid #86EFAC",background:"#F0FDF4",color:"#166534"})}}>{batal?"⛔ Kabari pembatalan ke ":"📨 Teruskan penunjukan ke "}{t.ke}</button>}
+        </div>;
+      })}
+    </div>}
+  </div>;
+}
+
+/**
+ * Untuk Kabag & Kasubbag Protokol: pantauan penerusan disposisi kehadiran
+ * oleh Sespri — jingga bila belum, hijau bila sudah (dengan jamnya).
+ */
+function TandaTerusan({ev}){
+  const daftar=["wk","wwk"].flatMap(pim=>tugasTerusan(ev,pim).map(t=>({...t,pim})));
+  if(!daftar.length)return null;
+  const jam=iso=>{try{return new Date(iso).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Makassar"});}catch{return"";}};
+  return <div style={{marginTop:6,display:"grid",gap:4}}>
+    {daftar.map(t=>{
+      const apa=(t.jenis==="pembatalan"?"pembatalan ke ":"penunjukan ke ")+t.ke;
+      const siapa="Sespri "+(t.pim==="wk"?"WK":"WWK");
+      return <div key={t.pim+t.jenis} style={{fontSize:12,fontWeight:700,padding:"4px 8px",borderRadius:8,...(t.tanda?{background:"#F0FDF4",border:"1px solid #BBF7D0",color:"#166534"}:{background:"#FFF7ED",border:"1px solid #FED7AA",color:"#9A3412"})}}>
+        {t.tanda?"✅ "+siapa+" sudah meneruskan "+apa+" · "+jam(t.tanda.at):"📨 Belum diteruskan "+siapa+": "+apa}
+      </div>;
+    })}
   </div>;
 }
 
@@ -6021,6 +6071,7 @@ function EventCard({ev}){
       {!exp&&<PilBerkasKartu ev={ev} jarak={{marginTop:12}}/>}
       {/* Sespri: disposisi kehadiran pimpinannya & tombol meneruskan, selalu tampak */}
       {PERAN_SESPRI.includes(role)&&ev.alur==="disetujui"&&<PanelTeruskanSespri ev={ev} role={role}/>}
+      {(role==="kabag"||role==="kasubbag_protokol")&&isUpcoming&&<TandaTerusan ev={ev}/>}
     </div>
     {exp&&<ExpandedDetail ev={ev} hariEv={hariEv}/>}
     {/* Progress alur — khusus admin_rk & draft/menunggu */}
@@ -8557,8 +8608,8 @@ export default function App(){
       // sudah tersalin ke timeline, jadi tidak perlu ikut menempel selamanya
       // pada data jadwal. Medan berawalan garis bawah lain (mis. _requiresEdit)
       // memang disimpan dengan sengaja, sehingga yang dibuang hanya yang ini.
-      if("_alasanAkhirPekan" in finalPatch||"_periksa" in finalPatch){
-        const{_alasanAkhirPekan,_periksa,...bersih}=finalPatch;
+      if("_alasanAkhirPekan" in finalPatch||"_periksa" in finalPatch||"_diteruskan" in finalPatch){
+        const{_alasanAkhirPekan,_periksa,_diteruskan,...bersih}=finalPatch;
         finalPatch=bersih;
       }
       const next=p.map(e=>e.id===id?{...e,...finalPatch}:e);
@@ -11252,6 +11303,7 @@ function KabagDashboard({events, user, upd, showT, askConfirm, deleteAndSync, is
                         <div style={{fontSize:13,color:personilList.length>0?"#065F46":"#D97706",marginTop:2,fontWeight:600}}>
                           {personilList.length>0?"👥 "+personilList.map(p=>p.nama).join(", "):"⚠️ Belum ada personil"}
                         </div>
+                        <TandaTerusan ev={ev}/>
                       </div>
                       <span style={{fontSize:14,color:"#94A3B8",flexShrink:0}}>{exp?"▲":"▼"}</span>
                     </div>

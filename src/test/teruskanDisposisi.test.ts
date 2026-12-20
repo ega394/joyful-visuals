@@ -48,3 +48,20 @@ describe("teruskan disposisi oleh Sespri", () => {
     expect(tautanWA("a b")).toBe("https://wa.me/?text=a%20b");
   });
 });
+
+import { tandaDiteruskan, tugasTerusan } from "../lib/teruskanDisposisi.js";
+describe("penanda sudah diteruskan", () => {
+  it("berlaku sesudah perubahan terakhir, gugur bila disposisi berubah lagi", () => {
+    const tl = [...EV.timeline, t("wk_diteruskan", { to: "Asisten I" })];
+    const ev = { ...EV, timeline: tl };
+    expect(tandaDiteruskan(ev, "wk", "penunjukan", "Asisten I")).toBeTruthy();
+    expect(tugasTerusan(ev, "wk").map((x) => [x.jenis, x.ke, !!x.tanda])).toEqual([["penunjukan", "Asisten I", true], ["pembatalan", "Sekda", false]]);
+    const lagi = { ...ev, perwakilanWK: "Asisten II", timeline: [...tl, t("wk_ganti_wakil", { from: "Asisten I", to: "Asisten II" })] };
+    expect(tugasTerusan(lagi, "wk").map((x) => [x.jenis, x.ke, !!x.tanda])).toEqual([["penunjukan", "Asisten II", false], ["pembatalan", "Asisten I", false]]);
+  });
+  it("penanda tidak mengubah pejabat yang dianggap dicabut", () => {
+    const ev = { ...EV, timeline: [...EV.timeline, t("wk_pembatalan_diteruskan", { to: "Sekda" })] };
+    expect(tugasTerusan(ev, "wk")[1]).toMatchObject({ jenis: "pembatalan", ke: "Sekda" });
+    expect(tugasTerusan(ev, "wk")[1].tanda).toBeTruthy();
+  });
+});
