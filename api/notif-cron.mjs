@@ -49,6 +49,7 @@ import { instagramDisiapkan, perpanjangToken, sinkronPostingan } from "./_instag
 import { BERITA_TERBIT_SEJAK } from "../src/lib/indikatorKinerja.js";
 // CommonJS (lihat kepala _walog.js) — impor bawaan, lalu ambil fungsinya.
 import walog from "./_walog.js";
+import sespri from "./_sespri.js";
 import struktur from "./_struktur.js";
 import grupPagi from "./_grupPagi.js";
 import { daftarPengingatNaskah, LABEL_TUGAS_PENGINGAT } from "../src/lib/naskah.js";
@@ -123,7 +124,7 @@ async function pengampuJabatan(role) {
 async function sendPushRole(role, { title, body, url, tag }) {
   if (!pushSiap()) return 0;
   const [byRole, plh] = await Promise.all([
-    sbGet(`push_subscriptions?select=endpoint,subscription,username&role=eq.${encodeURIComponent(role)}`),
+    sbGet(`push_subscriptions?select=endpoint,subscription,username&${sespri.saringPeran(role)}`),   // ajudan → + Sespri
     pengampuJabatan(role),
   ]);
   let subs = byRole || [];

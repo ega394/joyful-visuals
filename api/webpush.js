@@ -4,6 +4,7 @@ const webpush = require("web-push");
 const { guard } = require("./_middleware");
 const { wajibSesi } = require("./_sesi");
 const { peranTujuan } = require("./_struktur.js");
+const { saringPeran } = require("./_sespri.js");
 
 const VAPID_PUBLIC  = process.env.VAPID_PUBLIC;
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE;
@@ -61,7 +62,7 @@ async function getSubs(role, username) {
   if (role) role = await peranTujuan(role);
   let url = SUPA_URL + "/rest/v1/push_subscriptions?" + PILIH_SUB;
   if (username)  url += "&username=eq." + encodeURIComponent(username);
-  else if (role) url += "&role=eq." + encodeURIComponent(role);
+  else if (role) url += "&" + saringPeran(role);   // ajudan → ajudan + Sespri
   const r = await fetch(url, { headers: supaHeaders() });
   const subs = r.ok ? await r.json() : [];
 

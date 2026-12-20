@@ -427,6 +427,8 @@ const ALL_ROLE_DEFS=[
   {key:"kabag",              label:"Kabag Prokopim",                icon:"check"},
   {key:"mitra_kerja",        label:"Mitra Kerja Pemkot",            icon:"eye"},
   {key:"walpri",             label:"Walpri",                        icon:"eye"},
+  {key:"sespri_walikota",    label:"Sespri Wali Kota",              icon:"eye"},
+  {key:"sespri_wakilwalikota",label:"Sespri Wakil Wali Kota",       icon:"eye"},
 ];
 // Peran yang boleh ditetapkan dari aplikasi utama (panel Kelola Pengguna milik
 // Kabag). Superadmin hanya diberikan dan dikelola dari konsol /superadmin:
@@ -450,6 +452,7 @@ const ROLE_LABEL={
   timkom:"Staf Komunikasi & Dokumentasi",
   mitra_kerja:"Mitra Kerja Pemkot",
   walpri:"Walpri",
+  sespri_walikota:"Sespri Wali Kota",sespri_wakilwalikota:"Sespri Wakil Wali Kota",
 };
 // Peran petugas lapangan yang tugasnya sama persis. Pramu Tamu dibuat sebagai
 // peran tersendiri hanya karena satu pembatasan: ia tidak boleh ditugaskan pada
@@ -457,6 +460,12 @@ const ROLE_LABEL={
 // Protokol — karena itu setiap daftar kemampuan di bawah memakai tetapan ini,
 // bukan menyebut "staf" satu per satu dan berisiko ada yang terlewat.
 const PERAN_PETUGAS=["staf","pramu_tamu"];
+// Sespri pimpinan: hanya melihat agenda pimpinannya, menerima push yang sama
+// dengan ajudannya (api/_sespri.js), tanpa WhatsApp.
+const PERAN_SESPRI=["sespri_walikota","sespri_wakilwalikota"];
+const agendaSespri=(e,role)=>role==="sespri_walikota"
+  ?(e.untukPimpinan||[]).includes("walikota")
+  :((e.untukPimpinan||[]).includes("wakilwalikota")||!!e.delegasiKeWWK);
 
 // ── Pembatasan akhir pekan bagi Pramu Tamu ───────────────────
 //
@@ -1472,6 +1481,7 @@ function AuditTimeline({ ev, compact }) {
     kasubbag_komdokpim: "Kasubbag Komdokpim", kabag: "Kabag",
     walikota: "Wali Kota", wakilwalikota: "Wakil Wali Kota",
     ajudan_walikota: "Ajudan WK", ajudan_wakilwalikota: "Ajudan WWK",
+    sespri_walikota: "Sespri WK", sespri_wakilwalikota: "Sespri WWK",
     staf: "Staf Protokol", timkom: "Tim Komdok", superadmin: "Super Admin",
   };
   const namaActor = (un) => {
@@ -3928,7 +3938,7 @@ function ImportUsersTab({users,save,showT}){
   const[preview,setPreview]=React.useState([]);
   const[loading,setLoading]=React.useState(false);
   const[done,setDone]=React.useState(false);
-  const ROLES=[...PERAN_PETUGAS,"admin_rk","kasubbag_protokol","kasubbag_komdokpim","kabag","ajudan_walikota","ajudan_wakilwalikota","timkom","walikota","wakilwalikota","mitra_kerja","walpri"];
+  const ROLES=[...PERAN_PETUGAS,"admin_rk","kasubbag_protokol","kasubbag_komdokpim","kabag","ajudan_walikota","ajudan_wakilwalikota","timkom","walikota","wakilwalikota","mitra_kerja","walpri","sespri_walikota","sespri_wakilwalikota"];
   const parseCSV=(text)=>{
     const lines=text.trim().split('\n').filter(Boolean);
     if(lines.length<2)return[];
@@ -5937,7 +5947,7 @@ function EventCard({ev}){
       <span style={{fontSize:12}}>💬</span>{ev.catatanPimpinan}
     </div>}
     {/* Banner penugasan — semua role yang terlibat penugasan */}
-    {["kabag","ajudan_walikota","ajudan_wakilwalikota","kasubbag_protokol","kasubbag_komdokpim","timkom",...PERAN_PETUGAS,"admin_rk","walpri"].includes(role)&&ev.alur==="disetujui"&&<PersonilBanner ev={ev} role={role} user={user} setPenugasanEv={setPenugasanEv} setEvaluasiEv={setEvaluasiEv} onCabutPersonil={cabutPersonilSatu}/>}
+    {["kabag","ajudan_walikota","ajudan_wakilwalikota","kasubbag_protokol","kasubbag_komdokpim","timkom",...PERAN_PETUGAS,"admin_rk","walpri","sespri_walikota","sespri_wakilwalikota"].includes(role)&&ev.alur==="disetujui"&&<PersonilBanner ev={ev} role={role} user={user} setPenugasanEv={setPenugasanEv} setEvaluasiEv={setEvaluasiEv} onCabutPersonil={cabutPersonilSatu}/>}
     <div onClick={()=>setExp(exp?null:ev.id)} style={{padding:"14px",cursor:"pointer",userSelect:"none"}}>
       <div style={{display:"flex",alignItems:"flex-start",gap:11}}>
         {/* Date badge */}
@@ -8688,6 +8698,7 @@ export default function App(){
       const ws=weekStart(),we=weekEnd();
       return events.filter(e=>{
         if(e.alur!=="disetujui")return false; // Agenda = hanya yang sudah disetujui
+        if(PERAN_SESPRI.includes(role)&&!agendaSespri(e,role))return false; // Sespri: agenda pimpinannya saja
         // Filter konfirmasi kehadiran
         const hasKonfirmasi=(e.statusWK||e.statusWWK||e.delegasiKeWWK||e.perwakilanWK||e.perwakilanWWK);
         if(agendaFilter==="terkonfirmasi"&&!hasKonfirmasi)return false;
@@ -8719,6 +8730,8 @@ export default function App(){
     else if(role==="timkom")base=events.filter(e=>e.alur!=="ditolak");
     else if(role==="mitra_kerja")base=events.filter(e=>e.alur==="disetujui");
     else if(role==="walpri")base=events.filter(e=>e.alur==="disetujui");
+    // Sespri: lihat saja, hanya agenda pimpinannya (seperti cakupan ajudannya).
+    else if(PERAN_SESPRI.includes(role))base=events.filter(e=>e.alur==="disetujui"&&agendaSespri(e,role));
     else if(role==="kasubbag_protokol")
       base=tab==="jadwal"?events.filter(e=>e.alur==="menunggu_kasubbag"||((e.alurHapus||e.alurEdit)&&e.alur==="disetujui")):events.filter(e=>e.alur==="disetujui");
     else if(role==="kasubbag_komdokpim")
@@ -9453,8 +9466,8 @@ const TH={
     ...(r==="mitra_kerja"?[
       {key:"mitra",icon:"📅", label:"Agenda"},
     ]:[]),
-    // ── Walpri ──
-    ...(r==="walpri"?[
+    // ── Walpri & Sespri (lihat saja) ──
+    ...(r==="walpri"||PERAN_SESPRI.includes(r)?[
       {key:"tayang",icon:"📅", label:"Agenda"},
     ]:[]),
     // ── Wali Kota ──
@@ -9483,7 +9496,7 @@ const TH={
   ]);
 
   // Tautan formulir audiensi/tamu dan ruangan untuk dibagikan petugas ke tamu (menu Tools).
-  const bolehTautan=!["walikota","wakilwalikota","mitra_kerja"].includes(role);
+  const bolehTautan=!["walikota","wakilwalikota","mitra_kerja",...PERAN_SESPRI].includes(role);
   // Tab Naskah: Kabag dan Kasubbag Komdokpim (di mode Bagian Umum: Kasubbag gabungan)
   const bolehTabNaskah=punyaTabNaskah(role,user);
   const navGroups=[
@@ -9508,7 +9521,7 @@ const TH={
     // punyaPeran, bukan role: pengarsipan berkas adalah pekerjaan Admin RK
     // sendiri, jadi tidak boleh hilang ketika ia sedang mengampu Kasubbag.
     ...(bolehInputJadwal||role==="kabag"?[{key:"action:arsip",icon:"🏛️",label:BAITUL_ARSIP.judul}]:[]),
-    ...(!["walikota","wakilwalikota","ajudan_walikota","ajudan_wakilwalikota","admin_undangan","mitra_kerja"].includes(role)?[{key:"ekinerja",icon:"📊",label:"E-Kinerja"}]:[]),
+    ...(!["walikota","wakilwalikota","ajudan_walikota","ajudan_wakilwalikota","admin_undangan","mitra_kerja",...PERAN_SESPRI].includes(role)?[{key:"ekinerja",icon:"📊",label:"E-Kinerja"}]:[]),
     ...(["kabag","kasubbag_protokol",...PERAN_PETUGAS,"admin_rk"].includes(role)?[{key:"action:undangan",icon:"📋",label:"Generator Undangan"}]:[]),
     ...(bolehTautan?[{key:"action:tautan",icon:"🔗",label:"Tautan Audiensi & Ruangan"}]:[]),
     {key:"action:panduan",icon:"📘",label:"Buku Petunjuk"},
@@ -9622,8 +9635,8 @@ const TH={
   ...(r==="mitra_kerja"?[
     {key:"mitra",label:"Agenda",icon:"📅"},
   ]:[]),
-  // ── Walpri ──
-  ...(r==="walpri"?[
+  // ── Walpri & Sespri (lihat saja) ──
+  ...(r==="walpri"||PERAN_SESPRI.includes(r)?[
     {key:"tayang",label:"Agenda",icon:"📅"},
   ]:[]),
   // ── Wali Kota ──
@@ -13076,7 +13089,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
           agenda hari ini yang tidak berhubungan. Bagi pimpinan, agenda hari ini
           hanya tampil di sini (bisa diketuk untuk detail), tidak diulang di daftar. */}
       {(tab==="tayang"||tab==="semua")&&!cariTunda.trim()&&(
-        <KartuSorotanHariIni events={events} role={role} isMobile={isMobile} santai={bolehSantai(role)}
+        <KartuSorotanHariIni events={PERAN_SESPRI.includes(role)?events.filter(e=>agendaSespri(e,role)):events} role={role} isMobile={isMobile} santai={bolehSantai(role)}
           showUnconfirmed={role==="walikota"||role==="wakilwalikota"}
           filterPimpinan={role==="wakilwalikota"?"wakilwalikota":undefined}
           bukaDetail={role==="walikota"||role==="wakilwalikota"}/>
@@ -13197,14 +13210,14 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
           <MitraView events={events} isMobile={isMobile}/>
         </>
 
-      /* 10. Walpri — hanya lihat agenda & personil bertugas */
-      :role==="walpri"&&(tab==="tayang"||tab==="jadwal")
+      /* 10. Walpri & Sespri — hanya lihat agenda & personil bertugas */
+      :(role==="walpri"||PERAN_SESPRI.includes(role))&&(tab==="tayang"||tab==="jadwal")
         ?<>
           <div style={{margin:"12px 14px 0",background:"#F0FDF4",border:"1.5px solid #86EFAC",borderRadius:12,padding:"10px 14px",display:"flex",alignItems:"center",gap:10}}>
             <span style={{fontSize:18,flexShrink:0}}>👁️</span>
             <div style={{flex:1}}>
-              <div style={{fontSize:12,fontWeight:700,color:"#065F46"}}>Anda masuk sebagai Walpri</div>
-              <div style={{fontSize:13,color:"#16A34A",marginTop:1}}>Hanya dapat melihat agenda dan personil yang bertugas.</div>
+              <div style={{fontSize:12,fontWeight:700,color:"#065F46"}}>Anda masuk sebagai {ROLE_LABEL[role]||"Walpri"}</div>
+              <div style={{fontSize:13,color:"#16A34A",marginTop:1}}>{PERAN_SESPRI.includes(role)?"Hanya dapat melihat agenda "+(role==="sespri_walikota"?"Wali Kota":"Wakil Wali Kota")+" dan personil yang bertugas.":"Hanya dapat melihat agenda dan personil yang bertugas."}</div>
             </div>
           </div>
           {listEvents.length===0
