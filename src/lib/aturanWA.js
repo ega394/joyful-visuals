@@ -68,7 +68,8 @@ export function kanalKehadiran(status, statusLama, tanggal, saat = Date.now()) {
  * Kabar ke ajudan & petugas lapangan (disetujui/diubah/ditarik/dibatalkan)
  * → juga WA? Push selalu dikirim; WA hanya bila acaranya (tanggal baru atau
  * lama) hari ini/besok. Jadwal BESOK yang disetujui sebelum 16:00 tidak perlu
- * WA karena rekap ajudan 16:00 sudah memuatnya. `material:false` (mis. hanya
+ * WA karena rekap ajudan 16:00 (notifikasi aplikasi) dan rekap pagi (WA)
+ * sudah memuatnya. `material:false` (mis. hanya
  * nama/kontak berubah) → push saja.
  */
 export function perluWALapangan(jenis, { tanggal, tanggalLama, material = true } = {}, saat = Date.now()) {

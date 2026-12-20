@@ -534,6 +534,10 @@ async function notifReminder() {
 /**
  * AJUDAN (16:00 WITA) — rekap agenda BESOK + minta konfirmasi kehadiran
  * Penerima: Ajudan WK & Ajudan WWK, masing-masing agenda pimpinannya saja.
+ *
+ * Hanya notifikasi aplikasi (push), tanpa WA: isinya sudah diulang oleh
+ * rekap pagi ajudan, dan WA-nya menghabiskan ±106 pesan/bulan kuota Fonnte.
+ * Untuk menghidupkan WA-nya lagi, setel env REKAP_AJUDAN_BESOK_WA=1.
  */
 async function notifAjudan(jadwal, users, tamu = []) {
   const tomorrow = localDateWITA(1);
@@ -560,6 +564,17 @@ async function notifAjudan(jadwal, users, tamu = []) {
       (audiensi ? `\n\n📨 ${audiensi} permohonan audiensi menunggu keputusan ${a.label}.` : "") +
       `\n_Prokopim Kota Tarakan_`;
 
+    await sendPushRole(a.role, {
+      title: `📅 Agenda ${a.label} besok — ${myEvs.length} kegiatan`,
+      body: [
+        belum ? `${belum} agenda menunggu konfirmasi kehadiran` : "Semua kehadiran sudah dikonfirmasi",
+        audiensi ? `${audiensi} permohonan audiensi menunggu keputusan` : "",
+      ].filter(Boolean).join(" · "),
+      url: "/",
+      tag: `rekap-besok-${a.role}`,
+    }).catch(e => console.error("[AJUDAN] Push gagal:", e?.message || e));
+
+    if (process.env.REKAP_AJUDAN_BESOK_WA !== "1") continue;
     for (const u of unikNomor(users.filter(u => u.role === a.role && u.noWA))) {
       const ok = await sendWA(u.noWA, msg, "rekap_ajudan_besok", a.role, { nama: u.nama, username: u.username });
       console.log(`[AJUDAN] ${ok ? "Terkirim" : "GAGAL"} → ${u.nama}`);

@@ -5578,7 +5578,7 @@ const JUDUL_LAPANGAN={disetujui:"📅 Agenda Baru Pimpinan",diubah:"✏️ Jadwa
  *   - Push selalu (gratis).
  *   - WA hanya bila acaranya hari ini/besok (WITA). Untuk jadwal BESOK yang
  *     baru disetujui sebelum 16:00, WA tidak perlu: rekap ajudan 16:00
- *     sudah memuatnya.
+ *     (notifikasi aplikasi) dan rekap pagi (WA) sudah memuatnya.
  * opts: { lama: ev sebelum diubah, ringkasEdit, alasan, material:false → push saja }
  */
 function kabarLapangan(ev,jenis,opts={}){
