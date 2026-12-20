@@ -326,7 +326,14 @@ function petunjuk(md) {
 }
 
 // ── Gaya cetak ───────────────────────────────────────────────────
+// Arial asli ditanam dari src/assets/fonts agar PDF tidak jatuh ke font pengganti
+// (Liberation Sans) pada mesin yang tidak memasang Arial.
+const ARIAL = [["regular", 400, "normal"], ["bold", 700, "normal"], ["italic", 400, "italic"], ["bolditalic", 700, "italic"]]
+  .map(([f, w, g]) => `@font-face { font-family: "Arial"; font-weight: ${w}; font-style: ${g};
+  src: url(data:font/ttf;base64,${readFileSync(resolve(`src/assets/fonts/arial-${f}.ttf`)).toString("base64")}) format("truetype"); }`)
+  .join("\n");
 const GAYA = `
+${ARIAL}
 @page { size: A4 landscape; margin: 12mm 10mm 14mm; }
 @page tegak { size: A4 portrait; margin: 20mm 18mm; }
 
@@ -347,7 +354,7 @@ p  { margin: 4pt 0; text-align: justify; }
 ol, ul { margin: 4pt 0 4pt 16pt; padding: 0; }
 li { margin: 2pt 0; }
 hr { border: 0; border-top: .6pt solid #CBD5E1; margin: 9pt 0; }
-code { font-family: "DejaVu Sans Mono", monospace; font-size: 7.6pt;
+code { font-family: Arial, sans-serif; font-size: 7.6pt;
        background: #F1F5F9; padding: 0 2px; border-radius: 2px; }
 
 table { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt;
@@ -418,7 +425,7 @@ td.alir .alir-isi { position: absolute; inset: 0; }
 .sorot h3 { margin-top: 0; color: #92400E; }
 .sorot p, .sorot li { text-align: left; }
 
-pre.blok { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace;
+pre.blok { font-family: Arial, sans-serif;
   font-size: 7.4pt; line-height: 1.3; background: #F8FAFC;
   border: .6pt solid #CBD5E1; padding: 6pt 8pt; margin: 6pt 0;
   white-space: pre; page-break-inside: avoid; }
@@ -712,7 +719,7 @@ async function cetak(hal) {
     displayHeaderFooter: true,
     headerTemplate: `<div></div>`,
     footerTemplate:
-      `<div style="width:100%;font-family:Arial,sans-serif;font-size:7pt;color:#64748B;
+      `<style>${ARIAL}</style><div style="width:100%;font-family:Arial,sans-serif;font-size:7pt;color:#64748B;
         padding:0 12mm;display:flex;justify-content:space-between;">
          <span>${KONFIG?.kaki || "SOP Bagian Prokopim — Setda Kota Tarakan"}</span>
          <span>Halaman <span class="pageNumber"></span> dari <span class="totalPages"></span></span>
