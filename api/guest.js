@@ -13,6 +13,7 @@ import { namaBagianPendek } from "./_struktur.js";
 // web-push dimuat dengan require (berkas ini ditranspilasi menjadi CommonJS),
 // sama seperti api/webpush.js.
 const webpush = require("web-push");
+const { peranPush } = require("./_sespri.js");
 
 const SUPA_URL = process.env.SUPABASE_URL    || process.env.VITE_SUPABASE_URL;
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
@@ -387,8 +388,10 @@ async function pushPemegang(role, notif, kecualiUsername) {
   if (!VPUB || !VPRIV) return 0;
   try {
     webpush.setVapidDetails(process.env.VAPID_EMAIL || "mailto:prokopim@tarakankota.go.id", VPUB, VPRIV);
-    var nama = (await pemegangJabatan(role, kecualiUsername))
-      .map(function (u) { return encodeURIComponent(u.username); });
+    // Push ke ajudan ikut sampai ke Sespri pimpinan yang sama (WA tidak).
+    var pemegang = [];
+    for (var r of peranPush(role)) pemegang = pemegang.concat(await pemegangJabatan(r, kecualiUsername));
+    var nama = pemegang.map(function (u) { return encodeURIComponent(u.username); });
     if (!nama.length) return 0;
     var subs = await sbGet("push_subscriptions?select=subscription&username=in.(" + nama.join(",") + ")");
     var payload = JSON.stringify({ title: notif.title, body: notif.body, url: notif.url || "/", tag: notif.tag || "tamu" });

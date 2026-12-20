@@ -32,6 +32,7 @@ const ROLES = [
   "ajudan_walikota", "ajudan_wakilwalikota",
   "walikota", "wakilwalikota",
   "mitra_kerja", "walpri",
+  "sespri_walikota", "sespri_wakilwalikota",
 ];
 
 // ──────────────────────────────────────────────────────────────

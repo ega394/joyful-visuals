@@ -4,6 +4,7 @@ const webpush = require("web-push");
 const { guard } = require("./_middleware");
 const { wajibSesi } = require("./_sesi");
 const { peranTujuan } = require("./_struktur.js");
+const { saringPeran } = require("./_sespri.js");
 
 const VAPID_PUBLIC  = process.env.VAPID_PUBLIC;
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE;
@@ -56,12 +57,13 @@ async function lewatiNonaktif(subs) {
   } catch { return subs; }
 }
 
-async function getSubs(role, username) {
+async function getSubs(role, username, tanpaSespri = false) {
   // Mode Bagian Umum: jabatan Kasubbag Komdokpim dipegang Kasubbag gabungan.
   if (role) role = await peranTujuan(role);
   let url = SUPA_URL + "/rest/v1/push_subscriptions?" + PILIH_SUB;
   if (username)  url += "&username=eq." + encodeURIComponent(username);
-  else if (role) url += "&role=eq." + encodeURIComponent(role);
+  // Ajudan → ajudan + Sespri-nya, kecuali Sespri mendapat kabar khusus tersendiri.
+  else if (role) url += "&" + (tanpaSespri ? "role=eq." + encodeURIComponent(role) : saringPeran(role));
   const r = await fetch(url, { headers: supaHeaders() });
   const subs = r.ok ? await r.json() : [];
 
@@ -155,13 +157,13 @@ module.exports = async (req, res) => {
 
     // ── SEND: kirim push ke role tertentu ──
     if (action === "send" && notify) {
-      const { title, body, url, targetRole, targetUser, tag } = notify;
+      const { title, body, url, targetRole, targetUser, tag, tanpaSespri } = notify;
       // Tanpa sasaran sama sekali, getSubs() akan mengambil SELURUH langganan
       // dan menyiarkannya ke semua orang. Ditolak, bukan dibiarkan lolos.
       if (!targetUser && !targetRole) {
         return res.status(400).json({ error: "Butuh targetUser atau targetRole" });
       }
-      const subs = await getSubs(targetRole, targetUser);
+      const subs = await getSubs(targetRole, targetUser, tanpaSespri === true);
       if (!subs.length) return res.status(200).json({ ok: true, sent: 0 });
 
       // Hanya tautan di dalam aplikasi ("/…", bukan "//host").

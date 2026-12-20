@@ -40,7 +40,9 @@ import { PANDUAN, bukaPanduan } from "./lib/panduan.js";
 import { acaraDekat, kunciNomor, penerimaUnik, perubahanMaterial, kanalKehadiran, perluWALapangan } from "./lib/aturanWA.js";
 import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARSIP, KEJUTAN } from "./lib/nuansa.js";
 import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
-import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN } from "./lib/jejakKehadiran.js";
+import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN, keadaanKehadiran, labelKeadaan } from "./lib/jejakKehadiran.js";
+import { PIM_SESPRI, pesanPenunjukan, pesanPencabutan, tautanWA, kabarSespri, aksiTerusan } from "./lib/teruskanDisposisi.js";
+import { segarkanStatus, kirimOtomatis, kabarAcaraBatal, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus } from "./lib/statusDisposisi.js";
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
 import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
 import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
@@ -427,6 +429,8 @@ const ALL_ROLE_DEFS=[
   {key:"kabag",              label:"Kabag Prokopim",                icon:"check"},
   {key:"mitra_kerja",        label:"Mitra Kerja Pemkot",            icon:"eye"},
   {key:"walpri",             label:"Walpri",                        icon:"eye"},
+  {key:"sespri_walikota",    label:"Sespri Wali Kota",              icon:"eye"},
+  {key:"sespri_wakilwalikota",label:"Sespri Wakil Wali Kota",       icon:"eye"},
 ];
 // Peran yang boleh ditetapkan dari aplikasi utama (panel Kelola Pengguna milik
 // Kabag). Superadmin hanya diberikan dan dikelola dari konsol /superadmin:
@@ -450,6 +454,7 @@ const ROLE_LABEL={
   timkom:"Staf Komunikasi & Dokumentasi",
   mitra_kerja:"Mitra Kerja Pemkot",
   walpri:"Walpri",
+  sespri_walikota:"Sespri Wali Kota",sespri_wakilwalikota:"Sespri Wakil Wali Kota",
 };
 // Peran petugas lapangan yang tugasnya sama persis. Pramu Tamu dibuat sebagai
 // peran tersendiri hanya karena satu pembatasan: ia tidak boleh ditugaskan pada
@@ -457,6 +462,14 @@ const ROLE_LABEL={
 // Protokol — karena itu setiap daftar kemampuan di bawah memakai tetapan ini,
 // bukan menyebut "staf" satu per satu dan berisiko ada yang terlewat.
 const PERAN_PETUGAS=["staf","pramu_tamu"];
+// Sespri pimpinan: hanya melihat agenda pimpinannya, menerima push yang sama
+// dengan ajudannya (api/_sespri.js), tanpa WhatsApp.
+const PERAN_SESPRI=["sespri_walikota","sespri_wakilwalikota"];
+// Pemantau kabar disposisi ke pejabat (WA otomatis / diteruskan Sespri).
+const PERAN_PANTAU_DISPOSISI=["kabag","kasubbag_protokol","kasubbag_komdokpim","admin_rk"];
+const agendaSespri=(e,role)=>role==="sespri_walikota"
+  ?(e.untukPimpinan||[]).includes("walikota")
+  :((e.untukPimpinan||[]).includes("wakilwalikota")||!!e.delegasiKeWWK);
 
 // ── Pembatasan akhir pekan bagi Pramu Tamu ───────────────────
 //
@@ -614,7 +627,9 @@ function kandidatPenyusun(){
 }
 const PEJABAT_LAMA=["Sekda","Asisten Pemerintahan dan Kesra","Asisten Perekonomian dan Pembangunan","Asisten Administrasi Umum"];
 // Daftar pejabat perwakilan mengikuti struktur: mode Bagian Umum memakai Asisten I/II.
-const daftarPejabat=()=>samaPeran("kasubbag_protokol","kasubbag_komdokpim")?pejabatPerwakilan():PEJABAT_LAMA;
+// Pilihan pejabat perwakilan: isi Buku Pejabat bila sudah diisi (sebutannya
+// sama persis dengan yang dicocokkan WA otomatis), selain itu daftar bawaan.
+const daftarPejabat=()=>{const b=sebutanBuku();return b.length?b:samaPeran("kasubbag_protokol","kasubbag_komdokpim")?pejabatPerwakilan():PEJABAT_LAMA;};
 const ROLES_WITH_REPORT=[...PERAN_PETUGAS,"admin_rk","kasubbag_protokol","kasubbag_komdokpim","kabag","timkom"];
 const STAF_ROLES=[...PERAN_PETUGAS,"admin_rk","timkom"];
 const KASUBBAG_ROLES=["kasubbag_protokol","kasubbag_komdokpim"];
@@ -1245,6 +1260,13 @@ function appendTimelineEntries(prevEv, patch, actor) {
     });
   }
 
+  // 1b. Sespri menandai disposisi kehadiran sudah diteruskan ke pejabat.
+  //     Penanda gugur sendiri bila kehadiran berubah lagi (lib/teruskanDisposisi.js).
+  const dt = patch._diteruskan;
+  if (dt && (dt.pim === "wk" || dt.pim === "wwk") && dt.ke) {
+    out.push({ ...base, action: aksiTerusan(dt.pim, dt.jenis), to: String(dt.ke) });
+  }
+
   // 2. Disposisi / delegasi WK ke WWK
   if (patch.delegasiKeWWK === true && !prevEv.delegasiKeWWK) {
     out.push({ ...base, action: "delegasi_to_wwk" });
@@ -1411,6 +1433,10 @@ const TIMELINE_LABEL = {
   wwk_update:         { label: "Kehadiran Wakil WK diperbarui",      color: "#475569", icon: "•" },
   wwk_ganti_wakil:    { label: "Perwakilan Wakil Wali Kota berganti", color: "#7C3AED", icon: "🔁" },
   wwk_batal:          { label: "Konfirmasi Wakil Wali Kota dibatalkan", color: "#B45309", icon: "↩" },
+  wk_diteruskan:      { label: "Penunjukan mewakili Wali Kota diteruskan Sespri", color: "#166534", icon: "📨" },
+  wwk_diteruskan:     { label: "Penunjukan mewakili Wakil Wali Kota diteruskan Sespri", color: "#166534", icon: "📨" },
+  wk_pembatalan_diteruskan:  { label: "Pembatalan penunjukan (Wali Kota) diteruskan Sespri", color: "#991B1B", icon: "⛔" },
+  wwk_pembatalan_diteruskan: { label: "Pembatalan penunjukan (Wakil Wali Kota) diteruskan Sespri", color: "#991B1B", icon: "⛔" },
   delegasi_jajaran:   { label: "Didisposisi ke jajaran",            color: "#7C3AED", icon: "🎯" },
   penugasan_personil: { label: "Penugasan personil",                color: "#1E40AF", icon: "👤" },
   sambutan_disahkan:  { label: "Naskah sambutan disahkan",          color: "#047857", icon: "🎤" },
@@ -1439,6 +1465,7 @@ const TIMELINE_LABEL = {
 const TIMELINE_PELAKSANAAN = {
   wk_hadir:1, wk_tidak_hadir:1, wk_diwakilkan:1, wk_update:1, wk_ganti_wakil:1, wk_batal:1,
   wwk_hadir:1, wwk_tidak_hadir:1, wwk_diwakilkan:1, wwk_update:1, wwk_ganti_wakil:1, wwk_batal:1,
+  wk_diteruskan:1, wwk_diteruskan:1, wk_pembatalan_diteruskan:1, wwk_pembatalan_diteruskan:1,
   delegasi_to_wwk:1, cancel_delegasi:1, delegasi_jajaran:1,
   penugasan_personil:1, sambutan_disahkan:1, sambutan_diajukan:1, sambutan_dikembalikan:1, sambutan_diteruskan:1, sambutan_disunting:1, sambutan_dibuka_kembali:1, sambutan_dibatalkan:1, sambutan_dihapus:1, evaluasi_diisi:1,
   arahan_pimpinan:1, arahan_dihapus:1,
@@ -1472,6 +1499,7 @@ function AuditTimeline({ ev, compact }) {
     kasubbag_komdokpim: "Kasubbag Komdokpim", kabag: "Kabag",
     walikota: "Wali Kota", wakilwalikota: "Wakil Wali Kota",
     ajudan_walikota: "Ajudan WK", ajudan_wakilwalikota: "Ajudan WWK",
+    sespri_walikota: "Sespri WK", sespri_wakilwalikota: "Sespri WWK",
     staf: "Staf Protokol", timkom: "Tim Komdok", superadmin: "Super Admin",
   };
   const namaActor = (un) => {
@@ -3328,6 +3356,7 @@ function DraftProgressView({events,user,upd,showT,askConfirm,setTab,isMobile,set
               <div style={{flex:1,minWidth:0}}>
                 <div style={{fontSize:13,fontWeight:700,color:"#0F2040",marginBottom:3,overflowWrap:"anywhere"}}>{ev.namaAcara}</div>
                 <div style={{fontSize:12,color:"#64748b",overflowWrap:"anywhere"}}>{fmt(ev.tanggal)} · {fmtJamWita(ev)}{ev.penyelenggara?" · "+ev.penyelenggara:""}</div>
+                {ev.alur==="disetujui"&&!sudahSelesai(ev,Date.now())&&<TandaTerusan ev={ev}/>}
               </div>
               <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}>
                 <span style={{fontSize:11,fontWeight:800,padding:"3px 8px",borderRadius:20,background:statusRingkas.bg,color:statusRingkas.c,whiteSpace:"nowrap"}}>{statusRingkas.l}</span>
@@ -3928,7 +3957,7 @@ function ImportUsersTab({users,save,showT}){
   const[preview,setPreview]=React.useState([]);
   const[loading,setLoading]=React.useState(false);
   const[done,setDone]=React.useState(false);
-  const ROLES=[...PERAN_PETUGAS,"admin_rk","kasubbag_protokol","kasubbag_komdokpim","kabag","ajudan_walikota","ajudan_wakilwalikota","timkom","walikota","wakilwalikota","mitra_kerja","walpri"];
+  const ROLES=[...PERAN_PETUGAS,"admin_rk","kasubbag_protokol","kasubbag_komdokpim","kabag","ajudan_walikota","ajudan_wakilwalikota","timkom","walikota","wakilwalikota","mitra_kerja","walpri","sespri_walikota","sespri_wakilwalikota"];
   const parseCSV=(text)=>{
     const lines=text.trim().split('\n').filter(Boolean);
     if(lines.length<2)return[];
@@ -5436,7 +5465,7 @@ async function sendWA(params){
 // kiriman kedua dengan tujuan & tag yang sama dalam 10 detik dilewati agar
 // tidak ganda.
 const _pushBaru=new Map();
-async function sendPush({targetRole,targetUser,title,body,url,tag}){
+async function sendPush({targetRole,targetUser,title,body,url,tag,tanpaSespri}){
   if(targetRole==="kasubbag_komdokpim"&&samaPeran("kasubbag_protokol","kasubbag_komdokpim"))targetRole="kasubbag_protokol";
   if(targetRole&&tag){
     const k=targetRole+"|"+tag,kini=Date.now();
@@ -5453,7 +5482,7 @@ async function sendPush({targetRole,targetUser,title,body,url,tag}){
     await sesiFetch("/api/webpush",{
       method:"POST",
       headers:apiHeaders(),
-      body:JSON.stringify({action:"send",notify:{title,body,url:url||"/",targetRole,targetUser,tag}})
+      body:JSON.stringify({action:"send",notify:{title,body,url:url||"/",targetRole,targetUser,tag,tanpaSespri:!!tanpaSespri}})
     });
   }catch(e){console.warn("Push notif failed:",e);}
 }
@@ -5520,8 +5549,14 @@ function laporKehadiran(lama,baru,pelaku){
     const tag="status-"+d.pim+"-"+baru.id;   // kategori "kehadiran" (pushTagCategory)
     ["kabag","kasubbag_protokol","kasubbag_komdokpim"].forEach(r=>sendPush({targetRole:r,title:judul,body,url:"/",tag}));
     const pim=baru.untukPimpinan||[];
-    if(d.pim==="wk"||pim.includes("walikota"))sendPush({targetRole:"ajudan_walikota",title:judul,body,url:"/",tag});
-    if(d.pim==="wwk"||pim.includes("wakilwalikota")||baru.delegasiKeWWK)sendPush({targetRole:"ajudan_wakilwalikota",title:judul,body,url:"/",tag});
+    // Sespri pimpinan yang bersangkutan: bila penunjukan pejabat berubah, kabar
+    // khususnya (teruskan/kabari pembatalan) menggantikan kabar umum ajudan.
+    const ks=kabarSespri(d);
+    // Bila WA otomatis aktif, peladen yang mengabari Sespri sesudah mengirim
+    // (terkirim, atau perlu diteruskan manual) — lihat api/_disposisi.js.
+    const kabarKhusus=r=>ks&&!bacaStatus().otomatis&&sendPush({targetRole:r,title:ks.judul,body:baru.namaAcara+" · "+(baru.tanggal||"")+" "+fmtJamDuaZona(baru)+": "+ks.isi,url:"/",tag});
+    if(d.pim==="wk"||pim.includes("walikota")){sendPush({targetRole:"ajudan_walikota",title:judul,body,url:"/",tag,tanpaSespri:!!ks&&d.pim==="wk"});if(d.pim==="wk")kabarKhusus("sespri_walikota");}
+    if(d.pim==="wwk"||pim.includes("wakilwalikota")||baru.delegasiKeWWK){sendPush({targetRole:"ajudan_wakilwalikota",title:judul,body,url:"/",tag,tanpaSespri:!!ks&&d.pim==="wwk"});if(d.pim==="wwk")kabarKhusus("sespri_wakilwalikota");}
     (baru.personil||[]).filter(un=>un&&un!==pelaku.username).forEach(un=>sendPush({targetUser:un,title:judul,body,url:"/",tag}));
     if(d.jenis==="batal")continue;
     const sLama=d.dari.status==="diwakilkan"&&d.pim==="wk"&&lama.delegasiKeWWK?"delegasi":(d.dari.status||null);
@@ -5543,7 +5578,7 @@ const JUDUL_LAPANGAN={disetujui:"📅 Agenda Baru Pimpinan",diubah:"✏️ Jadwa
  *   - Push selalu (gratis).
  *   - WA hanya bila acaranya hari ini/besok (WITA). Untuk jadwal BESOK yang
  *     baru disetujui sebelum 16:00, WA tidak perlu: rekap ajudan 16:00
- *     sudah memuatnya.
+ *     (notifikasi aplikasi) dan rekap pagi (WA) sudah memuatnya.
  * opts: { lama: ev sebelum diubah, ringkasEdit, alasan, material:false → push saja }
  */
 function kabarLapangan(ev,jenis,opts={}){
@@ -5906,6 +5941,106 @@ function AlurNaskahPanel({ev}){
 // ── AppCtx: provides App-scope deps to components outside App ──
 
 // ==================== EVENT CARD (mobile) ====================
+const jamWITA=w=>{try{return w?new Date(w).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Makassar"}).replace(":","."):"";}catch{return"";}};
+const LABEL_KABAR={dibaca:"✓✓ dibaca",sampai:"✓✓ sampai di HP",terkirim:"✓ terkirim"};
+
+/**
+ * Sespri: status disposisi kehadiran pimpinannya dan kabar kepada pejabat —
+ * penunjukan, juga pembatalan bagi pejabat yang disposisinya dicabut.
+ * Jalur utama WA otomatis ke nomor di Buku Pejabat sesudah masa tenang
+ * (api/_disposisi.js); Sespri meneruskan dari WhatsApp-nya sendiri bila
+ * otomatis mati, gagal, atau nomor pejabat belum ada.
+ */
+function PanelTeruskanSespri({ev,role}){
+  const {updAndSync,showT}=React.useContext(AppCtx);
+  const st=useStatusDisposisi();
+  const [sibuk,setSibuk]=useState(false);
+  const pim=PIM_SESPRI[role];
+  const kini=keadaanKehadiran(ev,pim);
+  const tugas=kabarAgenda(ev,pim,st);
+  const opsi={bagianSingkat:namaBagianSingkat()};
+  // Membuka WhatsApp sekaligus mencatat penanda. Yang tercatat adalah
+  // "sudah dibuka untuk diteruskan": aplikasi tidak dapat memastikan pesan
+  // benar-benar terkirim dari WhatsApp Sespri.
+  const teruskan=t=>e=>{
+    e.stopPropagation();
+    const teks=t.jenis==="pembatalan"?pesanPencabutan(ev,pim,t.ke,opsi):pesanPenunjukan(ev,pim,opsi);
+    window.open(tautanWA(teks),"_blank","noopener");
+    if(!t.selesai){updAndSync(ev.id,{_diteruskan:{pim,jenis:t.jenis,ke:t.ke}});showT("Ditandai sudah diteruskan ke "+t.ke);}
+  };
+  const kirimSekarang=async e=>{
+    e.stopPropagation();setSibuk(true);
+    const h=await kirimOtomatis(ev.id,{segera:true});setSibuk(false);
+    if(h?.error)showT("WA otomatis: "+h.error,"error");
+    else if(h?.sedang)showT("Sedang dikirim dari perangkat lain — status diperbarui sebentar lagi","info");
+    else showT((h?.hasil||[]).some(x=>x.status==="terkirim")?"✅ WA otomatis terkirim":"Tidak ada yang terkirim — periksa Buku Pejabat atau teruskan manual","warn");
+  };
+  const warna=kini.status==="diwakilkan"?"#7C3AED":kini.status==="hadir"?"#059669":kini.status==="tidak_hadir"?"#DC2626":"#B45309";
+  const tombol={display:"flex",alignItems:"center",justifyContent:"center",gap:6,width:"100%",padding:"10px 12px",borderRadius:10,fontSize:13,fontWeight:700,cursor:"pointer"};
+  const kecil={padding:"6px 10px",borderRadius:8,border:"1px solid #CBD5E1",background:"white",fontSize:12,fontWeight:600,color:"#475569",cursor:"pointer",whiteSpace:"nowrap"};
+  return <div onClick={e=>e.stopPropagation()} style={{marginTop:12,cursor:"default",padding:"10px 12px",borderRadius:12,background:"#F8FAFC",border:"1.5px solid #E2E8F0"}}>
+    <div style={{fontSize:11,fontWeight:800,letterSpacing:0.4,color:"#64748B"}}>DISPOSISI KEHADIRAN {LABEL_PIMPINAN[pim].toUpperCase()}</div>
+    <div style={{fontSize:14,fontWeight:700,color:warna,marginTop:3}}>{kini.status==="diwakilkan"?"🔁 ":kini.status==="hadir"?"✅ ":kini.status==="tidak_hadir"?"❌ ":"⏳ "}{labelKeadaan(kini)}</div>
+    {tugas.length>0&&<div style={{display:"grid",gap:8,marginTop:8}}>
+      {tugas.map(t=>{
+        const batal=t.jenis==="pembatalan";
+        const apa=batal?"Pembatalan":"Penunjukan";
+        let isi;
+        if(t.otomatisOk) isi=<div style={{fontSize:13,fontWeight:700,color:"#166534"}}>✅ {apa} terkirim otomatis ke {t.ke}<div style={{fontSize:12,fontWeight:500,color:"#64748B"}}>WA {LABEL_KABAR[t.kode]} · pukul {jamWITA(t.waktu)} WITA</div></div>;
+        else if(t.kode==="manual") isi=<div style={{display:"flex",alignItems:"center",gap:8}}>
+            <div style={{flex:1,fontSize:13,fontWeight:700,color:"#166534"}}>✅ {apa} sudah diteruskan ke {t.ke}<div style={{fontSize:12,fontWeight:500,color:"#64748B"}}>manual · pukul {jamWITA(t.waktu)} WITA</div></div>
+            <button onClick={teruskan(t)} style={kecil}>Kirim ulang</button>
+          </div>;
+        else if(t.kode==="tenang"||t.kode==="menunggu") isi=<div style={{display:"flex",alignItems:"center",gap:8}}>
+            <div style={{flex:1,fontSize:13,fontWeight:700,color:"#475569"}}>⏳ {apa} ke {t.ke}
+              <div style={{fontSize:12,fontWeight:500,color:"#64748B"}}>{t.kode==="tenang"?"Masa tenang — WA otomatis dikirim pukul "+jamWITA(t.tenangPada)+" WITA bila disposisi tidak berubah lagi":"Sedang dikirim otomatis…"}</div></div>
+            <button onClick={kirimSekarang} disabled={sibuk} style={kecil}>{sibuk?"…":"Kirim sekarang"}</button>
+          </div>;
+        else {
+          const sebab=t.kode==="gagal"?"❌ WA otomatis ke "+t.ke+" gagal terkirim.":t.kode==="tanpa_nomor"?"⚠️ Nomor "+t.ke+" belum ada di Buku Pejabat.":null;
+          isi=<>
+            {sebab&&<div style={{fontSize:12.5,fontWeight:700,color:"#B45309",marginBottom:4}}>{sebab} Mohon teruskan manual.</div>}
+            <div style={{display:"flex",gap:6}}>
+              <button onClick={teruskan(t)} style={{...tombol,flex:1,...(batal?{border:"1.5px solid #FCA5A5",background:"#FEF2F2",color:"#991B1B"}:{border:"1.5px solid #86EFAC",background:"#F0FDF4",color:"#166534"})}}>{batal?"⛔ Kabari pembatalan ke ":"📨 Teruskan penunjukan ke "}{t.ke}</button>
+              {t.kode==="gagal"&&<button onClick={kirimSekarang} disabled={sibuk} style={kecil}>{sibuk?"Mengirim…":"↻ Coba lagi"}</button>}
+            </div>
+          </>;
+        }
+        return <div key={t.jenis+t.ke}>
+          {batal&&<div style={{fontSize:13,color:"#B91C1C",marginBottom:4}}>⛔ Disposisi kepada <b>{t.ke}</b> telah dicabut</div>}
+          {isi}
+        </div>;
+      })}
+    </div>}
+  </div>;
+}
+
+/**
+ * Untuk Kabag, Kasubbag, dan Admin RK: pantauan kabar disposisi kehadiran —
+ * hijau bila sudah sampai (WA otomatis atau diteruskan Sespri), abu-abu bila
+ * dalam masa tenang/sedang dikirim, jingga bila menunggu Sespri.
+ */
+function TandaTerusan({ev}){
+  const st=useStatusDisposisi();
+  const daftar=["wk","wwk"].flatMap(pim=>kabarAgenda(ev,pim,st));
+  if(!daftar.length)return null;
+  const gaya={hijau:{background:"#F0FDF4",border:"1px solid #BBF7D0",color:"#166534"},abu:{background:"#F8FAFC",border:"1px solid #E2E8F0",color:"#475569"},jingga:{background:"#FFF7ED",border:"1px solid #FED7AA",color:"#9A3412"}};
+  return <div style={{marginTop:6,display:"grid",gap:4}}>
+    {daftar.map(t=>{
+      const apa=(t.jenis==="pembatalan"?"pembatalan ke ":"penunjukan ke ")+t.ke;
+      const sespri="Sespri "+(t.pim==="wk"?"WK":"WWK");
+      const [teks,w]=t.otomatisOk?["✅ WA otomatis "+apa+" · "+LABEL_KABAR[t.kode]+" "+jamWITA(t.waktu),"hijau"]
+        :t.kode==="manual"?["✅ "+sespri+" sudah meneruskan "+apa+" · "+jamWITA(t.waktu),"hijau"]
+        :t.kode==="tenang"?["⏳ Masa tenang s.d. "+jamWITA(t.tenangPada)+": "+apa,"abu"]
+        :t.kode==="menunggu"?["⏳ Sedang dikirim otomatis: "+apa,"abu"]
+        :t.kode==="gagal"?["❌ WA otomatis gagal — menunggu "+sespri+": "+apa,"jingga"]
+        :t.kode==="tanpa_nomor"?["📒 Nomor belum di Buku Pejabat — menunggu "+sespri+": "+apa,"jingga"]
+        :["📨 Belum diteruskan "+sespri+": "+apa,"jingga"];
+      return <div key={t.pim+t.jenis+t.ke} style={{fontSize:12,fontWeight:700,padding:"4px 8px",borderRadius:8,...gaya[w]}}>{teks}</div>;
+    })}
+  </div>;
+}
+
 function EventCard({ev}){
   const {expandedId,setExp,role,user,isMobile,getHari,fmt,fmtShort,todayStr,handleUndanganUpload,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,showT,upd,setDelegTarget,setTab,setForm,setEditId,setPenugasanEv,setEvaluasiEv,rejectTexts,setRT,askConfirm,deleteAndSync,PersonilBanner,cabutPersonilSatu}=React.useContext(AppCtx);
   const isPimpinanRole=role==="walikota"||role==="wakilwalikota";
@@ -5937,7 +6072,7 @@ function EventCard({ev}){
       <span style={{fontSize:12}}>💬</span>{ev.catatanPimpinan}
     </div>}
     {/* Banner penugasan — semua role yang terlibat penugasan */}
-    {["kabag","ajudan_walikota","ajudan_wakilwalikota","kasubbag_protokol","kasubbag_komdokpim","timkom",...PERAN_PETUGAS,"admin_rk","walpri"].includes(role)&&ev.alur==="disetujui"&&<PersonilBanner ev={ev} role={role} user={user} setPenugasanEv={setPenugasanEv} setEvaluasiEv={setEvaluasiEv} onCabutPersonil={cabutPersonilSatu}/>}
+    {["kabag","ajudan_walikota","ajudan_wakilwalikota","kasubbag_protokol","kasubbag_komdokpim","timkom",...PERAN_PETUGAS,"admin_rk","walpri","sespri_walikota","sespri_wakilwalikota"].includes(role)&&ev.alur==="disetujui"&&<PersonilBanner ev={ev} role={role} user={user} setPenugasanEv={setPenugasanEv} setEvaluasiEv={setEvaluasiEv} onCabutPersonil={cabutPersonilSatu}/>}
     <div onClick={()=>setExp(exp?null:ev.id)} style={{padding:"14px",cursor:"pointer",userSelect:"none"}}>
       <div style={{display:"flex",alignItems:"flex-start",gap:11}}>
         {/* Date badge */}
@@ -5980,6 +6115,9 @@ function EventCard({ev}){
       {/* Undangan & naskah langsung dari kartu, sebaris selebar kartu (kolom teks
           terlalu sempit di HP). Setelah kartu dibuka, rinciannya memuat tombolnya sendiri. */}
       {!exp&&<PilBerkasKartu ev={ev} jarak={{marginTop:12}}/>}
+      {/* Sespri: disposisi kehadiran pimpinannya & tombol meneruskan, selalu tampak */}
+      {PERAN_SESPRI.includes(role)&&ev.alur==="disetujui"&&<PanelTeruskanSespri ev={ev} role={role}/>}
+      {PERAN_PANTAU_DISPOSISI.includes(role)&&isUpcoming&&<TandaTerusan ev={ev}/>}
     </div>
     {exp&&<ExpandedDetail ev={ev} hariEv={hariEv}/>}
     {/* Progress alur — khusus admin_rk & draft/menunggu */}
@@ -8493,6 +8631,18 @@ export default function App(){
     window.addEventListener("prokopim:sesi-habis",f);
     return()=>window.removeEventListener("prokopim:sesi-habis",f);
   },[showT]);
+  // Status WA otomatis disposisi (Buku Pejabat). Pemantau menyegarkan tiap 2
+  // menit selama aplikasi tampil di layar (tab latar tidak ikut membebani
+  // basis data), dan sekali lagi begitu aplikasi dibuka kembali.
+  useEffect(()=>{
+    if(!user||!SUPA_OK)return;
+    segarkanStatus();
+    if(![...PERAN_SESPRI,...PERAN_PANTAU_DISPOSISI].some(r=>punyaPeran(user,r)))return;
+    const t=setInterval(()=>{if(!document.hidden)segarkanStatus();},120000);
+    const tampil=()=>{if(!document.hidden)segarkanStatus();};
+    document.addEventListener("visibilitychange",tampil);
+    return()=>{clearInterval(t);document.removeEventListener("visibilitychange",tampil);};
+  },[user]);
   _toast.fn=showT; // bridge for components without showT prop
   // Google Calendar bersama: sesudah jadwal tersimpan, peladen diminta
   // menyamakan kalender dengan keadaan tersimpan jadwal itu. Hanya dipicu bila
@@ -8516,8 +8666,8 @@ export default function App(){
       // sudah tersalin ke timeline, jadi tidak perlu ikut menempel selamanya
       // pada data jadwal. Medan berawalan garis bawah lain (mis. _requiresEdit)
       // memang disimpan dengan sengaja, sehingga yang dibuang hanya yang ini.
-      if("_alasanAkhirPekan" in finalPatch||"_periksa" in finalPatch){
-        const{_alasanAkhirPekan,_periksa,...bersih}=finalPatch;
+      if("_alasanAkhirPekan" in finalPatch||"_periksa" in finalPatch||"_diteruskan" in finalPatch){
+        const{_alasanAkhirPekan,_periksa,_diteruskan,...bersih}=finalPatch;
         finalPatch=bersih;
       }
       const next=p.map(e=>e.id===id?{...e,...finalPatch}:e);
@@ -8526,7 +8676,10 @@ export default function App(){
       // Kabar kehadiran dari SATU tempat, apa pun layar asalnya — dulu tiap
       // tombol mengirim sendiri dan sebagian layar tidak mengirim apa pun.
       if(prev&&ev&&user){laporKehadiran(prev,ev,user);laporArahan(prev,ev,user);}
-      if(ev)dbUpsert(ev).then(()=>{if(keKalender)sinkronKalender(id);}).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menyimpan ke server — perubahan mungkin belum tersimpan. Periksa koneksi.","error");});
+      // WA otomatis ke pejabat: dipicu sesudah tersimpan, karena peladen
+      // membaca ulang agenda dari basis data.
+      const ubahWakil=!!(prev&&ev&&["wk","wwk"].some(pim=>kabarSespri({pim,dari:keadaanKehadiran(prev,pim),ke:keadaanKehadiran(ev,pim)})));
+      if(ev)dbUpsert(ev).then(()=>{if(keKalender)sinkronKalender(id);if(ubahWakil&&SUPA_OK)kirimOtomatis(id);}).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menyimpan ke server — perubahan mungkin belum tersimpan. Periksa koneksi.","error");});
       return next;
     });
   },[user,sinkronKalender]);
@@ -8534,7 +8687,7 @@ export default function App(){
     setConfirmDlg({title,body,onConfirm,confirmLabel,confirmColor});
   };
 
-  const deleteAndSync=useCallback((id)=>{setEvents(p=>{const ev=p.find(e=>e.id===id);if(ev?.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev?.undanganFile&&!ev.undanganFile.startsWith("data:"))storageDelete("undangan",ev.undanganFile).catch(e=>console.warn("Sync:",e?.message||e));dbDelete(id).then(()=>sinkronKalender(id)).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menghapus di server — coba lagi.","error");});return p.filter(e=>e.id!==id);});},[sinkronKalender]);
+  const deleteAndSync=useCallback((id)=>{setEvents(p=>{const ev=p.find(e=>e.id===id);if(ev?.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev?.undanganFile&&!ev.undanganFile.startsWith("data:"))storageDelete("undangan",ev.undanganFile).catch(e=>console.warn("Sync:",e?.message||e));(SUPA_OK?kabarAcaraBatal(ev):Promise.resolve()).then(()=>dbDelete(id)).then(()=>sinkronKalender(id)).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menghapus di server — coba lagi.","error");});return p.filter(e=>e.id!==id);});},[sinkronKalender]);
   const upd=(id,patch)=>updAndSync(id,patch);
   const getNamaByUsername=un=>loadUsers().find(u=>u.username===un)?.nama||un;
 
@@ -8688,6 +8841,7 @@ export default function App(){
       const ws=weekStart(),we=weekEnd();
       return events.filter(e=>{
         if(e.alur!=="disetujui")return false; // Agenda = hanya yang sudah disetujui
+        if(PERAN_SESPRI.includes(role)&&!agendaSespri(e,role))return false; // Sespri: agenda pimpinannya saja
         // Filter konfirmasi kehadiran
         const hasKonfirmasi=(e.statusWK||e.statusWWK||e.delegasiKeWWK||e.perwakilanWK||e.perwakilanWWK);
         if(agendaFilter==="terkonfirmasi"&&!hasKonfirmasi)return false;
@@ -8719,6 +8873,8 @@ export default function App(){
     else if(role==="timkom")base=events.filter(e=>e.alur!=="ditolak");
     else if(role==="mitra_kerja")base=events.filter(e=>e.alur==="disetujui");
     else if(role==="walpri")base=events.filter(e=>e.alur==="disetujui");
+    // Sespri: lihat saja, hanya agenda pimpinannya (seperti cakupan ajudannya).
+    else if(PERAN_SESPRI.includes(role))base=events.filter(e=>e.alur==="disetujui"&&agendaSespri(e,role));
     else if(role==="kasubbag_protokol")
       base=tab==="jadwal"?events.filter(e=>e.alur==="menunggu_kasubbag"||((e.alurHapus||e.alurEdit)&&e.alur==="disetujui")):events.filter(e=>e.alur==="disetujui");
     else if(role==="kasubbag_komdokpim")
@@ -9453,8 +9609,8 @@ const TH={
     ...(r==="mitra_kerja"?[
       {key:"mitra",icon:"📅", label:"Agenda"},
     ]:[]),
-    // ── Walpri ──
-    ...(r==="walpri"?[
+    // ── Walpri & Sespri (lihat saja) ──
+    ...(r==="walpri"||PERAN_SESPRI.includes(r)?[
       {key:"tayang",icon:"📅", label:"Agenda"},
     ]:[]),
     // ── Wali Kota ──
@@ -9483,7 +9639,7 @@ const TH={
   ]);
 
   // Tautan formulir audiensi/tamu dan ruangan untuk dibagikan petugas ke tamu (menu Tools).
-  const bolehTautan=!["walikota","wakilwalikota","mitra_kerja"].includes(role);
+  const bolehTautan=!["walikota","wakilwalikota","mitra_kerja",...PERAN_SESPRI].includes(role);
   // Tab Naskah: Kabag dan Kasubbag Komdokpim (di mode Bagian Umum: Kasubbag gabungan)
   const bolehTabNaskah=punyaTabNaskah(role,user);
   const navGroups=[
@@ -9508,7 +9664,7 @@ const TH={
     // punyaPeran, bukan role: pengarsipan berkas adalah pekerjaan Admin RK
     // sendiri, jadi tidak boleh hilang ketika ia sedang mengampu Kasubbag.
     ...(bolehInputJadwal||role==="kabag"?[{key:"action:arsip",icon:"🏛️",label:BAITUL_ARSIP.judul}]:[]),
-    ...(!["walikota","wakilwalikota","ajudan_walikota","ajudan_wakilwalikota","admin_undangan","mitra_kerja"].includes(role)?[{key:"ekinerja",icon:"📊",label:"E-Kinerja"}]:[]),
+    ...(!["walikota","wakilwalikota","ajudan_walikota","ajudan_wakilwalikota","admin_undangan","mitra_kerja",...PERAN_SESPRI].includes(role)?[{key:"ekinerja",icon:"📊",label:"E-Kinerja"}]:[]),
     ...(["kabag","kasubbag_protokol",...PERAN_PETUGAS,"admin_rk"].includes(role)?[{key:"action:undangan",icon:"📋",label:"Generator Undangan"}]:[]),
     ...(bolehTautan?[{key:"action:tautan",icon:"🔗",label:"Tautan Audiensi & Ruangan"}]:[]),
     {key:"action:panduan",icon:"📘",label:"Buku Petunjuk"},
@@ -9622,8 +9778,8 @@ const TH={
   ...(r==="mitra_kerja"?[
     {key:"mitra",label:"Agenda",icon:"📅"},
   ]:[]),
-  // ── Walpri ──
-  ...(r==="walpri"?[
+  // ── Walpri & Sespri (lihat saja) ──
+  ...(r==="walpri"||PERAN_SESPRI.includes(r)?[
     {key:"tayang",label:"Agenda",icon:"📅"},
   ]:[]),
   // ── Wali Kota ──
@@ -11208,6 +11364,7 @@ function KabagDashboard({events, user, upd, showT, askConfirm, deleteAndSync, is
                         <div style={{fontSize:13,color:personilList.length>0?"#065F46":"#D97706",marginTop:2,fontWeight:600}}>
                           {personilList.length>0?"👥 "+personilList.map(p=>p.nama).join(", "):"⚠️ Belum ada personil"}
                         </div>
+                        <TandaTerusan ev={ev}/>
                       </div>
                       <span style={{fontSize:14,color:"#94A3B8",flexShrink:0}}>{exp?"▲":"▼"}</span>
                     </div>
@@ -11522,6 +11679,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
                 <span style={{fontSize:12,fontWeight:800,color:"#92400E"}}>Belum ada personil — segera tugaskan!</span>
               </div>
             }
+            <TandaTerusan ev={ev}/>
           </div>
           <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:4}}>
             <button onClick={e=>{e.stopPropagation();onPenugasan(ev);}}
@@ -13076,7 +13234,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
           agenda hari ini yang tidak berhubungan. Bagi pimpinan, agenda hari ini
           hanya tampil di sini (bisa diketuk untuk detail), tidak diulang di daftar. */}
       {(tab==="tayang"||tab==="semua")&&!cariTunda.trim()&&(
-        <KartuSorotanHariIni events={events} role={role} isMobile={isMobile} santai={bolehSantai(role)}
+        <KartuSorotanHariIni events={PERAN_SESPRI.includes(role)?events.filter(e=>agendaSespri(e,role)):events} role={role} isMobile={isMobile} santai={bolehSantai(role)}
           showUnconfirmed={role==="walikota"||role==="wakilwalikota"}
           filterPimpinan={role==="wakilwalikota"?"wakilwalikota":undefined}
           bukaDetail={role==="walikota"||role==="wakilwalikota"}/>
@@ -13197,14 +13355,14 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
           <MitraView events={events} isMobile={isMobile}/>
         </>
 
-      /* 10. Walpri — hanya lihat agenda & personil bertugas */
-      :role==="walpri"&&(tab==="tayang"||tab==="jadwal")
+      /* 10. Walpri & Sespri — hanya lihat agenda & personil bertugas */
+      :(role==="walpri"||PERAN_SESPRI.includes(role))&&(tab==="tayang"||tab==="jadwal")
         ?<>
           <div style={{margin:"12px 14px 0",background:"#F0FDF4",border:"1.5px solid #86EFAC",borderRadius:12,padding:"10px 14px",display:"flex",alignItems:"center",gap:10}}>
             <span style={{fontSize:18,flexShrink:0}}>👁️</span>
             <div style={{flex:1}}>
-              <div style={{fontSize:12,fontWeight:700,color:"#065F46"}}>Anda masuk sebagai Walpri</div>
-              <div style={{fontSize:13,color:"#16A34A",marginTop:1}}>Hanya dapat melihat agenda dan personil yang bertugas.</div>
+              <div style={{fontSize:12,fontWeight:700,color:"#065F46"}}>Anda masuk sebagai {ROLE_LABEL[role]||"Walpri"}</div>
+              <div style={{fontSize:13,color:"#16A34A",marginTop:1}}>{PERAN_SESPRI.includes(role)?"Hanya dapat melihat agenda "+(role==="sespri_walikota"?"Wali Kota":"Wakil Wali Kota")+" dan personil yang bertugas.":"Hanya dapat melihat agenda dan personil yang bertugas."}</div>
             </div>
           </div>
           {listEvents.length===0

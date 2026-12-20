@@ -49,8 +49,10 @@ import { instagramDisiapkan, perpanjangToken, sinkronPostingan } from "./_instag
 import { BERITA_TERBIT_SEJAK } from "../src/lib/indikatorKinerja.js";
 // CommonJS (lihat kepala _walog.js) — impor bawaan, lalu ambil fungsinya.
 import walog from "./_walog.js";
+import sespri from "./_sespri.js";
 import struktur from "./_struktur.js";
 import grupPagi from "./_grupPagi.js";
+import disposisi from "./_disposisi.js";
 import { daftarPengingatNaskah, LABEL_TUGAS_PENGINGAT } from "../src/lib/naskah.js";
 import { aturKasubbagGabungan } from "../src/lib/plh.js";
 const { catatWA, hasilFonnte } = walog;
@@ -123,7 +125,7 @@ async function pengampuJabatan(role) {
 async function sendPushRole(role, { title, body, url, tag }) {
   if (!pushSiap()) return 0;
   const [byRole, plh] = await Promise.all([
-    sbGet(`push_subscriptions?select=endpoint,subscription,username&role=eq.${encodeURIComponent(role)}`),
+    sbGet(`push_subscriptions?select=endpoint,subscription,username&${sespri.saringPeran(role)}`),   // ajudan → + Sespri
     pengampuJabatan(role),
   ]);
   let subs = byRole || [];
@@ -160,6 +162,13 @@ async function sendPushRole(role, { title, body, url, tag }) {
   }));
   console.log(`[PUSH] ${role}: ${terkirim}/${subs.length} terkirim — ${title}`);
   return terkirim;
+}
+
+/** Akun ini punya perangkat berlangganan notifikasi aplikasi? (galat → dianggap tidak) */
+async function punyaPush(username) {
+  if (!pushSiap() || !username) return false;
+  const r = await sbGet(`push_subscriptions?select=endpoint&username=eq.${encodeURIComponent(username)}&limit=1`).catch(() => []);
+  return !!(r && r.length);
 }
 
 /** Push ke semua perangkat satu akun. */
@@ -533,6 +542,13 @@ async function notifReminder() {
 /**
  * AJUDAN (16:00 WITA) — rekap agenda BESOK + minta konfirmasi kehadiran
  * Penerima: Ajudan WK & Ajudan WWK, masing-masing agenda pimpinannya saja.
+ *
+ * Notifikasi aplikasi (push), tanpa WA: isinya sudah diulang oleh rekap
+ * pagi ajudan, dan WA-nya menghabiskan ±106 pesan/bulan kuota Fonnte.
+ * Pengecualian: ajudan yang belum mengaktifkan notifikasi aplikasi di
+ * perangkat mana pun tetap menerima WA, supaya agenda pagi-pagi sekali
+ * (sebelum rekap pagi 07.30) tidak terlewat. Env REKAP_AJUDAN_BESOK_WA=1
+ * mengirim WA ke semua ajudan seperti dulu.
  */
 async function notifAjudan(jadwal, users, tamu = []) {
   const tomorrow = localDateWITA(1);
@@ -559,7 +575,19 @@ async function notifAjudan(jadwal, users, tamu = []) {
       (audiensi ? `\n\n📨 ${audiensi} permohonan audiensi menunggu keputusan ${a.label}.` : "") +
       `\n_Prokopim Kota Tarakan_`;
 
+    await sendPushRole(a.role, {
+      title: `📅 Agenda ${a.label} besok — ${myEvs.length} kegiatan`,
+      body: [
+        belum ? `${belum} agenda menunggu konfirmasi kehadiran` : "Semua kehadiran sudah dikonfirmasi",
+        audiensi ? `${audiensi} permohonan audiensi menunggu keputusan` : "",
+      ].filter(Boolean).join(" · "),
+      url: "/",
+      tag: `rekap-besok-${a.role}`,
+    }).catch(e => console.error("[AJUDAN] Push gagal:", e?.message || e));
+
+    const semuaWA = process.env.REKAP_AJUDAN_BESOK_WA === "1";
     for (const u of unikNomor(users.filter(u => u.role === a.role && u.noWA))) {
+      if (!semuaWA && await punyaPush(u.username)) continue;
       const ok = await sendWA(u.noWA, msg, "rekap_ajudan_besok", a.role, { nama: u.nama, username: u.username });
       console.log(`[AJUDAN] ${ok ? "Terkirim" : "GAGAL"} → ${u.nama}`);
     }
@@ -833,6 +861,12 @@ export default async function handler(req, res) {
   }
 
   const type = req.query.type || "pagi";
+
+  // Antrean WA disposisi yang masa tenangnya lewat ketika tidak ada yang
+  // membuka aplikasi (mis. semalam) ikut disapu di setiap cron, termasuk
+  // slot grup pagi, supaya penunjukan sampai sebelum acara pagi.
+  try { await disposisi.sapuAntrean(); }
+  catch (e) { console.warn("[DISPOSISI] sapu:", e?.message || e); }
 
   // Rekap WA ke grup (setelan & jam di Monitor WA). Satu cron per pilihan
   // jam; hanya slot yang cocok dengan setelan yang mengirim, paling banyak

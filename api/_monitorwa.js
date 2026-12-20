@@ -166,6 +166,8 @@ async function webhookPerangkat(req, res) {
 // kabar yang sudah basi tidak terkirim; satu ketukan paling banyak 10 pesan
 // agar fungsi tidak melewati batas waktu. Kiriman ulang dicatat dengan
 // rujukan "ulang:<id asal>", sehingga pesan yang sama tidak terkirim dua kali.
+// Kabar disposisi tidak ikut: penunjukan bisa sudah berubah; yang gagal
+// dikirim ulang dari panel Sespri dengan isi terbaru (api/_disposisi.js).
 const ULANG_JAM = 48;
 const ULANG_PER_KETUK = 10;
 
@@ -174,7 +176,7 @@ async function calonUlang(lingkup) {
   const [gagal, sudah] = await Promise.all([
     sbGet("wa_log?select=id,waktu,jenis,peran,nomor,nama_penerima,penerima_username,isi" + lingkup +
       "&berhasil=is.false&waktu=gte." + sejak + "&nomor=not.is.null&isi=not.is.null&jenis=neq.otp" +
-      "&catatan=ilike.*disconnected*&order=waktu.asc&limit=300"),
+      "&jenis=not.like.disposisi*&catatan=ilike.*disconnected*&order=waktu.asc&limit=300"),
     sbGet("wa_log?select=rujukan&rujukan=like.ulang:*&waktu=gte." + sejak + "&limit=1000"),
   ]);
   const dikirim = new Set((sudah || []).map((r) => String(r.rujukan).slice(6)));

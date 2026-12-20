@@ -1,0 +1,104 @@
+/**
+ * src/lib/statusDisposisi.js — status WA otomatis disposisi kehadiran.
+ *
+ * Satu salinan bersama untuk seluruh kartu agenda: saklar kirim otomatis,
+ * daftar sebutan di Buku Pejabat (tanpa nomor), dan kiriman 14 hari
+ * terakhir menurut rujukan wa_log (api/_disposisi.js, op=disposisi_status).
+ */
+import { useSyncExternalStore } from "react";
+import { sesiFetch } from "../roomAuth";
+import { normalSebutan, tugasTerusan, kabarDariLog, kabarDariJejak, JEDA_BAWAAN_MENIT } from "./teruskanDisposisi.js";
+
+let keadaan = { dimuat: false, otomatis: false, jeda: JEDA_BAWAAN_MENIT, buku: [], kiriman: [] };
+const pendengar = new Set();
+const kabari = () => pendengar.forEach((f) => f());
+
+export const bacaStatus = () => keadaan;
+
+export async function segarkanStatus() {
+  try {
+    const r = await sesiFetch("/api/whatsapp?op=disposisi_status");
+    if (!r.ok) return;
+    const d = await r.json();
+    keadaan = { dimuat: true, otomatis: !!d.otomatis, jeda: Number.isFinite(d.jeda_menit) ? d.jeda_menit : JEDA_BAWAAN_MENIT,
+      buku: Array.isArray(d.buku) ? d.buku : [], kiriman: Array.isArray(d.kiriman) ? d.kiriman : [] };
+    kabari();
+  } catch { /* luring: status lama tetap dipakai */ }
+}
+
+/**
+ * Kegiatan `ev` akan dihapus: bila pernah diwakilkan, minta peladen
+ * mengabari pejabat yang sudah menerima penunjukan SEBELUM barisnya hilang.
+ * Selalu selesai (paling lama 12 detik) supaya penghapusan tetap berjalan.
+ */
+export function kabarAcaraBatal(ev) {
+  const pernahDiwakilkan = !!ev && ev.alur === "disetujui" &&
+    (ev.timeline || []).some((t) => /^(wk|wwk)_(diwakilkan|ganti_wakil|diteruskan)$/.test(String((t && t.action) || "")));
+  if (!pernahDiwakilkan) return Promise.resolve();
+  return sesiFetch("/api/whatsapp?op=disposisi_kirim", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: ev.id, batal: true }),
+    signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined,
+  }).then(() => segarkanStatus()).catch(() => {});
+}
+
+/**
+ * Minta peladen mengabari pejabat untuk agenda `id`. Biasanya peladen
+ * menunda sampai masa tenang lewat (jawaban `tunda`); perangkat ini lalu
+ * menyegarkan status — yang sekaligus menyapu antrean — sesudah waktunya.
+ * `segera` melewati masa tenang (tombol "Coba lagi" Sespri).
+ */
+export async function kirimOtomatis(id, { segera = false } = {}) {
+  try {
+    const r = await sesiFetch("/api/whatsapp?op=disposisi_kirim", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, segera }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.tunda) setTimeout(segarkanStatus, Math.max(0, d.tunda - Date.now()) + 4000);
+    await segarkanStatus();
+    return r.ok ? d : { error: d.error || "HTTP " + r.status };
+  } catch (e) {
+    return { error: (e && e.message) || "Jaringan bermasalah" };
+  }
+}
+
+export function useStatusDisposisi() {
+  return useSyncExternalStore((f) => { pendengar.add(f); return () => pendengar.delete(f); }, bacaStatus, bacaStatus);
+}
+
+/** Sebutan pejabat aktif di Buku Pejabat (untuk pilihan perwakilan). */
+export const sebutanBuku = () => keadaan.buku.map((b) => b.sebutan);
+
+const KODE_SAMPAI = ["dibaca", "sampai", "terkirim"];
+const kodeKiriman = (state) => {
+  const s = String(state || "").toLowerCase();
+  return ["read", "dibaca"].includes(s) ? "dibaca" : ["delivered", "received", "diterima"].includes(s) ? "sampai" : "terkirim";
+};
+
+/**
+ * Kabar disposisi satu agenda untuk satu pimpinan (tugasTerusan), masing-
+ * masing dengan `kode`:
+ *   "dibaca" | "sampai" | "terkirim" — WA otomatis sampai;  "manual" — diteruskan Sespri
+ *   "tenang"      — menunggu masa tenang (sampai `tenangPada`)
+ *   "gagal"       — WA otomatis terakhir gagal
+ *   "menunggu"    — masa tenang lewat, nomor ada, menunggu disapu peladen
+ *   "tanpa_nomor" — pejabat belum bernomor di Buku Pejabat
+ *   "mati"        — kirim otomatis dimatikan
+ * `otomatisOk` / `selesai` seperti namanya.
+ */
+export function kabarAgenda(ev, pim, st = keadaan, sekarang = Date.now()) {
+  const rows = st.kiriman.filter((r) => String(r.rujukan || "").startsWith("dsp:" + ev.id + ":" + pim + ":"));
+  const tugas = tugasTerusan(ev, pim, { kabar: [...kabarDariLog(rows, ev.id, pim), ...kabarDariJejak(ev, pim)], jedaMs: (st.jeda || 0) * 60000 });
+  return tugas.map((t) => {
+    let kode;
+    if (t.selesai) kode = t.selesai.sumber === "manual" ? "manual" : kodeKiriman(t.selesai.state);
+    else if (!st.otomatis) kode = "mati";
+    else if (t.tenangPada > sekarang) kode = "tenang";
+    else {
+      const akhir = rows.filter((r) => r.rujukan === t.rujukan).pop();
+      const n = normalSebutan(t.ke);
+      kode = akhir && !akhir.berhasil ? "gagal"
+        : st.buku.some((b) => normalSebutan(b.sebutan) === n && b.ada_nomor) ? "menunggu" : "tanpa_nomor";
+    }
+    return { ...t, pim, kode, otomatisOk: KODE_SAMPAI.includes(kode), selesai: t.selesai, waktu: t.selesai ? t.selesai.at : null };
+  });
+}

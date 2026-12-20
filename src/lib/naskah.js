@@ -73,7 +73,7 @@ export function timNaskah(user, ev) {
 }
 
 // Yang selalu dapat mengakses naskah final (beserta PLH jabatan-jabatan ini).
-const PERAN_AKSES_FINAL = ["walikota", "wakilwalikota", "ajudan_walikota", "ajudan_wakilwalikota", "kabag", "kasubbag_protokol", "kasubbag_komdokpim", "admin_rk", "superadmin"];
+const PERAN_AKSES_FINAL = ["walikota", "wakilwalikota", "ajudan_walikota", "ajudan_wakilwalikota", "sespri_walikota", "sespri_wakilwalikota", "kabag", "kasubbag_protokol", "kasubbag_komdokpim", "admin_rk", "superadmin"];
 
 /**
  * Boleh mengakses naskah FINAL (disahkan, atau naskah lama)? Wali Kota, Wakil
