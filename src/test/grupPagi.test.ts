@@ -21,15 +21,21 @@ const CONTOH = [
   ev({ namaAcara: "Belum Disetujui", jam: "10:00", alur: "menunggu_kabag" }),
 ];
 
+const WAKTU = Date.parse("2026-12-15T21:03:00Z");
+
 describe("agenda pagi ke grup WhatsApp = Rekap WA hari ini", () => {
   it("sama persis dengan teks salin menu Rekap WA", () => {
     const pub = CONTOH.filter((e) => e.tanggal === "2026-12-16" && e.alur === "disetujui" && !e.tersembunyi).sort(urutAcara);
-    const diApp = teksRekapWA(pub, { label: labelHari("2026-12-16"), bagianSingkat: "Bagian Umum" });
+    const diApp = teksRekapWA(pub, { label: labelHari("2026-12-16"), bagianSingkat: "Bagian Umum", waktu: WAKTU });
     const kaki = "_Disiapkan oleh Bagian Umum Setda Kota Tarakan_";
-    const keGrup = susunPesanGrup(CONTOH, "2026-12-16", { bagianSingkat: "Bagian Umum" })!;
+    const keGrup = susunPesanGrup(CONTOH, "2026-12-16", { bagianSingkat: "Bagian Umum", waktu: WAKTU })!;
     // Sama persis dengan Rekap WA, termasuk catatan di atas baris penutup.
     expect(keGrup).toBe(diApp);
-    expect(diApp).toContain(catatanRekap("Bagian Umum") + "\n\n" + kaki);
+    expect(diApp).toContain(catatanRekap("Bagian Umum", WAKTU) + "\n\n" + kaki);
+    // 2026-12-15T21:03Z = Rabu 16 Desember pukul 05.03 WITA
+    expect(diApp).toContain("_Dikirim: Rabu, 16 Desember 2026 pukul 05.03 WITA_");
+    // 2026-12-15T21:03Z = Rabu 16 Desember 05.03 WITA
+    expect(diApp).toContain("_Dikirim: Rabu, 16 Desember 2026 pukul 05.03 WITA_");
     expect(keGrup).toContain("*acuan penugasan mewakili Pimpinan* dan dimonitor oleh Bagian Umum Setda Kota Tarakan");
     expect(keGrup).toContain("berlaku sesuai keadaan pada saat pesan ini dikirimkan dan *dapat berubah sewaktu-waktu*");
     expect(keGrup).not.toContain("Ajudan");
@@ -50,7 +56,7 @@ describe("agenda pagi ke grup WhatsApp = Rekap WA hari ini", () => {
 
   it("salinan peladen sama dengan versi aplikasi untuk rentang tanggal tunggal", () => {
     const pub = CONTOH.slice(0, 5);
-    expect(grup.teksRekapWA(pub, { label: "X", bagianSingkat: "B" })).toBe(teksRekapWA(pub, { label: "X", bagianSingkat: "B" }));
+    expect(grup.teksRekapWA(pub, { label: "X", bagianSingkat: "B", waktu: WAKTU })).toBe(teksRekapWA(pub, { label: "X", bagianSingkat: "B", waktu: WAKTU }));
   });
 
   it("hari tanpa agenda: dilewati, kecuali kirim uji", () => {

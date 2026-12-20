@@ -24,13 +24,21 @@ const tglDari = (t) => {
 export const labelHari = (t) => hariDari(t) + ", " + tglDari(t);
 
 // Catatan acuan penugasan, tepat di atas baris "Disiapkan oleh ...".
-export const catatanRekap = (bagian) => [
+// "Minggu, 20 Desember 2026 pukul 05.03 WITA" — saat teks disusun/dikirim.
+const waktuKirim = (ms) => {
+  const d = new Date(ms);
+  const tgl = d.toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const jam = d.toLocaleTimeString("id-ID", { timeZone: "Asia/Makassar", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).replace(":", ".");
+  return tgl + " pukul " + jam + " WITA";
+};
+export const catatanRekap = (bagian, waktu) => [
   "⚠️ *PERHATIAN*",
   "Pesan ini merupakan *acuan penugasan mewakili Pimpinan* dan dimonitor oleh " + bagian + " Setda Kota Tarakan. " +
     "Penugasan dan status kehadiran berlaku sesuai keadaan pada saat pesan ini dikirimkan dan *dapat berubah sewaktu-waktu*.",
+  "_Dikirim: " + waktuKirim(waktu) + "_",
 ].join("\n");
 
-export function teksRekapWA(pub, { label, rentang = false, bagianSingkat }) {
+export function teksRekapWA(pub, { label, rentang = false, bagianSingkat, waktu = Date.now() }) {
   const baris = ["*AGENDA KEGIATAN PIMPINAN*", "*" + label + "*", ""];
   pub.forEach((ev, i) => {
     baris.push("*" + (i + 1) + ". " + ev.namaAcara + "*");
@@ -70,7 +78,7 @@ export function teksRekapWA(pub, { label, rentang = false, bagianSingkat }) {
     }
     baris.push("");
   });
-  baris.push(catatanRekap(bagianSingkat), "");
+  baris.push(catatanRekap(bagianSingkat, waktu), "");
   baris.push("_Disiapkan oleh " + bagianSingkat + " Setda Kota Tarakan_");
   return baris.join("\n");
 }
