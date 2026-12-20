@@ -7,9 +7,9 @@
  */
 import { useSyncExternalStore } from "react";
 import { sesiFetch } from "../roomAuth";
-import { normalSebutan, tugasTerusan, kabarDariLog, kabarDariJejak, JEDA_BAWAAN_MENIT } from "./teruskanDisposisi.js";
+import { normalSebutan, tugasTerusan, kabarDariLog, kabarDariJejak, jawabanPejabat, JEDA_BAWAAN_MENIT } from "./teruskanDisposisi.js";
 
-let keadaan = { dimuat: false, otomatis: false, jeda: JEDA_BAWAAN_MENIT, buku: [], kiriman: [] };
+let keadaan = { dimuat: false, otomatis: false, jeda: JEDA_BAWAAN_MENIT, buku: [], kiriman: [], jawaban: [] };
 const pendengar = new Set();
 const kabari = () => pendengar.forEach((f) => f());
 
@@ -21,7 +21,8 @@ export async function segarkanStatus() {
     if (!r.ok) return;
     const d = await r.json();
     keadaan = { dimuat: true, otomatis: !!d.otomatis, jeda: Number.isFinite(d.jeda_menit) ? d.jeda_menit : JEDA_BAWAAN_MENIT,
-      buku: Array.isArray(d.buku) ? d.buku : [], kiriman: Array.isArray(d.kiriman) ? d.kiriman : [] };
+      buku: Array.isArray(d.buku) ? d.buku : [], kiriman: Array.isArray(d.kiriman) ? d.kiriman : [],
+      jawaban: Array.isArray(d.jawaban) ? d.jawaban : [] };
     kabari();
   } catch { /* luring: status lama tetap dipakai */ }
 }
@@ -83,11 +84,13 @@ const kodeKiriman = (state) => {
  *   "menunggu"    — masa tenang lewat, nomor ada, menunggu disapu peladen
  *   "tanpa_nomor" — pejabat belum bernomor di Buku Pejabat
  *   "mati"        — kirim otomatis dimatikan
- * `otomatisOk` / `selesai` seperti namanya.
+ * `otomatisOk` / `selesai` seperti namanya. Penunjukan juga membawa
+ * `jawaban` konfirmasi pejabat ({ jawaban: "hadir"|"lain", keterangan, waktu }) atau null.
  */
 export function kabarAgenda(ev, pim, st = keadaan, sekarang = Date.now()) {
   const rows = st.kiriman.filter((r) => String(r.rujukan || "").startsWith("dsp:" + ev.id + ":" + pim + ":"));
-  const tugas = tugasTerusan(ev, pim, { kabar: [...kabarDariLog(rows, ev.id, pim), ...kabarDariJejak(ev, pim)], jedaMs: (st.jeda || 0) * 60000 });
+  const kabar = [...kabarDariLog(rows, ev.id, pim), ...kabarDariJejak(ev, pim)];
+  const tugas = tugasTerusan(ev, pim, { kabar, jedaMs: (st.jeda || 0) * 60000 });
   return tugas.map((t) => {
     let kode;
     if (t.selesai) kode = t.selesai.sumber === "manual" ? "manual" : kodeKiriman(t.selesai.state);
@@ -99,6 +102,16 @@ export function kabarAgenda(ev, pim, st = keadaan, sekarang = Date.now()) {
       kode = akhir && !akhir.berhasil ? "gagal"
         : st.buku.some((b) => normalSebutan(b.sebutan) === n && b.ada_nomor) ? "menunggu" : "tanpa_nomor";
     }
-    return { ...t, pim, kode, otomatisOk: KODE_SAMPAI.includes(kode), selesai: t.selesai, waktu: t.selesai ? t.selesai.at : null };
+    const jawaban = t.jenis === "penunjukan" ? jawabanPejabat(st.jawaban || [], ev.id, pim, t.ke, kabar) : null;
+    return { ...t, pim, kode, otomatisOk: KODE_SAMPAI.includes(kode), selesai: t.selesai, waktu: t.selesai ? t.selesai.at : null, jawaban };
   });
+}
+
+/** Tautan konfirmasi untuk WA yang diteruskan manual oleh Sespri ("" bila belum tersedia). */
+export async function ambilTautanKonfirmasi(id, pim, ke) {
+  try {
+    const r = await sesiFetch("/api/whatsapp?op=disposisi_tautan&id=" + encodeURIComponent(id) + "&pim=" + pim + "&ke=" + encodeURIComponent(ke));
+    const d = await r.json().catch(() => ({}));
+    return r.ok && d.tautan ? d.tautan : "";
+  } catch { return ""; }
 }

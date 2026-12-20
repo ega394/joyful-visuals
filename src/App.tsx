@@ -18,6 +18,7 @@ const PinjamRuanganPage = lazy(() => imporSegar(() => import("./pages/PinjamRuan
 const DaftarHadirPage   = lazy(() => imporSegar(() => import("./pages/DaftarHadirPage.jsx")));
 const PrivasiPage       = lazy(() => imporSegar(() => import("./pages/PrivasiPage.jsx")));
 const SurveiPage        = lazy(() => imporSegar(() => import("./pages/SurveiPage.jsx")));
+const KonfirmasiPage    = lazy(() => imporSegar(() => import("./KonfirmasiPage.jsx")));
 
 const queryClient = new QueryClient();
 
@@ -43,6 +44,7 @@ const App = () => {
               <Route path="/pinjamruangan" element={<PinjamRuanganPage />} />
               <Route path="/daftarhadir" element={<DaftarHadirPage />} />
               <Route path="/survei/:token" element={<SurveiPage />} />
+              <Route path="/k/:token" element={<KonfirmasiPage />} />
               <Route path="/privasi" element={<PrivasiPage />} />
               <Route path="/ketentuan" element={<PrivasiPage />} />
               <Route path="*" element={<NotFound />} />

@@ -27,6 +27,8 @@ describe("salinan peladen sama dengan aplikasi", () => {
       expect(cjs.pesanPenunjukan(ev, pim, opsi)).toBe(esm.pesanPenunjukan(ev, pim, opsi));
       expect(cjs.pesanPencabutan(ev, pim, "Sekda", opsi)).toBe(esm.pesanPencabutan(ev, pim, "Sekda", opsi));
       expect(cjs.pesanAcaraBatal(ev, pim, "Sekda", opsi)).toBe(esm.pesanAcaraBatal(ev, pim, "Sekda", opsi));
+      const bt = { ...opsi, tautan: "https://prokopim.tarakankota.go.id/k/7.wk.abc.0123456789abcdef" };
+      expect(cjs.pesanPenunjukan(ev, pim, bt)).toBe(esm.pesanPenunjukan(ev, pim, bt));
     }
   });
   it("daftar kabar dan rujukannya identik", () => {
@@ -34,6 +36,8 @@ describe("salinan peladen sama dengan aplikasi", () => {
       expect(cjs.tugasTerusan(ev, pim)).toEqual(esm.tugasTerusan(ev, pim));
       expect(cjs.jejakWakil(ev, pim)).toEqual(esm.jejakWakil(ev, pim));
       expect(cjs.penerimaAcaraBatal(ev, pim)).toEqual(esm.penerimaAcaraBatal(ev, pim));
+      const jw = [{ agenda_id: "7", pim, sidik: esm.sidikPejabat("Asisten I"), jawaban: "hadir", keterangan: null, waktu: pada(50) }];
+      expect(cjs.jawabanPejabat(jw, 7, pim, "Asisten I")).toEqual(esm.jawabanPejabat(jw, 7, pim, "Asisten I"));
     }
   });
 });
@@ -106,8 +110,9 @@ describe("kirim otomatis (peladen)", () => {
   const asal = globalThis.fetch;
   afterEach(() => { globalThis.fetch = asal; delete process.env.FONNTE_TOKEN; vi.restoreAllMocks(); });
 
-  function tiru({ aktif = true, jeda = 0, ev = EV as Record<string, unknown>, buku = [] as unknown[], log = [] as unknown[], antrean = [] as unknown[], disewa = false }) {
+  function tiru({ aktif = true, jeda = 0, ev = EV as Record<string, unknown>, buku = [] as unknown[], log = [] as unknown[], antrean = [] as unknown[], disewa = false, jawaban = [] as Record<string, unknown>[] }) {
     const kirim: { target: string; message: string }[] = [];
+    const ditulis: Record<string, unknown>[] = [];
     const antre: unknown[] = [];
     const dihapus: string[] = [];
     globalThis.fetch = vi.fn(async (url: string, opsi: { body?: string; method?: string } = {}) => {
@@ -126,12 +131,16 @@ describe("kirim otomatis (peladen)", () => {
         antre.push(JSON.parse(opsi.body || "{}")); return jawab([]);
       }
       if (u.includes("/jadwal?")) return jawab([{ data: ev }]);
+      if (u.includes("jawaban_disposisi")) {
+        if (opsi.method === "POST") { ditulis.push(JSON.parse(opsi.body || "{}")); return jawab([]); }
+        return jawab(jawaban);
+      }
       if (u.includes("buku_pejabat")) return jawab(buku);
       if (u.includes("wa_log")) return jawab(log);
       if (u.includes("api.fonnte.com/send")) { kirim.push(JSON.parse(opsi.body || "{}")); return jawab({ status: true, id: ["1"] }); }
       return jawab([]);
     }) as unknown as typeof fetch;
-    return { kirim, antre, dihapus };
+    return { kirim, antre, dihapus, ditulis };
   }
   const BUKU = [{ kunci: "asisten i", sebutan: "Asisten I", nama: "Dr. Fulan", nomor: "6281100000001", aktif: true, urutan: 0 }];
 
@@ -192,6 +201,86 @@ describe("kirim otomatis (peladen)", () => {
     const dua = tiru({ buku: BUKU, log, disewa: true });              // pemanggil kedua bersamaan
     expect((await cjs.kabarAcaraBatal("7")).sedang).toBe(true);
     expect(dua.kirim).toHaveLength(0);
+  });
+});
+
+describe("konfirmasi kehadiran lewat tautan", () => {
+  const asal = globalThis.fetch;
+  afterEach(() => { globalThis.fetch = asal; delete process.env.SUPABASE_SERVICE_KEY; delete process.env.FONNTE_TOKEN; });
+  const BUKU = [{ kunci: "asisten i", sebutan: "Asisten I", nama: "Dr. Fulan", nomor: "6281100000001", aktif: true, urutan: 0 }];
+  function tiruDB(ev: Record<string, unknown>, jawaban: Record<string, unknown>[] = [], log: unknown[] = []) {
+    const ditulis: Record<string, unknown>[] = [], kirim: { message: string }[] = [];
+    globalThis.fetch = vi.fn(async (url: string, o: { method?: string; body?: string } = {}) => {
+      const u = String(url);
+      const j = (d: unknown) => new Response(JSON.stringify(d), { status: 200, headers: { "Content-Type": "application/json" } });
+      if (u.includes("api.fonnte.com")) { kirim.push(JSON.parse(o.body || "{}")); return j({ status: true }); }
+      if (u.includes("pengaturan_aplikasi")) return j(u.includes("disposisi_otomatis") ? [{ nilai: { aktif: true, jeda_menit: 0 } }] : []);
+      if (u.includes("/jadwal?")) return j([{ data: ev }]);
+      if (u.includes("buku_pejabat")) return j(BUKU);
+      if (u.includes("wa_log")) return j(o.method === "POST" ? [] : log);
+      if (u.includes("antrean_disposisi") && o.method === "PATCH") { const m = /id=eq\.([^&]+)/.exec(u); return j(m ? [{ id: m[1], jatuh_tempo: new Date().toISOString() }] : []); }
+      if (u.includes("jawaban_disposisi")) { if (o.method === "POST") { ditulis.push(JSON.parse(o.body || "{}")); return j([]); } return j(jawaban); }
+      return j([]);
+    }) as unknown as typeof fetch;
+    return { ditulis, kirim };
+  }
+  const res = () => { const r: { kode?: number; isi?: Record<string, unknown>; status: (k: number) => typeof r; json: (d: Record<string, unknown>) => typeof r; setHeader: () => void } =
+    { status(k) { r.kode = k; return r; }, json(d) { r.isi = d; return r; }, setHeader() {} }; return r; };
+  const tokenDari = (url: string) => url.split("/k/")[1];
+
+  it("tautan bertanda tangan; diubah sedikit saja ditolak", () => {
+    process.env.SUPABASE_SERVICE_KEY = "kunci-uji";
+    const url = cjs.tautanKonfirmasi(7, "wk", "Asisten I");
+    expect(url).toMatch(/^https:\/\/prokopim\.tarakankota\.go\.id\/k\/7\.wk\.[0-9a-z]+\.[\w-]{16}$/);
+    expect(cjs.bacaTokenKonfirmasi(tokenDari(url))).toEqual({ id: "7", pim: "wk", sidik: esm.sidikPejabat("Asisten I") });
+    expect(cjs.bacaTokenKonfirmasi(tokenDari(url).replace(".wk.", ".wwk."))).toBeNull();
+    expect(cjs.bacaTokenKonfirmasi(tokenDari(url).replace(/^7\./, "8."))).toBeNull();
+    delete process.env.SUPABASE_SERVICE_KEY;
+    expect(cjs.tautanKonfirmasi(7, "wk", "Asisten I")).toBe("");   // tanpa rahasia peladen: tanpa tautan
+  });
+  it("WA penunjukan otomatis memuat tautan dan tidak lagi berkata 'tidak perlu dibalas'", async () => {
+    process.env.SUPABASE_SERVICE_KEY = "kunci-uji"; process.env.FONNTE_TOKEN = "uji";
+    const ev = { ...EV, statusWK: "diwakilkan", perwakilanWK: "Asisten I", timeline: [t("wk_diwakilkan", pada(0), { note: "Asisten I" })] };
+    const { kirim } = tiruDB(ev);
+    await cjs.kirimDisposisi("7");
+    expect(kirim[0].message).toContain("*Mohon konfirmasi kehadiran:*\n👉 https://prokopim.tarakankota.go.id/k/7.wk.");
+    expect(kirim[0].message).not.toContain("tidak perlu dibalas");
+  });
+  it("membuka tautan (GET, juga pratinjau WhatsApp) tidak mencatat apa pun; tombol (POST) mencatat", async () => {
+    process.env.SUPABASE_SERVICE_KEY = "kunci-uji";
+    const ev = { ...EV, statusWK: "diwakilkan", perwakilanWK: "Asisten I", timeline: [t("wk_diwakilkan", pada(0), { note: "Asisten I" })] };
+    const { ditulis } = tiruDB(ev);
+    const tk = tokenDari(cjs.tautanKonfirmasi(7, "wk", "Asisten I"));
+    const r1 = res();
+    await cjs.tanganiDisposisi({ method: "GET", query: { op: "konfirmasi_disposisi", t: tk }, headers: {} }, r1);
+    expect(r1.kode).toBe(200);
+    expect(r1.isi).toMatchObject({ berlaku: true, sebutan: "Asisten I", nama: "Dr. Fulan", mewakili: "Wali Kota", jawaban: null });
+    expect(r1.isi).not.toHaveProperty("ev");
+    expect(ditulis).toHaveLength(0);
+    const r2 = res();
+    await cjs.tanganiDisposisi({ method: "POST", query: { op: "konfirmasi_disposisi" }, body: { t: tk, jawaban: "lain", keterangan: "Berhalangan, mohon dialihkan" }, headers: {} }, r2);
+    expect(r2.kode).toBe(200);
+    expect(ditulis[0]).toMatchObject({ agenda_id: "7", pim: "wk", sebutan: "Asisten I", jawaban: "lain", keterangan: "Berhalangan, mohon dialihkan" });
+  });
+  it("penunjukan yang sudah dialihkan: tautan lama tidak berlaku dan tidak dapat dijawab", async () => {
+    process.env.SUPABASE_SERVICE_KEY = "kunci-uji";
+    const ev = { ...EV, statusWK: "diwakilkan", perwakilanWK: "Sekda", timeline: [t("wk_diwakilkan", pada(0), { note: "Asisten I" }), t("wk_ganti_wakil", pada(9), { from: "Asisten I", to: "Sekda" })] };
+    const { ditulis } = tiruDB(ev);
+    const tk = tokenDari(cjs.tautanKonfirmasi(7, "wk", "Asisten I"));
+    const r1 = res();
+    await cjs.tanganiDisposisi({ method: "GET", query: { op: "konfirmasi_disposisi", t: tk }, headers: {} }, r1);
+    expect(r1.isi).toMatchObject({ berlaku: false, sebutan: "Asisten I" });
+    const r2 = res();
+    await cjs.tanganiDisposisi({ method: "POST", query: { op: "konfirmasi_disposisi" }, body: { t: tk, jawaban: "hadir" }, headers: {} }, r2);
+    expect(r2.kode).toBe(409);
+    expect(ditulis).toHaveLength(0);
+  });
+  it("jawaban sebelum pembatalan tidak berlaku untuk penunjukan berikutnya", () => {
+    const s = esm.sidikPejabat("Sekda");
+    const kabar = esm.kabarDariLog([{ rujukan: esm.rujukanDisposisi(7, "wk", "pembatalan", "Sekda"), berhasil: true, waktu: pada(20) }], 7, "wk");
+    const jw = [{ agenda_id: "7", pim: "wk", sidik: s, jawaban: "hadir", keterangan: null, waktu: pada(10) }];
+    expect(esm.jawabanPejabat(jw, 7, "wk", "Sekda", kabar)).toBeNull();
+    expect(esm.jawabanPejabat([{ ...jw[0], waktu: pada(30) }], 7, "wk", "Sekda", kabar)).toMatchObject({ jawaban: "hadir" });
   });
 });
 

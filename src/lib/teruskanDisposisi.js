@@ -83,8 +83,8 @@ function rincianAcara(ev) {
 // Penutup pesan: dari Sespri (manual) atau dari aplikasi (otomatis).
 // Dua baris: asal pesan + berlaku per saat dikirim, lalu kontak konfirmasi.
 const KONTAK_PROTOKOL = "+62 811-5961-116";
-const penutupPesan = (label, otomatis, waktu) => [
-  "_" + (otomatis ? "Pesan otomatis aplikasi Prokopim, tidak perlu dibalas" : "Disampaikan oleh Sespri " + label) +
+const penutupPesan = (label, otomatis, waktu, minta = false) => [
+  "_" + (otomatis ? "Pesan otomatis aplikasi Prokopim" + (minta ? "" : ", tidak perlu dibalas") : "Disampaikan oleh Sespri " + label) +
     ". Berlaku sesuai keadaan saat dikirim (" + waktuKirim(waktu) + ")._",
   "_Konfirmasi: Protokol Pemerintah Kota Tarakan " + KONTAK_PROTOKOL + "_",
 ].join("\n");
@@ -92,8 +92,9 @@ const penutupPesan = (label, otomatis, waktu) => [
 /**
  * Pesan penunjukan untuk pejabat yang kini mewakili pimpinan.
  * `nama` (opsional, dari Buku Pejabat) ditulis di bawah sebutan jabatannya.
+ * `tautan` (opsional) = halaman konfirmasi kehadiran untuk pejabat ini.
  */
-export function pesanPenunjukan(ev, pim, { waktu = Date.now(), nama = "", otomatis = false } = {}) {
+export function pesanPenunjukan(ev, pim, { waktu = Date.now(), nama = "", otomatis = false, tautan = "" } = {}) {
   const label = LABEL_PIMPINAN[pim];
   const wakil = keadaanKehadiran(ev, pim).wakil;
   return [
@@ -104,7 +105,8 @@ export function pesanPenunjukan(ev, pim, { waktu = Date.now(), nama = "", otomat
     "",
     rincianAcara(ev),
     "",
-    penutupPesan(label, otomatis, waktu),
+    ...(tautan ? ["*Mohon konfirmasi kehadiran:*", "👉 " + tautan, ""] : []),
+    penutupPesan(label, otomatis, waktu, !!tautan),
   ].join("\n");
 }
 
@@ -272,4 +274,17 @@ export function penerimaAcaraBatal(ev, pim, { kabar = kabarDariJejak(ev, pim) } 
     if (k.jenis === "penunjukan" && nama.has(s)) out.push({ ke: nama.get(s), rujukan: rujukanDisposisi(ev && ev.id, pim, "pembatalan", nama.get(s)) });
   }
   return out;
+}
+
+/**
+ * Jawaban konfirmasi kehadiran pejabat `ke` untuk agenda `id` (tabel
+ * jawaban_disposisi), atau null. Jawaban yang lebih tua dari kabar
+ * pembatalan terakhir kepadanya tidak berlaku lagi (penunjukan baru).
+ * `jawaban` = [{ agenda_id, pim, sidik, jawaban: "hadir"|"lain", keterangan, waktu }]
+ */
+export function jawabanPejabat(jawaban, id, pim, ke, kabar = []) {
+  const s = sidikPejabat(ke);
+  const batalAkhir = Math.max(0, ...kabar.filter((k) => k.sidik === s && k.jenis === "pembatalan").map((k) => k.at));
+  const cocok = (jawaban || []).filter((r) => r && String(r.agenda_id) === String(id) && r.pim === pim && r.sidik === s && ms(r.waktu) > batalAkhir);
+  return cocok.sort((a, b) => ms(a.waktu) - ms(b.waktu)).pop() || null;
 }
