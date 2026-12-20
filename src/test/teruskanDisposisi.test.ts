@@ -49,19 +49,21 @@ describe("teruskan disposisi oleh Sespri", () => {
   });
 });
 
-import { tandaDiteruskan, tugasTerusan } from "../lib/teruskanDisposisi.js";
-describe("penanda sudah diteruskan", () => {
-  it("berlaku sesudah perubahan terakhir, gugur bila disposisi berubah lagi", () => {
-    const tl = [...EV.timeline, t("wk_diteruskan", { to: "Asisten I" })];
-    const ev = { ...EV, timeline: tl };
-    expect(tandaDiteruskan(ev, "wk", "penunjukan", "Asisten I")).toBeTruthy();
-    expect(tugasTerusan(ev, "wk").map((x) => [x.jenis, x.ke, !!x.tanda])).toEqual([["penunjukan", "Asisten I", true], ["pembatalan", "Sekda", false]]);
-    const lagi = { ...ev, perwakilanWK: "Asisten II", timeline: [...tl, t("wk_ganti_wakil", { from: "Asisten I", to: "Asisten II" })] };
-    expect(tugasTerusan(lagi, "wk").map((x) => [x.jenis, x.ke, !!x.tanda])).toEqual([["penunjukan", "Asisten II", false], ["pembatalan", "Asisten I", false]]);
+import { tugasTerusan } from "../lib/teruskanDisposisi.js";
+const ringkas = (ev: unknown, opsi = {}) => tugasTerusan(ev as never, "wk", opsi).map((x) => [x.jenis, x.ke, !!x.selesai]);
+describe("penanda sudah diteruskan (manual Sespri)", () => {
+  it("penunjukan yang sudah diteruskan selesai; pembatalan tetap menunggu", () => {
+    const ev = { ...EV, timeline: [...EV.timeline, t("wk_diteruskan", { to: "Asisten I", at: "2026-12-20T01:10:00Z" })] };
+    expect(ringkas(ev)).toEqual([["penunjukan", "Asisten I", true], ["pembatalan", "Sekda", false]]);
   });
-  it("penanda tidak mengubah pejabat yang dianggap dicabut", () => {
-    const ev = { ...EV, timeline: [...EV.timeline, t("wk_pembatalan_diteruskan", { to: "Sekda" })] };
-    expect(tugasTerusan(ev, "wk")[1]).toMatchObject({ jenis: "pembatalan", ke: "Sekda" });
-    expect(tugasTerusan(ev, "wk")[1].tanda).toBeTruthy();
+  it("dialihkan lagi: pejabat baru perlu penunjukan, yang sudah dikabari perlu pembatalan", () => {
+    const tl = [...EV.timeline, t("wk_diteruskan", { to: "Asisten I", at: "2026-12-20T01:10:00Z" }),
+      t("wk_ganti_wakil", { from: "Asisten I", to: "Asisten II", at: "2026-12-20T02:00:00Z" })];
+    expect(ringkas({ ...EV, perwakilanWK: "Asisten II", timeline: tl })).toEqual([
+      ["penunjukan", "Asisten II", false], ["pembatalan", "Sekda", false], ["pembatalan", "Asisten I", false]]);
+  });
+  it("pembatalan yang sudah diteruskan selesai", () => {
+    const ev = { ...EV, timeline: [...EV.timeline, t("wk_pembatalan_diteruskan", { to: "Sekda", at: "2026-12-20T01:10:00Z" })] };
+    expect(ringkas(ev)[1]).toEqual(["pembatalan", "Sekda", true]);
   });
 });

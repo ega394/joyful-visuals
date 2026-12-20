@@ -10,6 +10,7 @@
  * sesiFetch di aplikasi utama, adminFetch di konsol superadmin.
  */
 import React, { useCallback, useEffect, useState } from "react";
+import BukuPejabat from "./BukuPejabat.jsx";
 
 const NAVY = "#0A1628";
 const JENIS = {
@@ -41,6 +42,8 @@ const JENIS = {
   penugasan: "Penugasan",
   kabar_lapangan: "Kabar lapangan",
   konfirmasi_kehadiran: "Konfirmasi kehadiran pimpinan",
+  disposisi_penunjukan: "Penunjukan mewakili pimpinan (otomatis)",
+  disposisi_pembatalan: "Pembatalan penunjukan (otomatis)",
   grup_agenda_pagi: "Agenda pagi ke grup",
   grup_agenda_uji: "Agenda ke grup (uji)",
 };
@@ -284,6 +287,7 @@ export default function MonitorWA({ ambil, isMobile, showT }) {
       )}
 
       {data?.lingkup === "semua" && <PanelGrupWA ambil={ambil} showT={showT} kotak={kotak} />}
+      {data?.lingkup === "semua" && <BukuPejabat ambil={ambil} showT={showT} kotak={kotak} isMobile={isMobile} />}
 
       {data?.ulang?.jumlah > 0 && (
         <div style={{ ...kotak, background: "#FFFBEB", borderColor: "#FDE68A" }}>

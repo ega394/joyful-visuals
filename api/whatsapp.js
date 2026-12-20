@@ -7,6 +7,7 @@
 import { wajibSesi, penggunaNomor, normalNomor } from "./_sesi.js";
 import { catatWA, hasilFonnte } from "./_walog.js";
 import { tanganiMonitor } from "./_monitorwa.js";
+import { OPS as OPS_DISPOSISI, tanganiDisposisi } from "./_disposisi.js";
 import { fmtJamDuaZona } from "./_zona.js";
 import { modeBaru, namaBagian, jabatanKabag } from "./_struktur.js";
 
@@ -26,6 +27,9 @@ const EVENT_DIKENAL = [
 export default async function handler(req, res) {
   // ?op=monitor_wa | wa_status | wa_perangkat → Monitor WA dan webhook Fonnte
   // (api/_monitorwa.js). Menumpang di sini karena kuota fungsi Vercel penuh.
+  // ?op=buku_pejabat | disposisi_kirim | … → Buku Pejabat dan WA otomatis
+  // disposisi kehadiran (api/_disposisi.js).
+  if (req.query && OPS_DISPOSISI.includes(String(req.query.op))) return tanganiDisposisi(req, res);
   if (req.query && req.query.op) return tanganiMonitor(req, res);
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
