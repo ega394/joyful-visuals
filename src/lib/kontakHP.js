@@ -3,14 +3,19 @@
  *
  * Android (Chrome / aplikasi terpasang): Contact Picker API, yaitu daftar
  * kontak bawaan HP. Pengguna memilih sendiri kontak yang diserahkan; aplikasi
- * tidak dapat membaca kontak lain. iPhone & komputer belum mendukungnya, jadi
- * cadangannya berkas kontak (.vcf), mis. dari Kontak iPhone → Bagikan Kontak
- * → Simpan ke File.
+ * tidak dapat membaca kontak lain. Safari iPhone baru mendukungnya bila
+ * Feature Flag "Contact Picker API" dinyalakan; tanpanya, kolom nama & nomor
+ * (autocomplete name/tel) diisi lewat "Isi Otomatis Kontak" di atas keyboard.
+ * Komputer: berkas kontak (.vcf).
  */
 
 /** HP ini dapat membuka daftar kontak langsung? */
 export const bisaPilihKontak = () =>
   typeof navigator !== "undefined" && !!navigator.contacts && typeof navigator.contacts.select === "function";
+
+/** iPhone/iPad (termasuk iPad yang mengaku Mac). */
+export const iPhone = () => typeof navigator !== "undefined" &&
+  (/iPhone|iPad|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 
 /** Nomor apa pun → 08… (Indonesia) atau angka saja; "" bila kosong. */
 export function rapikanNomor(n) {
