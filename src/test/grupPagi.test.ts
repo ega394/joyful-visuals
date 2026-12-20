@@ -29,7 +29,8 @@ describe("agenda pagi ke grup WhatsApp = Rekap WA hari ini", () => {
     const keGrup = susunPesanGrup(CONTOH, "2026-12-16", { bagianSingkat: "Bagian Umum" })!;
     // Sama dengan Rekap WA, ditambah catatan kehadiran tepat di atas baris penutup.
     expect(keGrup).toBe(diApp.slice(0, -kaki.length) + CATATAN_GRUP + "\n\n" + kaki);
-    expect(keGrup).toContain("berlaku sesuai keadaan pada saat pesan ini dikirimkan");
+    expect(keGrup).toContain("*BUKAN disposisi, surat tugas, maupun perintah resmi*");
+    expect(keGrup).toContain("berlaku pada saat pesan ini dikirimkan");
     expect(keGrup).toContain("Ajudan, Sespri, atau staf yang diperbantukan");
     expect(diApp).toContain("*AGENDA KEGIATAN PIMPINAN*\n*Rabu, 16 Desember 2026*");
     expect(diApp.indexOf("Upacara")).toBeLessThan(diApp.indexOf("Zoom Pusat"));

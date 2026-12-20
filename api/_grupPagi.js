@@ -100,10 +100,14 @@ function susunPesanGrup(jadwal, tanggal, { bagianSingkat = "Protokol & Komunikas
 
 // Catatan untuk grup perangkat daerah, disisipkan tepat di atas baris
 // "Disiapkan oleh ..." (baris terakhir teks Rekap WA).
-const CATATAN_GRUP =
-  "_Catatan: Konfirmasi kehadiran Pimpinan di atas berlaku sesuai keadaan pada saat pesan ini dikirimkan " +
-  "dan dapat berubah sewaktu-waktu. Informasi terkini mengenai kehadiran Pimpinan disampaikan melalui " +
-  "Ajudan, Sespri, atau staf yang diperbantukan dalam pelaksanaan tugas._";
+const CATATAN_GRUP = [
+  "⚠️ *PERHATIAN*",
+  "Pesan ini hanya *informasi jadwal*, *BUKAN disposisi, surat tugas, maupun perintah resmi*. " +
+    "Nama pejabat yang tercantum mewakili Pimpinan bukan merupakan penugasan; penugasan mewakili " +
+    "Pimpinan hanya berlaku melalui disposisi/surat resmi atau arahan langsung Pimpinan.",
+  "Status kehadiran berlaku pada saat pesan ini dikirimkan dan dapat berubah sewaktu-waktu. " +
+    "Konfirmasi terkini disampaikan melalui Ajudan, Sespri, atau staf yang diperbantukan dalam pelaksanaan tugas.",
+].join("\n");
 function denganCatatan(teks) {
   const i = teks.lastIndexOf("\n");
   return teks.slice(0, i + 1) + CATATAN_GRUP + "\n\n" + teks.slice(i + 1);
