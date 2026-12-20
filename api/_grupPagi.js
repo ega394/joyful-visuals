@@ -50,6 +50,13 @@ function fmtTanggal(t) {
 // ── Teks Rekap WA: salinan teksRekapWA (src/lib/rekapWA.js) ─────────────
 // Pesan grup sama persis dengan tombol Salin di menu "Rekap WA Hari Ini".
 // Ubah keduanya bersamaan; kesamaannya dijaga src/test/grupPagi.test.ts.
+// Catatan acuan penugasan, tepat di atas baris "Disiapkan oleh ...".
+const catatanRekap = (bagian) => [
+  "⚠️ *PERHATIAN*",
+  "Pesan ini merupakan *acuan penugasan mewakili Pimpinan* dan dimonitor oleh " + bagian + " Setda Kota Tarakan. " +
+    "Penugasan dan status kehadiran berlaku sesuai keadaan pada saat pesan ini dikirimkan dan *dapat berubah sewaktu-waktu*.",
+].join("\n");
+
 function teksRekapWA(pub, { label, bagianSingkat }) {
   const baris = ["*AGENDA KEGIATAN PIMPINAN*", "*" + label + "*", ""];
   pub.forEach((ev, i) => {
@@ -78,6 +85,7 @@ function teksRekapWA(pub, { label, bagianSingkat }) {
     }
     baris.push("");
   });
+  baris.push(catatanRekap(bagianSingkat), "");
   baris.push("_Disiapkan oleh " + bagianSingkat + " Setda Kota Tarakan_");
   return baris.join("\n");
 }
@@ -95,22 +103,9 @@ function susunPesanGrup(jadwal, tanggal, { bagianSingkat = "Protokol & Komunikas
   if (!pub.length) {
     return uji ? tanda + "*AGENDA KEGIATAN PIMPINAN*\n*" + fmtTanggal(tanggal) + "*\n\nBelum ada agenda pimpinan yang disetujui untuk hari ini.\n\n_Disiapkan oleh " + bagianSingkat + " Setda Kota Tarakan_" : null;
   }
-  return tanda + denganCatatan(teksRekapWA(pub, { label: fmtTanggal(tanggal), bagianSingkat }), bagianSingkat);
+  return tanda + teksRekapWA(pub, { label: fmtTanggal(tanggal), bagianSingkat });
 }
 
-// Catatan untuk grup perangkat daerah, disisipkan tepat di atas baris
-// "Disiapkan oleh ..." (baris terakhir teks Rekap WA).
-// Pesan grup adalah acuan penugasan mewakili Pimpinan yang dimonitor,
-// tetapi berlaku sesuai keadaan saat dikirim dan dapat berubah.
-const catatanGrup = (bagian) => [
-  "⚠️ *PERHATIAN*",
-  "Pesan ini merupakan *acuan penugasan mewakili Pimpinan* dan dimonitor oleh " + bagian + " Setda Kota Tarakan. " +
-    "Penugasan dan status kehadiran berlaku sesuai keadaan pada saat pesan ini dikirimkan dan *dapat berubah sewaktu-waktu*.",
-].join("\n");
-function denganCatatan(teks, bagian) {
-  const i = teks.lastIndexOf("\n");
-  return teks.slice(0, i + 1) + catatanGrup(bagian) + "\n\n" + teks.slice(i + 1);
-}
 
 const bagianSingkat = async () => ((await modeBaru()) ? "Bagian Umum" : "Protokol & Komunikasi Pimpinan");
 
@@ -226,7 +221,7 @@ async function kirimUjiKeGrup() {
 }
 
 module.exports = {
-  susunPesanGrup, teksRekapWA, bacaDaftarFonnte, catatanGrup,
+  susunPesanGrup, teksRekapWA, bacaDaftarFonnte, catatanRekap,
   bacaSetelan, simpanSetelan, bacaDaftarTersimpan, segarkanDaftarGrup,
   kirimAgendaPagiKeGrup, kirimUjiKeGrup, slotCocok, jamSetelan, JAM_PILIHAN, JAM_BAWAAN,
 };

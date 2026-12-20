@@ -7,7 +7,7 @@ import { urutAcara } from "../lib/zona.js";
 
 const require = createRequire(import.meta.url);
 const grup = require("../../api/_grupPagi.js");
-const { susunPesanGrup, bacaDaftarFonnte, simpanSetelan, catatanGrup } = grup;
+const { susunPesanGrup, bacaDaftarFonnte, simpanSetelan, catatanRekap } = grup;
 
 const ev = (x: Record<string, unknown>) => ({ alur: "disetujui", tanggal: "2026-12-16", ...x });
 const CONTOH = [
@@ -27,8 +27,9 @@ describe("agenda pagi ke grup WhatsApp = Rekap WA hari ini", () => {
     const diApp = teksRekapWA(pub, { label: labelHari("2026-12-16"), bagianSingkat: "Bagian Umum" });
     const kaki = "_Disiapkan oleh Bagian Umum Setda Kota Tarakan_";
     const keGrup = susunPesanGrup(CONTOH, "2026-12-16", { bagianSingkat: "Bagian Umum" })!;
-    // Sama dengan Rekap WA, ditambah catatan kehadiran tepat di atas baris penutup.
-    expect(keGrup).toBe(diApp.slice(0, -kaki.length) + catatanGrup("Bagian Umum") + "\n\n" + kaki);
+    // Sama persis dengan Rekap WA, termasuk catatan di atas baris penutup.
+    expect(keGrup).toBe(diApp);
+    expect(diApp).toContain(catatanRekap("Bagian Umum") + "\n\n" + kaki);
     expect(keGrup).toContain("*acuan penugasan mewakili Pimpinan* dan dimonitor oleh Bagian Umum Setda Kota Tarakan");
     expect(keGrup).toContain("berlaku sesuai keadaan pada saat pesan ini dikirimkan dan *dapat berubah sewaktu-waktu*");
     expect(keGrup).not.toContain("Ajudan");

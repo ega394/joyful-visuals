@@ -23,6 +23,13 @@ const tglDari = (t) => {
 /** "Rabu, 16 Desember 2026" */
 export const labelHari = (t) => hariDari(t) + ", " + tglDari(t);
 
+// Catatan acuan penugasan, tepat di atas baris "Disiapkan oleh ...".
+export const catatanRekap = (bagian) => [
+  "⚠️ *PERHATIAN*",
+  "Pesan ini merupakan *acuan penugasan mewakili Pimpinan* dan dimonitor oleh " + bagian + " Setda Kota Tarakan. " +
+    "Penugasan dan status kehadiran berlaku sesuai keadaan pada saat pesan ini dikirimkan dan *dapat berubah sewaktu-waktu*.",
+].join("\n");
+
 export function teksRekapWA(pub, { label, rentang = false, bagianSingkat }) {
   const baris = ["*AGENDA KEGIATAN PIMPINAN*", "*" + label + "*", ""];
   pub.forEach((ev, i) => {
@@ -63,6 +70,7 @@ export function teksRekapWA(pub, { label, rentang = false, bagianSingkat }) {
     }
     baris.push("");
   });
+  baris.push(catatanRekap(bagianSingkat), "");
   baris.push("_Disiapkan oleh " + bagianSingkat + " Setda Kota Tarakan_");
   return baris.join("\n");
 }
