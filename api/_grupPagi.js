@@ -229,7 +229,7 @@ async function kirimUjiKeGrup() {
 }
 
 module.exports = {
-  susunPesanGrup, teksRekapWA, bacaDaftarFonnte, catatanRekap,
+  susunPesanGrup, teksRekapWA, bacaDaftarFonnte, catatanRekap, waktuKirim,
   bacaSetelan, simpanSetelan, bacaDaftarTersimpan, segarkanDaftarGrup,
   kirimAgendaPagiKeGrup, kirimUjiKeGrup, slotCocok, jamSetelan, JAM_PILIHAN, JAM_BAWAAN,
 };

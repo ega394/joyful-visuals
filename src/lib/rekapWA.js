@@ -25,7 +25,7 @@ export const labelHari = (t) => hariDari(t) + ", " + tglDari(t);
 
 // Catatan acuan penugasan, tepat di atas baris "Disiapkan oleh ...".
 // "Minggu, 20 Desember 2026 pukul 05.03 WITA" — saat teks disusun/dikirim.
-const waktuKirim = (ms) => {
+export const waktuKirim = (ms) => {
   const d = new Date(ms);
   const tgl = d.toLocaleDateString("id-ID", { timeZone: "Asia/Makassar", weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const jam = d.toLocaleTimeString("id-ID", { timeZone: "Asia/Makassar", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).replace(":", ".");

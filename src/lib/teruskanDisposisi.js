@@ -10,7 +10,7 @@
  * bila pengiriman otomatis mati, gagal, atau nomor pejabat belum ada.
  */
 import { keadaanKehadiran, labelKeadaan, LABEL_PIMPINAN } from "./jejakKehadiran.js";
-import { catatanRekap, labelHari } from "./rekapWA.js";
+import { labelHari, waktuKirim } from "./rekapWA.js";
 import { fmtJamDuaZona } from "./zona.js";
 
 /** Pimpinan yang diurus Sespri: "wk" | "wwk". */
@@ -81,15 +81,19 @@ function rincianAcara(ev) {
 
 /** Pesan penunjukan untuk pejabat yang kini mewakili pimpinan. */
 // Penutup pesan: dari Sespri (manual) atau dari aplikasi (otomatis).
-const penutupPesan = (label, otomatis) => otomatis
-  ? "_Pesan ini dikirim secara otomatis oleh aplikasi Prokopim dan tidak perlu dibalas. Untuk konfirmasi, silakan hubungi Sespri " + label + "._"
-  : "_Disampaikan oleh Sespri " + label + "_";
+// Dua baris: asal pesan + berlaku per saat dikirim, lalu kontak konfirmasi.
+const KONTAK_PROTOKOL = "+62 811-5961-116";
+const penutupPesan = (label, otomatis, waktu) => [
+  "_" + (otomatis ? "Pesan otomatis aplikasi Prokopim, tidak perlu dibalas" : "Disampaikan oleh Sespri " + label) +
+    ". Berlaku sesuai keadaan saat dikirim (" + waktuKirim(waktu) + ")._",
+  "_Konfirmasi: Protokol Pemerintah Kota Tarakan " + KONTAK_PROTOKOL + "_",
+].join("\n");
 
 /**
  * Pesan penunjukan untuk pejabat yang kini mewakili pimpinan.
  * `nama` (opsional, dari Buku Pejabat) ditulis di bawah sebutan jabatannya.
  */
-export function pesanPenunjukan(ev, pim, { bagianSingkat, waktu = Date.now(), nama = "", otomatis = false } = {}) {
+export function pesanPenunjukan(ev, pim, { waktu = Date.now(), nama = "", otomatis = false } = {}) {
   const label = LABEL_PIMPINAN[pim];
   const wakil = keadaanKehadiran(ev, pim).wakil;
   return [
@@ -100,14 +104,12 @@ export function pesanPenunjukan(ev, pim, { bagianSingkat, waktu = Date.now(), na
     "",
     rincianAcara(ev),
     "",
-    catatanRekap(bagianSingkat, waktu),
-    "",
-    penutupPesan(label, otomatis),
+    penutupPesan(label, otomatis, waktu),
   ].join("\n");
 }
 
 /** Pesan pembatalan untuk pejabat yang penunjukannya dicabut. */
-export function pesanPencabutan(ev, pim, dicabut, { bagianSingkat, waktu = Date.now(), nama = "", otomatis = false } = {}) {
+export function pesanPencabutan(ev, pim, dicabut, { waktu = Date.now(), nama = "", otomatis = false } = {}) {
   const label = LABEL_PIMPINAN[pim];
   const kini = keadaanKehadiran(ev, pim);
   const lanjut =
@@ -126,9 +128,7 @@ export function pesanPencabutan(ev, pim, dicabut, { bagianSingkat, waktu = Date.
     lanjut,
     "Mohon maaf atas perubahan ini dan terima kasih atas perhatian Bapak/Ibu.",
     "",
-    catatanRekap(bagianSingkat, waktu),
-    "",
-    penutupPesan(label, otomatis),
+    penutupPesan(label, otomatis, waktu),
   ].join("\n");
 }
 
@@ -136,7 +136,7 @@ export function pesanPencabutan(ev, pim, dicabut, { bagianSingkat, waktu = Date.
  * Pesan untuk pejabat yang sudah menerima penunjukan, bila kegiatannya
  * sendiri dibatalkan/dihapus.
  */
-export function pesanAcaraBatal(ev, pim, ke, { bagianSingkat, waktu = Date.now(), nama = "", otomatis = false } = {}) {
+export function pesanAcaraBatal(ev, pim, ke, { waktu = Date.now(), nama = "", otomatis = false } = {}) {
   const label = LABEL_PIMPINAN[pim];
   return [
     "⛔ *KEGIATAN DIBATALKAN*",
@@ -148,9 +148,7 @@ export function pesanAcaraBatal(ev, pim, ke, { bagianSingkat, waktu = Date.now()
     "",
     "Mohon maaf atas perubahan ini dan terima kasih atas perhatian Bapak/Ibu.",
     "",
-    catatanRekap(bagianSingkat, waktu),
-    "",
-    penutupPesan(label, otomatis),
+    penutupPesan(label, otomatis, waktu),
   ].join("\n");
 }
 

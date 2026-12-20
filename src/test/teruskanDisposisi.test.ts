@@ -23,13 +23,13 @@ describe("teruskan disposisi oleh Sespri", () => {
     expect(wakilDicabut({ ...EV, timeline: [t("wk_diwakilkan", { note: "Asisten I" })] }, "wk")).toBe("");
     expect(wakilDicabut({ statusWK: "hadir", timeline: [t("wk_hadir")] }, "wk")).toBe("");
   });
-  it("pesan penunjukan memuat rincian, catatan, dan waktu kirim", () => {
-    const p = pesanPenunjukan(EV, "wk", { bagianSingkat: "Bagian Umum", waktu: WAKTU });
+  it("pesan penunjukan memuat rincian, penutup singkat, dan waktu kirim", () => {
+    const p = pesanPenunjukan(EV, "wk", { waktu: WAKTU });
     expect(p).toContain("Yth. Asisten I,");
     expect(p).toContain("mewakili *Wali Kota*");
     expect(p).toContain("*Pembukaan MTQ*\n📅 Senin, 21 Desember 2026\n🕐 08:00 WITA\n📍 Masjid Agung\n👔 Batik");
-    expect(p).toContain("*acuan penugasan mewakili Pimpinan*");
-    expect(p).toContain("_Dikirim: Minggu, 20 Desember 2026 pukul 10.15 WITA_");
+    expect(p).toContain("Berlaku sesuai keadaan saat dikirim (Minggu, 20 Desember 2026 pukul 10.15 WITA).");
+    expect(p).toContain("_Konfirmasi: Protokol Pemerintah Kota Tarakan +62 811-5961-116_");
   });
   it("pesan pembatalan menyebut pengganti", () => {
     const p = pesanPencabutan(EV, "wk", "Sekda", { bagianSingkat: "Bagian Umum", waktu: WAKTU });

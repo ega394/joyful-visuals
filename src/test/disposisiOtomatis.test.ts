@@ -79,7 +79,10 @@ describe("kabar disposisi dengan masa tenang", () => {
   it("pesan otomatis menyapa nama dan menyatakan tidak perlu dibalas", () => {
     const p = esm.pesanPenunjukan(EV, "wk", { bagianSingkat: "Bagian Umum", waktu: WAKTU, nama: "Dr. H. Fulan", otomatis: true });
     expect(p).toContain("Yth. Dr. H. Fulan\nAsisten I,");
-    expect(p).toContain("_Pesan ini dikirim secara otomatis oleh aplikasi Prokopim dan tidak perlu dibalas. Untuk konfirmasi, silakan hubungi Sespri Wali Kota._");
+    expect(p).toContain("_Pesan otomatis aplikasi Prokopim, tidak perlu dibalas. Berlaku sesuai keadaan saat dikirim (Minggu, 20 Desember 2026 pukul 10.15 WITA)._\n_Konfirmasi: Protokol Pemerintah Kota Tarakan +62 811-5961-116_");
+    expect(p).not.toContain("PERHATIAN");
+    const manual = esm.pesanPenunjukan(EV, "wk", { waktu: WAKTU });
+    expect(manual).toContain("_Disampaikan oleh Sespri Wali Kota. Berlaku sesuai keadaan saat dikirim");
   });
   it("kegiatan dibatalkan: hanya pejabat yang kabar terakhirnya penunjukan", () => {
     const kabar = esm.kabarDariLog([
