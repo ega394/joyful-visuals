@@ -42,3 +42,5 @@ docs/lomba/build/*/aset/lembar-*
 
 # Python
 __pycache__/
+docs/juknis-2027/*.pdf
+docs/ik-2027/*.pdf

@@ -598,7 +598,24 @@ const SAMPUL = KONFIG?.sampul ? `
 const baris3 = (k, isi) => `<tr><td class="k">${k}</td><td class="t">:</td><td colspan="2">${isi}</td></tr>`;
 const butir = (k, n, isi) => `<tr><td class="k">${k}</td><td class="t">${k ? ":" : ""}</td><td class="n">${n}</td><td>${isi}</td></tr>`;
 const KK = KONFIG?.keputusan;
-const KEPUTUSAN = KK ? `
+// Dokumen tingkat Bagian (Petunjuk Teknis, Instruksi Kerja) tidak memakai
+// Keputusan Sekda, melainkan lembar pengesahan yang ditandatangani pejabatnya.
+const PS = KONFIG?.pengesahan;
+const ttdKolom = (t) => `<td style="width:50%;text-align:center;vertical-align:top;border:0">
+    ${t.peran}<br><b>${t.jabatan},</b><div style="height:46pt"></div>
+    <b><u>${t.nama}</u></b><br>${t.nip}</td>`;
+const PENGESAHAN = PS ? `
+<section class="naskah">
+  <div class="rancangan">RANCANGAN</div>
+  <div class="tengah"><img src="${LOGO}" style="width:15mm" alt=""></div>
+  <h1>LEMBAR PENGESAHAN</h1>
+  <h1 style="margin-top:4pt">${PS.judul}</h1>
+  <p class="tengah" style="margin-bottom:10pt">Nomor ........................................</p>
+  ${PS.isi.map(t => `<p>${t}</p>`).join("")}
+  <p style="margin-top:12pt">Ditetapkan di Tarakan<br>pada tanggal ................................</p>
+  <table style="margin-top:10pt;border:0"><tbody><tr style="background:none">${PS.ttd.map(ttdKolom).join("")}</tr></tbody></table>
+</section>` : "";
+const KEPUTUSAN = PS ? PENGESAHAN : KK ? `
 <section class="naskah">
   <div class="rancangan">RANCANGAN</div>
   <div class="tengah"><img src="${LOGO}" style="width:15mm" alt=""></div>
@@ -653,7 +670,7 @@ const KEPUTUSAN = KK ? `
 
 // Daftar isi — nomor halaman diisi pada lintasan kedua.
 const DAFTAR = KONFIG ? [
-  ["Keputusan Penetapan", "KEPUTUSAN SEKRETARIS DAERAH KOTA TARAKAN"],
+  PS ? ["Lembar Pengesahan", "LEMBAR PENGESAHAN"] : ["Keputusan Penetapan", "KEPUTUSAN SEKRETARIS DAERAH KOTA TARAKAN"],
   ...berkas.map(f => [judulBerkas[f], judulBerkas[f]]),
 ] : [
   ["Keputusan Penetapan Standar Operasional Prosedur", "KEPUTUSAN SEKRETARIS DAERAH KOTA TARAKAN"],
