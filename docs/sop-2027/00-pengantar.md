@@ -40,8 +40,8 @@ kode yang sama, sehingga satu kegiatan dapat ditelusuri dari peta sampai langkah
 | 2 | **Standar Pelayanan** (SP) | Apa yang dijanjikan kepada pengguna layanan | UU 25/2009 Pasal 20–21; PermenPAN-RB 15/2014 | Keputusan Sekretaris Daerah |
 | 3 | **Maklumat Pelayanan** | Pernyataan janji yang diumumkan | UU 25/2009 Pasal 22 | Ditandatangani pimpinan penyelenggara dan diumumkan |
 | 4 | **Standar Operasional Prosedur** (SOP) | Siapa mengerjakan apa, dengan mutu baku apa | PermenPAN-RB 35/2012; Permendagri 52/2011 | Keputusan Sekretaris Daerah |
-| 5 | **Petunjuk Teknis** (Juknis) | Aturan teknis yang dipakai di beberapa langkah SOP | Penjabaran SOP | Kepala Bagian Umum |
-| 6 | **Instruksi Kerja** (IK) | Urutan tindakan satu pelaksana di layar aplikasi | Penjabaran SOP | Kepala Bagian Umum |
+| 5 | **Petunjuk Teknis** (Juknis) | Aturan teknis yang dipakai di beberapa langkah SOP | Penjabaran SOP; dokumen tersendiri | Kepala Bagian Umum |
+| 6 | **Instruksi Kerja** (IK) | Urutan tindakan satu pelaksana di layar aplikasi | Penjabaran SOP; dokumen tersendiri | Kepala Bagian Umum |
 
 Kode yang dipakai:
 
@@ -51,7 +51,7 @@ Kode yang dipakai:
 | SP-n | Standar Pelayanan | SP-2 Peminjaman Ruangan |
 | SOP n.k | Langkah *k* pada SOP *n* | SOP 1.24 Pengesahan naskah sambutan |
 | JT-n | Petunjuk Teknis | JT-02 Ketentuan Waktu Keputusan |
-| IK-n | Instruksi Kerja | IK-08 Mengesahkan naskah sambutan |
+| IK-n | Instruksi Kerja | IK-09 Menelaah dan mengesahkan naskah sambutan |
 
 Matriks keterkaitan lengkap dimuat pada bagian akhir Peta Proses Bisnis.
 

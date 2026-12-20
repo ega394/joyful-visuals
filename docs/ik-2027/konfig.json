@@ -1,0 +1,26 @@
+{
+  "judul": "Instruksi Kerja Layanan Bagian Umum Setda Kota Tarakan 2027",
+  "keluaran": "docs/ik-2027/Instruksi-Kerja-Bagian-Umum-2027.pdf",
+  "tahun": 2027,
+  "kop": "BAGIAN UMUM",
+  "kaki": "Instruksi Kerja Layanan Bagian Umum — Setda Kota Tarakan (Rancangan)",
+  "sampul": {
+    "sub": "URUTAN KERJA PADA APLIKASI PROKOPIM HIBOT<br>IK-01 SAMPAI DENGAN IK-16",
+    "judul": "INSTRUKSI KERJA<br>LAYANAN BAGIAN UMUM",
+    "ins": "Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan<br>Sekretariat Daerah Kota Tarakan",
+    "acuan": "Disusun berdasarkan Peraturan Wali Kota Tarakan Nomor 20 Tahun 2026<br>dan Keputusan Sekretaris Daerah tentang Peta Proses Bisnis, Standar Pelayanan,<br>dan Standar Operasional Prosedur Bagian Umum Tahun 2027"
+  },
+  "pengesahan": {
+    "judul": "INSTRUKSI KERJA LAYANAN BAGIAN UMUM<br>SEKRETARIAT DAERAH KOTA TARAKAN<br>TAHUN 2027",
+    "isi": [
+      "Instruksi Kerja ini merupakan penjabaran Standar Operasional Prosedur Bagian Umum Sekretariat Daerah Kota Tarakan, sebagaimana dimaksud dalam Diktum KETIGA Keputusan Sekretaris Daerah Kota Tarakan tentang Peta Proses Bisnis, Standar Pelayanan, dan Standar Operasional Prosedur Bagian Umum Sekretariat Daerah Kota Tarakan.",
+      "Instruksi Kerja ini memuat 16 (enam belas) instruksi kerja, IK-01 sampai dengan IK-16, dan menjadi pegangan setiap pelaksana dalam mengoperasikan Aplikasi Prokopim Hibot untuk melaksanakan Standar Operasional Prosedur.",
+      "Instruksi Kerja ini dimutakhirkan oleh Kepala Bagian Umum setiap kali terjadi perubahan Standar Operasional Prosedur, Petunjuk Teknis, atau tampilan aplikasi, tanpa mengubah Keputusan Sekretaris Daerah.",
+      "Instruksi Kerja ini mulai berlaku pada tanggal disahkan."
+    ],
+    "ttd": [
+      { "peran": "Disusun oleh", "jabatan": "KEPALA SUBBAGIAN PROTOKOL, KOMUNIKASI<br>DAN DOKUMENTASI PIMPINAN", "nama": "....................................", "nip": "NIP ...................................." },
+      { "peran": "Disahkan oleh", "jabatan": "KEPALA BAGIAN UMUM", "nama": "....................................", "nip": "NIP ...................................." }
+    ]
+  }
+}

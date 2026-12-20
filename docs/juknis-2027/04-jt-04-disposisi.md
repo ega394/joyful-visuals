@@ -1,0 +1,73 @@
+# JT-04 — Disposisi Kehadiran, Buku Pejabat, dan Tautan Konfirmasi
+
+| Butir | Keterangan |
+|---|---|
+| **Tujuan** | Memastikan setiap jadwal mempunyai kepastian siapa yang hadir, dan pejabat yang mewakili menerima pemberitahuan yang dapat dikonfirmasi |
+| **Ruang lingkup** | Penetapan disposisi, Buku Pejabat, pesan WhatsApp otomatis, tautan konfirmasi, pemantauan pesan, dan agenda pagi |
+| **Dasar** | Undang-Undang Nomor 9 Tahun 2010 tentang Keprotokolan; Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi; Peraturan Wali Kota Tarakan Nomor 20 Tahun 2026 Pasal 19 ayat (3) huruf a, d, dan f |
+| **Pemilik** | Kabag Umum |
+| **Keterkaitan** | SOP 1 langkah 12–17 dan 43; JT-05; IK-04, IK-05, IK-06, IK-16 |
+| **Rekaman** | 1. Disposisi dan riwayat perubahannya pada jadwal<br>2. Status pesan, tanda penerusan manual, dan jawaban konfirmasi pejabat |
+
+## A. Bentuk Disposisi
+
+| Tombol | Arti | Tindak lanjut |
+|---|---|---|
+| **✓ Hadir** | Pimpinan hadir sendiri | Penugasan dan persiapan berjalan |
+| **✗ Tidak Hadir** | Pimpinan tidak hadir dan tidak diwakilkan | Penyelenggara diberi tahu |
+| **↩ Delegasi ke Wakil WK** | Diteruskan kepada Wakil Wali Kota | Wakil Wali Kota menetapkan disposisinya sendiri |
+| **↗ Wakilkan ke Jajaran** | Diwakili pejabat lain | Pilih pejabat pada **Diwakilkan kepada siapa?** |
+
+1. Disposisi ditetapkan Pimpinan, atau dicatat Ajudan atas arahan Pimpinan.
+2. Disposisi yang keliru dikembalikan dengan **↩ Reset Status Wali Kota**, lalu ditetapkan ulang.
+
+## B. Buku Pejabat
+
+1. Buku Pejabat berisi jabatan, nama, dan nomor WhatsApp pejabat yang dapat ditunjuk
+   mewakili Pimpinan. Buku ini dikelola Kabag Umum melalui menu **Monitor WA**.
+2. Nomor tidak ditampilkan kepada peran lain dan tidak dikirim ke perangkat pengguna.
+3. Pejabat ditambahkan dengan **+ Tambah pejabat** atau **📇 Tambah dari kontak HP**.
+   - Pada iPhone, aktifkan dahulu: Pengaturan → Safari → Lanjutan → Feature Flags →
+     Contact Picker API.
+   - Bila fitur itu tidak tersedia, bagikan kontak sebagai berkas `.vcf` lalu unggah.
+4. Urutan tampil diatur dengan **Naikkan/Turunkan**. Pejabat yang paling sering mewakili
+   ditaruh di atas.
+5. Buku Pejabat diperiksa ulang **setiap terjadi mutasi atau pelantikan**, dan paling sedikit
+   **setiap 3 bulan**.
+
+## C. Pesan Penunjukan
+
+1. Bila Pimpinan memutuskan **diwakilkan**, Ajudan memilih jabatan dari Buku Pejabat. Nama dan
+   nomor terisi sendiri.
+2. Pesan penunjukan dikirim sesudah **masa tenang 5 menit**. Bila Ajudan mengganti pejabat atau
+   membatalkan dalam masa itu, pesan sebelumnya tidak dikirim.
+3. Pesan ditutup dengan penafian singkat dan nomor Protokol Pemerintah Kota Tarakan
+   **+62 811-5961-116** untuk pertanyaan.
+4. Bila kegiatan dibatalkan atau penunjukan diganti, aplikasi mengirim pesan pembatalan
+   kepada pejabat yang sudah menerima penunjukan.
+
+## D. Tautan Konfirmasi
+
+Pesan memuat tautan konfirmasi pribadi. Tautan:
+
+1. dapat dibuka tanpa akun, tetapi hanya untuk penunjukan tersebut;
+2. tidak mengubah apa pun ketika sekadar dibuka, termasuk pratinjau WhatsApp;
+3. mencatat jawaban hanya ketika pejabat menekan **✅ Ya, saya hadir** atau
+   **📝 Keterangan lain…**; jawaban dapat diganti dengan **Ubah jawaban**;
+4. memuat **Berkas kegiatan**: undangan bila sudah diunggah, dan naskah sambutan bila
+   **sudah disahkan**;
+5. tidak berlaku lagi bila kegiatan dibatalkan, sudah lewat, atau penunjukan diganti.
+
+Jawaban pejabat hanya sah bila lebih baru daripada pembatalan terakhir kepadanya.
+
+## E. Pemantauan
+
+1. **Rekap WA Hari Ini** menunjukkan status tiap pesan: terkirim, sampai di HP, dan dibaca.
+   Status dapat dimuat ulang dengan **↻ Periksa sekarang**.
+2. Sespri menandai pesan yang sudah diteruskan secara manual, agar tidak dikirim dua kali.
+3. Bila sampai **H-1 pukul 16.00** pejabat belum menjawab, Sespri menghubunginya langsung dan
+   mencatat hasilnya.
+4. **📣 Agenda pagi ke grup WhatsApp** mengirim agenda hari itu ke grup, bawaannya pukul
+   **06.30** WITA.
+5. Kabag Umum memantau **sisa kuota** pesan setiap minggu.
+
