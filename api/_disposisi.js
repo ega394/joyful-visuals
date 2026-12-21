@@ -660,7 +660,10 @@ async function susulkan() {
   const setelan = await bacaSetelan();
   if (!setelan.aktif) return 0;
   const [rows, buku] = await Promise.all([
-    sbGet("jadwal?select=id,data&data->>alur=eq.disetujui&data->>tanggal=gte." + hariIniWita() + "&limit=300"),
+    // Hanya agenda yang diwakilkan: sapuan berjalan tiap 5 menit, jadi
+    // jangan menarik seluruh jadwal mendatang (hemat egress Supabase).
+    sbGet("jadwal?select=id,data&data->>alur=eq.disetujui&data->>tanggal=gte." + hariIniWita() +
+      "&or=(data->>statusWK.eq.diwakilkan,data->>statusWWK.eq.diwakilkan)&limit=300"),
     bacaBuku(),
   ]);
   const bernomor = new Set(buku.filter((b) => b.aktif && b.nomor).map((b) => b.kunci));
