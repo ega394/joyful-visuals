@@ -8,6 +8,7 @@ const nodeCrypto = require("crypto");
 const { rateLimit, getIP } = require("./_middleware");
 const { catatWA } = require("./_walog");
 const { namaBagianPendek } = require("./_struktur.js");
+const { fetchDB } = require("./_basis.js");
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_MAKS_SALAH = 5;
@@ -81,7 +82,7 @@ async function periksaOtp(user, otp) {
 async function gantiOtpBersyarat(username, lama, baru) {
   const url = SUPA_URL + "/rest/v1/users?username=eq." + encodeURIComponent(username) +
               "&otp_code=eq." + encodeURIComponent(lama);
-  const r = await fetch(url, {
+  const r = await fetchDB(url, {
     method:  "PATCH",
     headers: Object.assign({}, supaHeaders(), { Prefer: "return=representation" }),
     body:    JSON.stringify({ otp_code: baru }),
@@ -97,7 +98,7 @@ async function gantiOtpBersyarat(username, lama, baru) {
 /** Cabut semua token sesi peladen milik akun (tabel `sesi` dan kolom lama). */
 async function cabutSesi(username) {
   try {
-    await fetch(SUPA_URL + "/rest/v1/sesi?username=eq." + encodeURIComponent(username), {
+    await fetchDB(SUPA_URL + "/rest/v1/sesi?username=eq." + encodeURIComponent(username), {
       method: "DELETE", headers: Object.assign({}, supaHeaders(), { Prefer: "return=minimal" }),
     });
   } catch (e) { console.warn("[OTP] cabut sesi gagal:", e.message); }
@@ -107,7 +108,7 @@ async function cabutSesi(username) {
 
 async function catatAudit(baris) {
   try {
-    await fetch(SUPA_URL + "/rest/v1/audit_log", {
+    await fetchDB(SUPA_URL + "/rest/v1/audit_log", {
       method: "POST",
       headers: Object.assign({}, supaHeaders(), { Prefer: "return=minimal" }),
       body: JSON.stringify(baris),
@@ -129,7 +130,7 @@ const MSG_SERVER_BUSY = "Layanan sedang sibuk. Coba lagi beberapa menit.";
 async function getUser(username) {
   const url = SUPA_URL + "/rest/v1/users?username=eq."
     + encodeURIComponent(username) + "&select=*";
-  const r = await fetch(url, { headers: supaHeaders() });
+  const r = await fetchDB(url, { headers: supaHeaders() });
   if (!r.ok) {
     console.error("[OTP] getUser gagal, status:", r.status);
     throw new Error(MSG_SERVER_BUSY);
@@ -140,7 +141,7 @@ async function getUser(username) {
 
 async function updateUser(username, fields) {
   const url = SUPA_URL + "/rest/v1/users?username=eq." + encodeURIComponent(username);
-  const r = await fetch(url, {
+  const r = await fetchDB(url, {
     method:  "PATCH",
     headers: Object.assign({}, supaHeaders(), { Prefer: "return=minimal" }),
     body:    JSON.stringify(fields),

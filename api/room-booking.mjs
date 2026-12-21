@@ -180,7 +180,7 @@ async function sendPushToManagers({ title, body, url, tag }) {
     } catch (e) {
       // Subscription kadaluwarsa → hapus
       if (e.statusCode === 404 || e.statusCode === 410) {
-        await fetch(`${SUPA_URL}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(row.endpoint)}`, {
+        await fetchDB(`${SUPA_URL}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(row.endpoint)}`, {
           method: "DELETE", headers: H(),
         }).catch(()=>{});
       }
@@ -928,7 +928,7 @@ export default async function handler(req, res) {
         if (nama && !nip) return res.status(400).json({ error: "NIP wajib diisi bersama nama." });
         const pada = new Date().toISOString();
         const nilai = nama ? { nama, nip, oleh: pemohon.username, pada } : null;
-        const r = await fetch(`${SUPA_URL}/rest/v1/pengaturan_aplikasi?on_conflict=kunci`, {
+        const r = await fetchDB(`${SUPA_URL}/rest/v1/pengaturan_aplikasi?on_conflict=kunci`, {
           method: "POST",
           headers: { ...H(), Prefer: "resolution=merge-duplicates,return=minimal" },
           body: JSON.stringify({ kunci: "penandatangan", nilai, diubah_oleh: pemohon.username, diubah_pada: pada }),
@@ -985,7 +985,7 @@ export default async function handler(req, res) {
 
         // ── Penulisan catatan ──
         const tulisBaru = async (nilai) => {
-          const r = await fetch(`${SUPA_URL}/rest/v1/pengaturan_aplikasi?on_conflict=kunci`, {
+          const r = await fetchDB(`${SUPA_URL}/rest/v1/pengaturan_aplikasi?on_conflict=kunci`, {
             method: "POST",
             headers: { ...H(), Prefer: "resolution=merge-duplicates,return=minimal" },
             body: JSON.stringify({ kunci: KUNCI_STRUKTUR, nilai, diubah_oleh: pemohon.username, diubah_pada: kini() }),
@@ -994,7 +994,7 @@ export default async function handler(req, res) {
         };
         // Hanya berhasil bila catatan masih milik `run` dengan `status` tersebut.
         const tulisBersyarat = async (nilai, run, status) => {
-          const r = await fetch(`${SUPA_URL}/rest/v1/${KUNCI_Q}&nilai->>run=eq.${enc(run)}&nilai->>status=eq.${status}`, {
+          const r = await fetchDB(`${SUPA_URL}/rest/v1/${KUNCI_Q}&nilai->>run=eq.${enc(run)}&nilai->>status=eq.${status}`, {
             method: "PATCH",
             headers: { ...H(), Prefer: "return=representation" },
             body: JSON.stringify({ nilai, diubah_oleh: pemohon.username, diubah_pada: kini() }),
@@ -1314,7 +1314,7 @@ export default async function handler(req, res) {
           const teks = rapikan(body && body.teks);
           nilai = teks ? { teks, ...jejak } : null;
         }
-        const r = await fetch(`${SUPA_URL}/rest/v1/pengaturan_aplikasi?on_conflict=kunci`, {
+        const r = await fetchDB(`${SUPA_URL}/rest/v1/pengaturan_aplikasi?on_conflict=kunci`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json", apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}`,

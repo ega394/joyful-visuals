@@ -21,6 +21,7 @@ import { wajibSesi } from "./_sesi.js";
 import { peranTujuan } from "./_struktur.js";
 import { catatWA, hasilFonnte } from "./_walog.js";
 
+import { fetchDB } from "./_basis.js";
 const SUPA_URL   = process.env.SUPABASE_URL  || process.env.VITE_SUPABASE_URL;
 const SUPA_KEY   = process.env.SUPABASE_KEY  || process.env.VITE_SUPABASE_ANON_KEY;
 const GEMINI_KEY = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY;
@@ -35,13 +36,13 @@ const H = () => ({
 });
 
 async function sbGet(path) {
-  const r = await fetch(`${SUPA_URL}/rest/v1/${path}`, { headers: H() });
+  const r = await fetchDB(`${SUPA_URL}/rest/v1/${path}`, { headers: H() });
   if (!r.ok) { const e = await r.text(); throw new Error(`Supabase GET error: ${e}`); }
   return r.json();
 }
 
 async function sbPost(table, body) {
-  const r = await fetch(`${SUPA_URL}/rest/v1/${table}`, {
+  const r = await fetchDB(`${SUPA_URL}/rest/v1/${table}`, {
     method: "POST", headers: H(), body: JSON.stringify(body),
   });
   if (!r.ok) { const e = await r.text(); throw new Error(`Supabase POST error: ${e}`); }
@@ -49,7 +50,7 @@ async function sbPost(table, body) {
 }
 
 async function sbPatch(table, filter, body) {
-  const r = await fetch(`${SUPA_URL}/rest/v1/${table}?${filter}`, {
+  const r = await fetchDB(`${SUPA_URL}/rest/v1/${table}?${filter}`, {
     method: "PATCH", headers: H(), body: JSON.stringify(body),
   });
   if (!r.ok) { const e = await r.text(); throw new Error(`Supabase PATCH error: ${e}`); }

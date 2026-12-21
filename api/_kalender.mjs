@@ -35,6 +35,8 @@
 import { hariIniWita } from "../src/lib/plh.js";
 import { idAcara, isiAcara, perluAda, PENANDA, kunciAgenda, kunciAcaraGoogle, pilihUnik, aturBagianKalender } from "../src/lib/kalender.js";
 import struktur from "./_struktur.js";
+import basis from "./_basis.js";
+const { fetchDB } = basis;
 
 const CAL_ID   = () => process.env.GOOGLE_CALENDAR_ID;
 // Akun khusus kalender diutamakan bila keduanya diisi; bila tidak, akun
@@ -115,7 +117,7 @@ export const hapusAcara = (idJadwal) => hapusIdGoogle(idAcara(idJadwal));
 
 // ── Supabase ──────────────────────────────────────────────────────
 async function sb(jalur) {
-  const r = await fetch(`${SUPA_URL()}/rest/v1/${jalur}`, { headers: { apikey: SUPA_KEY(), Authorization: `Bearer ${SUPA_KEY()}` } });
+  const r = await fetchDB(`${SUPA_URL()}/rest/v1/${jalur}`, { headers: { apikey: SUPA_KEY(), Authorization: `Bearer ${SUPA_KEY()}` } });
   if (!r.ok) throw new Error(`Supabase ${jalur.split("?")[0]} → ${r.status}`);
   return r.json();
 }

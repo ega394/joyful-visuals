@@ -16,6 +16,7 @@
 // Pencatatan tidak boleh pernah menggagalkan pengiriman: tabel/kolom belum
 // dibuat, kunci salah, atau jaringan lambat cukup dicatat di log fungsi.
 
+const { fetchDB } = require("./_basis.js");
 const SUPA_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
 // Hanya kunci layanan yang boleh menulis wa_log (RLS menolak kunci anon).
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
@@ -77,12 +78,12 @@ async function catatWA(baris) {
   };
   try {
     await denganBatasWaktu(1500, async (signal) => {
-      let r = await fetch(SUPA_URL + "/rest/v1/wa_log", {
+      let r = await fetchDB(SUPA_URL + "/rest/v1/wa_log", {
         method: "POST", headers: H("return=minimal"), body: JSON.stringify({ ...dasar, ...arsip }), signal,
       });
       // Migrasi arsip belum dijalankan → catat kolom meteran saja seperti dulu.
       if (!r.ok && r.status === 400) {
-        r = await fetch(SUPA_URL + "/rest/v1/wa_log", {
+        r = await fetchDB(SUPA_URL + "/rest/v1/wa_log", {
           method: "POST", headers: H("return=minimal"), body: JSON.stringify(dasar), signal,
         });
       }
@@ -110,7 +111,7 @@ async function hasilFonnte(r) {
 async function periksaGagalBeruntun() {
   if (!SUPA_URL || !SUPA_KEY) return;
   const r = await denganBatasWaktu(1500, (signal) =>
-    fetch(SUPA_URL + "/rest/v1/wa_log?select=berhasil,catatan&order=waktu.desc&limit=3", { headers: H(), signal }));
+    fetchDB(SUPA_URL + "/rest/v1/wa_log?select=berhasil,catatan&order=waktu.desc&limit=3", { headers: H(), signal }));
   if (!r.ok) return;
   const akhir = await r.json();
   if (!Array.isArray(akhir) || akhir.length < 3 || akhir.some((x) => x.berhasil)) return;
