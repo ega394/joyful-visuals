@@ -66,12 +66,17 @@ Matriks keterkaitan lengkap dimuat pada bagian akhir Peta Proses Bisnis.
 | 2 | Pelayanan Permohonan Audiensi | Layanan publik (SP-1); permohonan yang disetujui bersambung ke SOP 1 | Subbagian PKDP |
 | 3 | Pelayanan Peminjaman Ruangan dan Survei Kepuasan | Layanan publik (SP-2), berdiri sendiri | Pengelola Ruangan pada Subbagian PKDP |
 | 4 | Penyelenggaraan Daftar Hadir Digital | Layanan pendukung, berdiri sendiri | Subbagian PKDP |
+| 5 | Pelaksanaan Tugas Petugas Protokol, Dokumentasi, dan Pramu Tamu | Alur kerja petugas lapangan, dipanggil dari SOP 1 langkah 24 | Staf Protokol, Staf Komdok, dan Pramu Tamu |
 
 **SOP 1** menyatukan tujuh tahap yang pada tahun 2026 diatur dalam SOP terpisah, yaitu
 penetapan, perubahan, dan pembatalan jadwal; penugasan petugas; naskah sambutan; undangan
 kedinasan; serta peliputan, publikasi, dan evaluasi petugas. Ke dalamnya ditambahkan disposisi
 kehadiran Pimpinan kepada pejabat yang mewakili. Setiap tahap menyerahkan keluarannya kepada
 tahap berikutnya.
+
+**SOP 5** menjabarkan pekerjaan petugas lapangan sejak menerima penugasan sampai mengisi
+evaluasi pascakegiatan, sehingga SOP 1 tetap pada tingkat keputusan dan pengendalian.
+Penyusunan naskah sambutan tidak termasuk SOP 5 karena tetap diatur pada SOP 1 Tahap B.
 
 **SOP 2–4** dipisahkan karena pemohonnya dari luar dan mutu baku pelayanannya sendiri. Titik
 sambungnya dengan SOP 1 disebut pada kolom Keterangan.
@@ -80,11 +85,12 @@ sambungnya dengan SOP 1 disebut pada kolom Keterangan.
 |---|---|---|---|
 | A. Penerimaan dan penetapan jadwal | 1–11 | Surat masuk diinput, ditelaah Kasubbag PKDP, diputuskan Kabag Umum | Tahap B, seketika |
 | B. Naskah sambutan dan disposisi kehadiran | 12–23 | Dua alur yang **berjalan bersamaan** sejak jadwal disetujui: penyusunan sampai pengesahan naskah sambutan (12–17), serta disposisi kehadiran dan konfirmasi pejabat yang mewakili (18–23) | Tahap C |
-| C. Persiapan | 24–31 | Penugasan petugas, undangan kedinasan, ruangan, dan daftar hadir | Tahap D |
+| C. Persiapan | 24–31 | Penugasan petugas (pelaksanaannya menurut SOP 5), undangan kedinasan, ruangan, dan daftar hadir | Tahap D |
 | D. Pemeriksaan akhir dan pelaksanaan | 32–34 | Kepastian H-1, pendampingan, dan peliputan | Tahap E |
-| E. Pascakegiatan | 35–38 | Publikasi dan evaluasi petugas | Tahap F |
+| E. Pascakegiatan | 35–38 | Publikasi, serta telaah evaluasi yang diisi petugas | Tahap F |
 | F. Pelaporan kinerja | 39–40 | Rekapitulasi dan laporan bulanan | Selesai |
 | Cabang pembatalan | 41–43 | Pembatalan dikabarkan kepada seluruh pihak | Selesai |
+| Cabang perubahan naskah sah | 44–47 | Naskah yang sudah sah dibuka kembali, diperbaiki, ditelaah, dan disahkan ulang | Selesai |
 
 ---
 
@@ -174,13 +180,15 @@ Penyusunan naskah sambutan **dimulai seketika** begitu jadwal disetujui Kabag Um
 | Sebutan | Kedudukan | Kewenangan pokok |
 |---|---|---|
 | Kabag Umum | Kepala Bagian Umum | Memutuskan jadwal, perubahan, dan pembatalan; mengesahkan naskah sambutan; menunjuk Pengelola Ruangan; menetapkan laporan kinerja |
-| Kasubbag PKDP | Kepala Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan | Menelaah jadwal, naskah, undangan, dan bahan publikasi; menugaskan petugas; mengevaluasi petugas; merekapitulasi kinerja |
+| Kasubbag PKDP | Kepala Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan | Menelaah jadwal, naskah, undangan, dan bahan publikasi; menunjuk penyusun naskah; menugaskan dan mengganti petugas; menelaah evaluasi petugas; merekapitulasi kinerja |
 | Admin RK | Pelaksana Admin Rencana Kegiatan | Menginput dan memantau jadwal; memverifikasi permohonan audiensi |
-| Staf Protokol | Pelaksana | Melaksanakan tata protokoler dan menyiapkan daftar hadir |
+| Staf Protokol | Pelaksana | Berkoordinasi dengan penyelenggara; menyiapkan tata tempat, tata upacara, dan tata penghormatan; mendampingi Pimpinan; mengajukan ruangan dan membuat daftar hadir; mengisi evaluasi pascakegiatan (SOP 5) |
 | Admin Undangan | Pelaksana | Menyusun dan mendistribusikan undangan kedinasan |
-| Staf Komdok | Pelaksana Komunikasi dan Dokumentasi | Menyusun naskah sambutan, meliput, dan menyiapkan bahan publikasi |
+| Staf Komdok | Pelaksana Komunikasi dan Dokumentasi | Menyusun dan memperbaiki naskah sambutan bila ditunjuk; meliput; menyiapkan dan menerbitkan bahan publikasi; mengisi evaluasi pascakegiatan (SOP 5) |
+| Pramu Tamu | Pelaksana | Menyiapkan ruang tunggu dan menyambut tamu Pimpinan; mengisi evaluasi pascakegiatan (SOP 5). Tidak ditugaskan pada hari libur tanpa alasan tertulis |
 | Pimpinan | Wali Kota / Wakil Wali Kota | Menetapkan disposisi kehadiran; memutuskan permohonan audiensi |
 | Ajudan | Ajudan Wali Kota / Wakil Wali Kota | Mencatat disposisi kehadiran atas nama Pimpinan; menerima naskah sambutan |
+| Walpri | Pengawal Pribadi Pimpinan | Menerima informasi agenda dan perubahannya untuk pengamanan Pimpinan; tidak menjadi pelaksana langkah SOP |
 | Sespri | Sekretaris Pribadi | Memantau disposisi dan memastikan pesan penunjukan atau pembatalan sampai kepada pejabat |
 | Pejabat yang mewakili | Pejabat yang ditunjuk | Mengonfirmasi kehadiran dan mewakili Pimpinan |
 | Pengelola Ruangan | Pejabat atau pelaksana pada Subbagian PKDP yang ditunjuk Kabag Umum | Menelaah dan memutuskan permohonan peminjaman ruangan |

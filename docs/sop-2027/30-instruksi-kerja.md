@@ -17,9 +17,9 @@ perlu diperhatikan.
 | IK-04 | Mencatat disposisi kehadiran | Pimpinan, Ajudan | SOP 1.18–1.19; 1.22 | JT-04 |
 | IK-05 | Memantau pesan disposisi | Sespri | SOP 1.20; 1.23; 1.43 | JT-04 |
 | IK-06 | Mengonfirmasi kehadiran melalui tautan | Pejabat yang mewakili | SOP 1.21 | JT-04 |
-| IK-07 | Menugaskan petugas | Kasubbag PKDP | SOP 1.24 | JT-10 |
-| IK-08 | Menyusun dan mengajukan naskah sambutan | Staf Komdok | SOP 1.14 | JT-09 |
-| IK-09 | Menunjuk penyusun, menelaah, dan mengesahkan naskah sambutan | Kasubbag PKDP, Kabag Umum | SOP 1.12–1.13; 1.15–1.17 | JT-03, JT-09 |
+| IK-07 | Menugaskan petugas dan menelaah evaluasinya | Kasubbag PKDP | SOP 1.24, 1.38; SOP 5.3, 5.12 | JT-10 |
+| IK-08 | Menyusun dan mengajukan naskah sambutan | Staf Komdok | SOP 1.14; 1.45 | JT-09 |
+| IK-09 | Menunjuk penyusun, menelaah, dan mengesahkan naskah sambutan | Kasubbag PKDP, Kabag Umum | SOP 1.12–1.13; 1.15–1.17; 1.44; 1.46–1.47 | JT-03, JT-09 |
 | IK-10 | Menyusun undangan kedinasan | Admin Undangan | SOP 1.26; 1.29 | — |
 | IK-11 | Mengajukan dan menerbitkan bahan publikasi | Staf Komdok, Kasubbag PKDP | SOP 1.35–1.37 | JT-03, JT-10 |
 | IK-12 | Memutus permohonan peminjaman ruangan | Pengelola Ruangan | SOP 3 A.4–A.7; B.3 | JT-07 |
@@ -27,3 +27,4 @@ perlu diperhatikan.
 | IK-14 | Mendaftarkan Pelaksana Harian dan pengesah naskah | Kabag Umum | — | JT-06 |
 | IK-15 | Menyusun rekap kinerja bulanan | Kasubbag PKDP | SOP 1.39 | JT-03, JT-07, JT-08 |
 | IK-16 | Memperbarui Buku Pejabat | Kabag Umum | — | JT-04 |
+| IK-17 | Menerima penugasan dan mengisi evaluasi pascakegiatan | Staf Protokol, Staf Komdok, Pramu Tamu | SOP 5.1–5.2, 5.8, 5.11; SOP 1.33–1.34; SOP 2.14–2.15 | JT-01, JT-05 |

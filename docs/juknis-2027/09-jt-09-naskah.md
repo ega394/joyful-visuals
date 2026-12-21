@@ -66,6 +66,10 @@
 2. Berkas yang disahkan adalah berkas akhir. Perubahan sesudah pengesahan memerlukan
    pengesahan ulang.
 3. Waktu yang dipakai untuk IKU 3 tetap pengesahan **pertama** (JT-03).
+4. Alurnya mengikuti SOP 1 langkah 44–47: dibuka kembali oleh Kabag Umum atau pengesah,
+   diperbaiki penyusun semula, ditelaah Kasubbag PKDP paling lama 1 jam, lalu disahkan ulang
+   sebelum kegiatan dimulai.
+5. Bila naskah lama sudah dicetak, Ajudan menggantinya dengan versi terbaru.
 
 ## F. Penyampaian
 

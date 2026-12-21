@@ -14,8 +14,10 @@
 const SUPA_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
 
+const { fetchDB, adalahGangguan, PESAN_GANGGUAN, tabelSesiTiada, tandaiSesiTiada } = require("./_basis.js");
+
 async function sbGet(path) {
-  const r = await fetch(SUPA_URL + "/rest/v1/" + path, {
+  const r = await fetchDB(SUPA_URL + "/rest/v1/" + path, {
     headers: { apikey: SUPA_KEY, Authorization: "Bearer " + SUPA_KEY },
   });
   if (!r.ok) throw new Error(await r.text());
@@ -33,30 +35,42 @@ function ambilToken(req) {
   return (auth.startsWith("Bearer ") ? auth.slice(7) : "") || req.headers["x-admin-token"] || "";
 }
 
-/** Pengguna aktif pemilik token, atau null. */
+const KOLOM_PENGGUNA = "username,nama,role,disabled,plh_untuk,plh_mulai,plh_selesai";
+
+/** Pengguna aktif pemilik token, atau null. Basis data tidak merespons → melempar galat. */
 async function verifikasiSesi(req) {
   const token = ambilToken(req);
   if (!token || !SUPA_URL || !SUPA_KEY) return null;
 
+  // Kolom lama users.session_token: pemilik token dan datanya sekali baca.
+  const lewatKolomLama = async () => {
+    const lama = (await sbGet("users?session_token=eq." + encodeURIComponent(token) + "&select=" + KOLOM_PENGGUNA + ",session_expires"))[0];
+    if (!lama) return undefined;
+    const { session_expires, ...u } = lama;
+    return !session_expires || new Date(session_expires) < new Date() || u.disabled ? null : u;
+  };
+  if (tabelSesiTiada()) {
+    const u = await lewatKolomLama();
+    if (u !== undefined) return u;   // tidak ditemukan → mungkin migrasinya baru dijalankan
+  }
+
   let username;
   try {
     const sesi = (await sbGet("sesi?token=eq." + encodeURIComponent(token) + "&select=username,kedaluwarsa"))[0];
+    tandaiSesiTiada(false);
     if (!sesi || !sesi.kedaluwarsa || new Date(sesi.kedaluwarsa) < new Date()) return null;
     username = sesi.username;
   } catch (e) {
+    if (adalahGangguan(e)) throw e;
     if (!tabelBelumAda(e)) {
       console.error("[sesi] tabel `sesi` tidak terbaca. Periksa SUPABASE_SERVICE_KEY.", e.message);
       return null;
     }
-    const lama = (await sbGet("users?session_token=eq." + encodeURIComponent(token) + "&select=username,session_expires"))[0];
-    if (!lama || !lama.session_expires || new Date(lama.session_expires) < new Date()) return null;
-    username = lama.username;
+    tandaiSesiTiada(true);
+    return (await lewatKolomLama()) || null;
   }
 
-  const u = (await sbGet(
-    "users?username=eq." + encodeURIComponent(username) +
-    "&select=username,nama,role,disabled,plh_untuk,plh_mulai,plh_selesai"
-  ))[0];
+  const u = (await sbGet("users?username=eq." + encodeURIComponent(username) + "&select=" + KOLOM_PENGGUNA))[0];
   if (!u || u.disabled) return null;
   return u;
 }
@@ -75,13 +89,18 @@ function peranDipegang(u) {
 }
 
 /**
- * Wajib sesi sah. Mengembalikan pengguna, atau null setelah mengirim 401/403.
+ * Wajib sesi sah. Mengembalikan pengguna, atau null setelah mengirim 401/403
+ * (503 bila basis data tidak merespons).
  * opts.peran: daftar peran yang diizinkan (peran asli maupun PLH yang berlaku).
  */
 async function wajibSesi(req, res, opts) {
   const peran = opts && opts.peran;
   let u = null;
-  try { u = await verifikasiSesi(req); } catch (e) { console.error("[sesi]", e.message); }
+  try { u = await verifikasiSesi(req); } catch (e) {
+    console.error("[sesi]", e.message, e.sebab || "");
+    // Bukan salah sesinya: 401 akan membuat aplikasi membuang token yang sah.
+    if (adalahGangguan(e)) { res.status(503).json({ error: PESAN_GANGGUAN }); return null; }
+  }
   if (!u) {
     res.status(401).json({ error: "Sesi tidak valid — silakan login ulang." });
     return null;

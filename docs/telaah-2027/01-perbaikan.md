@@ -37,6 +37,19 @@ saat pembahasan.
 | P-23 | IK-01 | Prasyarat surat: Srikandi atau surat fisik. Langkah audiensi disesuaikan dengan P-7 | Ketepatan langkah |
 | P-24 | IK-13 | Ekspor kepada penyelenggara tanpa kolom nomor telepon | Minimisasi data |
 
+## B2. Alur Peran Petugas (Desember 2026)
+
+| Kode | Letak | Perbaikan | Alasan atau dasar |
+|---|---|---|---|
+| P-27 | SOP 5 (baru), Pengantar Bagian C | Ditambahkan SOP 5 Pelaksanaan Tugas Petugas Protokol, Dokumentasi, dan Pramu Tamu: menerima penugasan, melapor berhalangan, koordinasi dengan penyelenggara, persiapan H-1, hadir 60 menit sebelum acara, pelaksanaan, laporan kendala, dan evaluasi pascakegiatan | SOP 2027 sebelumnya tidak memuat alur kerja staf. Staf hanya muncul pada 7 dari 43 langkah SOP 1 |
+| P-28 | SOP 1 langkah 38, IK-07, JT-01 | Evaluasi pascakegiatan **diisi petugas sendiri**. Kasubbag PKDP menelaahnya dan menindaklanjuti kendala | Menyesuaikan dengan aplikasi. Masukan "laporan petugas" sebelumnya tidak dihasilkan langkah mana pun |
+| P-29 | SOP 1 langkah 24, IK-07, Peta Proses Bisnis | Target penugasan petugas **H-3**, atau seketika bila jadwal disetujui kurang dari 3 hari sebelum kegiatan. H-12 jam menjadi batas terakhir | Staf Protokol sudah harus bekerja pada H-3 (langkah 30) dan H-1 (langkah 31) |
+| P-30 | SOP 2 langkah 14–15, Pengantar Bagian G, JT-01 | Ditambahkan Pramu Tamu (menyambut pemohon) dan Staf Protokol (mengantar dan mendampingi) pada hari audiensi. Pramu Tamu dan Walpri dicantumkan pada daftar pelaksana | Pasal 19 ayat (3) huruf b. Peran Pramu Tamu sudah ada di aplikasi |
+| P-31 | SOP 5 Peringatan, IK-07 | Dibakukan aturan aplikasi: Pramu Tamu tidak ditugaskan pada hari libur tanpa alasan tertulis, bentrok jadwal petugas dalam 2 jam diputuskan Kasubbag, dan pencabutan penugasan wajib beralasan | Aturan sudah berjalan di aplikasi, tetapi belum tertulis |
+| P-32 | SOP 1 langkah 44–47 (baru), IK-08, IK-09, JT-09 | Cabang **perubahan naskah sesudah disahkan**: dibuka kembali Kabag Umum dengan alasan, diperbaiki penyusun semula, ditelaah Kasubbag ≤ 1 jam, lalu disahkan ulang. IKU 3 tetap memakai pengesahan pertama | Pengantar Bagian E butir 3 menyebut perubahan, tetapi belum ada langkahnya |
+| P-33 | SOP 1 langkah 13, SOP 5, IK-08, IK-17 | Ditegaskan bahwa penyusun naskah ditunjuk lewat menu Naskah Sambutan, terpisah dari penugasan petugas lapangan | Mencegah penyusun mencari tugasnya pada menu Penugasan |
+| P-34 | IK-17 (baru) | Instruksi kerja petugas: menerima penugasan dan mengisi evaluasi pascakegiatan | Semua IK sebelumnya ditujukan kepada pejabat dan admin |
+
 ## C. Rencana Pengembangan dan Perangkat Cetak
 
 | Kode | Letak | Perbaikan | Alasan atau dasar |

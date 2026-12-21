@@ -42,7 +42,8 @@ import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARS
 import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
 import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN, keadaanKehadiran, labelKeadaan } from "./lib/jejakKehadiran.js";
 import { PIM_SESPRI, pesanPenunjukan, pesanPencabutan, tautanWA, kabarSespri, aksiTerusan } from "./lib/teruskanDisposisi.js";
-import { segarkanStatus, kirimOtomatis, kabarAcaraBatal, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus, ambilTautanKonfirmasi } from "./lib/statusDisposisi.js";
+import { buatPemuatJadwal, gudangPerangkat } from "./lib/simpananJadwal.js";
+import { segarkanStatus, segarkanBilaBasi, kirimOtomatis, kabarAcaraBatal, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus, ambilTautanKonfirmasi } from "./lib/statusDisposisi.js";
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
 import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
 import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
@@ -733,9 +734,7 @@ const forDB=ev=>{const d={...ev};if(d.sambutanFile?.startsWith("data:"))d.sambut
 // Basis data hanya ~30 MB tetapi egress menembus 6 GB/bulan: isi tabel
 // terkirim ulang ratusan kali karena polling selalu menarik SELURUH tabel.
 // Solusinya menarik hanya baris yang berubah sejak sinkron terakhir.
-// null = belum diketahui apakah kolom updated_at sudah ada (butuh migrasi).
-let _adaUpdatedAt=null;
-let _sinkronTerakhir=null;
+// Salinan di perangkat dan penggabungannya: src/lib/simpananJadwal.js.
 
 // ── Pengambilan berhalaman ───────────────────────────────────
 //
@@ -751,54 +750,34 @@ let _sinkronTerakhir=null;
 // batas peladen lebih kecil daripada ukuran halaman kita, potongannya justru
 // tidak terdeteksi. Satu permintaan tambahan di akhir jauh lebih murah
 // daripada data yang hilang tanpa disadari.
+//
+// Jumlah seluruh baris diminta sekalian (count=exact → Content-Range), jadi
+// halaman kosong penutup hanya ditarik bila jumlahnya tidak diketahui.
 const HAL_JADWAL=1000;
+// Basis data yang macet tidak boleh membuat aplikasi menunggu tanpa akhir.
+const batasWaktu=ms=>(typeof AbortSignal!=="undefined"&&AbortSignal.timeout?AbortSignal.timeout(ms):undefined);
 async function ambilHalaman(kueri){
   const out=[];
   for(let dari=0;;){
-    const r=await fetch(SUPA_URL+"/rest/v1/jadwal?"+kueri+"&limit="+HAL_JADWAL+"&offset="+dari,{headers:H()});
+    const r=await fetch(SUPA_URL+"/rest/v1/jadwal?"+kueri+"&limit="+HAL_JADWAL+"&offset="+dari,{headers:{...H(),Prefer:"count=exact"},signal:batasWaktu(20000)});
+    if(r.status===416)break; // baris berkurang di antara dua halaman
     if(!r.ok)return {ok:false,res:r};
     const rows=await r.json();
     out.push(...rows);
     if(rows.length===0)break;
     dari+=rows.length;
+    const total=parseInt((r.headers.get("content-range")||"").split("/")[1],10);
+    if(Number.isFinite(total)&&dari>=total)break;
     if(dari>100000){console.warn("dbLoadAll: berhenti pada 100.000 baris");break;}
   }
   return {ok:true,rows:out};
 }
-
-async function dbLoadAll(){
-  if(!SUPA_OK)return null;
-  // Sekalian ambil updated_at supaya polling berikutnya bisa bertahap.
-  // Bila migrasi belum dijalankan, PostgREST membalas 400 → pakai cara lama.
-  if(_adaUpdatedAt!==false){
-    const h=await ambilHalaman("select=data,updated_at&order=id");
-    if(h.ok){
-      _adaUpdatedAt=true;
-      _sinkronTerakhir=h.rows.reduce((m,x)=>(x.updated_at&&x.updated_at>m?x.updated_at:m),"")||null;
-      return h.rows.map(x=>x.data);
-    }
-    _adaUpdatedAt=false;
-  }
-  const h2=await ambilHalaman("select=data&order=id");
-  if(!h2.ok)throw new Error(await h2.res.text());
-  return h2.rows.map(x=>x.data);
-}
-
+const pemuatJadwal=buatPemuatJadwal({ambil:ambilHalaman,gudang:gudangPerangkat()});
+// Seluruh jadwal terkini; biasanya hanya menarik yang berubah.
+const dbLoadAll=async()=>(SUPA_OK?pemuatJadwal.muat():null);
 // Hanya baris yang berubah. Mengembalikan null bila tidak bisa dipakai,
 // supaya pemanggil jatuh kembali ke dbLoadAll().
-async function dbLoadChanged(){
-  if(!SUPA_OK||!_adaUpdatedAt||!_sinkronTerakhir)return null;
-  // Biasanya hanya beberapa baris, tetapi sesudah aplikasi lama tidak dibuka
-  // selisihnya bisa melewati batas "Max rows" juga — dan potongannya akan
-  // memajukan `_sinkronTerakhir` melewati baris yang belum pernah terbaca,
-  // sehingga baris itu hilang selamanya sampai muat ulang penuh.
-  const h=await ambilHalaman("select=data,updated_at&updated_at=gt."+
-    encodeURIComponent(_sinkronTerakhir)+"&order=updated_at.asc");
-  if(!h.ok)return null;
-  const rows=h.rows;
-  if(rows.length) _sinkronTerakhir=rows.reduce((m,x)=>(x.updated_at>m?x.updated_at:m),_sinkronTerakhir);
-  return rows.map(x=>x.data);
-}
+const dbLoadChanged=async()=>(SUPA_OK?pemuatJadwal.berubah():null);
 async function dbUpsert(ev){if(!SUPA_OK)return;await fetch(SUPA_URL+"/rest/v1/jadwal",{method:"POST",headers:{...H(),Prefer:"resolution=merge-duplicates"},body:JSON.stringify({id:ev.id,data:forDB(ev)})});}
 async function dbDelete(id){if(!SUPA_OK)return;await fetch(SUPA_URL+"/rest/v1/jadwal?id=eq."+id,{method:"DELETE",headers:H()});}
 
@@ -912,10 +891,12 @@ async function storageDelete(bucket,url){
 
 // ==================== SUPABASE USERS ====================
 let _usersCache = null; // module-level cache
+let _usersGagal = false; // daftar akun tidak termuat karena basis data terganggu
+const PESAN_GANGGUAN = "Basis data sedang terganggu, jadi login belum bisa diproses. Silakan coba lagi beberapa menit lagi.";
 
 async function dbLoadUsers(){
   if(!SUPA_OK)return null;
-  const r=await fetch(SUPA_URL+"/rest/v1/users?select=*&order=username",{headers:H()});
+  const r=await fetch(SUPA_URL+"/rest/v1/users?select=*&order=username",{headers:H(),signal:batasWaktu(12000)});
   if(!r.ok)throw new Error(await r.text());
   return await r.json();
 }
@@ -953,6 +934,7 @@ async function initUsers(){
   }
   try{
     const rows=await dbLoadUsers();
+    _usersGagal=false;
     if(rows&&rows.length>0){
       _usersCache=rows;
       try{localStorage.setItem("jp_users",JSON.stringify(rows));}catch{}
@@ -976,6 +958,7 @@ async function initUsers(){
     }
   }catch(e){
     console.warn("initUsers Supabase error, fallback localStorage:",e.message);
+    _usersGagal=true;
     _usersCache=null;
     return loadUsers();
   }
@@ -4190,7 +4173,7 @@ function AdminModal({onClose, showT, events, updAndSync, tabAwal}) {
 
   React.useEffect(() => {
     refreshPendRegs();
-    const iv = setInterval(() => refreshPendRegs(), 20000);
+    const iv = setInterval(() => { if (!document.hidden) refreshPendRegs(); }, 60000);
     const onStorage = () => refreshPendRegs();
     window.addEventListener("storage", onStorage);
     return () => { clearInterval(iv); window.removeEventListener("storage", onStorage); };
@@ -8320,6 +8303,9 @@ export default function App(){
   const[loginForm,setLF]=useState({username:"",password:""});const[loginErr,setLE]=useState("");const[showPass,setShowPass]=useState(false);
   const[bioLoading,setBioLoading]=useState(false);const[bioErr,setBioErr]=useState("");
   const[events,setEvents]=useState([]);const[dbReady,setDbReady]=useState(false);const[dbError,setDbError]=useState("");
+  // Ada sesi tersimpan yang sedang dipulihkan: tampilkan layar memuat, bukan
+  // layar login sekejap (yang ikut meminta tantangan Google ke basis data).
+  const[memulihkan,setMemulihkan]=useState(()=>{try{return SUPA_OK&&!!localStorage.getItem("jp_session");}catch{return false;}});
   const[tab,setTab]=useState("jadwal");const[agendaFilter,setAgendaFilter]=useState("semua");const[form,setForm]=useState(emptyForm);const[editId,setEditId]=useState(null);
   // Aktif saat Admin RK mengajukan perubahan jadwal yang SUDAH TERBIT. Form
   // memakai tata letak edit biasa, tetapi hasilnya masuk ke `usulanEdit`
@@ -8350,7 +8336,15 @@ export default function App(){
     const lockLeft=isLoginLocked();
     if(lockLeft>0){setLE("Terlalu banyak percobaan. Silakan tunggu "+Math.ceil(lockLeft/60)+" menit lagi.");setLockSeconds(lockLeft);return;}
     if(!loginForm.username.trim()||!loginForm.password){setLE("Silakan isi username dan password Anda.");return;}
-    const users=loadUsers();
+    let users=loadUsers();
+    // Tanpa daftar akun, sandi yang benar pun akan dibilang salah (dan akun
+    // terkunci sementara). Coba muat sekali lagi, lalu katakan sebabnya.
+    if(_usersGagal&&!users.length){
+      setLoginLoading(true);setLoginPhase("Menghubungi basis data...");
+      users=await initUsers().catch(()=>[])||[];
+      setLoginLoading(false);
+      if(_usersGagal&&!users.length){setLE(PESAN_GANGGUAN);return;}
+    }
     const candidate=users.find(u=>u.username===loginForm.username.toLowerCase().trim());
     if(!candidate){recordLoginAttempt(false);setLE("Username atau password tidak sesuai. Silakan coba lagi.");return;}
     const ok=await verifyPassword(loginForm.password,candidate.password);
@@ -8414,7 +8408,7 @@ export default function App(){
     catch(e){setBioErr("Verifikasi biometrik gagal. Silakan coba lagi atau gunakan password.");}
     setBioLoading(false);
   };
-  const doLogout=(reason)=>{setUser(null);setSessionWarn(false);try{localStorage.removeItem("jp_session");}catch{}clearAdminToken();if(reason==="timeout")setLE("Sesi Anda berakhir karena tidak aktif selama 12 jam. Silakan login kembali.");};
+  const doLogout=(reason)=>{setUser(null);setSessionWarn(false);pemuatJadwal.kosongkan();try{localStorage.removeItem("jp_session");}catch{}clearAdminToken();if(reason==="timeout")setLE("Sesi Anda berakhir karena tidak aktif selama 12 jam. Silakan login kembali.");};
 
   useEffect(()=>{
     // Load users DAN events bersamaan dari Supabase
@@ -8441,12 +8435,10 @@ export default function App(){
           }
         }
       }catch{}
-      // 3. Load events
-      if(SUPA_OK){
-        try{const rows=await dbLoadAll();setEvents(rows&&rows.length>0?rows:seed);}
-        catch(err){setDbError(err.message);setEvents(seed);}
-      } else {setEvents(seed);}
-      setDbReady(true);
+      setMemulihkan(false);
+      if(_usersGagal&&!loadUsers().length)setLE(PESAN_GANGGUAN);
+      // 3. Agenda dimuat sesudah ada pengguna (lihat efek di bawah), bukan
+      //    untuk setiap orang yang sekadar membuka layar login.
       // 4. Init FCM native push notification (hanya di APK)
       try{
         const{isNative,initNativePush}=await import('./lib/capacitor-native');
@@ -8460,6 +8452,34 @@ export default function App(){
     };
     boot();
   },[]);
+
+  // Muat agenda pertama kali. Bila basis data tidak merespons, salinan
+  // perangkat ditampilkan (dengan spanduk) dan dicoba lagi tiap menit.
+  useEffect(()=>{
+    if(!user||dbReady)return;
+    if(!SUPA_OK){setEvents(seed);setDbReady(true);return;}
+    let batal=false;
+    (async()=>{
+      let isi,galat="";
+      try{const rows=await dbLoadAll();isi=rows&&rows.length>0?rows:seed;}
+      catch(err){
+        const simpanan=await pemuatJadwal.tersimpan().catch(()=>null);
+        isi=simpanan||seed;galat=simpanan?"tersimpan":"contoh";
+        console.warn("Memuat agenda gagal:",err?.message||err);
+      }
+      if(batal)return;
+      setEvents(isi);setDbError(galat);setDbReady(true);
+    })();
+    return()=>{batal=true;};
+  },[user,dbReady]);
+  useEffect(()=>{
+    if(!user||!dbError)return;
+    const t=setInterval(async()=>{
+      if(document.hidden)return;
+      try{const rows=await dbLoadAll();if(rows&&rows.length>0){setEvents(prev=>mergeEvents(prev,rows));setDbError("");}}catch{/* dicoba lagi */}
+    },60000);
+    return()=>clearInterval(t);
+  },[user,dbError]);
 
   useEffect(()=>{setSearchQ("");setShowSearch(false);},[tab]);
 
@@ -8583,6 +8603,7 @@ export default function App(){
   // ── Realtime: poll Supabase berkala (jeda lega, tidak mengganggu baca) ──
   React.useEffect(()=>{
     if(!SUPA_OK||!user)return;
+    let terakhir=Date.now();
     const poll=async(paksa)=>{
       // Tab di latar belakang tetap menarik data sepanjang hari — PWA sering
       // dibiarkan terbuka. Ini penyumbang egress yang tidak memberi manfaat.
@@ -8591,6 +8612,7 @@ export default function App(){
       // baru saja berinteraksi (scroll/sentuh) — supaya tidak ter-reset.
       if(_readingFocus) return;
       if(!paksa && Date.now()-_lastActivity < 12000) return;
+      terakhir=Date.now();
       try{
         // Jalur hemat: hanya baris yang berubah. Umumnya nol baris.
         const berubah=await dbLoadChanged();
@@ -8607,7 +8629,7 @@ export default function App(){
       }catch{}
     };
     // Kembali ke tab → satu kali tarik agar data tidak basi setelah lama ditinggal
-    const onVis=()=>{ if(document.visibilityState==="visible") poll(true); };
+    const onVis=()=>{ if(document.visibilityState==="visible"&&Date.now()-terakhir>60000) poll(true); };
     document.addEventListener("visibilitychange",onVis);
     const interval=setInterval(poll,300000);
     return ()=>{clearInterval(interval);document.removeEventListener("visibilitychange",onVis);};
@@ -8626,25 +8648,23 @@ export default function App(){
     if(!SUPA_OK||!user?.username)return;
     let batal=false;
     const muat=()=>{
-      fetch(SUPA_URL+"/rest/v1/pengaturan_aplikasi?kunci=in.(kata_hari_ini,kutipan_putaran,"+KUNCI_PENANDATANGAN+")&select=kunci,nilai",{headers:H()})
-        .then(r=>r.ok?r.json():[]).then(d=>{
-          if(batal||!Array.isArray(d))return;
-          const ambil=k=>(d.find(x=>x.kunci===k)||{}).nilai||null;
-          setKataHariIni(ambil("kata_hari_ini"));setPutaran(ambil("kutipan_putaran"));
-          aturPenandatangan(ambil(KUNCI_PENANDATANGAN));
-        }).catch(()=>{});
-      // Struktur: hanya kolom mode (catatan peralihan lengkap bisa besar).
-      // Gagal baca → mode terakhir yang diketahui tetap dipakai.
-      fetch(SUPA_URL+"/rest/v1/pengaturan_aplikasi?kunci=eq."+KUNCI_STRUKTUR+"&select=mode:nilai->>mode",{headers:H()})
+      // Satu permintaan untuk keempat setelan. Hanya medan yang dipakai yang
+      // diambil: catatan peralihan struktur bisa besar. Gagal baca → setelan
+      // dan mode terakhir yang diketahui tetap dipakai.
+      fetch(SUPA_URL+"/rest/v1/pengaturan_aplikasi?kunci=in.(kata_hari_ini,kutipan_putaran,"+KUNCI_PENANDATANGAN+","+KUNCI_STRUKTUR+")"+
+        "&select=kunci,mode:nilai->>mode,teks:nilai->>teks,daftar:nilai->daftar,nama:nilai->>nama,nip:nilai->>nip,oleh:nilai->>oleh,pada:nilai->>pada",{headers:H()})
         .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();}).then(d=>{
           if(batal||!Array.isArray(d))return;
-          const m=modeDari(d[0]||null);
+          const ambil=(k,wajib)=>{const x=d.find(y=>y.kunci===k);return x&&x[wajib]?x:null;};
+          setKataHariIni(ambil("kata_hari_ini","teks"));setPutaran(ambil("kutipan_putaran","daftar"));
+          aturPenandatangan(ambil(KUNCI_PENANDATANGAN,"nama"));
+          const m=modeDari(ambil(KUNCI_STRUKTUR,"mode"));
           terapkanStruktur(m);try{localStorage.setItem(STRUKTUR_LS,m);}catch{/* abaikan */}
           setModeStruktur(m);
         }).catch(()=>{});
     };
     muat();
-    const t=setInterval(muat,10*60*1000);
+    const t=setInterval(()=>{if(!document.hidden)muat();},30*60*1000);
     return()=>{batal=true;clearInterval(t);};
   },[user?.username]);
   const nuansa=barisNuansa(role,user?.nama,Date.now(),kataHariIni?.teks,putaran?.daftar);
@@ -8661,22 +8681,22 @@ export default function App(){
   useEffect(()=>{
     const f=(e)=>{
       if(e?.detail?.sebab==="kredensial"){
-        setUser(null);try{localStorage.removeItem("jp_session");}catch{}clearAdminToken();
+        setUser(null);pemuatJadwal.kosongkan();try{localStorage.removeItem("jp_session");}catch{}clearAdminToken();
         setLE("Sandi akun Anda telah berubah atau sesi dicabut. Silakan login kembali.");
       }else showT("Sesi ditolak peladen — notifikasi mungkin tidak terkirim. Coba keluar lalu login ulang.","error");
     };
     window.addEventListener("prokopim:sesi-habis",f);
     return()=>window.removeEventListener("prokopim:sesi-habis",f);
   },[showT]);
-  // Status WA otomatis disposisi (Buku Pejabat). Pemantau menyegarkan tiap 2
+  // Status WA otomatis disposisi (Buku Pejabat). Pemantau menyegarkan tiap 5
   // menit selama aplikasi tampil di layar (tab latar tidak ikut membebani
   // basis data), dan sekali lagi begitu aplikasi dibuka kembali.
   useEffect(()=>{
     if(!user||!SUPA_OK)return;
     segarkanStatus();
     if(![...PERAN_SESPRI,...PERAN_PANTAU_DISPOSISI].some(r=>punyaPeran(user,r)))return;
-    const t=setInterval(()=>{if(!document.hidden)segarkanStatus();},120000);
-    const tampil=()=>{if(!document.hidden)segarkanStatus();};
+    const t=setInterval(()=>{if(!document.hidden)segarkanStatus();},300000);
+    const tampil=()=>{if(!document.hidden)segarkanBilaBasi();};
     document.addEventListener("visibilitychange",tampil);
     return()=>{clearInterval(t);document.removeEventListener("visibilitychange",tampil);};
   },[user]);
@@ -9311,6 +9331,17 @@ const TH={
   );
 
   // ==================== LOGIN ====================
+  const layarMemuat=(
+    <div style={{minHeight:"100vh",background:"linear-gradient(160deg,"+NAVY+" 0%,#142238 60%,#0D1F35 100%)",display:"flex",alignItems:"center",justifyContent:"center",gap:16,flexDirection:"column"}}><style>{CSS}</style>
+      <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:8}}>
+        <img src="/logo_tarakan.png" alt="" style={{height:56,width:"auto",objectFit:"contain",filter:"drop-shadow(0 4px 16px rgba(0,0,0,0.4))",animation:"pulse 2s ease infinite"}} onError={e=>e.target.style.display="none"}/>
+        <LogoHUT tinggi={62}/>
+      </div>
+      <div style={{width:40,height:40,border:"3px solid rgba(212,175,90,0.2)",borderTopColor:GOLD,borderRadius:"50%",animation:"spin 0.8s linear infinite"}}/>
+      <div style={{color:"white",fontSize:14,fontWeight:600,letterSpacing:"0.3px",opacity:0.85}}>{TEKS_MEMUAT[_memuatKe]}</div>
+    </div>
+  );
+  if(!user&&memulihkan)return layarMemuat;
   if(!user){
     // Ikon garis, bukan emoji. Emoji tampil berbeda-beda di tiap perangkat dan
     // membuat panel ini terasa seadanya; SVG tampil sama persis di mana pun.
@@ -9566,17 +9597,7 @@ const TH={
 
 
 
-  if(!dbReady)return(
-    <div style={{minHeight:"100vh",background:"linear-gradient(160deg,"+NAVY+" 0%,#142238 60%,#0D1F35 100%)",display:"flex",alignItems:"center",justifyContent:"center",gap:16,flexDirection:"column"}}><style>{CSS}</style>
-      <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:8}}>
-        <img src="/logo_tarakan.png" alt="" style={{height:56,width:"auto",objectFit:"contain",filter:"drop-shadow(0 4px 16px rgba(0,0,0,0.4))",animation:"pulse 2s ease infinite"}} onError={e=>e.target.style.display="none"}/>
-        <LogoHUT tinggi={62}/>
-      </div>
-      <div style={{width:40,height:40,border:"3px solid rgba(212,175,90,0.2)",borderTopColor:GOLD,borderRadius:"50%",animation:"spin 0.8s linear infinite"}}/>
-      <div style={{color:"white",fontSize:14,fontWeight:600,letterSpacing:"0.3px",opacity:0.85}}>{TEKS_MEMUAT[_memuatKe]}</div>
-      {dbError&&<div style={{color:"#FCA5A5",fontSize:12,maxWidth:260,textAlign:"center",padding:"8px 16px",background:"rgba(220,38,38,0.15)",borderRadius:10,border:"1px solid rgba(220,38,38,0.3)"}}>{dbError}</div>}
-    </div>
-  );
+  if(!dbReady)return layarMemuat;
 
   // ==================== SIDEBAR ====================
   // Menu milik SATU peran. Disusun sebagai fungsi karena bagi PLH dipanggil dua
@@ -13468,7 +13489,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
 
     {/* Banner persisten bila gagal memuat data dari server (mencegah data contoh dikira asli) */}
     {dbError&&<div onClick={()=>window.location.reload()} style={{position:"fixed",top:0,left:0,right:0,zIndex:9998,background:"#B91C1C",color:"white",padding:"8px 14px",fontSize:12.5,fontWeight:700,textAlign:"center",cursor:"pointer",boxShadow:"0 2px 8px rgba(0,0,0,0.3)"}}>
-      ⚠ Gagal memuat data dari server — yang tampil mungkin data contoh/terakhir. Ketuk untuk muat ulang.
+      {dbError==="tersimpan"?"⚠ Basis data sedang terganggu — yang tampil data terakhir di perangkat ini, dan perubahan belum tentu tersimpan. Ketuk untuk muat ulang.":"⚠ Gagal memuat data dari server — yang tampil mungkin data contoh. Ketuk untuk muat ulang."}
     </div>}
 
     {/* ── Pull-to-refresh indicator ── */}

@@ -59,6 +59,8 @@ import { sinkronPostingan, bacaPostingan } from "./_instagram.mjs";
 import { BERITA_TERBIT_SEJAK } from "../src/lib/indikatorKinerja.js";
 import { bolehTtdScan } from "../src/lib/ttdScan.js";
 const { catatWA, hasilFonnte } = walog;
+import basis from "./_basis.js";
+const { fetchDB, adalahGangguan, PESAN_GANGGUAN, tabelSesiTiada, tandaiSesiTiada } = basis;
 
 const SUPA_URL = process.env.SUPABASE_URL  || process.env.VITE_SUPABASE_URL;
 // Utamakan service key: dengan itu endpoint ini tetap berjalan meski kebijakan
@@ -79,13 +81,13 @@ const H = () => ({
 
 // ── Supabase helpers ──────────────────────────────────────────
 async function sbGet(path) {
-  const r = await fetch(`${SUPA_URL}/rest/v1/${path}`, { headers: H() });
+  const r = await fetchDB(`${SUPA_URL}/rest/v1/${path}`, { headers: H() });
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }
 
 async function sbPost(path, body) {
-  const r = await fetch(`${SUPA_URL}/rest/v1/${path}`, {
+  const r = await fetchDB(`${SUPA_URL}/rest/v1/${path}`, {
     method: "POST",
     headers: { ...H(), "Prefer": "return=representation" },
     body: JSON.stringify(body),
@@ -95,7 +97,7 @@ async function sbPost(path, body) {
 }
 
 async function sbPatch(path, body) {
-  const r = await fetch(`${SUPA_URL}/rest/v1/${path}`, {
+  const r = await fetchDB(`${SUPA_URL}/rest/v1/${path}`, {
     method: "PATCH",
     headers: { ...H(), "Prefer": "return=representation" },
     body: JSON.stringify(body),
@@ -105,7 +107,7 @@ async function sbPatch(path, body) {
 }
 
 async function sbDelete(path) {
-  const r = await fetch(`${SUPA_URL}/rest/v1/${path}`, { method: "DELETE", headers: H() });
+  const r = await fetchDB(`${SUPA_URL}/rest/v1/${path}`, { method: "DELETE", headers: H() });
   if (!r.ok) throw new Error(await r.text());
 }
 
@@ -292,33 +294,42 @@ async function verifySession(req) {
     || req.headers["x-admin-token"] || "";
   if (!token) return null;
 
+  const KOLOM = "username,nama,role,can_manage_rooms,disabled";
+  // Migrasi belum dijalankan — pakai kolom lama supaya urutan merge dan
+  // migrasi tidak menentukan hidup-matinya layar Peminjaman Ruangan & PLH.
+  const lewatKolomLama = async () => {
+    const lama = (await sbGet(
+      `users?session_token=eq.${encodeURIComponent(token)}&select=${KOLOM},session_expires`
+    ))?.[0];
+    if (!lama) return undefined;
+    const { session_expires, ...u } = lama;
+    return !session_expires || new Date(session_expires) < new Date() || u.disabled ? null : u;
+  };
+  if (tabelSesiTiada()) {
+    const u = await lewatKolomLama();
+    if (u !== undefined) return u;   // tidak ditemukan → mungkin migrasinya baru dijalankan
+  }
+
   let username;
   try {
     const sesi = (await sbGet(
       `sesi?token=eq.${encodeURIComponent(token)}&select=username,kedaluwarsa`
     ))?.[0];
+    tandaiSesiTiada(false);
     if (!sesi) return null;
     if (!sesi.kedaluwarsa || new Date(sesi.kedaluwarsa) < new Date()) return null;
     username = sesi.username;
   } catch (e) {
+    if (adalahGangguan(e)) throw e;   // bukan sesi yang tidak sah
     if (!tabelBelumAda(e)) {
       console.error("verifySession: tabel `sesi` tidak terbaca. Periksa SUPABASE_SERVICE_KEY.", e.message);
       return null;
     }
-    // Migrasi belum dijalankan — pakai kolom lama supaya urutan merge dan
-    // migrasi tidak menentukan hidup-matinya layar Peminjaman Ruangan & PLH.
-    const lama = (await sbGet(
-      `users?session_token=eq.${encodeURIComponent(token)}` +
-      `&select=username,session_expires`
-    ))?.[0];
-    if (!lama?.session_expires || new Date(lama.session_expires) < new Date()) return null;
-    username = lama.username;
+    tandaiSesiTiada(true);
+    return (await lewatKolomLama()) || null;
   }
 
-  const u = (await sbGet(
-    `users?username=eq.${encodeURIComponent(username)}` +
-    `&select=username,nama,role,can_manage_rooms,disabled`
-  ))?.[0];
+  const u = (await sbGet(`users?username=eq.${encodeURIComponent(username)}&select=${KOLOM}`))?.[0];
   if (!u || u.disabled) return null;
   return u;
 }
@@ -1473,6 +1484,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
 
   } catch (e) {
+    if (adalahGangguan(e)) return res.status(503).json({ error: PESAN_GANGGUAN });
     return res.status(500).json({ error: e.message });
   }
 }

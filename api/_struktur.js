@@ -12,6 +12,7 @@ const SUPA_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || ""
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
 
 const MODE_BARU = "bagian_umum";
+const { fetchDB } = require("./_basis.js");
 let simpanan = { pada: 0, mode: "prokopim" };
 
 /**
@@ -22,7 +23,7 @@ let simpanan = { pada: 0, mode: "prokopim" };
 async function modeStruktur() {
   if (Date.now() - simpanan.pada < 60000) return simpanan.mode;
   try {
-    const r = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.struktur_organisasi&select=mode:nilai->>mode", {
+    const r = await fetchDB(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.struktur_organisasi&select=mode:nilai->>mode", {
       headers: { apikey: SUPA_KEY, Authorization: "Bearer " + SUPA_KEY },
     });
     if (!r.ok) throw new Error("HTTP " + r.status);

@@ -26,6 +26,8 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 // CommonJS (lihat kepala _middleware.js) — impor bawaan, lalu ambil fungsinya.
 import mw from "./_middleware.js";
 const { rateLimit, getIP } = mw;
+import basis from "./_basis.js";
+const { fetchDB, adalahGangguan, PESAN_GANGGUAN } = basis;
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
 const GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
@@ -99,7 +101,7 @@ export async function tanganiMasuk(req, res, alat) {
   // atomik: dua permintaan yang memakai id sama tidak bisa sama-sama berhasil.
   const pakaiTantangan = async (id, jenis, username = null) => {
     if (!/^[A-Za-z0-9_-]{10,64}$/.test(String(id || ""))) return null;
-    const r = await fetch(`${SUPA_URL}/rest/v1/tantangan_masuk?id=eq.${encodeURIComponent(id)}`, {
+    const r = await fetchDB(`${SUPA_URL}/rest/v1/tantangan_masuk?id=eq.${encodeURIComponent(id)}`, {
       method: "DELETE", headers: { ...H(), Prefer: "return=representation" },
     });
     if (!r.ok) throw new Error(await r.text());
@@ -332,7 +334,8 @@ export async function tanganiMasuk(req, res, alat) {
     return gagal(404, "Operasi tidak dikenal.");
   } catch (e) {
     if (tabelBelumAda(e)) return gagal(503, "Fitur cara masuk belum aktif — jalankan migrasi 2026-10-13_cara_masuk.sql.");
-    console.error("[masuk]", op, e.message);
+    console.error("[masuk]", op, e.message, e.sebab || "");
+    if (adalahGangguan(e)) return gagal(503, PESAN_GANGGUAN);
     return gagal(500, "Terjadi kesalahan pada peladen.");
   }
 }
