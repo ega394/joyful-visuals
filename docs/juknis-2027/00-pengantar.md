@@ -36,7 +36,7 @@ adalah SOP.
 | JT-06 | Pelaksana Harian dan Pengesah Pengganti | Semua SOP | IK-14 |
 | JT-07 | Survei Kepuasan Masyarakat dan Penghitungan IKM | SOP 3 langkah A.11–A.13 | IK-12, IK-15 |
 | JT-08 | Penanganan Pengaduan, Saran, dan Masukan | SP-1, SP-2 komponen 6 | IK-15 |
-| JT-09 | Penyusunan dan Pengesahan Naskah Sambutan | SOP 1 langkah 12–17, 25 | IK-08, IK-09 |
+| JT-09 | Penyusunan dan Pengesahan Naskah Sambutan | SOP 1 langkah 12–17, 32, 44–47 | IK-08, IK-09 |
 | JT-10 | Peliputan dan Publikasi Kegiatan Pimpinan | SOP 1 langkah 34–37 | IK-11 |
 
 ## C. Pemutakhiran

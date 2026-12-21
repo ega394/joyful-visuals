@@ -24,8 +24,12 @@
  *                   24 jam sesudah acara selesai. Selesai =
  *                   - bila akun Instagram resmi tersambung: saat postingan
  *                     yang cocok TERBIT di @humas_tarakan (lib/beritaInstagram.js);
- *                   - bila belum: saat caption berita atau rilis disetujui
+ *                   - bila waktu terbitnya dicatat manual (`beritaTerbit`): waktu
+ *                     itu yang dipakai, baik akun tersambung maupun belum;
+ *                   - selain itu: saat caption berita atau rilis disetujui
  *                     Kasubbag Komdokpim (mana yang lebih dulu), dari `timeline`.
+ *                   AI Newsroom hanya alat bantu: berita yang disusun di luar
+ *                   aplikasi tetap terhitung lewat catatan terbitnya.
  *
  * Persentase = tepat waktu ÷ (tepat waktu + terlambat). Layanan yang
  * tenggatnya belum lewat ("berjalan") belum dihitung; yang selesai tanpa
@@ -89,6 +93,28 @@ function bacaEvaluasi(ev) {
   return d || {};
 }
 
+/** Catatan terbit manual pada agenda (`beritaTerbit`) bila waktunya sah, selain itu null. */
+export function catatanTerbit(ev) {
+  const c = ev && ev.beritaTerbit;
+  return c && !Number.isNaN(Date.parse(c.terbit_at || "")) ? c : null;
+}
+
+/**
+ * Memeriksa isian "Catat berita terbit". `lokal` = "YYYY-MM-DDTHH:mm" WITA.
+ * Mengembalikan { galat } atau { terbit_at, permalink }. Rentangnya sama dengan
+ * pencocokan otomatis: sejak 2 jam sebelum acara, dan tidak di masa depan.
+ */
+export function periksaCatatanTerbit(ev, { tautan, lokal }, sekarang = Date.now()) {
+  let url = null;
+  try { url = new URL(String(tautan || "").trim()); } catch { /* galat di bawah */ }
+  if (!url || !["https:", "http:"].includes(url.protocol)) return { galat: "Tempel tautan berita yang lengkap, diawali https://" };
+  const t = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(lokal || "") ? Date.parse(lokal + ":00+08:00") : NaN;
+  if (Number.isNaN(t)) return { galat: "Isi tanggal dan jam terbit." };
+  if (t > sekarang) return { galat: "Waktu terbit belum terjadi." };
+  if (t < epochMulai(ev) - 2 * JAM) return { galat: "Waktu terbit lebih awal dari acaranya. Periksa tanggalnya." };
+  return { terbit_at: new Date(t).toISOString(), permalink: url.href };
+}
+
 function nilaiStatus(selesai, tenggat, sekarang) {
   if (selesai != null) return selesai <= tenggat ? "tepat" : "terlambat";
   return sekarang > tenggat ? "terlambat" : "berjalan";
@@ -140,9 +166,11 @@ export function layananKomunikasi(ev, sekarang = Date.now(), terbit = null) {
         });
         return out;
       }
-      const selesai = disetujui;
+      const dicatat = catatanTerbit(ev);
+      const selesai = dicatat ? Date.parse(dicatat.terbit_at) : disetujui;
       out.push({
         jenis: "berita", ev, tenggat, selesai,
+        ...(dicatat ? { postingan: dicatat, cara: "manual" } : {}),
         // Kehadiran belum dikonfirmasi: belum tentu berita diperlukan, jadi
         // tidak dihitung — tetapi ditampilkan agar konfirmasinya dilengkapi.
         status: hadir === "belum" ? "tanpa_kehadiran"

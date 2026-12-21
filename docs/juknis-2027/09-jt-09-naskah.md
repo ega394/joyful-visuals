@@ -6,7 +6,7 @@
 | **Ruang lingkup** | Penunjukan penyusun, bahan, susunan naskah, telaah, pengesahan, pembukaan kembali, dan penyampaian kepada Pimpinan |
 | **Dasar** | Undang-Undang Nomor 9 Tahun 2010 tentang Keprotokolan; Peraturan Pemerintah Nomor 39 Tahun 2018 tentang Pelaksanaan Undang-Undang Nomor 9 Tahun 2010 tentang Keprotokolan; Peraturan Wali Kota Tarakan Nomor 20 Tahun 2026 Pasal 19 ayat (3) huruf m |
 | **Pemilik** | Kasubbag PKDP |
-| **Keterkaitan** | SOP 1 langkah 12–17 dan 25; JT-03; JT-06; IK-08, IK-09 |
+| **Keterkaitan** | SOP 1 langkah 12–17, 32, dan 44–47; JT-03; JT-06; IK-08, IK-09 |
 | **Rekaman** | 1. Versi naskah, catatan telaah, dan waktu pengesahan<br>2. Alasan pembukaan kembali |
 
 ## A. Kapan Naskah Disusun
@@ -47,7 +47,8 @@
 
 ## D. Telaah dan Pengesahan
 
-1. Penyusun menyimpan naskah dengan **Simpan Naskah** paling lambat **72 jam** sebelum acara.
+1. Penyusun menyimpan naskah dengan **Simpan Naskah** paling lambat **72 jam** sebelum acara, atau
+   menurut JT-03 huruf C bila jadwal disetujui 48 sampai 96 jam sebelum acara.
 2. Kasubbag PKDP menelaah. Bila perlu diperbaiki, ia mengisi **Poin yang harus diperbaiki**
    dan boleh melampirkan **Lampiran catatan** (PDF, Word, atau gambar, ≤ 1 MB).
 3. Kasubbag PKDP meneruskan naskah dengan **➡ Teruskan ke Kabag**. Telaah selesai paling

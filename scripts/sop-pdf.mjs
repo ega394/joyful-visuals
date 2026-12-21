@@ -79,7 +79,7 @@ function pelakuDari(selPelaksana) {
 // menyatakan mulai, selesai, dan percabangan keputusan.
 function bentukLangkah(ket) {
   const k = ket.replace(/\*\*/g, "");
-  if (/^Keputusan:/i.test(k.trim()))            return "keputusan";
+  if (/^(Bersamaan dengan langkah [^.]*\.\s*)?Keputusan:/i.test(k.trim()))            return "keputusan";
   if (/\bMulai\b/.test(k))                       return "mulai";
   if (/\bSelesai\b/.test(k))                     return "selesai";
   return "proses";
@@ -120,13 +120,21 @@ const SEGILIMA = (h) =>
   `<svg viewBox="0 0 40 22"><polygon points="8,1 32,1 32,12 20,21 8,12"/>` +
   `<text x="20" y="11" text-anchor="middle" dominant-baseline="middle">${h}</text></svg>`;
 
+// Baris pita: nomor dan pelaksana kosong. Memisahkan jalur kerja di dalam satu
+// tabel; langkah sebelum pita tidak disambung panah ke langkah sesudahnya,
+// karena tiap jalur punya pintu masuk sendiri yang ditulis pada pitanya.
+const pitaKah = (r) => !!r && !r[0] && !r[2];
+// Langkah yang Keterangannya diawali "Bersamaan dengan langkah ..." disambung
+// garis putus-putus tanpa kepala panah: berdampingan, bukan berurutan.
+const bersamaan = (r) => !!r && !pitaKah(r) && /^bersamaan dengan langkah/i.test(r[6].replace(/\*\*/g, "").trim());
+
 function tabelAlir(isi, kepalaMd = []) {
   // Peta lintas fungsi memakai kolom Masukan/Waktu/Keluaran, bukan mutu baku.
   const sub = [3, 4, 5].map(k => (kepalaMd[k] || ["", "", "", "Kelengkapan", "Waktu", "Output"][k]).replace(/\*\*/g, ""));
   const judulMutu = /kelengkapan/i.test(sub[0]) ? "Mutu Baku" : "Rincian";
   // Urutan kolom mengikuti urutan kemunculan pertama pada alur.
   const aktor = [];
-  for (const r of isi) for (const p of pelakuDari(r[2]))
+  for (const r of isi) if (!pitaKah(r)) for (const p of pelakuDari(r[2]))
     if (!aktor.includes(p)) aktor.push(p);
   const N = aktor.length;
   const slot = (i) => ((i + 0.5) / N) * 100;
@@ -165,24 +173,38 @@ function tabelAlir(isi, kepalaMd = []) {
   const potongan = [[]];
   let terpakai = 0, batas = 410;
   isi.forEach((r, n) => {
+    if (pitaKah(r)) {
+      // Pita tidak ditinggal sendirian di dasar halaman: ruang untuk langkah
+      // pertamanya (dan pita berikutnya) ikut dihitung.
+      if (potongan.at(-1).length && !pitaKah(isi[n - 1]) && terpakai + 95 > batas) { potongan.push([]); terpakai = 0; batas = 460; }
+      potongan.at(-1).push(n); terpakai += 17;
+      return;
+    }
     // Kolom sempit (banyak pelaku) memenggal kata lebih boros: perkiraan dilebihkan.
     const t = tinggiBaris(r, wUraian, wKet, N > 7 ? 1.55 : 1.32) + (potongan.length > 1 && !potongan.at(-1).length ? 12 : 0);
-    if (potongan.at(-1).length && terpakai + t > batas) { potongan.push([]); terpakai = 0; batas = 460; }
+    if (potongan.at(-1).length && !pitaKah(isi[potongan.at(-1).at(-1)]) && terpakai + t > batas) { potongan.push([]); terpakai = 0; batas = 460; }
     potongan.at(-1).push(n); terpakai += t;
   });
 
   // Huruf segilima untuk tiap sambungan.
-  const hurufKe = potongan.slice(1).map(() => HURUF[hurufSambung++ % 26]);
+  // Bila halaman terpenggal tepat di batas jalur atau sesudah langkah
+  // "selesai", tidak ada alur yang perlu disambung, jadi tanpa segilima.
+  const hurufKe = potongan.slice(1).map((idx, k) => {
+    const akhir = isi[potongan[k].at(-1)], awal = isi[idx[0]];
+    if (pitaKah(akhir) || pitaKah(awal) || bentukLangkah(akhir[6]) === "selesai") return null;
+    return HURUF[hurufSambung++ % 26];
+  });
 
   const baris = (n, keluar, masuk) => {
     const r = isi[n];
+    if (pitaKah(r)) return `<tr class="pita-jalur"><td colspan="${N + 6}">${sebaris(r[1])}</td></tr>`;
     const bentuk = bentukLangkah(r[6]);
     const pelaku = kolomPelaku(r);
     const utama  = pelaku.length ? Math.min(...pelaku) : 0;
     const brk = isi[n + 1];
     // Langkah "selesai" tidak dilanjutkan panah ke baris berikutnya — baris
     // sesudahnya (mis. cabang pembatalan) punya pintu masuk sendiri.
-    const tujuan = brk && bentuk !== "selesai" ? (kolomPelaku(brk)[0] ?? utama) : null;
+    const tujuan = brk && !pitaKah(brk) && bentuk !== "selesai" ? (kolomPelaku(brk)[0] ?? utama) : null;
 
     const lapis = [];
     if (masuk) lapis.push(`<div class="segilima atas" style="left:${slot(utama) - 50 / N}%;width:${100 / N}%">${SEGILIMA(masuk)}</div>`,
@@ -193,6 +215,13 @@ function tabelAlir(isi, kepalaMd = []) {
       // Langkah terakhir pada halaman ini: turun ke segilima, disambung di halaman berikutnya.
       lapis.push(`<div class="turun keluar" style="left:${slot(utama)}%"></div>`,
                  `<div class="segilima bawah" style="left:${slot(utama) - 50 / N}%;width:${100 / N}%">${SEGILIMA(keluar)}</div>`);
+    } else if (tujuan !== null && bersamaan(brk)) {
+      lapis.push(`<div class="turun sejajar" style="left:${slot(utama)}%"></div>`);
+      if (tujuan !== utama) {
+        const a = Math.min(slot(utama), slot(tujuan)), b = Math.abs(slot(tujuan) - slot(utama));
+        lapis.push(`<div class="mendatar sejajar" style="left:${a}%;width:${b}%"></div>`);
+        lapis.push(`<div class="turun-ke sejajar" style="left:${slot(tujuan)}%"></div>`);
+      }
     } else if (tujuan !== null) {
       lapis.push(`<div class="turun" style="left:${slot(utama)}%"></div>`);
       if (tujuan !== utama) {
@@ -222,7 +251,7 @@ function tabelAlir(isi, kepalaMd = []) {
       j === idx.length - 1 && k < potongan.length - 1 ? hurufKe[k] : null,
       j === 0 && k > 0 ? hurufKe[k - 1] : null)).join("");
     return `<table class="alirtabel${k > 0 ? " lanjutan" : ""}${N > 9 ? " rapat" : ""}">${kolom}<thead>${kepala}</thead><tbody>${badan}</tbody></table>` +
-      (k < potongan.length - 1 ? `<div class="bersambung">Bersambung ke halaman berikutnya (penghubung ${hurufKe[k]})</div>` : "");
+      (k < potongan.length - 1 ? `<div class="bersambung">Bersambung ke halaman berikutnya${hurufKe[k] ? ` (penghubung ${hurufKe[k]})` : ""}</div>` : "");
   }).join("");
 
   return tabel +
@@ -231,6 +260,7 @@ function tabelAlir(isi, kepalaMd = []) {
        <span><i class="lg proses"></i> Proses</span>
        <span><i class="lg keputusan"></i> Keputusan</span>
        <span><i class="lg arah"></i> Arah proses</span>
+       ${isi.some(bersamaan) ? `<span><i class="lg arah sejajar"></i> Berjalan bersamaan</span>` : ""}
        <span><i class="lg segi"></i> Penghubung antarhalaman</span>
        <span class="lg-ket">Percabangan keputusan dirinci pada kolom Keterangan.</span>
      </div>`;
@@ -306,6 +336,35 @@ function petaRantai(baris) {
     </div>
     <div class="peta-sisi keluar"><b>Keluaran</b>${daftar(keluar)}</div>
   </div>`;
+}
+
+// ── Peta waktu jalur (```jalur) ──────────────────────────────────
+// Baris "skala: a | b | c" menetapkan kolom waktu, "temu: n" garis titik temu
+// sesudah kolom ke-n. Baris lain: "Nama jalur | dari-sampai: isi ; ..." dengan
+// dari/sampai berupa batas kolom (0 = tepi kiri kolom pertama, boleh pecahan).
+function petaJalur(baris) {
+  let skala = []; const temu = [], jalur = [];
+  for (const b of baris.map(x => x.trim()).filter(Boolean)) {
+    if (/^skala:/i.test(b)) skala = b.replace(/^skala:/i, "").split("|").map(x => x.trim());
+    else if (/^temu:/i.test(b)) { const [n, t] = b.replace(/^temu:/i, "").split("|").map(x => x.trim()); temu.push([+n, t || ""]); }
+    else {
+      const [nama, segmen = ""] = b.split("|").map(x => x.trim());
+      jalur.push({ nama, isi: segmen.split(";").map(x => x.trim()).filter(Boolean).map(x => {
+        const m = x.match(/^([\d.]+)-([\d.]+)\s*:\s*(.*)$/); return { a: +m[1], b: +m[2], t: m[3] };
+      }) });
+    }
+  }
+  const K = skala.length, pos = (x) => (x / K) * 100;
+  return `<div class="jalur"><div class="jalur-baris kepala"><div class="jalur-nama">Jalur</div><div class="jalur-isi">` +
+    skala.map((x, k) => `<span class="jalur-skala" style="left:${pos(k)}%;width:${100 / K}%">${sebaris(x)}</span>`).join("") + `</div></div>` +
+    jalur.map(j => `<div class="jalur-baris"><div class="jalur-nama">${sebaris(j.nama)}</div><div class="jalur-isi">` +
+      skala.slice(1).map((_, k) => `<i style="left:${pos(k + 1)}%"></i>`).join("") +
+      temu.map(([n]) => `<i class="temu" style="left:${pos(n)}%"></i>`).join("") +
+      j.isi.map(x => `<span class="batang" style="left:${pos(x.a)}%;width:${pos(x.b - x.a)}%">${sebaris(x.t)}</span>`).join("") +
+      `</div></div>`).join("") +
+    (temu.length ? `<div class="jalur-baris kaki"><div class="jalur-nama"></div><div class="jalur-isi">` +
+      temu.map(([n, t]) => `<span class="jalur-temu${n >= K ? " tepi" : ""}" style="${n >= K ? "right:3pt" : `left:${pos(n)}%`}">${sebaris(t)}</span>`).join("") + `</div></div>` : "") +
+    `</div>`;
 }
 
 // Baris komentar HTML di markdown dipakai sebagai petunjuk cetak:
@@ -412,6 +471,32 @@ td.alir .alir-isi { position: absolute; inset: 0; }
                    border-left: 2.4pt solid transparent;
                    border-right: 2.4pt solid transparent;
                    border-top: 4.5pt solid #0A1628; }
+
+.alir-isi .turun.sejajar { border-left-style: dashed; bottom: 4.5pt; }
+.alir-isi .mendatar.sejajar { border-top-style: dashed; }
+.alir-isi .turun-ke { position: absolute; bottom: 0; height: 4.5pt; width: 0; border-left: .9pt dashed #0A1628; }
+.legenda i.lg.arah.sejajar { border-top-style: dashed; }
+/* Pita pemisah jalur di dalam tabel prosedur. */
+table.alirtabel tbody tr.pita-jalur { height: 0; background: #DBEAFE; page-break-after: avoid; }
+table.alirtabel tr.pita-jalur td { padding: 3pt 5pt; border-color: #1E40AF; font-size: 7.2pt; line-height: 1.3; }
+
+/* Peta waktu jalur yang berjalan bersamaan. */
+.jalur { border: .8pt solid #0A1628; margin: 6pt 0 10pt; page-break-inside: avoid; }
+.jalur-baris { display: flex; border-top: .5pt solid #CBD5E1; }
+.jalur-baris.kepala { border-top: 0; background: #0A1628; color: #fff; font-weight: 700; font-size: 7.4pt; }
+.jalur-nama { width: 17%; flex: none; padding: 4pt 5pt; font-size: 7.4pt; line-height: 1.3; border-right: .6pt solid #64748B; }
+.jalur-isi { position: relative; flex: 1; min-height: 23pt; }
+.kepala .jalur-isi { min-height: 17pt; }
+.jalur-skala { position: absolute; top: 0; bottom: 0; text-align: center; padding: 4pt 1pt; }
+.jalur-isi > i { position: absolute; top: 0; bottom: 0; border-left: .4pt solid #CBD5E1; }
+.jalur-isi > i.temu { border-left: 1.4pt dashed #B45309; }
+.batang { position: absolute; top: 3.5pt; bottom: 3.5pt; background: #DBEAFE; border: .7pt solid #1E40AF;
+          border-radius: 2pt; font-size: 6.7pt; line-height: 1.2; padding: 1pt 2.5pt; overflow: hidden;
+          display: flex; align-items: center; justify-content: center; text-align: center; }
+.kaki .jalur-isi { min-height: 14pt; }
+.jalur-temu { position: absolute; transform: translateX(-50%); white-space: nowrap; color: #92400E;
+              font-weight: 700; font-size: 7pt; padding-top: 2pt; }
+.jalur-temu.tepi { transform: none; }
 
 .legenda { display: flex; gap: 12pt; align-items: center; flex-wrap: wrap;
            font-size: 6.9pt; color: #334155; margin: -4pt 0 10pt; }
@@ -562,9 +647,9 @@ const bagian = berkas.map(f => {
   const p = petunjuk(readFileSync(`${DIR}/${f}`, "utf8"));
   const md = p.md;
   judulBerkas[f] = (md.match(/^#\s+(.*)$/m) || [, f])[1].trim();
-  let isi = uraiMd(md, { tabel7: tabelAlir, identitas: tabelIdentitas, blok: { peta: petaRantai } })
+  let isi = uraiMd(md, { tabel7: tabelAlir, identitas: tabelIdentitas, blok: { peta: petaRantai, jalur: petaJalur } })
     // Bagian Prosedur selalu dimulai pada halaman baru.
-    .replace(/<h2>(Bagian Prosedur)/g, `<h2 class="prosedur">$1`);
+    .replace(/<h2>(Bagian Prosedur|C\. Peta Lintas Fungsi)/g, `<h2 class="prosedur">$1`);
   if (p.ttd) isi += `<div class="ttd-blok">${p.ttd[0]}<br><b>${p.ttd[1]}</b><div class="ruang"></div>` +
                     `<b><u>${p.ttd[2]}</u></b><br>${p.ttd[3] || ""}</div>`;
   if (p.maklumat) isi = `<div class="maklumat-bingkai"><img src="${LOGO}" alt="">${isi}</div>`;

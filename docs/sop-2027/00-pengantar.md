@@ -71,26 +71,49 @@ Matriks keterkaitan lengkap dimuat pada bagian akhir Peta Proses Bisnis.
 **SOP 1** menyatukan tujuh tahap yang pada tahun 2026 diatur dalam SOP terpisah, yaitu
 penetapan, perubahan, dan pembatalan jadwal; penugasan petugas; naskah sambutan; undangan
 kedinasan; serta peliputan, publikasi, dan evaluasi petugas. Ke dalamnya ditambahkan disposisi
-kehadiran Pimpinan kepada pejabat yang mewakili. Setiap tahap menyerahkan keluarannya kepada
-tahap berikutnya.
+kehadiran Pimpinan kepada pejabat yang mewakili. Tahap yang saling memerlukan
+dijalankan berurutan. Pekerjaan yang tidak saling memerlukan dijalankan **bersamaan** sebagai jalur.
 
 **SOP 5** menjabarkan pekerjaan petugas lapangan sejak menerima penugasan sampai mengisi
 evaluasi pascakegiatan, sehingga SOP 1 tetap pada tingkat keputusan dan pengendalian.
-Penyusunan naskah sambutan tidak termasuk SOP 5 karena tetap diatur pada SOP 1 Tahap B.
+Penyusunan naskah sambutan tidak termasuk SOP 5 karena tetap diatur pada SOP 1 Jalur 1.
 
 **SOP 2–4** dipisahkan karena pemohonnya dari luar dan mutu baku pelayanannya sendiri. Titik
 sambungnya dengan SOP 1 disebut pada kolom Keterangan.
 
-| Tahap SOP 1 | Langkah | Isi | Diteruskan ke |
+| Tahap SOP 1 | Langkah | Isi | Cara jalan |
 |---|---|---|---|
-| A. Penerimaan dan penetapan jadwal | 1–11 | Surat masuk diinput, ditelaah Kasubbag PKDP, diputuskan Kabag Umum | Tahap B, seketika |
-| B. Naskah sambutan dan disposisi kehadiran | 12–23 | Dua alur yang **berjalan bersamaan** sejak jadwal disetujui: penyusunan sampai pengesahan naskah sambutan (12–17), serta disposisi kehadiran dan konfirmasi pejabat yang mewakili (18–23) | Tahap C |
-| C. Persiapan | 24–31 | Penugasan petugas (pelaksanaannya menurut SOP 5), undangan kedinasan, ruangan, dan daftar hadir | Tahap D |
-| D. Pemeriksaan akhir dan pelaksanaan | 32–34 | Kepastian H-1, pendampingan, dan peliputan | Tahap E |
-| E. Pascakegiatan | 35–38 | Publikasi, serta telaah evaluasi yang diisi petugas | Tahap F |
-| F. Pelaporan kinerja | 39–40 | Rekapitulasi dan laporan bulanan | Selesai |
-| Cabang pembatalan | 41–43 | Pembatalan dikabarkan kepada seluruh pihak | Selesai |
-| Cabang perubahan naskah sah | 44–47 | Naskah yang sudah sah dibuka kembali, diperbaiki, ditelaah, dan disahkan ulang | Selesai |
+| A. Penerimaan dan penetapan jadwal | 1–11 | Surat masuk diinput, ditelaah Kasubbag PKDP, diputuskan Kabag Umum | Berurutan |
+| B. Persiapan serentak | 12–31 | Jalur 1 naskah sambutan (12–17), Jalur 2 disposisi kehadiran (18–23), Jalur 3 petugas, ruangan, dan keprotokolan (24–26), Jalur 4 undangan kedinasan (27–31) | **Empat jalur bersamaan** |
+| C. Titik temu dan pelaksanaan | 32–34 | Pemeriksaan H-1 atas keempat jalur, lalu pendampingan dan peliputan | Pendampingan dan peliputan bersamaan |
+| D. Pascakegiatan | 35–38 | Jalur 5 publikasi (35–37) dan Jalur 6 evaluasi petugas (38) | **Dua jalur bersamaan** |
+| E. Pelaporan kinerja | 39–40 | Rekapitulasi dan laporan bulanan | Berurutan |
+| Cabang pembatalan | 41–43 | Pembatalan ditelaah, diputuskan, dan dikabarkan kepada seluruh pihak | Pengabaran serentak |
+| Cabang perubahan naskah sah | 44–47 | Naskah yang sudah sah dibuka kembali, diperbaiki, ditelaah, dan disahkan ulang | Berurutan |
+
+### Ketentuan Pekerjaan yang Berjalan Bersamaan
+
+1. Suatu langkah **hanya menunggu** langkah lain bila memerlukan hasilnya. Tanpa kebutuhan itu,
+   langkah dimulai seketika sesudah pemicunya.
+2. Pemicu keempat jalur persiapan adalah **persetujuan jadwal** oleh Kabag Umum (SOP 1 langkah
+   10). Penugasan, naskah, dan undangan tidak menunggu disposisi kehadiran Pimpinan.
+3. Kasubbag PKDP memeriksa kebutuhan naskah, petugas, dan undangan **dalam satu kali buka** kartu
+   jadwal, agar jalur tidak bergiliran di meja yang sama.
+4. Semua jalur bertemu di **satu titik temu** pada H-1 (SOP 1 langkah 32). Jalur yang belum
+   selesai diselesaikan hari itu juga oleh pelaksananya.
+5. Jalur yang bersamaan dikerjakan **orang yang berbeda** bila waktunya bertabrakan. Contohnya,
+   penyusun naskah untuk acara besok tidak ditugaskan meliput acara pada jam yang sama.
+6. Bila jadwal berubah, hanya jalur yang terdampak yang diulang. Bila batal atau Pimpinan tidak
+   hadir dan tidak diwakilkan, seluruh jalur dihentikan.
+
+### Alat Bantu pada Aplikasi
+
+AI Newsroom dan Generator Undangan adalah **alat bantu, bukan syarat prosedur**. Caption, rilis,
+dan undangan boleh disusun dengan alat lain. Yang wajib adalah hasilnya: ditelaah, disetujui,
+tepat waktu, dan tercatat.
+
+Pada tabel prosedur, **pita biru** memisahkan jalur, dan **garis putus-putus** menghubungkan
+langkah yang dikerjakan berdampingan.
 
 ---
 
@@ -124,28 +147,31 @@ Utama (IKU) 3 dengan target **90 persen**. Cara menghitungnya dijabarkan dalam P
 | Layanan | Tenggat | Dianggap selesai saat |
 |---|---|---|
 | Naskah sambutan | Paling lambat **24 jam sebelum** jam mulai kegiatan | Naskah **disahkan** Kabag Umum |
-| Publikasi kegiatan | Paling lambat **24 jam sesudah** kegiatan selesai | Berita **terbit** di akun Instagram resmi Pemerintah Kota Tarakan. Bila akun belum tersambung dengan aplikasi: saat bahan publikasi disetujui Kasubbag PKDP |
+| Publikasi kegiatan | Paling lambat **24 jam sesudah** kegiatan selesai | Berita **terbit** di akun Instagram resmi Pemerintah Kota Tarakan. Bila akun belum tersambung dengan aplikasi: saat terbit yang dicatat beserta tautannya, atau saat bahan disetujui Kasubbag PKDP bila belum dicatat |
 
 Penyusunan naskah sambutan **dimulai seketika** begitu jadwal disetujui Kabag Umum (SOP 1 langkah 10), tanpa menunggu disposisi kehadiran Pimpinan. Tenggat bertahapnya, agar pengesahan umumnya selesai dalam jam kerja:
 
 | Tahap | Pelaksana | Tenggat |
 |---|---|---|
 | Penunjukan penyusun | Kasubbag PKDP | Seketika; paling lambat 1 jam kerja sejak jadwal disetujui |
-| Unggah dan pengajuan rancangan | Penyusun (Staf Komunikasi dan Dokumentasi) | ≤ 72 jam sebelum kegiatan |
+| Unggah dan pengajuan rancangan | Penyusun (Staf Komunikasi dan Dokumentasi) | Paling lambat 72 jam sebelum kegiatan |
 | Telaah | Kasubbag PKDP | ≤ 1 hari kerja sejak diajukan |
-| Pengesahan | Kabag Umum atau pengesah yang ditunjuk (JT-06) | ≤ 24 jam sebelum kegiatan |
+| Pengesahan | Kabag Umum atau pengesah yang ditunjuk (JT-06) | Paling lambat 24 jam sebelum kegiatan |
 
 1. Untuk kegiatan hari Senin atau sesudah hari libur, unggah dan telaah diselesaikan pada hari
    kerja terakhir sebelumnya.
-2. Kegiatan yang jadwalnya **disetujui kurang dari 48 jam** sebelum dimulai dicatat sebagai
+2. Bila jadwal disetujui **48 sampai 96 jam** sebelum kegiatan, waktu yang tersisa sampai tenggat
+   pengesahan dibagi dua: separuh pertama untuk menyusun, separuh kedua untuk telaah dan
+   pengesahan (JT-03 huruf C). Naskahnya tetap dihitung.
+3. Kegiatan yang jadwalnya **disetujui kurang dari 48 jam** sebelum dimulai dicatat sebagai
    **mendadak**. Naskah sambutannya tidak dihitung terlambat, tetapi dilaporkan terpisah.
    Publikasinya tetap dihitung.
-3. Yang dihitung adalah **pengesahan pertama**. Perubahan sesudah disahkan atas permintaan
+4. Yang dihitung adalah **pengesahan pertama**. Perubahan sesudah disahkan atas permintaan
    Pimpinan tidak mengubah catatan ketepatan waktu.
-4. Naskah tetap dihitung walaupun Pimpinan akhirnya diwakilkan. Naskah final juga disampaikan
+5. Naskah tetap dihitung walaupun Pimpinan akhirnya diwakilkan. Naskah final juga disampaikan
    kepada pejabat yang mewakili.
-5. Publikasi dihitung untuk kegiatan yang dihadiri Wali Kota atau Wakil Wali Kota.
-6. Persentase dihitung dari layanan tepat waktu dibagi seluruh layanan yang tenggatnya sudah lewat.
+6. Publikasi dihitung untuk kegiatan yang dihadiri Wali Kota atau Wakil Wali Kota.
+7. Persentase dihitung dari layanan tepat waktu dibagi seluruh layanan yang tenggatnya sudah lewat.
 
 ---
 
@@ -213,8 +239,10 @@ yang ditunjuk dengan Surat Perintah dan didaftarkan pada aplikasi (Petunjuk Tekn
 | Kotak | Proses | Kegiatan yang dilaksanakan pelaksana |
 | Belah ketupat | Keputusan | Pengambilan keputusan dengan dua cabang atau lebih |
 | Anak panah | Arah proses | Perpindahan ke kegiatan berikutnya |
+| Garis putus-putus | Berjalan bersamaan | Dua kegiatan dikerjakan berdampingan, tidak saling menunggu |
 | Segilima | *Off-page connector* | Sambungan ke halaman berikutnya |
 
+Garis putus-putus dan pita jalur adalah keterangan tambahan di luar simbol baku PermenPAN-RB 35/2012.
 Arah setiap cabang keputusan ditulis pada kolom Keterangan dengan nomor langkah tujuannya.
 
 ---
@@ -227,10 +255,11 @@ WhatsApp dan notifikasi aplikasi. Waktu yang dipakai adalah **WITA**.
 | Waktu (WITA) | Pemberitahuan otomatis |
 |---|---|
 | 05.00–07.30 (dipilih) | Agenda Pimpinan hari ini ke grup WhatsApp |
-| 06.30 | Rekap agenda harian kepada Pimpinan |
-| 07.30 | Rekap agenda harian kepada seluruh petugas |
-| 15.55 | Pengingat kegiatan H-1 |
-| 16.00 | Pengingat kepada Ajudan dan pengingat tunggakan keputusan |
+| 06.30 | Rekap agenda hari ini kepada Pimpinan |
+| 07.30 | Rekap agenda hari ini kepada Ajudan, Kabag Umum, dan Kasubbag PKDP |
+| 07.30 dan 16.00 | Pengingat naskah yang belum selesai (acara sampai H-2) kepada pemegang tahapnya |
+| 16.00 | Agenda besok kepada Ajudan; tunggakan keputusan dan agenda tanpa petugas kepada Kabag Umum dan Kasubbag PKDP |
+| Seketika | Penugasan, perubahan, dan pembatalan kepada petugas yang ditugaskan |
 | 17.00 | Tautan survei kepuasan kepada peminjam ruangan yang selesai hari itu |
-| H-12 jam | Peringatan jadwal yang belum memiliki penugasan petugas |
-| Sesudah masa tenang (bawaan 5 menit) | Pesan penunjukan atau pembatalan kepada pejabat yang mewakili |
+| H-12 jam | Peringatan pada layar Kasubbag PKDP atas jadwal yang belum memiliki penugasan petugas |
+| Sesudah masa tenang | Pesan penunjukan atau pembatalan kepada pejabat yang mewakili |

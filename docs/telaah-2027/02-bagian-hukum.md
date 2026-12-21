@@ -143,7 +143,7 @@ oleh operator.
 
 ## H-9. Kecerdasan Artifisial dan Akun Pribadi Pimpinan
 
-**Temuan.** AI Newsroom menyusun draf naskah, keterangan foto, dan unggahan. Sebagian
+**Temuan.** AI Newsroom, yang bersifat alat bantu, dapat menyusun draf naskah, keterangan foto, dan unggahan. Sebagian
 unggahan dapat tampil di akun media sosial pribadi Pimpinan.
 
 **Usulan.**

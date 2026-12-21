@@ -7,7 +7,9 @@ import { sebutKasubbagKomdokpim } from "./lib/sebutan.js";
 // ═══════════════════════════════════════════════════════════════
 //  NEWSROOM DASHBOARD — Prokopim Hibot v2.0
 //  Timkom → draft caption berita → ajukan ke Kasubbag
-//  Kasubbag → review → setujui → AI generate caption WK/WWK
+//  Kasubbag → review → setujui
+//  AI hanya alat bantu: caption, rilis, dan caption WK/WWK selalu bisa ditulis
+//  sendiri, dan menyetujui tidak pernah menunggu AI.
 //  Kabag → monitor (kembalikan jika darurat)
 //  WK/WWK → lihat caption di kartu agenda (ProkopimApp.jsx)
 // ═══════════════════════════════════════════════════════════════
@@ -147,8 +149,9 @@ export default function NewsroomDashboard({ events, user, showT, isMobile, upd }
       setCaptionBerita(result);
       showT("Caption berita berhasil di-generate ✨");
     } catch(err) {
-      showT("AI error: "+err.message,"warn");
-      setCaptionBerita(`Tarakan — Wali Kota Tarakan menghadiri ${selectedEv.namaAcara} di ${selectedEv.lokasi||KOTA} pada ${fmtDate(selectedEv.tanggal)}.\n\n${poinPenting}\n\n#TarakanHibot #KotaTarakan`);
+      // Tulisan yang sudah ada tidak ditimpa; poin lapangan disalin apa adanya.
+      if (!captionBerita.trim()) setCaptionBerita(poinPenting);
+      showT("Bantuan AI sedang tidak tersedia ("+err.message+"). Caption tetap bisa ditulis sendiri.","warn");
     } finally { setLoadingAI(false); }
   };
 
@@ -175,7 +178,7 @@ export default function NewsroomDashboard({ events, user, showT, isMobile, upd }
     } finally { setLoadingAI(false); }
   };
 
-  const saveCaption = async action => {
+  const saveCaption = action => {
     let patch = {};
     if (action==="draft") {
       patch = { captionBerita, captionStatus:"draft" };
@@ -185,13 +188,12 @@ export default function NewsroomDashboard({ events, user, showT, isMobile, upd }
       patch = { captionBerita, captionStatus:"menunggu", captionCatatan:"" };
       showT("Caption diajukan ke "+sebutKasubbagKomdokpim()+" ✓");
     } else if (action==="setujui") {
-      setLoadingAI(true);
-      const { wk, wwk } = await generateCaptionPimpinan();
-      patch = {
-        captionBerita, captionWK: wk||captionWK, captionWWK: wwk||captionWWK,
-        captionStatus:"disetujui", captionCatatan: catatanReview
-      };
-      showT("Caption disetujui & caption WK/WWK tersimpan ✓");
+      if (!captionBerita.trim()) { showT("Caption berita belum diisi","warn"); return; }
+      patch = { captionBerita, captionWK, captionWWK, captionStatus:"disetujui", captionCatatan: catatanReview };
+      showT("Caption disetujui ✓");
+    } else if (action==="pimpinan") {
+      patch = { captionWK, captionWWK };
+      showT("Caption pimpinan tersimpan ✓");
     } else if (action==="revisi") {
       if (!catatanReview.trim()) { showT("Tulis catatan revisi dulu","warn"); return; }
       patch = { captionStatus:"revisi", captionCatatan: catatanReview };
@@ -224,6 +226,9 @@ export default function NewsroomDashboard({ events, user, showT, isMobile, upd }
     const bd = getBeritaData(selectedEv);
     const stB = bd.news_status||"draft";
     const stC = selectedEv.captionStatus||"draft";
+    // Aturan yang sama dengan generateCaptionPimpinan.
+    const adaWWK = (selectedEv.untukPimpinan||[]).includes("wakilwalikota") || !!selectedEv.delegasiKeWWK;
+    const adaWK  = ((selectedEv.untukPimpinan||[]).includes("walikota") && !selectedEv.delegasiKeWWK) || !adaWWK;
 
     return (
       <div style={{padding:isMobile?"14px":"24px",maxWidth:800,margin:"0 auto",paddingBottom:80}}>
@@ -256,7 +261,8 @@ export default function NewsroomDashboard({ events, user, showT, isMobile, upd }
           {/* Poin penting & generate (Timkom, draft/revisi) */}
           {canDraft&&(stC==="draft"||stC==="revisi")&&(
             <div style={{background:"#F8FAFC",borderRadius:14,padding:"16px",border:"1px solid #E2E8F0",marginBottom:14}}>
-              <label style={{display:"block",fontSize:13,fontWeight:700,color:NAVY,marginBottom:8}}>Poin Penting dari Lapangan 📝</label>
+              <label style={{display:"block",fontSize:13,fontWeight:700,color:NAVY,marginBottom:8}}>Bantuan AI (opsional)</label>
+              <div style={{fontSize:12,color:"#64748B",lineHeight:1.5,marginBottom:8}}>Caption boleh langsung ditulis di kotak bawah. Bila ingin dibantu, isi poin penting dari lapangan.</div>
               <textarea value={poinPenting} onChange={e=>setPoinPenting(e.target.value)}
                 placeholder="Contoh: WK serahkan bantuan ke 50 nelayan, dihadiri Dandim, sambutan positif warga..."
                 style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #CBD5E1",minHeight:80,fontSize:13,fontFamily:"inherit",boxSizing:"border-box",marginBottom:10}}/>
@@ -276,44 +282,42 @@ export default function NewsroomDashboard({ events, user, showT, isMobile, upd }
             </div>
             <textarea value={captionBerita} onChange={e=>setCaptionBerita(e.target.value)}
               disabled={isKabag||stC==="disetujui"}
-              placeholder={isTimkom?"Tulis atau generate caption berita di sini...":"Caption belum diajukan Timkom"}
+              placeholder={canDraft?"Tulis caption berita di sini...":"Caption belum diajukan Timkom"}
               style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #E2E8F0",minHeight:180,fontSize:13,lineHeight:1.7,fontFamily:"inherit",boxSizing:"border-box",
                 background:isKabag||stC==="disetujui"?"#F8FAFC":"white"}}/>
           </div>
 
-          {/* Caption WK/WWK */}
-          {(stC==="disetujui"||(isKasubbag&&stC==="menunggu"))&&<>
-            {isKasubbag&&stC==="menunggu"&&(
-              <div style={{background:"#F0FDF4",borderRadius:12,padding:"14px",border:"1px solid #86EFAC",marginBottom:14}}>
-                <div style={{fontSize:13,fontWeight:700,color:"#065F46",marginBottom:6}}>🤖 Generate Caption Versi Pimpinan</div>
-                <div style={{fontSize:11,color:"#475569",marginBottom:10}}>AI akan generate dari caption berita di atas, disesuaikan siapa yang hadir.</div>
-                <button onClick={generateCaptionPimpinan} disabled={loadingAI}
-                  style={{width:"100%",padding:"10px",borderRadius:9,border:"none",background:GREEN,color:"white",fontWeight:800,fontSize:12,cursor:loadingAI?"not-allowed":"pointer",opacity:loadingAI?0.7:1}}>
-                  {loadingAI?"⏳ Generating...":"✨ Generate Caption WK/WWK via AI"}
+          {/* Caption WK/WWK — opsional, tidak menahan persetujuan */}
+          {isKasubbag&&stC!=="revisi"&&(
+            <div style={{background:"#F0FDF4",borderRadius:12,padding:"14px",border:"1px solid #86EFAC",marginBottom:14}}>
+              <div style={{fontSize:13,fontWeight:700,color:"#065F46",marginBottom:4}}>👤 Caption untuk akun pimpinan (opsional)</div>
+              <div style={{fontSize:12,color:"#475569",lineHeight:1.5,marginBottom:10}}>Tulis sendiri atau minta bantuan AI. Boleh dikosongkan; caption berita tetap bisa disetujui.</div>
+              {[adaWK&&["Wali Kota",captionWK,setCaptionWK],adaWWK&&["Wakil Wali Kota",captionWWK,setCaptionWWK]].filter(Boolean).map(([l,v,set])=>(
+                <label key={l} style={{display:"block",fontSize:12,fontWeight:700,color:NAVY,marginBottom:10}}>{l}
+                  <textarea value={v} onChange={e=>set(e.target.value)} placeholder={"Caption orang pertama "+l+"..."}
+                    style={{display:"block",width:"100%",marginTop:5,padding:"10px 12px",borderRadius:9,border:"1.5px solid #BBF7D0",minHeight:80,fontSize:13,lineHeight:1.6,fontFamily:"inherit",boxSizing:"border-box",background:"white"}}/>
+                </label>
+              ))}
+              <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                <button onClick={generateCaptionPimpinan} disabled={loadingAI||!captionBerita.trim()}
+                  style={{flex:1,minWidth:150,padding:"10px",borderRadius:9,border:"1.5px solid "+GREEN,background:"white",color:GREEN,fontWeight:800,fontSize:12,cursor:loadingAI||!captionBerita.trim()?"not-allowed":"pointer",opacity:loadingAI||!captionBerita.trim()?0.6:1}}>
+                  {loadingAI?"⏳ Menyusun...":"✨ Bantu susun dengan AI"}
                 </button>
+                {stC==="disetujui"&&<button onClick={()=>saveCaption("pimpinan")} disabled={loadingAI}
+                  style={{flex:1,minWidth:150,padding:"10px",borderRadius:9,border:"none",background:GREEN,color:"white",fontWeight:800,fontSize:12,cursor:"pointer"}}>💾 Simpan caption pimpinan</button>}
               </div>
-            )}
-            {captionWK&&(
-              <div style={{background:"white",borderRadius:14,padding:"16px",border:"1.5px solid #BFDBFE",marginBottom:12,boxShadow:"0 2px 8px rgba(0,0,0,0.04)"}}>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-                  <div style={{fontSize:13,fontWeight:800,color:"#1D4ED8"}}>👤 Caption Wali Kota (Orang Pertama)</div>
-                  <button onClick={()=>{navigator.clipboard.writeText(captionWK);showT("Caption WK disalin!");}}
-                    style={{padding:"5px 10px",borderRadius:7,border:"none",background:"#EFF6FF",color:"#1D4ED8",fontWeight:700,cursor:"pointer",fontSize:11}}>📋 Salin</button>
-                </div>
-                <div style={{fontSize:13,lineHeight:1.7,color:"#1E293B",background:"#F8FBFF",padding:"12px",borderRadius:9,whiteSpace:"pre-wrap"}}>{captionWK}</div>
+            </div>
+          )}
+          {!isKasubbag&&stC==="disetujui"&&[["Wali Kota",captionWK,"#1D4ED8","#BFDBFE"],["Wakil Wali Kota",captionWWK,"#6D28D9","#C4B5FD"]].filter(x=>x[1]).map(([l,v,c,g])=>(
+            <div key={l} style={{background:"white",borderRadius:14,padding:"16px",border:"1.5px solid "+g,marginBottom:12,boxShadow:"0 2px 8px rgba(0,0,0,0.04)"}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+                <div style={{fontSize:13,fontWeight:800,color:c}}>👤 Caption {l} (Orang Pertama)</div>
+                <button onClick={()=>{navigator.clipboard.writeText(v);showT("Caption "+l+" disalin!");}}
+                  style={{padding:"5px 10px",borderRadius:7,border:"none",background:"#F1F5F9",color:c,fontWeight:700,cursor:"pointer",fontSize:11}}>📋 Salin</button>
               </div>
-            )}
-            {captionWWK&&(
-              <div style={{background:"white",borderRadius:14,padding:"16px",border:"1.5px solid #C4B5FD",marginBottom:12,boxShadow:"0 2px 8px rgba(0,0,0,0.04)"}}>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-                  <div style={{fontSize:13,fontWeight:800,color:"#6D28D9"}}>👤 Caption Wakil Wali Kota (Orang Pertama)</div>
-                  <button onClick={()=>{navigator.clipboard.writeText(captionWWK);showT("Caption WWK disalin!");}}
-                    style={{padding:"5px 10px",borderRadius:7,border:"none",background:"#F5F3FF",color:"#6D28D9",fontWeight:700,cursor:"pointer",fontSize:11}}>📋 Salin</button>
-                </div>
-                <div style={{fontSize:13,lineHeight:1.7,color:"#1E293B",background:"#FAF8FF",padding:"12px",borderRadius:9,whiteSpace:"pre-wrap"}}>{captionWWK}</div>
-              </div>
-            )}
-          </>}
+              <div style={{fontSize:13,lineHeight:1.7,color:"#1E293B",background:"#F8FBFF",padding:"12px",borderRadius:9,whiteSpace:"pre-wrap"}}>{v}</div>
+            </div>
+          ))}
 
           {/* Catatan review */}
           {(isKasubbag||isKabag)&&stC!=="draft"&&(
@@ -343,7 +347,7 @@ export default function NewsroomDashboard({ events, user, showT, isMobile, upd }
             {isKasubbag&&stC==="menunggu"&&<>
               <button onClick={()=>saveCaption("setujui")} disabled={loadingAI}
                 style={{flex:2,padding:"13px",borderRadius:11,border:"none",background:GREEN,color:"white",fontWeight:800,fontSize:13,cursor:"pointer",opacity:loadingAI?0.7:1}}>
-                {loadingAI?"⏳ Menyimpan...":"✅ Setujui & Simpan Caption WK/WWK"}
+                ✅ Setujui Caption
               </button>
               <button onClick={()=>saveCaption("revisi")}
                 style={{flex:1,padding:"13px",borderRadius:11,border:"1.5px solid #EF4444",background:"white",color:"#DC2626",fontWeight:800,fontSize:13,cursor:"pointer"}}>
@@ -361,7 +365,7 @@ export default function NewsroomDashboard({ events, user, showT, isMobile, upd }
                   background:captionBerita.trim()?"#D97706":"#94A3B8",
                   color:"white",fontWeight:800,fontSize:13,cursor:captionBerita.trim()?"pointer":"not-allowed",
                   opacity:loadingAI?0.7:1}}>
-                {loadingAI?"⏳ Generating...":captionBerita.trim()?"⚡ Generate & Simpan Langsung":"Tulis caption dulu di atas"}
+                {captionBerita.trim()?"⚡ Setujui & Simpan Langsung":"Tulis caption dulu di atas"}
               </button>
             </>}
             {isKabag&&stC==="disetujui"&&(
@@ -433,7 +437,7 @@ export default function NewsroomDashboard({ events, user, showT, isMobile, upd }
         </div>
         <div style={{fontSize:12,opacity:0.8}}>
           {isTimkom?"Draft caption berita & ajukan ke "+sebutKasubbagKomdokpim():
-           isKasubbag?"Review caption dari Timkom · Setujui untuk generate caption WK/WWK":
+           isKasubbag?"Review caption dari Timkom":
            "Pantau status seluruh caption agenda"}
         </div>
       </div>
@@ -458,7 +462,7 @@ export default function NewsroomDashboard({ events, user, showT, isMobile, upd }
           <span style={{fontSize:16}}>⚡</span>
           <div style={{flex:1}}>
             <div style={{fontSize:12,fontWeight:700,color:"#92400E"}}>Mode Darurat</div>
-            <div style={{fontSize:11,color:"#B45309"}}>Timkom belum sempat buat caption? Buka agenda dan gunakan tombol "Generate Langsung"</div>
+            <div style={{fontSize:11,color:"#B45309"}}>Timkom belum sempat buat caption? Buka agenda dan tekan "Setujui & Simpan Langsung"</div>
           </div>
         </div>
       )}

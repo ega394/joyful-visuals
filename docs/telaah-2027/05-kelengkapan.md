@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | 1 | Pendapat hukum atas H-1 sampai dengan H-10 | Bagian Hukum | Nota dinas atau catatan telaah |  |
 | 2 | Verifikasi O-1 sampai dengan O-9 | Bagian Organisasi | Nota dinas atau catatan telaah |  |
-| 3 | Keputusan Kabag atas S-1 sampai dengan S-10 | Kabag Umum | Catatan pada rancangan |  |
+| 3 | Keputusan Kabag atas S-1 sampai dengan S-15 | Kabag Umum | Catatan pada rancangan |  |
 | 4 | Forum konsultasi publik SP-1 dan SP-2 | Subbagian PKDP | Berita acara dan daftar hadir |  |
 | 5 | Nomor dan tanggal Keputusan yang dicabut, atau penghapusan Diktum KEENAM | Bagian Hukum | Salinan keputusan |  |
 | 6 | Nomor SOP dari register | Bagian Organisasi | Register SOP |  |
