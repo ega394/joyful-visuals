@@ -222,7 +222,10 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
 function PenyapuTerjadwal({ alamat, showT }) {
   const sql = "create extension if not exists pg_cron with schema pg_catalog;\ncreate extension if not exists pg_net with schema extensions;\n" +
     "select cron.unschedule('sapu-disposisi') where exists (select 1 from cron.job where jobname = 'sapu-disposisi');\n" +
-    "select cron.schedule('sapu-disposisi', '*/5 * * * *',\n  $$select net.http_get('" + alamat + "')$$);";
+    "select cron.schedule('sapu-disposisi', '*/5 * * * *',\n  $$select net.http_get('" + alamat + "')$$);\n" +
+    "-- bersihkan riwayat jalannya penjadwal (±288 baris/hari) agar basis data tetap ramping\n" +
+    "select cron.unschedule('bersih-riwayat-cron') where exists (select 1 from cron.job where jobname = 'bersih-riwayat-cron');\n" +
+    "select cron.schedule('bersih-riwayat-cron', '17 19 * * *',\n  $$delete from cron.job_run_details where end_time < now() - interval '3 days'$$);";
   return (
     <details style={{ marginTop: 12, fontSize: 12.5, color: "#475569", lineHeight: 1.6 }}>
       <summary style={{ cursor: "pointer", fontWeight: 800, color: NAVY }}>⏱️ Kirim antrean tiap 5 menit (sekali atur di Supabase)</summary>
