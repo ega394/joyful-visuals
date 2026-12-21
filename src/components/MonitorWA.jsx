@@ -10,7 +10,7 @@
  * sesiFetch di aplikasi utama, adminFetch di konsol superadmin.
  */
 import React, { useCallback, useEffect, useState } from "react";
-import BukuPejabat from "./BukuPejabat.jsx";
+import BukuPejabat, { SaklarDisposisi } from "./BukuPejabat.jsx";
 
 const NAVY = "#0A1628";
 const JENIS = {
@@ -256,6 +256,29 @@ export default function MonitorWA({ ambil, isMobile, showT }) {
     </div>
   );
 
+  const kartuPerangkat = (pr, nama, tombol) => {
+    const pt = pr.status === "terputus";
+    return (
+      <div style={{ ...kotak, background: pt ? "#FEF2F2" : "#F0FDF4", borderColor: pt ? "#FECACA" : "#BBF7D0" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ fontSize: 14.5, fontWeight: 800, color: pt ? "#B91C1C" : "#15803D", flex: 1, minWidth: 200 }}>
+            {pt ? "⚠️ " + nama + " TERPUTUS — WA tidak akan terkirim" : pr.status === "tersambung" ? "🟢 " + nama + " tersambung" : nama + ": status belum diketahui"}
+          </div>
+          {tombol && <button onClick={() => muat(0, true)} disabled={memuat} style={{ border: "1.5px solid #CBD5E1", background: "white", borderRadius: 8, padding: "5px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>↻ Periksa sekarang</button>}
+        </div>
+        <div style={{ fontSize: 12.5, color: "#475569", marginTop: 4, lineHeight: 1.6 }}>
+          {pr.nomor && <>Nomor: <b>{String(pr.nomor)}</b> · </>}
+          {pr.kuota !== null && pr.kuota !== undefined && <>Sisa kuota: <b>{String(pr.kuota)}</b> · </>}
+          {pr.kedaluwarsa && <>Masa aktif: <b>{String(pr.kedaluwarsa)}</b> · </>}
+          {pr.paket && <>Paket: {String(pr.paket)} · </>}
+          {pr.diperbarui_pada && <>diperiksa {waktu(pr.diperbarui_pada)}</>}
+          {pr.galat && <div style={{ color: "#B45309" }}>{pr.galat}</div>}
+          {pt && <div style={{ marginTop: 4, color: "#991B1B" }}>Sambungkan ulang: buka dasbor fonnte.com → Device → Connect, lalu pindai kode QR dengan WhatsApp di HP nomor tersebut.</div>}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div style={{ padding: isMobile ? "12px" : "20px 24px", fontFamily: "var(--font-sans)", maxWidth: 980 }}>
       <div style={{ marginBottom: 14 }}>
@@ -268,24 +291,9 @@ export default function MonitorWA({ ambil, isMobile, showT }) {
 
       {galat && <div style={{ ...kotak, background: "#FEF2F2", borderColor: "#FECACA", color: "#991B1B", fontSize: 13 }}>{galat}</div>}
 
-      {perangkat && (
-        <div style={{ ...kotak, background: putus ? "#FEF2F2" : "#F0FDF4", borderColor: putus ? "#FECACA" : "#BBF7D0" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <div style={{ fontSize: 14.5, fontWeight: 800, color: putus ? "#B91C1C" : "#15803D", flex: 1, minWidth: 200 }}>
-              {putus ? "⚠️ Perangkat WhatsApp TERPUTUS — WA tidak akan terkirim" : perangkat.status === "tersambung" ? "🟢 Perangkat WhatsApp tersambung" : "Perangkat WhatsApp: status belum diketahui"}
-            </div>
-            <button onClick={() => muat(0, true)} disabled={memuat} style={{ border: "1.5px solid #CBD5E1", background: "white", borderRadius: 8, padding: "5px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>↻ Periksa sekarang</button>
-          </div>
-          <div style={{ fontSize: 12.5, color: "#475569", marginTop: 4, lineHeight: 1.6 }}>
-            {perangkat.kuota !== null && perangkat.kuota !== undefined && <>Sisa kuota: <b>{String(perangkat.kuota)}</b> · </>}
-            {perangkat.kedaluwarsa && <>Masa aktif: <b>{String(perangkat.kedaluwarsa)}</b> · </>}
-            {perangkat.paket && <>Paket: {String(perangkat.paket)} · </>}
-            {perangkat.diperbarui_pada && <>diperiksa {waktu(perangkat.diperbarui_pada)}</>}
-            {perangkat.galat && <div style={{ color: "#B45309" }}>{perangkat.galat}</div>}
-            {putus && <div style={{ marginTop: 4, color: "#991B1B" }}>Sambungkan ulang: buka dasbor fonnte.com → Device → Connect, lalu pindai kode QR dengan WhatsApp di HP nomor resmi.</div>}
-          </div>
-        </div>
-      )}
+      {perangkat && kartuPerangkat(perangkat, "Perangkat WhatsApp", true)}
+      {data?.perangkatDisposisi && kartuPerangkat(data.perangkatDisposisi, "Perangkat WA khusus disposisi", false)}
+      {data?.lingkup === "eksternal" && <SaklarDisposisi ambil={ambil} showT={showT} kotak={kotak} />}
 
       {data?.lingkup === "semua" && <PanelGrupWA ambil={ambil} showT={showT} kotak={kotak} />}
       {data?.lingkup === "semua" && <BukuPejabat ambil={ambil} showT={showT} kotak={kotak} isMobile={isMobile} />}
@@ -382,7 +390,12 @@ export default function MonitorWA({ ambil, isMobile, showT }) {
           <summary style={{ cursor: "pointer", fontSize: 13.5, fontWeight: 800, color: NAVY }}>⚙️ Sambungan status dari Fonnte (sekali atur)</summary>
           <div style={{ fontSize: 12.5, color: "#475569", lineHeight: 1.6, marginTop: 8 }}>
             Supaya status <b>terkirim / sampai di HP / dibaca</b> dan <b>perangkat terputus</b> masuk otomatis, isikan dua alamat berikut di pengaturan perangkat pada dasbor fonnte.com, lalu aktifkan <b>Auto Read</b>. Alamat ini rahasia; jangan dibagikan.
-            {[["Webhook status pesan (update message status)", data.webhook.status], ["Webhook status perangkat (device status / connect)", data.webhook.perangkat]].map(([j, url]) => (
+            {data.webhook.perangkatDisposisi && <div style={{ marginTop: 6, color: "#92400E" }}>
+              Ada <b>dua perangkat</b>. Pada perangkat utama isikan alamat 1 dan 2. Pada perangkat khusus disposisi isikan alamat 1 dan 3.
+              Tanpa alamat 1, WA disposisi selamanya berstatus "diterima Fonnte" walaupun sudah sampai.
+            </div>}
+            {[["1. Webhook status pesan (update message status)", data.webhook.status], ["2. Webhook status perangkat utama (device status / connect)", data.webhook.perangkat],
+              ...(data.webhook.perangkatDisposisi ? [["3. Webhook status perangkat khusus disposisi", data.webhook.perangkatDisposisi]] : [])].map(([j, url]) => (
               <div key={j} style={{ marginTop: 8 }}>
                 <div style={{ fontWeight: 700 }}>{j}</div>
                 <div style={{ display: "flex", gap: 6 }}>
