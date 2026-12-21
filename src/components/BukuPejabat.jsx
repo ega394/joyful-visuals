@@ -20,7 +20,6 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
   const [otomatis, setOtomatis] = useState(false);
   const [jeda, setJeda] = useState(5);
   const [nomorKhusus, setNomorKhusus] = useState(false);
-  const [alamatSapu, setAlamatSapu] = useState("");
   const [tersimpan, setTersimpan] = useState("");
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState("");
@@ -30,7 +29,6 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
     const tampil = isi.length ? isi : pejabatPerwakilan().map((s) => baru(s));
     const j = Number.isFinite(d.jeda_menit) ? d.jeda_menit : 5;
     setDaftar(tampil); setOtomatis(!!d.otomatis); setJeda(j); setNomorKhusus(!!d.nomorKhusus);
-    if (d.alamatSapu !== undefined) setAlamatSapu(d.alamatSapu || "");
     setTersimpan(isi.length ? JSON.stringify([tampil.map(({ _k, ...p }) => p), !!d.otomatis, j]) : "");
   }, []);
 
@@ -209,36 +207,7 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
         {!berubah && tersimpan && <span style={{ fontSize: 12, color: "#64748B" }}>Tersimpan</span>}
       </div>
       {galat && <div style={{ fontSize: 12.5, color: "#B91C1C", marginTop: 8 }}>{galat}</div>}
-      {alamatSapu && <PenyapuTerjadwal alamat={alamatSapu} showT={showT} />}
     </div>
-  );
-}
-
-/**
- * Penyapu antrean tiap 5 menit dari penjadwal Supabase (pg_cron + pg_net),
- * karena cron Vercel paket Hobby hanya harian. Sekali atur: salin SQL ini ke
- * SQL Editor Supabase. Alamatnya memuat kunci rahasia; jangan dibagikan.
- */
-function PenyapuTerjadwal({ alamat, showT }) {
-  const sql = "create extension if not exists pg_cron with schema pg_catalog;\ncreate extension if not exists pg_net with schema extensions;\n" +
-    "select cron.unschedule('sapu-disposisi') where exists (select 1 from cron.job where jobname = 'sapu-disposisi');\n" +
-    "select cron.schedule('sapu-disposisi', '*/5 * * * *',\n  $$select net.http_get('" + alamat + "')$$);\n" +
-    "-- bersihkan riwayat jalannya penjadwal (±288 baris/hari) agar basis data tetap ramping\n" +
-    "select cron.unschedule('bersih-riwayat-cron') where exists (select 1 from cron.job where jobname = 'bersih-riwayat-cron');\n" +
-    "select cron.schedule('bersih-riwayat-cron', '17 19 * * *',\n  $$delete from cron.job_run_details where end_time < now() - interval '3 days'$$);";
-  return (
-    <details style={{ marginTop: 12, fontSize: 12.5, color: "#475569", lineHeight: 1.6 }}>
-      <summary style={{ cursor: "pointer", fontWeight: 800, color: NAVY }}>⏱️ Kirim antrean tiap 5 menit (sekali atur di Supabase)</summary>
-      <div style={{ marginTop: 6 }}>
-        Tanpa ini, WA penunjukan baru terkirim saat ada pemantau yang membuka aplikasi atau saat cron harian berjalan.
-        Salin SQL berikut ke <b>SQL Editor</b> Supabase lalu jalankan sekali. Setiap 5 menit peladen juga menyusulkan agenda mendatang
-        yang sudah diwakilkan tetapi belum dikabari. SQL ini memuat kunci rahasia; jangan dibagikan.
-      </div>
-      <textarea readOnly value={sql} rows={6} onFocus={(e) => e.target.select()}
-        style={{ width: "100%", boxSizing: "border-box", marginTop: 6, padding: 8, borderRadius: 8, border: "1px solid #CBD5E1", fontFamily: "monospace", fontSize: 11.5 }} />
-      <button type="button" onClick={() => { navigator.clipboard?.writeText(sql); showT && showT("SQL disalin"); }}
-        style={{ marginTop: 4, padding: "6px 12px", borderRadius: 8, border: "1px solid #CBD5E1", background: "white", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>Salin SQL</button>
-    </details>
   );
 }
 

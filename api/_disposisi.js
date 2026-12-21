@@ -688,14 +688,17 @@ async function susulkan() {
 
 // Penyapu terjadwal: cron Vercel paket Hobby hanya harian, jadi antrean
 // juga disapu dari penjadwal Supabase (pg_cron + pg_net) setiap 5 menit
-// lewat GET /api/whatsapp?op=disposisi_sapu&k=KUNCI. KUNCI = HMAC rahasia
-// disposisi; alamat lengkapnya hanya ditampilkan kepada Kabag/Kasubbag.
-const kunciSapu = () => { const r = rahasiaKonfirmasi(); return r ? crypto.createHmac("sha256", r).update("sapu-disposisi-v1").digest("hex").slice(0, 32) : ""; };
+// lewat GET /api/whatsapp?op=disposisi_sapu&k=KUNCI. KUNCI dipilih Kabag
+// sendiri dan disimpan di env Vercel KUNCI_SAPU_DISPOSISI (min. 24 karakter);
+// SQL penjadwal diatur manual, tidak ditampilkan di aplikasi. Tanpa env
+// itu (atau terlalu pendek) titik sapu menolak semua panggilan.
 function kunciSapuCocok(k) {
-  const a = Buffer.from(String(k || "")), b = Buffer.from(kunciSapu());
-  return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
+  const kunci = String(process.env.KUNCI_SAPU_DISPOSISI || "").trim();
+  if (kunci.length < 24) return false;
+  const a = crypto.createHash("sha256").update(String(k || "")).digest();
+  const b = crypto.createHash("sha256").update(kunci).digest();
+  return crypto.timingSafeEqual(a, b);
 }
-const alamatSapu = () => (kunciSapu() ? BASIS_URL + "/api/whatsapp?op=disposisi_sapu&k=" + kunciSapu() : "");
 
 /** Status untuk kartu agenda: setelan, sebutan di buku, kiriman 14 hari. Menyapu antrean dulu. */
 async function statusDisposisi({ lengkap = false } = {}) {
@@ -875,7 +878,6 @@ async function tanganiDisposisi(req, res) {
       return res.status(200).json({
         daftar: daftar.map((b) => ({ sebutan: b.sebutan, nama: b.nama || "", nomor: tampilNomor(b.nomor), aktif: b.aktif })),
         otomatis: setelan.aktif, jeda_menit: setelan.jeda_menit, nomorKhusus: !!process.env.FONNTE_TOKEN_DISPOSISI,
-        alamatSapu: alamatSapu(),
       });
     }
     if (op === "buku_pejabat_simpan" && req.method === "POST") {
@@ -886,7 +888,7 @@ async function tanganiDisposisi(req, res) {
       const setelan = typeof body.otomatis === "boolean"
         ? await simpanSetelan({ aktif: body.otomatis, jeda_menit: body.jeda_menit === undefined ? lama.jeda_menit : body.jeda_menit }, u.username) : lama;
       const susul = !lama.aktif && setelan.aktif ? await susulkan().catch(() => 0) : 0;
-      return res.status(200).json({ susul, alamatSapu: alamatSapu(),
+      return res.status(200).json({ susul,
         daftar: daftar.map((b) => ({ sebutan: b.sebutan, nama: b.nama || "", nomor: tampilNomor(b.nomor), aktif: b.aktif })),
         otomatis: setelan.aktif, jeda_menit: setelan.jeda_menit, nomorKhusus: !!process.env.FONNTE_TOKEN_DISPOSISI,
       });
