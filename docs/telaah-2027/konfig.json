@@ -1,0 +1,15 @@
+{
+  "judul": "Catatan Telaah Rancangan Tata Kelola Layanan Bagian Umum 2027",
+  "keluaran": "docs/telaah-2027/Catatan-Telaah-Tata-Kelola-Bagian-Umum-2027.pdf",
+  "tahun": 2026,
+  "kop": "BAGIAN UMUM",
+  "kaki": "Catatan Telaah Tata Kelola Layanan Bagian Umum 2027 — Bahan Koordinasi",
+  "tanpaPenetapan": true,
+  "sampul": {
+    "sub": "BAHAN KOORDINASI DENGAN BAGIAN HUKUM<br>DAN BAGIAN ORGANISASI",
+    "judul": "CATATAN TELAAH<br>RANCANGAN TATA KELOLA<br>LAYANAN BAGIAN UMUM 2027",
+    "ins": "Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan<br>Sekretariat Daerah Kota Tarakan",
+    "acuan": "Telaah atas rancangan Tata Kelola Layanan, Petunjuk Teknis, Instruksi Kerja,<br>dan Rencana Pengembangan Inovasi Prokopim Hibot Tahun 2027"
+  },
+  "gaya": ".lembar td:first-child { white-space: nowrap; }"
+}

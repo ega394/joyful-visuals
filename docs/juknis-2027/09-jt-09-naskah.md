@@ -4,7 +4,7 @@
 |---|---|
 | **Tujuan** | Menghasilkan naskah sambutan yang benar isinya, baku bentuknya, dan sah tepat waktu |
 | **Ruang lingkup** | Penunjukan penyusun, bahan, susunan naskah, telaah, pengesahan, pembukaan kembali, dan penyampaian kepada Pimpinan |
-| **Dasar** | Undang-Undang Nomor 9 Tahun 2010 tentang Keprotokolan; Peraturan Pemerintah Nomor 39 Tahun 2018 tentang Pelaksanaan Undang-Undang Nomor 9 Tahun 2010 tentang Keprotokolan; Peraturan Wali Kota Tarakan Nomor 20 Tahun 2026 Pasal 19 ayat (3) huruf k, l, dan m |
+| **Dasar** | Undang-Undang Nomor 9 Tahun 2010 tentang Keprotokolan; Peraturan Pemerintah Nomor 39 Tahun 2018 tentang Pelaksanaan Undang-Undang Nomor 9 Tahun 2010 tentang Keprotokolan; Peraturan Wali Kota Tarakan Nomor 20 Tahun 2026 Pasal 19 ayat (3) huruf m |
 | **Pemilik** | Kasubbag PKDP |
 | **Keterkaitan** | SOP 1 langkah 12–17 dan 25; JT-03; JT-06; IK-08, IK-09 |
 | **Rekaman** | 1. Versi naskah, catatan telaah, dan waktu pengesahan<br>2. Alasan pembukaan kembali |
@@ -56,6 +56,8 @@
    final** paling lambat **24 jam** sebelum acara.
 5. Bila Kasubbag PKDP tidak menelaah tepat waktu, Kabag Umum dapat **Ambil alih telaah…**.
 6. Perbaikan kecil (salah ketik, nama) boleh dilakukan pengesah dengan **✏️ Sunting langsung**.
+7. Untuk kegiatan mendadak, tahapan dipadatkan: rancangan diajukan secepatnya dan pengesahan
+   diupayakan sebelum acara. Ketepatan waktunya dilaporkan terpisah (JT-03 huruf D).
 
 ## E. Membuka Kembali Naskah yang Sah
 

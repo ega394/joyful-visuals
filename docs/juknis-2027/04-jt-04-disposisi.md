@@ -20,6 +20,8 @@
 
 1. Disposisi ditetapkan Pimpinan, atau dicatat Ajudan atas arahan Pimpinan.
 2. Disposisi yang keliru dikembalikan dengan **↩ Reset Status Wali Kota**, lalu ditetapkan ulang.
+3. Pesan WhatsApp dan tautan konfirmasi adalah sarana **penyampaian dan pemantauan** disposisi.
+   Keduanya melengkapi, dan tidak menggantikan, naskah dinas.
 
 ## B. Buku Pejabat
 
@@ -39,7 +41,7 @@
 
 1. Bila Pimpinan memutuskan **diwakilkan**, Ajudan memilih jabatan dari Buku Pejabat. Nama dan
    nomor terisi sendiri.
-2. Pesan penunjukan dikirim sesudah **masa tenang 5 menit**. Bila Ajudan mengganti pejabat atau
+2. Pesan penunjukan dikirim sesudah **masa tenang** (bawaan 5 menit; IK-16). Bila Ajudan mengganti pejabat atau
    membatalkan dalam masa itu, pesan sebelumnya tidak dikirim.
 3. Pesan ditutup dengan penafian singkat dan nomor Protokol Pemerintah Kota Tarakan
    **+62 811-5961-116** untuk pertanyaan.

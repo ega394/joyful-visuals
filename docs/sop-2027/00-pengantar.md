@@ -22,7 +22,8 @@ fungsi (huruf a–r). Dokumen ini mengatur fungsi yang dilayani Aplikasi Prokopi
 - informasi acara dan jadwal Pimpinan (huruf d, e, f);
 - naskah sambutan (huruf m);
 - dokumentasi dan peliputan media (huruf n, p);
-- administrasi Subbagian (huruf q).
+- administrasi Subbagian (huruf q); dan
+- peminjaman ruangan, sebagai fungsi lain yang diberikan Kepala Bagian Umum (huruf r).
 
 Fungsi juru bicara, bahan rapat, notulensi, dan pembinaan keprotokolan pada Perangkat Daerah
 (huruf c, g–l, o) dipetakan pada Peta Proses Bisnis. Prosedurnya disusun pada tahap berikutnya.
@@ -126,12 +127,13 @@ Penyusunan naskah sambutan **dimulai seketika** begitu jadwal disetujui Kabag Um
 | Penunjukan penyusun | Kasubbag PKDP | Seketika; paling lambat 1 jam kerja sejak jadwal disetujui |
 | Unggah dan pengajuan rancangan | Penyusun (Staf Komunikasi dan Dokumentasi) | ≤ 72 jam sebelum kegiatan |
 | Telaah | Kasubbag PKDP | ≤ 1 hari kerja sejak diajukan |
-| Pengesahan | Kabag Umum | ≤ 24 jam sebelum kegiatan |
+| Pengesahan | Kabag Umum atau pengesah yang ditunjuk (JT-06) | ≤ 24 jam sebelum kegiatan |
 
 1. Untuk kegiatan hari Senin atau sesudah hari libur, unggah dan telaah diselesaikan pada hari
    kerja terakhir sebelumnya.
 2. Kegiatan yang jadwalnya **disetujui kurang dari 48 jam** sebelum dimulai dicatat sebagai
-   **mendadak**. Kegiatan mendadak tidak dihitung terlambat, tetapi dilaporkan terpisah.
+   **mendadak**. Naskah sambutannya tidak dihitung terlambat, tetapi dilaporkan terpisah.
+   Publikasinya tetap dihitung.
 3. Yang dihitung adalah **pengesahan pertama**. Perubahan sesudah disahkan atas permintaan
    Pimpinan tidak mengubah catatan ketepatan waktu.
 4. Naskah tetap dihitung walaupun Pimpinan akhirnya diwakilkan. Naskah final juga disampaikan
@@ -156,8 +158,8 @@ Penyusunan naskah sambutan **dimulai seketika** begitu jadwal disetujui Kabag Um
 | Disposisi kehadiran | Keputusan Pimpinan untuk hadir, mendisposisikan kepada Wakil Wali Kota, mewakilkan kepada pejabat lain, atau tidak hadir |
 | Pejabat yang mewakili | Pejabat yang ditunjuk mewakili Pimpinan dan dipilih dari Buku Pejabat |
 | Buku Pejabat | Daftar jabatan beserta nama dan nomor WhatsApp pejabat yang dapat ditunjuk mewakili Pimpinan. Nomornya tidak ditampilkan kepada peran selain pengelola |
-| Masa tenang | Jeda 5 menit sebelum pesan penunjukan dikirim. Perubahan dalam masa tenang membatalkan pesan sebelumnya |
-| Tautan konfirmasi | Tautan bertanda tangan elektronik dalam pesan penunjukan, yang dipakai pejabat untuk menyatakan hadir atau berhalangan |
+| Masa tenang | Jeda sebelum pesan penunjukan dikirim, bawaannya 5 menit dan dapat diatur Kabag Umum. Perubahan dalam masa tenang membatalkan pesan sebelumnya |
+| Tautan konfirmasi | Tautan pribadi dalam pesan penunjukan, diamankan dengan kode unik, yang dipakai pejabat untuk menyatakan hadir atau berhalangan |
 | Sespri | Sekretaris Pribadi Wali Kota atau Wakil Wali Kota |
 | H-*n* | *n* hari sebelum hari pelaksanaan. H-12 jam berarti 12 jam sebelum kegiatan dimulai |
 | Srikandi | Sistem Informasi Kearsipan Dinamis Terintegrasi untuk penomoran dan tanda tangan elektronik naskah dinas |
@@ -223,4 +225,4 @@ WhatsApp dan notifikasi aplikasi. Waktu yang dipakai adalah **WITA**.
 | 16.00 | Pengingat kepada Ajudan dan pengingat tunggakan keputusan |
 | 17.00 | Tautan survei kepuasan kepada peminjam ruangan yang selesai hari itu |
 | H-12 jam | Peringatan jadwal yang belum memiliki penugasan petugas |
-| Sesudah masa tenang 5 menit | Pesan penunjukan atau pembatalan kepada pejabat yang mewakili |
+| Sesudah masa tenang (bawaan 5 menit) | Pesan penunjukan atau pembatalan kepada pejabat yang mewakili |

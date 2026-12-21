@@ -12,16 +12,19 @@
 ## A. Pelaksana Harian
 
 1. PLH ditunjuk bila pejabat berhalangan **sementara** (cuti, dinas luar, sakit) dan
-   keputusan tidak dapat menunggu.
+   keputusan tidak dapat menunggu. Ketentuan bagian ini berlaku pula bagi **Pelaksana Tugas
+   (Plt)** yang ditunjuk karena jabatan lowong atau pejabat berhalangan tetap.
 2. **PLH Kabag Umum hanya dapat diampu oleh seorang Kasubbag** di lingkungan Bagian Umum.
 3. PLH Kasubbag PKDP diampu oleh pejabat atau pelaksana pada Subbagian PKDP yang ditunjuk
    Kabag Umum.
 4. Masa PLH paling lama **90 hari**. Bila lebih, ditetapkan ulang.
-5. PLH ditetapkan dengan surat perintah dan didaftarkan pada menu **Pelaksana Harian**
+5. PLH ditetapkan dengan surat perintah dari pejabat yang berwenang menurut ketentuan
+   kepegawaian, lalu didaftarkan pada menu **Pelaksana Harian**
    → **Penetapan Pelaksana Harian**: pilih jabatan dan pegawai, isi Nomor Surat Perintah,
    **Mulai**, dan **Sampai dengan**.
 6. Nomor Surat Perintah boleh dikosongkan sementara bila surat belum bernomor, tetapi wajib
-   dilengkapi paling lambat **1 hari kerja** kemudian.
+   dilengkapi paling lambat **1 hari kerja** kemudian. Bila Kabag Umum berhalangan mendadak
+   dan belum mendaftarkan PLH, pendaftaran dilakukan Superadmin berdasarkan Surat Perintah.
 7. Selama masa berlaku, PLH dapat melakukan tindakan pejabat yang diampu. Jejak audit mencatat
    nama PLH, jabatan yang diampu, dan nomor Surat Perintah.
 8. Kewenangan PLH berakhir dengan sendirinya pada tanggal berakhir. Bila pejabat kembali
@@ -40,8 +43,8 @@
 ## C. Pengesah Naskah
 
 1. Kabag Umum (atau PLH Kabag Umum) **selalu** berwenang mengesahkan naskah sambutan.
-2. Kabag Umum dapat menunjuk satu atau lebih Kasubbag sebagai pengesah melalui menu
-   **Pengesah Naskah**.
+2. Kabag Umum dapat menunjuk satu atau lebih Kasubbag sebagai pengesah. Penunjukan dituangkan
+   secara tertulis (nota dinas) dan dicatat pada menu **Pengesah Naskah**.
 3. **Seorang pengesah tidak memutus naskah yang ia susun sendiri.** Naskah itu diputus
    pengesah lain atau Kabag Umum.
 4. Penunjukan pengesah ditinjau setiap triwulan.

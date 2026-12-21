@@ -49,6 +49,16 @@
 ## D. Informasi untuk Umum
 
 Informasi jadwal Pimpinan yang dibuka untuk umum hanya memuat waktu, nama acara, Pimpinan
-yang hadir, dan keterangan diwakilkan. Kalender ruangan publik hanya memuat keterpakaian slot.
-Keduanya mengikuti Undang-Undang Nomor 14 Tahun 2008 dan JT-05.
+yang hadir, dan keterangan diwakilkan. Agenda yang ditandai tertutup tidak ditayangkan.
+Kalender ruangan publik hanya memuat keterpakaian slot. Keduanya mengikuti Undang-Undang
+Nomor 14 Tahun 2008 dan JT-05, dan penggolongannya diselaraskan dengan Daftar Informasi
+Publik pada PPID.
+
+## E. Bila Aplikasi Tidak Dapat Diakses
+
+1. Jadwal dan keputusan yang tidak dapat menunggu disampaikan langsung kepada pejabat yang
+   berwenang melalui telepon atau WhatsApp, lalu dicatat waktunya.
+2. Sesudah aplikasi pulih, Admin RK menginput jadwal tersebut dengan catatan **diputus di luar
+   aplikasi** beserta waktu keputusan sebenarnya.
+3. Gangguan dilaporkan kepada Kabag Umum dan pengelola aplikasi, dan dicatat dalam laporan bulanan.
 

@@ -29,7 +29,8 @@
 
 1. Pengaduan melalui SP4N-LAPOR! mengikuti tenggat pada sistem tersebut.
 2. Pengaduan yang menyangkut kewenangan Kabag Umum, termasuk perilaku pegawai, diteruskan
-   kepadanya.
+   kepadanya. Pengaduan tentang Kabag Umum sendiri diteruskan kepada Asisten Administrasi
+   Pembangunan dan Umum.
 3. Pengaduan yang bukan kewenangan Bagian Umum diteruskan kepada perangkat daerah yang
    berwenang, dan pengadu diberi tahu.
 4. Identitas pengadu dirahasiakan bila ia memintanya.
