@@ -82,11 +82,20 @@ function samarkan(n) {
 // API profil perangkat Fonnte dibatasi, jadi hasilnya disimpan 10 menit di
 // pengaturan_aplikasi ("fonnte_perangkat"); webhook status perangkat juga
 // memperbaruinya seketika.
-async function statusPerangkat(paksa) {
-  const simpanan = await bacaPengaturan("fonnte_perangkat");
+// Perangkat kedua (FONNTE_TOKEN_DISPOSISI, nomor khusus WA disposisi)
+// dipantau dengan cara yang sama, disimpan di "fonnte_perangkat_disposisi".
+const PERANGKAT = {
+  utama: { kunci: "fonnte_perangkat", token: () => process.env.FONNTE_TOKEN, nama: "Perangkat WhatsApp" },
+  disposisi: { kunci: "fonnte_perangkat_disposisi", token: () => process.env.FONNTE_TOKEN_DISPOSISI, nama: "Perangkat WhatsApp disposisi" },
+};
+const adaPerangkatKedua = () => !!process.env.FONNTE_TOKEN_DISPOSISI && process.env.FONNTE_TOKEN_DISPOSISI !== process.env.FONNTE_TOKEN;
+
+async function statusPerangkat(paksa, jenis = "utama") {
+  const P = PERANGKAT[jenis] || PERANGKAT.utama;
+  const simpanan = await bacaPengaturan(P.kunci);
   const umur = simpanan && Date.now() - Date.parse(simpanan.diperbarui_pada || "");
   if (!paksa && simpanan && umur < SEGAR_PERANGKAT_MS) return simpanan;
-  const token = process.env.FONNTE_TOKEN;
+  const token = P.token();
   if (!token) return simpanan || { status: "belum_diatur" };
   try {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
@@ -99,18 +108,21 @@ async function statusPerangkat(paksa) {
       kuota: d.quota ?? null, kedaluwarsa: d.expired ?? null, paket: d.package ?? null,
       nomor: samarkan(d.device), diperbarui_pada: new Date().toISOString(), sumber: "api",
     };
-    await simpanPengaturan("fonnte_perangkat", baru);
-    if (baru.status === "terputus" && (!simpanan || simpanan.status !== "terputus")) await peringatanPutus();
+    await simpanPengaturan(P.kunci, baru);
+    if (baru.status === "terputus" && (!simpanan || simpanan.status !== "terputus")) await peringatanPutus(jenis);
     return baru;
   } catch (e) {
     return { ...(simpanan || {}), galat: "Fonnte tidak dapat dihubungi" };
   }
 }
 
-function peringatanPutus() {
-  return peringatkanAdmin("perangkat_putus", {
-    title: "⚠️ Perangkat WhatsApp terputus",
-    body: "Perangkat Fonnte terputus, WA dari aplikasi tidak akan terkirim. Mohon sambungkan ulang (pindai kode QR di dasbor Fonnte).",
+function peringatanPutus(jenis = "utama") {
+  const kedua = jenis === "disposisi";
+  return peringatkanAdmin(kedua ? "perangkat_disposisi_putus" : "perangkat_putus", {
+    title: kedua ? "⚠️ Perangkat WA disposisi terputus" : "⚠️ Perangkat WhatsApp terputus",
+    body: kedua
+      ? "Nomor WA khusus disposisi terputus, WA penunjukan ke pejabat yang mewakili tidak akan terkirim. Mohon sambungkan ulang di dasbor Fonnte."
+      : "Perangkat Fonnte terputus, WA dari aplikasi tidak akan terkirim. Mohon sambungkan ulang (pindai kode QR di dasbor Fonnte).",
   }).catch(() => {});
 }
 
@@ -151,11 +163,12 @@ async function webhookPerangkat(req, res) {
   const mentah = String(b.status || b.device_status || b.state || "").toLowerCase();
   if (!mentah) return res.status(200).json({ ok: true, diabaikan: "tanpa status" });
   const putus = /disconnect|logout|off|terputus/.test(mentah);
-  const lama = await bacaPengaturan("fonnte_perangkat");
+  const jenis = (req.query || {}).p === "disposisi" ? "disposisi" : "utama";
+  const lama = await bacaPengaturan(PERANGKAT[jenis].kunci);
   const baru = { ...(lama || {}), status: putus ? "terputus" : "tersambung", alasan: b.reason ? String(b.reason).slice(0, 120) : null,
     diperbarui_pada: new Date().toISOString(), sumber: "webhook" };
-  await simpanPengaturan("fonnte_perangkat", baru);
-  if (putus) await peringatanPutus();
+  await simpanPengaturan(PERANGKAT[jenis].kunci, baru);
+  if (putus) await peringatanPutus(jenis);
   return res.status(200).json({ ok: true });
 }
 
@@ -253,12 +266,13 @@ async function monitor(req, res) {
 
   bersihkanArsipLama().catch(() => {});
   const sejak30 = new Date(Date.now() - 30 * 86400000).toISOString();
-  let baris, ringkasBaris, perangkat;
+  let baris, ringkasBaris, perangkat, perangkatDisposisi = null;
   try {
-    [baris, ringkasBaris, perangkat] = await Promise.all([
+    [baris, ringkasBaris, perangkat, perangkatDisposisi] = await Promise.all([
       sbGet("wa_log?select=" + KOLOM_ARSIP + filter + "&order=waktu.desc&limit=" + (PER_HALAMAN + 1) + "&offset=" + hal * PER_HALAMAN),
       sbGet("wa_log?select=waktu,jenis,berhasil" + lingkup + "&waktu=gte." + encodeURIComponent(sejak30) + "&order=waktu.desc&limit=10000"),
       statusPerangkat(q.segarkan === "1"),
+      penuh && adaPerangkatKedua() ? statusPerangkat(q.segarkan === "1", "disposisi") : null,
     ]);
   } catch (e) {
     if (/column|PGRST204|42703/i.test(e.message)) return res.status(503).json({ error: "Monitor WA belum aktif — jalankan migrasi 2026-10-14_monitor_wa.sql." });
@@ -297,9 +311,13 @@ async function monitor(req, res) {
     perJenis: Object.entries(perJenis).map(([jenis, v]) => ({ jenis, ...v })).sort((a, b) => (b.ok + b.gagal) - (a.ok + a.gagal)),
     arsip, lanjut: ada, hal,
     perangkat: perangkat || null,
+    perangkatDisposisi: perangkatDisposisi || null,
     webhook: penuh && kunci && host ? {
       status: "https://" + host + "/api/whatsapp?op=wa_status&k=" + kunci,
       perangkat: "https://" + host + "/api/whatsapp?op=wa_perangkat&k=" + kunci,
+      // Perangkat kedua: status pesan memakai alamat yang sama; status
+      // perangkat memakai alamatnya sendiri agar tidak tertukar.
+      perangkatDisposisi: adaPerangkatKedua() ? "https://" + host + "/api/whatsapp?op=wa_perangkat&k=" + kunci + "&p=disposisi" : null,
     } : null,
     masaArsipHari: MASA_ARSIP_HARI,
     ulang,

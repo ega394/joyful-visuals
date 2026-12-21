@@ -335,6 +335,8 @@ function jawabanPejabat(jawaban, id, pim, ke, kabar = []) {
 // ── akhir salinan ─────────────────────────────────────────────────────
 
 const PERAN_KELOLA = ["kabag", "kasubbag_protokol", "superadmin"];
+// Saklar kirim otomatis dan masa tenang (tanpa nomor pejabat): juga Admin RK.
+const PERAN_SETELAN = [...PERAN_KELOLA, "admin_rk"];
 // Peran yang dapat mengubah kehadiran pimpinan (pemicu), plus Sespri (kirim ulang).
 const PERAN_PICU = ["walikota", "wakilwalikota", "ajudan_walikota", "ajudan_wakilwalikota",
   "sespri_walikota", "sespri_wakilwalikota", "kabag", "kasubbag_protokol", "kasubbag_komdokpim", "admin_rk", "superadmin"];
@@ -638,6 +640,60 @@ async function kabariSespri(ev, hasil, { acaraBatal = false } = {}) {
   }
 }
 
+// ── Susulan ─────────────────────────────────────────────────────────
+// Agenda mendatang yang sudah diwakilkan kepada pejabat bernomor tetapi
+// belum pernah dikabari — misalnya disposisinya ditetapkan sebelum kirim
+// otomatis dinyalakan, atau permintaan kirim dari perangkat pengubah tidak
+// sampai — dimasukkan ke antrean. Yang dilewati: acara hari ini yang sudah
+// mulai, pejabat tanpa nomor, dan kabar yang kiriman terakhirnya gagal
+// (itu dikirim ulang Sespri lewat "Coba lagi"), supaya penyapu terjadwal
+// tidak mengulang kiriman atau notifikasi yang sama setiap 5 menit.
+const MAKS_SUSULAN = 30;
+function sudahMulai(ev) {
+  if (!ev.tanggal || ev.tanggal !== hariIniWita()) return false;
+  const m = /^(\d{1,2})[.:](\d{2})/.exec(String(ev.jam || "").trim());
+  if (!m) return false;
+  const kini = new Date(Date.now() + 8 * 3600000);
+  return kini.getUTCHours() * 60 + kini.getUTCMinutes() >= Number(m[1]) * 60 + Number(m[2]);
+}
+async function susulkan() {
+  const setelan = await bacaSetelan();
+  if (!setelan.aktif) return 0;
+  const [rows, buku] = await Promise.all([
+    sbGet("jadwal?select=id,data&data->>alur=eq.disetujui&data->>tanggal=gte." + hariIniWita() + "&limit=300"),
+    bacaBuku(),
+  ]);
+  const bernomor = new Set(buku.filter((b) => b.aktif && b.nomor).map((b) => b.kunci));
+  const jedaMs = setelan.jeda_menit * 60000;
+  let n = 0;
+  for (const r of rows || []) {
+    const ev = r && r.data;
+    if (!ev || (ev.statusWK !== "diwakilkan" && ev.statusWWK !== "diwakilkan")) continue;
+    if (ev.id === undefined) ev.id = r.id;
+    if (!agendaBerlaku(ev) || sudahMulai(ev)) continue;
+    const log = await sbGet("wa_log?select=rujukan,berhasil,state,waktu&rujukan=like." + encodeURIComponent("dsp:" + ev.id + ":*") + "&order=waktu.asc&limit=300");
+    const akhir = new Map((log || []).map((x) => [x.rujukan, x]));
+    const tugas = ["wk", "wwk"].flatMap((pim) =>
+      tugasTerusan(ev, pim, { kabar: [...kabarDariLog(log, ev.id, pim), ...kabarDariJejak(ev, pim)], jedaMs }))
+      .filter((t) => !t.selesai && bernomor.has(normalSebutan(t.ke)) && !(akhir.get(t.rujukan) && akhir.get(t.rujukan).berhasil === false));
+    if (!tugas.length) continue;
+    await antrekan(ev.id, Math.max(Date.now(), ...tugas.map((t) => t.tenangPada || 0)));
+    if (++n >= MAKS_SUSULAN) break;
+  }
+  return n;
+}
+
+// Penyapu terjadwal: cron Vercel paket Hobby hanya harian, jadi antrean
+// juga disapu dari penjadwal Supabase (pg_cron + pg_net) setiap 5 menit
+// lewat GET /api/whatsapp?op=disposisi_sapu&k=KUNCI. KUNCI = HMAC rahasia
+// disposisi; alamat lengkapnya hanya ditampilkan kepada Kabag/Kasubbag.
+const kunciSapu = () => { const r = rahasiaKonfirmasi(); return r ? crypto.createHmac("sha256", r).update("sapu-disposisi-v1").digest("hex").slice(0, 32) : ""; };
+function kunciSapuCocok(k) {
+  const a = Buffer.from(String(k || "")), b = Buffer.from(kunciSapu());
+  return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+const alamatSapu = () => (kunciSapu() ? BASIS_URL + "/api/whatsapp?op=disposisi_sapu&k=" + kunciSapu() : "");
+
 /** Status untuk kartu agenda: setelan, sebutan di buku, kiriman 14 hari. Menyapu antrean dulu. */
 async function statusDisposisi({ lengkap = false } = {}) {
   await sapuAntrean().catch((e) => console.warn("[disposisi] sapu:", e.message));
@@ -754,12 +810,33 @@ async function simpanKonfirmasi(tk, { jawaban, keterangan }) {
 /** Tampilan publik halaman konfirmasi (tanpa data agenda mentah). */
 const tampilKonfirmasi = ({ ev, ...k }) => ({ ...k, jawaban: k.jawaban ? { jawaban: k.jawaban.jawaban, keterangan: k.jawaban.keterangan, waktu: k.jawaban.waktu } : null });
 
-const OPS = ["buku_pejabat", "buku_pejabat_simpan", "disposisi_kirim", "disposisi_status", "disposisi_tautan", "konfirmasi_disposisi"];
+const OPS = ["buku_pejabat", "buku_pejabat_simpan", "disposisi_kirim", "disposisi_status", "disposisi_tautan", "konfirmasi_disposisi", "disposisi_setelan", "disposisi_sapu"];
 
 async function tanganiDisposisi(req, res) {
   const op = String((req.query || {}).op || "");
   const body = typeof req.body === "object" && req.body ? req.body : {};
   try {
+    // Penyapu terjadwal (penjadwal Supabase): tanpa sesi, dijaga kunci.
+    if (op === "disposisi_sapu") {
+      res.setHeader("Cache-Control", "no-store");
+      if (!kunciSapuCocok((req.query || {}).k)) return res.status(403).json({ error: "Kunci tidak sah." });
+      const susul = await susulkan().catch((e) => { console.warn("[disposisi] susul:", e.message); return 0; });
+      const disapu = await sapuAntrean().catch((e) => { console.warn("[disposisi] sapu:", e.message); return 0; });
+      return res.status(200).json({ ok: true, susul, disapu });
+    }
+    // Saklar kirim otomatis dan masa tenang saja (tanpa nomor), untuk Admin RK juga.
+    if (op === "disposisi_setelan") {
+      const u = await wajibSesi(req, res, { peran: PERAN_SETELAN });
+      if (!u) return;
+      if (req.method === "GET") return res.status(200).json({ ...(await bacaSetelan()), nomorKhusus: !!process.env.FONNTE_TOKEN_DISPOSISI });
+      if (req.method === "POST") {
+        const lama = await bacaSetelan();
+        const setelan = await simpanSetelan({ aktif: body.otomatis === undefined ? lama.aktif : body.otomatis === true,
+          jeda_menit: body.jeda_menit === undefined ? lama.jeda_menit : body.jeda_menit }, u.username);
+        const susul = !lama.aktif && setelan.aktif ? await susulkan().catch(() => 0) : 0;
+        return res.status(200).json({ ...setelan, susul, nomorKhusus: !!process.env.FONNTE_TOKEN_DISPOSISI });
+      }
+    }
     if (op === "disposisi_status" && req.method === "GET") {
       const u = await wajibSesi(req, res);
       if (!u) return;
@@ -795,6 +872,7 @@ async function tanganiDisposisi(req, res) {
       return res.status(200).json({
         daftar: daftar.map((b) => ({ sebutan: b.sebutan, nama: b.nama || "", nomor: tampilNomor(b.nomor), aktif: b.aktif })),
         otomatis: setelan.aktif, jeda_menit: setelan.jeda_menit, nomorKhusus: !!process.env.FONNTE_TOKEN_DISPOSISI,
+        alamatSapu: alamatSapu(),
       });
     }
     if (op === "buku_pejabat_simpan" && req.method === "POST") {
@@ -804,7 +882,8 @@ async function tanganiDisposisi(req, res) {
       const lama = await bacaSetelan();
       const setelan = typeof body.otomatis === "boolean"
         ? await simpanSetelan({ aktif: body.otomatis, jeda_menit: body.jeda_menit === undefined ? lama.jeda_menit : body.jeda_menit }, u.username) : lama;
-      return res.status(200).json({
+      const susul = !lama.aktif && setelan.aktif ? await susulkan().catch(() => 0) : 0;
+      return res.status(200).json({ susul, alamatSapu: alamatSapu(),
         daftar: daftar.map((b) => ({ sebutan: b.sebutan, nama: b.nama || "", nomor: tampilNomor(b.nomor), aktif: b.aktif })),
         otomatis: setelan.aktif, jeda_menit: setelan.jeda_menit, nomorKhusus: !!process.env.FONNTE_TOKEN_DISPOSISI,
       });
@@ -817,7 +896,7 @@ async function tanganiDisposisi(req, res) {
 }
 
 module.exports = {
-  OPS, tanganiDisposisi, kirimDisposisi, prosesDisposisi, sapuAntrean, statusDisposisi, simpanBuku, kabarAcaraBatal,
+  OPS, tanganiDisposisi, kirimDisposisi, prosesDisposisi, sapuAntrean, susulkan, statusDisposisi, simpanBuku, kabarAcaraBatal,
   // untuk uji kesamaan dengan src/lib/teruskanDisposisi.js
   pesanPenunjukan, pesanPencabutan, pesanAcaraBatal, penerimaAcaraBatal, jawabanPejabat,
   tautanKonfirmasi, bacaTokenKonfirmasi, keadaanKonfirmasi, simpanKonfirmasi, tugasTerusan, jejakWakil, masaPenunjukan, kabarDariLog, kabarDariJejak, rujukanDisposisi, normalSebutan,

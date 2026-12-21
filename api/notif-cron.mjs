@@ -865,7 +865,7 @@ export default async function handler(req, res) {
   // Antrean WA disposisi yang masa tenangnya lewat ketika tidak ada yang
   // membuka aplikasi (mis. semalam) ikut disapu di setiap cron, termasuk
   // slot grup pagi, supaya penunjukan sampai sebelum acara pagi.
-  try { await disposisi.sapuAntrean(); }
+  try { await disposisi.susulkan(); await disposisi.sapuAntrean(); }
   catch (e) { console.warn("[DISPOSISI] sapu:", e?.message || e); }
 
   // Rekap WA ke grup (setelan & jam di Monitor WA). Satu cron per pilihan

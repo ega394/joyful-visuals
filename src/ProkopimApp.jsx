@@ -1614,12 +1614,25 @@ function Toast({msg,type}){
 // Isian nama pejabat yang mewakili. Disimpan saat kolom ditinggalkan atau
 // Enter ditekan — dulu setiap huruf langsung disimpan (dan disinkronkan),
 // sehingga "Asisten" tercatat sebagai A, As, Asi, ….
+// Nama yang diketik bebas tidak ada di Buku Pejabat, sehingga tidak bernomor:
+// WA penunjukan tidak terkirim otomatis dan Sespri harus meneruskannya manual.
+function PeringatanLuarBuku({nama}){
+  const st=useStatusDisposisi();
+  const v=String(nama||"").replace(/\s+/g," ").trim().toLowerCase();
+  if(!v||!st.dimuat||!st.buku.length)return null;
+  const b=st.buku.find(x=>String(x.sebutan).replace(/\s+/g," ").trim().toLowerCase()===v);
+  if(b&&b.ada_nomor)return null;
+  return <div style={{fontSize:11.5,color:"#B45309",background:"#FFFBEB",border:"1px solid #FDE68A",borderRadius:8,padding:"6px 9px",lineHeight:1.5}}>
+    ⚠️ {b?"Pejabat ini belum bernomor di Buku Pejabat":"Nama ini tidak ada di Buku Pejabat"} — WA penunjukan <b>tidak terkirim otomatis</b>; Sespri meneruskan manual. Pilih dari daftar di atas bila pejabatnya ada.
+  </div>;
+}
 function IsianWakil({nilai,onSimpan,...rest}){
   const[isi,setIsi]=useState(nilai||"");
   useEffect(()=>{setIsi(nilai||"");},[nilai]);
   const simpan=()=>{const v=isi.trim();if(v!==(nilai||"").trim())onSimpan(v);};
-  return <input {...rest} value={isi} onChange={e=>setIsi(e.target.value)} onBlur={simpan}
-    onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur();}}}/>;
+  return <><input {...rest} value={isi} onChange={e=>setIsi(e.target.value)} onBlur={simpan}
+    onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur();}}}/>
+    <PeringatanLuarBuku nama={nilai}/></>;
 }
 function DelegateModal({label,onConfirm,onCancel}){
   const[sel,setSel]=useState("");const[cust,setCust]=useState("");const fin=sel==="__c__"?cust:sel;
@@ -1631,7 +1644,8 @@ function DelegateModal({label,onConfirm,onCancel}){
         {daftarPejabat().map(p=><button key={p} onClick={()=>setSel(p===sel?"":p)} style={{padding:"10px 13px",borderRadius:9,border:"1.5px solid "+(sel===p?NAVY:"#e2e8f0"),background:sel===p?"#EBF0FA":"white",color:sel===p?NAVY:"#334155",cursor:"pointer",fontSize:13,textAlign:"left",fontWeight:sel===p?700:400}}>{p}</button>)}
         <button onClick={()=>setSel("__c__")} style={{padding:"10px 13px",borderRadius:9,border:"1.5px solid "+(sel==="__c__"?NAVY:"#e2e8f0"),background:sel==="__c__"?"#EBF0FA":"white",color:sel==="__c__"?NAVY:"#334155",cursor:"pointer",fontSize:13,textAlign:"left"}}>Pejabat lainnya...</button>
       </div>
-      {sel==="__c__"&&<input placeholder="Nama pejabat..." value={cust} onChange={e=>setCust(e.target.value)} style={{width:"100%",padding:"10px 12px",borderRadius:9,border:"1.5px solid #e2e8f0",fontSize:14,marginBottom:12}}/>}
+      {sel==="__c__"&&<input placeholder="Nama pejabat..." value={cust} onChange={e=>setCust(e.target.value)} style={{width:"100%",padding:"10px 12px",borderRadius:9,border:"1.5px solid #e2e8f0",fontSize:14,marginBottom:8}}/>}
+      {sel==="__c__"&&cust.trim()&&<div style={{marginBottom:12}}><PeringatanLuarBuku nama={cust}/></div>}
       {fin&&<div style={{background:"#f0f9ff",borderRadius:8,padding:"8px 11px",marginBottom:12,border:"1px solid #bae6fd",fontSize:13,color:"#0284c7"}}><strong>{fin}</strong> akan mewakili.</div>}
       <div style={{display:"flex",gap:8}}>
         <button onClick={onCancel} style={{flex:1,padding:"11px",borderRadius:9,border:"1.5px solid #e2e8f0",background:"white",color:"#64748b",cursor:"pointer",fontSize:13,fontWeight:600}}>Batal</button>

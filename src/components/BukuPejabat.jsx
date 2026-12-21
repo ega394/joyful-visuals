@@ -20,6 +20,7 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
   const [otomatis, setOtomatis] = useState(false);
   const [jeda, setJeda] = useState(5);
   const [nomorKhusus, setNomorKhusus] = useState(false);
+  const [alamatSapu, setAlamatSapu] = useState("");
   const [tersimpan, setTersimpan] = useState("");
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState("");
@@ -29,6 +30,7 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
     const tampil = isi.length ? isi : pejabatPerwakilan().map((s) => baru(s));
     const j = Number.isFinite(d.jeda_menit) ? d.jeda_menit : 5;
     setDaftar(tampil); setOtomatis(!!d.otomatis); setJeda(j); setNomorKhusus(!!d.nomorKhusus);
+    if (d.alamatSapu !== undefined) setAlamatSapu(d.alamatSapu || "");
     setTersimpan(isi.length ? JSON.stringify([tampil.map(({ _k, ...p }) => p), !!d.otomatis, j]) : "");
   }, []);
 
@@ -108,7 +110,7 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "Gagal (HTTP " + r.status + ")");
       terima(d); segarkanStatus();
-      if (showT) showT("✅ Buku Pejabat tersimpan" + (d.otomatis ? " · WA otomatis aktif" : ""));
+      if (showT) showT("✅ Buku Pejabat tersimpan" + (d.otomatis ? " · WA otomatis aktif" : "") + (d.susul ? " · " + d.susul + " agenda disusulkan" : ""));
     } catch (e) { setGalat(e.message); }
     finally { setSibuk(false); }
   };
@@ -206,6 +208,87 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
         </button>
         {!berubah && tersimpan && <span style={{ fontSize: 12, color: "#64748B" }}>Tersimpan</span>}
       </div>
+      {galat && <div style={{ fontSize: 12.5, color: "#B91C1C", marginTop: 8 }}>{galat}</div>}
+      {alamatSapu && <PenyapuTerjadwal alamat={alamatSapu} showT={showT} />}
+    </div>
+  );
+}
+
+/**
+ * Penyapu antrean tiap 5 menit dari penjadwal Supabase (pg_cron + pg_net),
+ * karena cron Vercel paket Hobby hanya harian. Sekali atur: salin SQL ini ke
+ * SQL Editor Supabase. Alamatnya memuat kunci rahasia; jangan dibagikan.
+ */
+function PenyapuTerjadwal({ alamat, showT }) {
+  const sql = "create extension if not exists pg_cron with schema pg_catalog;\ncreate extension if not exists pg_net with schema extensions;\n" +
+    "select cron.unschedule('sapu-disposisi') where exists (select 1 from cron.job where jobname = 'sapu-disposisi');\n" +
+    "select cron.schedule('sapu-disposisi', '*/5 * * * *',\n  $$select net.http_get('" + alamat + "')$$);";
+  return (
+    <details style={{ marginTop: 12, fontSize: 12.5, color: "#475569", lineHeight: 1.6 }}>
+      <summary style={{ cursor: "pointer", fontWeight: 800, color: NAVY }}>⏱️ Kirim antrean tiap 5 menit (sekali atur di Supabase)</summary>
+      <div style={{ marginTop: 6 }}>
+        Tanpa ini, WA penunjukan baru terkirim saat ada pemantau yang membuka aplikasi atau saat cron harian berjalan.
+        Salin SQL berikut ke <b>SQL Editor</b> Supabase lalu jalankan sekali. Setiap 5 menit peladen juga menyusulkan agenda mendatang
+        yang sudah diwakilkan tetapi belum dikabari. SQL ini memuat kunci rahasia; jangan dibagikan.
+      </div>
+      <textarea readOnly value={sql} rows={6} onFocus={(e) => e.target.select()}
+        style={{ width: "100%", boxSizing: "border-box", marginTop: 6, padding: 8, borderRadius: 8, border: "1px solid #CBD5E1", fontFamily: "monospace", fontSize: 11.5 }} />
+      <button type="button" onClick={() => { navigator.clipboard?.writeText(sql); showT && showT("SQL disalin"); }}
+        style={{ marginTop: 4, padding: "6px 12px", borderRadius: 8, border: "1px solid #CBD5E1", background: "white", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>Salin SQL</button>
+    </details>
+  );
+}
+
+/**
+ * Saklar kirim WA otomatis disposisi dan masa tenang, tanpa daftar nomor
+ * pejabat. Untuk Admin RK (Monitor WA lingkup eksternal); Kabag dan
+ * Kasubbag memakai panel Buku Pejabat lengkap.
+ */
+export function SaklarDisposisi({ ambil, showT, kotak }) {
+  const [s, setS] = useState(null);
+  const [sibuk, setSibuk] = useState(false);
+  const [galat, setGalat] = useState("");
+  useEffect(() => {
+    ambil("/api/whatsapp?op=disposisi_setelan").then(async (r) => {
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Gagal (HTTP " + r.status + ")");
+      setS(d);
+    }).catch((e) => setGalat(e.message));
+  }, [ambil]);
+  const simpan = async (ubah) => {
+    setSibuk(true); setGalat("");
+    try {
+      const r = await ambil("/api/whatsapp?op=disposisi_setelan", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ otomatis: s.aktif, jeda_menit: s.jeda_menit, ...ubah }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Gagal (HTTP " + r.status + ")");
+      setS(d); segarkanStatus();
+      if (showT) showT(d.aktif ? "🟢 Kirim WA otomatis aktif" + (d.susul ? " · " + d.susul + " agenda disusulkan" : "") : "⚪ Kirim WA otomatis dimatikan");
+    } catch (e) { setGalat(e.message); }
+    finally { setSibuk(false); }
+  };
+  if (!s && !galat) return null;
+  return (
+    <div style={{ ...kotak }}>
+      <div style={{ fontSize: 14.5, fontWeight: 800, color: NAVY }}>📨 WA otomatis disposisi</div>
+      <div style={{ fontSize: 12.5, color: "#475569", marginTop: 4, lineHeight: 1.6 }}>
+        Begitu pimpinan diwakilkan, pejabat yang mewakili menerima WA penunjukan dari {s && s.nomorKhusus ? "nomor WA khusus disposisi" : "nomor WA utama aplikasi"}.
+        Daftar pejabat dan nomornya dikelola Kabag dan Kasubbag di Buku Pejabat.
+      </div>
+      {s && <>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, fontSize: 13.5, fontWeight: 700, color: s.aktif ? "#15803D" : "#475569", cursor: sibuk ? "wait" : "pointer" }}>
+          <input type="checkbox" checked={!!s.aktif} disabled={sibuk} onChange={(e) => simpan({ otomatis: e.target.checked })} style={{ width: 18, height: 18 }} />
+          {s.aktif ? "🟢 Kirim WA otomatis aktif" : "⚪ Kirim WA otomatis mati (Sespri meneruskan manual)"}
+        </label>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8, fontSize: 13, color: "#334155" }}>
+          <span style={{ fontWeight: 700 }}>Masa tenang</span>
+          <select value={s.jeda_menit} disabled={sibuk} onChange={(e) => simpan({ jeda_menit: Number(e.target.value) })} style={{ padding: "7px 10px", borderRadius: 9, border: "1.5px solid #CBD5E1", fontSize: 13, fontFamily: "inherit", background: "white" }}>
+            {[0, 2, 5, 10, 15].map((m) => <option key={m} value={m}>{m ? m + " menit" : "Tanpa jeda"}{m === 5 ? " (bawaan)" : ""}</option>)}
+          </select>
+        </div>
+      </>}
       {galat && <div style={{ fontSize: 12.5, color: "#B91C1C", marginTop: 8 }}>{galat}</div>}
     </div>
   );
