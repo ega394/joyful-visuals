@@ -30,6 +30,7 @@ const { fmtJamDuaZona } = require("./_zona.js");
 const { modeBaru } = require("./_struktur.js");
 const { waktuKirim } = require("./_grupPagi.js");
 const { pushKePeran } = require("./_dorong.js");
+const { fetchDB } = require("./_basis.js");
 
 const SUPA_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
@@ -38,7 +39,7 @@ const H = (prefer) => ({
   Authorization: "Bearer " + SUPA_KEY, ...(prefer ? { Prefer: prefer } : {}),
 });
 async function sbGet(path) {
-  const r = await fetch(SUPA_URL + "/rest/v1/" + path, { headers: H() });
+  const r = await fetchDB(SUPA_URL + "/rest/v1/" + path, { headers: H() });
   if (!r.ok) throw Object.assign(new Error("Basis data: " + r.status + " " + (await r.text()).slice(0, 160)), { status: 502 });
   return r.json();
 }
@@ -351,12 +352,15 @@ const bagianSingkat = async () => ((await modeBaru()) ? "Bagian Umum" : "Protoko
 // Setelan: { aktif, jeda_menit } — jeda = masa tenang sebelum WA dikirim.
 const JEDA_PILIHAN = [0, 2, 5, 10, 15];
 const jedaSah = (v) => (JEDA_PILIHAN.includes(Number(v)) ? Number(v) : JEDA_BAWAAN_MENIT);
-async function bacaSetelan() {
+async function bacaSetelan({ ketat = false } = {}) {
   try {
     const r = await sbGet("pengaturan_aplikasi?kunci=eq." + KUNCI_SETELAN + "&select=nilai");
     const n = (r && r[0] && r[0].nilai) || {};
     return { aktif: !!n.aktif, jeda_menit: jedaSah(n.jeda_menit) };
-  } catch { return { aktif: false, jeda_menit: JEDA_BAWAAN_MENIT }; }
+  } catch (e) {
+    if (ketat) throw e;
+    return { aktif: false, jeda_menit: JEDA_BAWAAN_MENIT };
+  }
 }
 async function simpanSetelan({ aktif, jeda_menit }, oleh) {
   const nilai = { aktif: !!aktif, jeda_menit: jedaSah(jeda_menit), diubah_oleh: oleh, diubah_pada: new Date().toISOString() };
@@ -365,6 +369,7 @@ async function simpanSetelan({ aktif, jeda_menit }, oleh) {
     body: JSON.stringify({ kunci: KUNCI_SETELAN, nilai, diubah_oleh: oleh, diubah_pada: nilai.diubah_pada }),
   });
   if (!r.ok) throw Object.assign(new Error("Setelan tidak tersimpan (" + r.status + ")."), { status: 502 });
+  lupakanTampilan();
   return { aktif: nilai.aktif, jeda_menit: nilai.jeda_menit };
 }
 
@@ -383,6 +388,7 @@ async function bacaBuku() {
 /** Ganti seluruh isi Buku Pejabat dengan `daftar` (urutan = urutan daftar). */
 async function simpanBuku(daftar, oleh) {
   if (!Array.isArray(daftar)) throw Object.assign(new Error("Daftar pejabat tidak sah."), { status: 400 });
+  lupakanTampilan();
   if (daftar.length > MAKS_PEJABAT) throw Object.assign(new Error("Paling banyak " + MAKS_PEJABAT + " pejabat."), { status: 400 });
   const kini = new Date().toISOString();
   const baris = [], terpakai = new Set();
@@ -419,9 +425,10 @@ const tampilNomor = (n) => {
 // ── Antrean masa tenang ─────────────────────────────────────────────
 // Setiap perubahan kehadiran menulis (atau menggeser) satu baris antrean
 // per agenda dengan jatuh_tempo = perubahan terakhir + jeda. Antrean
-// disapu setiap kali aplikasi meminta status (Sespri, Kabag, Kasubbag,
-// Admin RK menyegarkan tiap 2 menit; semua pengguna saat membuka aplikasi)
-// dan di setiap cron.
+// disapu ketika aplikasi meminta status (Sespri, Kabag, Kasubbag, Admin RK
+// menyegarkan tiap 5 menit; semua pengguna saat membuka aplikasi), paling
+// sering sekali tiap SELA_SAPU_MS per proses, dan di setiap cron. Perangkat
+// yang mengubah kehadiran meminta sapuan tepat sesudah masa tenang (sapu=1).
 //
 // Pengiriman satu agenda selalu lewat "sewa" baris antreannya: UPDATE
 // bersyarat (jatuh tempo, belum disewa) yang hanya dimenangkan satu
@@ -436,7 +443,7 @@ const batasWaktu = (ms) => (typeof AbortSignal !== "undefined" && AbortSignal.ti
 
 /** Tulis/geser jatuh tempo; sewa yang sedang berjalan tidak disentuh. */
 async function antrekan(id, jatuhTempo) {
-  const r = await fetch(SUPA_URL + "/rest/v1/antrean_disposisi?on_conflict=id", {
+  const r = await fetchDB(SUPA_URL + "/rest/v1/antrean_disposisi?on_conflict=id", {
     method: "POST", headers: H("resolution=merge-duplicates,return=minimal"),
     body: JSON.stringify({ id: String(id), jatuh_tempo: iso(jatuhTempo) }),
   });
@@ -446,7 +453,7 @@ async function antrekan(id, jatuhTempo) {
 async function sewa(id) {
   const kini = iso(Date.now());
   const sampai = iso(Date.now() + SEWA_MS);
-  const r = await fetch(SUPA_URL + "/rest/v1/antrean_disposisi?jatuh_tempo=lte." + encodeURIComponent(kini) +
+  const r = await fetchDB(SUPA_URL + "/rest/v1/antrean_disposisi?jatuh_tempo=lte." + encodeURIComponent(kini) +
     "&or=(diproses_sampai.is.null,diproses_sampai.lt." + encodeURIComponent(kini) + ")" +
     (id !== undefined ? "&id=eq." + encodeURIComponent(String(id)) : "") + "&order=jatuh_tempo.asc", {
     method: "PATCH", headers: H("return=representation"), body: JSON.stringify({ diproses_sampai: sampai }),
@@ -647,7 +654,7 @@ async function kabariSespri(ev, hasil, { acaraBatal = false } = {}) {
 // sampai — dimasukkan ke antrean. Yang dilewati: acara hari ini yang sudah
 // mulai, pejabat tanpa nomor, dan kabar yang kiriman terakhirnya gagal
 // (itu dikirim ulang Sespri lewat "Coba lagi"), supaya penyapu terjadwal
-// tidak mengulang kiriman atau notifikasi yang sama setiap 5 menit.
+// tidak mengulang kiriman atau notifikasi yang sama setiap kali berjalan.
 const MAKS_SUSULAN = 30;
 function sudahMulai(ev) {
   if (!ev.tanggal || ev.tanggal !== hariIniWita()) return false;
@@ -660,8 +667,8 @@ async function susulkan() {
   const setelan = await bacaSetelan();
   if (!setelan.aktif) return 0;
   const [rows, buku] = await Promise.all([
-    // Hanya agenda yang diwakilkan: sapuan berjalan tiap 5 menit, jadi
-    // jangan menarik seluruh jadwal mendatang (hemat egress Supabase).
+    // Hanya agenda yang diwakilkan: berjalan berkala, jadi jangan menarik
+    // seluruh jadwal mendatang (hemat egress Supabase).
     sbGet("jadwal?select=id,data&data->>alur=eq.disetujui&data->>tanggal=gte." + hariIniWita() +
       "&or=(data->>statusWK.eq.diwakilkan,data->>statusWWK.eq.diwakilkan)&limit=300"),
     bacaBuku(),
@@ -687,7 +694,7 @@ async function susulkan() {
 }
 
 // Penyapu terjadwal: cron Vercel paket Hobby hanya harian, jadi antrean
-// juga disapu dari penjadwal Supabase (pg_cron + pg_net) setiap 5 menit
+// juga disapu dari penjadwal Supabase (pg_cron + pg_net) setiap 15 menit
 // lewat GET /api/whatsapp?op=disposisi_sapu&k=KUNCI. KUNCI dipilih Kabag
 // sendiri dan disimpan di env Vercel KUNCI_SAPU_DISPOSISI (min. 24 karakter);
 // SQL penjadwal diatur manual, tidak ditampilkan di aplikasi. Tanpa env
@@ -700,13 +707,34 @@ function kunciSapuCocok(k) {
   return crypto.timingSafeEqual(a, b);
 }
 
-/** Status untuk kartu agenda: setelan, sebutan di buku, kiriman 14 hari. Menyapu antrean dulu. */
-async function statusDisposisi({ lengkap = false } = {}) {
-  await sapuAntrean().catch((e) => console.warn("[disposisi] sapu:", e.message));
+// Setelan dan Buku Pejabat jarang berubah tetapi diminta setiap perangkat yang
+// menyegarkan status. Salinan 60 detik ini HANYA untuk tampilan; pengiriman
+// selalu membaca langsung.
+const UMUR_TAMPILAN_MS = 60000, SELA_SAPU_MS = 45000;
+let tampilan = null, sapuTerakhir = 0;
+const lupakanTampilan = () => { tampilan = null; };
+async function bacaTampilan() {
+  if (tampilan && Date.now() - tampilan.pada < UMUR_TAMPILAN_MS) return tampilan;
+  // Setelan gagal dibaca → galat (aplikasi mempertahankan status terakhirnya),
+  // bukan "kirim otomatis mati" yang keliru.
+  const [setelan, buku] = await Promise.all([bacaSetelan({ ketat: true }), bacaBuku().catch(() => null)]);
+  const baru = { pada: Date.now(), setelan, buku: buku || [] };
+  tampilan = buku ? baru : null;   // pembacaan gagal tidak disimpan
+  return baru;
+}
+
+/**
+ * Status untuk kartu agenda: setelan, sebutan di buku, kiriman 14 hari.
+ * Menyapu antrean dulu (dibatasi SELA_SAPU_MS; `sapu` = pasti menyapu).
+ */
+async function statusDisposisi({ lengkap = false, sapu = false } = {}) {
+  if (sapu || Date.now() - sapuTerakhir >= SELA_SAPU_MS) {
+    sapuTerakhir = Date.now();
+    await sapuAntrean().catch((e) => console.warn("[disposisi] sapu:", e.message));
+  }
   const sejak = encodeURIComponent(new Date(Date.now() - 14 * 86400000).toISOString());
-  const [setelan, buku, log] = await Promise.all([
-    bacaSetelan(),
-    bacaBuku().catch(() => []),
+  const [{ setelan, buku }, log] = await Promise.all([
+    bacaTampilan(),
     sbGet("wa_log?select=rujukan,berhasil,state,waktu&rujukan=like.dsp:*&waktu=gte." + sejak + "&order=waktu.asc&limit=2000").catch(() => []),
   ]);
   // Jawaban konfirmasi pejabat (keterangan bebas): hanya untuk peran yang mengurus disposisi.
@@ -826,7 +854,10 @@ async function tanganiDisposisi(req, res) {
     if (op === "disposisi_sapu") {
       res.setHeader("Cache-Control", "no-store");
       if (!kunciSapuCocok((req.query || {}).k)) return res.status(403).json({ error: "Kunci tidak sah." });
-      const susul = await susulkan().catch((e) => { console.warn("[disposisi] susul:", e.message); return 0; });
+      // Susulan memeriksa seluruh agenda mendatang yang diwakilkan, jadi cukup
+      // pada seperempat jam pertama; antreannya disapu setiap panggilan.
+      const susul = new Date().getUTCMinutes() >= 15 ? 0
+        : await susulkan().catch((e) => { console.warn("[disposisi] susul:", e.message); return 0; });
       const disapu = await sapuAntrean().catch((e) => { console.warn("[disposisi] sapu:", e.message); return 0; });
       return res.status(200).json({ ok: true, susul, disapu });
     }
@@ -846,7 +877,9 @@ async function tanganiDisposisi(req, res) {
     if (op === "disposisi_status" && req.method === "GET") {
       const u = await wajibSesi(req, res);
       if (!u) return;
-      return res.status(200).json(await statusDisposisi({ lengkap: peranDipegang(u).some((p) => PERAN_PICU.includes(p)) }));
+      return res.status(200).json(await statusDisposisi({
+        lengkap: peranDipegang(u).some((p) => PERAN_PICU.includes(p)), sapu: String((req.query || {}).sapu || "") === "1",
+      }));
     }
     // Halaman konfirmasi pejabat: publik, dijaga tanda HMAC pada tautan.
     if (op === "konfirmasi_disposisi" && (req.method === "GET" || req.method === "POST")) {

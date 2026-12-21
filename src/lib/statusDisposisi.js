@@ -15,9 +15,15 @@ const kabari = () => pendengar.forEach((f) => f());
 
 export const bacaStatus = () => keadaan;
 
-export async function segarkanStatus() {
+// Aplikasi sering dibuka-tutup; status yang baru dimuat tidak diminta ulang.
+let terakhir = 0;
+export const segarkanBilaBasi = (umurMs = 90000) => (Date.now() - terakhir >= umurMs ? segarkanStatus() : Promise.resolve());
+
+/** `sapu`: minta peladen pasti menyapu antrean (dipakai tepat sesudah masa tenang). */
+export async function segarkanStatus({ sapu = false } = {}) {
+  terakhir = Date.now();
   try {
-    const r = await sesiFetch("/api/whatsapp?op=disposisi_status");
+    const r = await sesiFetch("/api/whatsapp?op=disposisi_status" + (sapu ? "&sapu=1" : ""));
     if (!r.ok) return;
     const d = await r.json();
     keadaan = { dimuat: true, otomatis: !!d.otomatis, jeda: Number.isFinite(d.jeda_menit) ? d.jeda_menit : JEDA_BAWAAN_MENIT,
@@ -54,7 +60,7 @@ export async function kirimOtomatis(id, { segera = false } = {}) {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, segera }),
     });
     const d = await r.json().catch(() => ({}));
-    if (r.ok && d.tunda) setTimeout(segarkanStatus, Math.max(0, d.tunda - Date.now()) + 4000);
+    if (r.ok && d.tunda) setTimeout(() => segarkanStatus({ sapu: true }), Math.max(0, d.tunda - Date.now()) + 4000);
     await segarkanStatus();
     return r.ok ? d : { error: d.error || "HTTP " + r.status };
   } catch (e) {

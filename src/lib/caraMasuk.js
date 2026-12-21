@@ -14,11 +14,18 @@ const API = "/api/room-booking?op=";
 
 async function kirim(op, data, pakaiSesi = false) {
   const f = pakaiSesi ? sesiFetch : fetch;
-  const r = await f(API + op, {
-    method: data === undefined ? "GET" : "POST",
-    headers: { "Content-Type": "application/json" },
-    body: data === undefined ? undefined : JSON.stringify(data),
-  });
+  let r;
+  try {
+    r = await f(API + op, {
+      method: data === undefined ? "GET" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: data === undefined ? undefined : JSON.stringify(data),
+      signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined,
+    });
+  } catch (e) {
+    // Bukan pembatalan oleh pengguna (lihat dibatalkan): jangan ditelan diam-diam.
+    throw Object.assign(new Error("Server belum merespons. Periksa sambungan internet, lalu coba lagi beberapa menit lagi."), { status: 0, sebab: e });
+  }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(d.error || "Gagal (HTTP " + r.status + ")"), { status: r.status });
   return d;

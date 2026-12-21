@@ -10,6 +10,7 @@
 
 const webpush = require("web-push");
 const { peranDipegang } = require("./_sesi.js");
+const { fetchDB } = require("./_basis.js");
 
 const SUPA_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
@@ -22,7 +23,7 @@ const PERAN_PEMANTAU_WA = ["admin_rk", "kasubbag_protokol", "kabag"];
 const JEDA_PERINGATAN_MS = 60 * 60 * 1000;
 
 async function sbGet(path) {
-  const r = await fetch(SUPA_URL + "/rest/v1/" + path, { headers: H() });
+  const r = await fetchDB(SUPA_URL + "/rest/v1/" + path, { headers: H() });
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }

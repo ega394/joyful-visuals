@@ -53,9 +53,11 @@ import sespri from "./_sespri.js";
 import struktur from "./_struktur.js";
 import grupPagi from "./_grupPagi.js";
 import disposisi from "./_disposisi.js";
+import basis from "./_basis.js";
 import { daftarPengingatNaskah, LABEL_TUGAS_PENGINGAT } from "../src/lib/naskah.js";
 import { aturKasubbagGabungan } from "../src/lib/plh.js";
 const { catatWA, hasilFonnte } = walog;
+const { fetchDB } = basis;
 
 const SUPA_URL  = process.env.SUPABASE_URL  || process.env.VITE_SUPABASE_URL;
 const SUPA_KEY  = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
@@ -74,9 +76,12 @@ const H = () => ({
 });
 
 async function sbGet(path) {
-  const r = await fetch(`${SUPA_URL}/rest/v1/${path}`, { headers: H() });
-  if (!r.ok) return null;
-  return r.json();
+  // Basis data macet → null seperti galat lain, bukan menggantung sampai batas fungsi.
+  try {
+    const r = await fetchDB(`${SUPA_URL}/rest/v1/${path}`, { headers: H() }, 20000);
+    if (!r.ok) return null;
+    return await r.json();
+  } catch (e) { console.warn("[CRON] basis data:", e?.sebab || e?.message); return null; }
 }
 
 // ── Push ke PWA ──────────────────────────────────────────────

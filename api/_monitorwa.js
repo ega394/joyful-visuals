@@ -26,6 +26,7 @@
 const crypto = require("crypto");
 const { wajibSesi, peranDipegang } = require("./_sesi.js");
 const { peringatkanAdmin } = require("./_dorong.js");
+const { fetchDB } = require("./_basis.js");
 const { catatWA, hasilFonnte } = require("./_walog.js");
 const grupPagi = require("./_grupPagi.js");
 
@@ -44,7 +45,7 @@ const PER_HALAMAN = 50;
 const KOLOM_ARSIP = "id,waktu,jenis,sumber,peran,berhasil,catatan,nomor,nama_penerima,isi,rujukan,status_kirim,state,diperbarui_pada";
 
 async function sbGet(path) {
-  const r = await fetch(SUPA_URL + "/rest/v1/" + path, { headers: H() });
+  const r = await fetchDB(SUPA_URL + "/rest/v1/" + path, { headers: H() });
   if (!r.ok) throw Object.assign(new Error(await r.text()), { status: r.status });
   return r.json();
 }

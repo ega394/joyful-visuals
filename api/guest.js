@@ -14,6 +14,7 @@ import { namaBagianPendek } from "./_struktur.js";
 // sama seperti api/webpush.js.
 const webpush = require("web-push");
 const { peranPush } = require("./_sespri.js");
+const { fetchDB } = require("./_basis.js");
 
 const SUPA_URL = process.env.SUPABASE_URL    || process.env.VITE_SUPABASE_URL;
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
@@ -87,7 +88,7 @@ async function pastikanTidakSpam(noWA) {
 }
 
 async function sbGet(path) {
-  var r = await fetch(SUPA_URL + "/rest/v1/" + path, { headers: H() });
+  var r = await fetchDB(SUPA_URL + "/rest/v1/" + path, { headers: H() });
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }
