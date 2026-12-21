@@ -13,8 +13,8 @@
 
 | Tombol | Arti | Tindak lanjut |
 |---|---|---|
-| **✓ Hadir** | Pimpinan hadir sendiri | Penugasan dan persiapan berjalan |
-| **✗ Tidak Hadir** | Pimpinan tidak hadir dan tidak diwakilkan | Penyelenggara diberi tahu |
+| **✓ Hadir** | Pimpinan hadir sendiri | Persiapan yang sudah berjalan sejak jadwal disetujui diteruskan |
+| **✗ Tidak Hadir** | Pimpinan tidak hadir dan tidak diwakilkan | Penyelenggara diberi tahu; naskah dihentikan, penugasan dicabut, ruangan dibatalkan |
 | **↩ Delegasi ke Wakil WK** | Diteruskan kepada Wakil Wali Kota | Wakil Wali Kota menetapkan disposisinya sendiri |
 | **↗ Wakilkan ke Jajaran** | Diwakili pejabat lain | Pilih pejabat pada **Diwakilkan kepada siapa?** |
 

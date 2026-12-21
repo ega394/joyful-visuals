@@ -105,3 +105,55 @@ urgensi di menu Antrian (JT-02) dan perhitungan otomatis kegiatan mendadak (JT-0
 bergantung padanya diberi tanda **cara manual** dan tanggal batas peralihannya.
 
 **Status:** Keputusan Kabag.
+
+## S-11. Beban Kasubbag PKDP
+
+**Kritik.** Kasubbag PKDP memegang 16 dari 47 langkah SOP 1, terbanyak di antara semua
+pelaksana. Jalur yang berjalan bersamaan tetap dapat tertahan di satu meja.
+
+**Usulan.** Penelaah pengganti ditunjuk tertulis untuk telaah yang ringan, yaitu konsep undangan
+dan bahan publikasi. Kabag Umum memantau tunggakannya dari ringkasan pukul 16.00.
+
+**Status:** Keputusan Kabag.
+
+## S-12. Kepastian Pejabat pada H-1 Pukul 16.00
+
+**Kritik.** Pejabat yang belum menjawab baru dihubungi pada H-1 pukul 16.00. Bila ternyata
+berhalangan, penggantinya menerima penunjukan kurang dari sehari sebelum acara.
+
+**Usulan.** Penelusuran dimajukan ke **H-1 pukul 10.00** untuk acara yang disposisinya sudah
+ditetapkan pada H-2 atau sebelumnya. Pukul 16.00 menjadi batas terakhir.
+
+**Status:** Keputusan Kabag.
+
+## S-13. Pembatalan Menghapus Jadwal
+
+**Kritik.** Persetujuan pembatalan menghapus jadwal secara permanen dari aplikasi. Riwayat
+kegiatan yang batal hilang, padahal diperlukan untuk laporan dan arsip.
+
+**Usulan.** Aplikasi diubah agar jadwal yang batal **diarsipkan** dengan status Dibatalkan.
+Sampai fitur itu siap, daftar pihak dan alasan pembatalan dicatat Kasubbag PKDP (P-40).
+
+**Status:** Keputusan Kabag.
+
+## S-14. Angka Waktu yang Ditetapkan dalam Telaah
+
+**Kritik.** Beberapa angka diusulkan dalam telaah dan belum diuji di lapangan: petugas hadir 60
+menit sebelum acara, penugasan H-3, koordinasi penyelenggara H-2, titik temu H-1 pukul 17.00,
+bahan publikasi 12 jam, pemeriksaan permohonan audiensi 4 jam kerja, dan pembagian dua waktu naskah.
+
+**Usulan.** Kabag Umum mengonfirmasi angka itu sebelum penetapan, lalu mengujinya bersama O-7
+selama satu bulan pelaksanaan.
+
+**Status:** Keputusan Kabag.
+
+## S-15. Permohonan Audiensi yang Tidak Dilengkapi
+
+**Kritik.** SOP 2 langkah 3 tidak memberi batas waktu bagi pemohon untuk melengkapi permohonan.
+Permohonan dapat menggantung tanpa akhir.
+
+**Usulan.** Permohonan ditutup bila tidak dilengkapi dalam **5 hari kerja** sesudah pemohon
+dihubungi, dan pemohon dapat mengajukan kembali. Ketentuan ini perlu dibahas dalam forum
+konsultasi publik karena menyangkut hak pemohon.
+
+**Status:** Keputusan Kabag.

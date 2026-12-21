@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { rekapKomunikasi, rentangPeriode, TARGET, BERITA_DICATAT_SEJAK, BERITA_TERBIT_SEJAK } from "../lib/indikatorKinerja.js";
+import { rekapKomunikasi, rentangPeriode, periksaCatatanTerbit, TARGET, BERITA_DICATAT_SEJAK, BERITA_TERBIT_SEJAK } from "../lib/indikatorKinerja.js";
 import { epochMulai } from "../lib/zona.js";
 import { samaPeran, kasubbagGabungan } from "../lib/plh.js";
 import { sebutKasubbagProtokol, sebutKasubbagKomdokpim } from "../lib/sebutan.js";
@@ -14,7 +14,9 @@ import { sebutKasubbagProtokol, sebutKasubbagKomdokpim } from "../lib/sebutan.js
  * Berita kegiatan dibaca dari akun Instagram resmi (@humas_tarakan) lewat
  * /api/room-booking?op=instagram. Kabag dan Kasubbag Komdokpim dapat
  * memilih postingan secara manual atau menolak tautan otomatis yang keliru;
- * pilihan itu tersimpan di agenda dan tercatat di riwayatnya.
+ * pilihan itu tersimpan di agenda dan tercatat di riwayatnya. Berita yang
+ * terbit di laman resmi, atau saat akun belum tersambung, dicatat manual
+ * dengan tautan dan jam terbitnya — tidak harus lewat AI Newsroom.
  */
 
 const NAVY = "#0A1628", GOLD = "#C9A84C", ABU = "#64748B", GARIS = "#E4EAF2";
@@ -123,6 +125,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
   const [saring, setSaring] = useState("perhatian");
   const [ig, setIg] = useState(null);          // { status, postingan } dari peladen
   const [pilih, setPilih] = useState(null);    // butir berita yang sedang dipilihkan postingannya
+  const [catat, setCatat] = useState(null);    // butir berita yang waktu terbitnya sedang dicatat
 
   const rentang = rentangPeriode(jenis, acuan);
   const sejak = rentang.dari < BERITA_TERBIT_SEJAK ? rentang.dari : BERITA_TERBIT_SEJAK;
@@ -223,22 +226,25 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
                   <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, lineHeight: 1.35 }}>{b.ev.namaAcara || "(tanpa nama acara)"}</div>
                   <div style={{ fontSize: 11.5, color: ABU, marginTop: 2, lineHeight: 1.5 }}>
                     {b.jenis === "sambutan" ? "Naskah sambutan" : "Berita kegiatan"} · acara {fmtTanggal(b.ev.tanggal)} · PJ {nama(b.pj)}
-                    <br />Tenggat {fmtWaktu(b.tenggat)} · {b.postingan !== undefined ? "Terbit" : "Selesai"} {fmtWaktu(b.selesai)}
+                    <br />Tenggat {fmtWaktu(b.tenggat)} · {b.jenis === "berita" && (igAktif || b.postingan) ? "Terbit" : "Selesai"} {fmtWaktu(b.selesai)}
                   </div>
-                  {b.postingan !== undefined && (
+                  {b.jenis === "berita" && (
                     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 6 }}>
                       {b.postingan ? (
                         <>
-                          <a href={b.postingan.permalink} target="_blank" rel="noopener" style={{ fontSize: 12, fontWeight: 700, color: "#1E3A6E" }}>Lihat postingan ↗</a>
-                          <span style={{ fontSize: 11, color: ABU }}>{b.cara === "manual" ? "dipilih manual" : "terdeteksi otomatis"}</span>
+                          <a href={b.postingan.permalink} target="_blank" rel="noopener" style={{ fontSize: 12, fontWeight: 700, color: "#1E3A6E" }}>Lihat berita ↗</a>
+                          <span style={{ fontSize: 11, color: ABU }}>{b.postingan.dicatat ? "dicatat manual" : b.cara === "manual" ? "dipilih manual" : "terdeteksi otomatis"}</span>
                           {bolehAtur && (b.cara === "manual"
-                            ? <button onClick={() => upd(b.ev.id, { beritaTerbit: null })} style={tombolKecil}>Batalkan pilihan</button>
+                            ? <button onClick={() => upd(b.ev.id, { beritaTerbit: null })} style={tombolKecil}>{b.postingan.dicatat ? "Batalkan catatan" : "Batalkan pilihan"}</button>
                             : <button onClick={() => upd(b.ev.id, { beritaTolak: [...(b.ev.beritaTolak || []), b.postingan.id] })} style={tombolKecil}>Bukan postingan ini</button>)}
                         </>
-                      ) : bolehAtur && igAktif && b.status !== "tanpa_kehadiran" ? (
-                        <button onClick={() => setPilih(b)} style={tombolKecil}>
-                          Pilih postingan{b.kandidat && b.kandidat.length ? ` · ${b.kandidat.length} kandidat` : ""}
-                        </button>
+                      ) : bolehAtur && b.status !== "tanpa_kehadiran" && Date.now() > epochMulai(b.ev) ? (
+                        <>
+                          {igAktif && <button onClick={() => setPilih(b)} style={tombolKecil}>
+                            Pilih postingan{b.kandidat && b.kandidat.length ? ` · ${b.kandidat.length} kandidat` : ""}
+                          </button>}
+                          <button onClick={() => setCatat(b)} style={tombolKecil}>Catat berita terbit</button>
+                        </>
                       ) : null}
                     </div>
                   )}
@@ -249,8 +255,8 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
           })}
           <div style={{ fontSize: 11, color: "#94A3B8", lineHeight: 1.6, marginTop: 10, borderTop: "1px solid #F1F5F9", paddingTop: 8 }}>
             {igAktif
-              ? <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {fmtTanggal(BERITA_TERBIT_SEJAK)}, dari jam terbit postingan di akun resmi. Kecocokan yang meragukan tidak dihitung sampai dipilih manual.</>
-              : <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {fmtTanggal(BERITA_DICATAT_SEJAK)}, dari jam persetujuan caption/rilis (Instagram belum tersambung).</>}
+              ? <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {fmtTanggal(BERITA_TERBIT_SEJAK)}, dari jam terbit postingan di akun resmi. Kecocokan yang meragukan tidak dihitung sampai dipilih manual.{" "}</>
+              : <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {fmtTanggal(BERITA_DICATAT_SEJAK)}, dari jam terbit yang dicatat, atau jam persetujuan caption/rilis bila belum dicatat (Instagram belum tersambung).{" "}</>}
             Naskah sambutan dihitung untuk setiap agenda berjenis Sambutan. Layanan yang tenggatnya belum lewat belum masuk hitungan.
           </div>
         </div>
@@ -260,6 +266,13 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
           onPilih={(p) => {
             upd(pilih.ev.id, { beritaTerbit: { id: p.id, permalink: p.permalink, terbit_at: p.terbit_at, oleh: user?.username, pada: new Date().toISOString() } });
             setPilih(null);
+          }} />
+      )}
+      {catat && (
+        <CatatTerbit ev={catat.ev} onTutup={() => setCatat(null)}
+          onSimpan={(c) => {
+            upd(catat.ev.id, { beritaTerbit: { ...c, dicatat: true, oleh: user?.username, pada: new Date().toISOString() } });
+            setCatat(null);
           }} />
       )}
     </div>
@@ -282,9 +295,46 @@ function StatusInstagram({ ig }) {
       <span>
         {ok
           ? <>Terhubung ke <b>@{s.username || "akun resmi"}</b> · diperbarui {fmtWaktu(Date.parse(s.sinkron_at))}</>
-          : <>Instagram belum tersambung — berita sementara dihitung dari jam persetujuan caption. {s.alasan || s.galat || ""}</>}
+          : <>Instagram belum tersambung — berita dihitung dari jam terbit yang dicatat, atau jam persetujuan caption bila belum dicatat. {s.alasan || s.galat || ""}</>}
         {ok && s.galat && <><br />⚠️ {s.galat}</>}
       </span>
+    </div>
+  );
+}
+
+// Mencatat berita yang terbit di luar pencocokan otomatis: laman resmi, atau
+// saat akun Instagram belum tersambung. Tautannya wajib sebagai bukti.
+function CatatTerbit({ ev, onSimpan, onTutup }) {
+  const [tautan, setTautan] = useState("");
+  const [lokal, setLokal] = useState("");
+  const [galat, setGalat] = useState("");
+  const isian = { width: "100%", boxSizing: "border-box", padding: "11px 12px", borderRadius: 10, border: "1.5px solid #CBD5E1", fontSize: 16, fontFamily: "inherit", color: NAVY, background: "white" };
+  const label = { display: "block", fontSize: 12.5, fontWeight: 700, color: NAVY, margin: "12px 0 5px" };
+  const simpan = (e) => {
+    e.preventDefault();
+    const h = periksaCatatanTerbit(ev, { tautan, lokal });
+    if (h.galat) setGalat(h.galat); else onSimpan(h);
+  };
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Catat berita terbit" onClick={onTutup}
+      style={{ position: "fixed", inset: 0, background: "rgba(10,22,40,.55)", zIndex: 1000, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      <form onSubmit={simpan} noValidate onClick={(e) => e.stopPropagation()}
+        style={{ background: "white", width: "100%", maxWidth: 560, maxHeight: "85vh", overflowY: "auto", borderRadius: "16px 16px 0 0", padding: "16px 16px 22px", boxSizing: "border-box" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>Catat berita terbit</div>
+            <div style={{ fontSize: 12, color: ABU, marginTop: 2 }}>{ev.namaAcara} · {fmtTanggal(ev.tanggal)}</div>
+          </div>
+          <button type="button" onClick={onTutup} aria-label="Tutup" style={{ ...tombolKecil, fontSize: 14 }}>✕</button>
+        </div>
+        <label style={label} htmlFor="terbit-tautan">Tautan berita di akun atau laman resmi</label>
+        <input id="terbit-tautan" type="url" inputMode="url" autoComplete="off" placeholder="https://" value={tautan} onChange={(e) => { setTautan(e.target.value); setGalat(""); }} style={isian} />
+        <label style={label} htmlFor="terbit-waktu">Tanggal dan jam terbit (WITA)</label>
+        <input id="terbit-waktu" type="datetime-local" value={lokal} onChange={(e) => { setLokal(e.target.value.slice(0, 16)); setGalat(""); }} style={isian} />
+        {galat && <div role="alert" style={{ marginTop: 10, fontSize: 12.5, fontWeight: 700, color: MERAH }}>{galat}</div>}
+        <button type="submit" style={{ width: "100%", marginTop: 14, padding: "13px", borderRadius: 11, border: "none", background: NAVY, color: "white", fontWeight: 800, fontSize: 14, fontFamily: "inherit", cursor: "pointer" }}>Simpan catatan</button>
+        <div style={{ fontSize: 11.5, color: ABU, lineHeight: 1.5, marginTop: 8 }}>Isi jam terbit yang tertera pada berita, bukan jam pencatatan. Nama pencatat dan waktunya masuk ke Riwayat Alur.</div>
+      </form>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  layananKomunikasi, rekapKomunikasi, rentangPeriode, kehadiranPimpinan, persen, BERITA_DICATAT_SEJAK,
+  layananKomunikasi, rekapKomunikasi, rentangPeriode, kehadiranPimpinan, persen, BERITA_DICATAT_SEJAK, periksaCatatanTerbit,
 } from "../lib/indikatorKinerja.js";
 
 const J = 3600000;
@@ -112,5 +112,36 @@ describe("rekap & periode", () => {
     expect(kehadiranPimpinan(acara())).toBe("hadir");
     expect(kehadiranPimpinan(acara({ statusWK: null }))).toBe("belum");
     expect(kehadiranPimpinan(acara({ statusWK: "diwakilkan" }))).toBe("tidak");
+  });
+});
+
+describe("IKU 3 — berita tidak harus disusun di AI Newsroom", () => {
+  const terbit = (t: number) => ({ terbit_at: iso(t), permalink: "https://contoh.go.id/berita/1", dicatat: true });
+  it("berita dari luar aplikasi terhitung dari jam terbit yang dicatat", () => {
+    const [b] = layananKomunikasi(acara({ beritaTerbit: terbit(SELESAI + 6 * J) }), SELESAI + 48 * J);
+    expect(b).toMatchObject({ jenis: "berita", status: "tepat", selesai: SELESAI + 6 * J, cara: "manual" });
+    expect(layananKomunikasi(acara({ beritaTerbit: terbit(SELESAI + 25 * J) }), SELESAI + 48 * J)[0].status).toBe("terlambat");
+  });
+  it("jam terbit mengalahkan jam persetujuan", () => {
+    const ev = acara({ captionStatus: "disetujui", beritaTerbit: terbit(SELESAI + 30 * J),
+      timeline: [{ action: "caption_disetujui", at: iso(SELESAI + J), actor: "x" }] });
+    expect(layananKomunikasi(ev, SELESAI + 48 * J)[0].status).toBe("terlambat");
+  });
+  it("tetap dihitung saat Instagram tersambung tanpa postingan yang cocok", () => {
+    const r = rekapKomunikasi([acara({ beritaTerbit: terbit(SELESAI + J) })], { sekarang: SELESAI + 48 * J, postingan: [] });
+    expect(r.berita).toMatchObject({ tepat: 1, terlambat: 0 });
+  });
+  it("catatan rusak diabaikan, bukan dianggap terbit", () => {
+    expect(layananKomunikasi(acara({ beritaTerbit: { terbit_at: "kemarin" } }), SELESAI + 48 * J)[0].status).toBe("terlambat");
+  });
+  it("isian diperiksa: tautan, waktu, masa depan, sebelum acara", () => {
+    const kini = SELESAI + 5 * J, https = "https://instagram.com/p/abc";
+    const p = (tautan: string, lokal: string) => periksaCatatanTerbit(acara(), { tautan, lokal }, kini);
+    expect(p("javascript:alert(1)", "2026-11-02T12:00").galat).toMatch(/tautan/);
+    expect(p("", "2026-11-02T12:00").galat).toMatch(/tautan/);
+    expect(p(https, "").galat).toMatch(/jam terbit/);
+    expect(p(https, "2026-11-03T12:00").galat).toMatch(/belum terjadi/);
+    expect(p(https, "2026-11-01T12:00").galat).toMatch(/lebih awal/);
+    expect(p(https, "2026-11-02T12:00")).toEqual({ terbit_at: iso(SELESAI + J), permalink: https });
   });
 });

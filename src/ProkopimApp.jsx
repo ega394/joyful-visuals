@@ -1349,7 +1349,7 @@ function appendTimelineEntries(prevEv, patch, actor) {
   }
   // Pilihan manual postingan Instagram mengubah angka IKU 3, jadi dicatat.
   if (patch.beritaTerbit !== undefined && JSON.stringify(patch.beritaTerbit) !== JSON.stringify(prevEv.beritaTerbit || null)) {
-    out.push({ ...base, action: patch.beritaTerbit ? "berita_dipilih" : "berita_pilihan_dibatalkan", note: patch.beritaTerbit ? patch.beritaTerbit.permalink : null });
+    out.push({ ...base, action: patch.beritaTerbit ? (patch.beritaTerbit.dicatat ? "berita_dicatat" : "berita_dipilih") : "berita_pilihan_dibatalkan", note: patch.beritaTerbit ? patch.beritaTerbit.permalink : null });
   }
   if (patch.beritaTolak !== undefined && (patch.beritaTolak || []).length > (prevEv.beritaTolak || []).length) {
     out.push({ ...base, action: "berita_ditolak", note: (patch.beritaTolak || []).slice(-1)[0] || null });
@@ -1440,6 +1440,7 @@ const TIMELINE_LABEL = {
   rilis_disetujui:    { label: "Rilis berita disetujui",            color: "#047857", icon: "🗞" },
   rilis_revisi:       { label: "Rilis berita dikembalikan",         color: "#B45309", icon: "↩" },
   berita_dipilih:     { label: "Postingan berita dipilih manual",   color: "#047857", icon: "📸" },
+  berita_dicatat:     { label: "Berita terbit dicatat manual",        color: "#1E40AF", icon: "🔗" },
   berita_pilihan_dibatalkan: { label: "Pilihan postingan berita dibatalkan", color: "#B45309", icon: "↩" },
   berita_ditolak:     { label: "Tautan postingan otomatis ditolak", color: "#B45309", icon: "🚫" },
 };
@@ -1453,7 +1454,7 @@ const TIMELINE_PELAKSANAAN = {
   penugasan_personil:1, sambutan_disahkan:1, sambutan_diajukan:1, sambutan_dikembalikan:1, sambutan_diteruskan:1, sambutan_disunting:1, sambutan_dibuka_kembali:1, sambutan_dibatalkan:1, sambutan_dihapus:1, evaluasi_diisi:1,
   arahan_pimpinan:1, arahan_dihapus:1,
   caption_diajukan:1, caption_disetujui:1, caption_revisi:1, rilis_diajukan:1, rilis_disetujui:1, rilis_revisi:1,
-  berita_dipilih:1, berita_pilihan_dibatalkan:1, berita_ditolak:1,
+  berita_dicatat:1, berita_dipilih:1, berita_pilihan_dibatalkan:1, berita_ditolak:1,
 };
 
 function fmtTimelineAt(iso) {

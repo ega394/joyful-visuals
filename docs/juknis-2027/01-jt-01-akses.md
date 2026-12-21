@@ -28,9 +28,9 @@
 | Kabag Umum | Memutus jadwal dan usulan; mengesahkan naskah; mendaftarkan PLH; mengelola pengguna dan Buku Pejabat | Antrian, Agenda, Indikator Kinerja, Pelaksana Harian, Kelola Pengguna, Monitor WA, Pengesah Naskah |
 | Kasubbag PKDP | Menelaah jadwal, naskah, dan publikasi; menugaskan petugas; menelaah evaluasi petugas; merekap kinerja | Antrian, Penugasan, Naskah Sambutan, Monitoring Komdok, Jam Kerja Tim, Rekap Evaluasi Kinerja |
 | Admin RK | Menginput, mengajukan, dan memantau jadwal; memeriksa permohonan audiensi | Input & Pantau, Manajemen Tamu, Riwayat Alur |
-| Admin Undangan | Menyusun undangan kedinasan | Generator Undangan |
+| Admin Undangan | Menyusun undangan kedinasan | Generator Undangan (alat bantu) |
 | Staf Protokol | Melaksanakan penugasan; membuat daftar hadir; mengisi evaluasi pascakegiatan | Penugasan, Daftar Hadir Digital, Rekap Kinerja Saya |
-| Staf Komdok | Menyusun naskah; meliput; menyusun caption dan rilis; mengisi evaluasi pascakegiatan | Penugasan, Naskah Sambutan, AI Newsroom, Rekap Kinerja Saya |
+| Staf Komdok | Menyusun naskah; meliput; menyusun caption dan rilis; mengisi evaluasi pascakegiatan | Penugasan, Naskah Sambutan, AI Newsroom (alat bantu), Rekap Kinerja Saya |
 | Pramu Tamu | Menyambut tamu Pimpinan; mengisi evaluasi pascakegiatan | Penugasan, Rekap Kinerja Saya |
 | Pimpinan dan Ajudan | Menetapkan atau mencatat disposisi kehadiran; membaca naskah sah | Beranda, Agenda, Konfirmasi |
 | Sespri | Memantau pesan disposisi | Monitor WA |
