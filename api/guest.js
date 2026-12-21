@@ -222,7 +222,10 @@ async function findAgendaRows(guestId) {
       });
     } catch (e) { rows = []; }
   }
-  if (!rows || !rows.length) return [];
+  // Agenda yang pembatalannya sudah disetujui hanya arsip: jangan diperbarui
+  // atau ditayangkan lagi; penjadwalan ulang membuat agenda baru.
+  rows = (rows || []).filter(function (r) { return (r.data || {}).alur !== "dibatalkan"; });
+  if (!rows.length) return [];
 
   // id terkecil = agenda yang paling dulu dibuat → itu yang dipertahankan
   rows.sort(function (a, b) { return String(a.id).localeCompare(String(b.id)); });
