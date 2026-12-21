@@ -36,6 +36,7 @@ import { JADWAL_STATUS } from "./lib/statusColors.js";
 import { tanpaBatal, sudahBatal, batalkan, pulihkan } from "./lib/jadwalBatal.js";
 import TandaUrgensi from "./components/TandaUrgensi.jsx";
 import { bolehDiambilAlih } from "./lib/urgensi.js";
+import ArsipDrive from "./components/ArsipDrive.jsx";
 import ArsipBatal from "./components/ArsipBatal.jsx";
 import { peranEfektif, plhAktif, punyaPeran, jejakPlh, bolehMemutus, LABEL_PERAN, aturKasubbagGabungan, samaPeran } from "./lib/plh.js";
 import { MODE_BARU, KUNCI_PENGATURAN as KUNCI_STRUKTUR, modeDari } from "./lib/struktur.js";
@@ -4182,8 +4183,6 @@ function AdminModal({onClose, showT, events, updAndSync, tabAwal}) {
   // 1. STATE PINDAHAN (Agar layar tidak blank saat klik tab Pendaftaran)
   const [approveRoles, setApproveRoles] = React.useState({});
   
-  // State untuk animasi Drive
-  const [syncState, setSyncState] = React.useState({ running: false, total: 0, current: 0, fileName: "", done: false });
 
   const refreshPendRegs = async () => {
     const local = loadPendingRegs();
@@ -4272,51 +4271,6 @@ function AdminModal({onClose, showT, events, updAndSync, tabAwal}) {
     showT("Akun " + r.username + " diaktifkan sebagai " + (ALL_ROLE_DEFS.find(x => x.key === chosenRole)?.label || "Staf") + " ✓");
   };
 
-  // 3. FUNGSI SINKRONISASI DRIVE (Server to Server Anti Gagal)
-  const syncAllToDrive = async () => {
-    if (!events || events.length === 0) return;
-    
-    // Cari jadwal yang filenya masih Base64 (panjang karakter > 50 dan bukan link Drive)
-    const pendingSync = events.filter(e => 
-      (e.undanganFile && e.undanganFile.length > 50 && !e.undanganFile.includes("drive.google.com")) ||
-      (e.sambutanFile && e.sambutanFile.length > 50 && !e.sambutanFile.includes("drive.google.com"))
-    );
-
-    if (pendingSync.length === 0) {
-      setSyncState({ running: false, done: true, fileName: "Semua arsip sudah aman di Google Drive ✅", total: 0, current: 0 });
-      return;
-    }
-
-    setSyncState({ running: true, total: pendingSync.length, current: 0, fileName: "Memulai Cloud-to-Cloud Sync...", done: false });
-
-    for (let i = 0; i < pendingSync.length; i++) {
-      const ev = pendingSync[i];
-      setSyncState(prev => ({ ...prev, current: i + 1, fileName: `Memerintahkan server memproses ID: ${ev.id}` }));
-
-      try {
-        // KITA HANYA MENGIRIM ID! (Sangat ringan)
-        const res = await sesiFetch("/api/drive?action=sync_one_from_db", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ agendaId: ev.id })
-        });
-        const data = await res.json();
-
-        // Jika Vercel berhasil mengubahnya, kita perbarui tampilan di layar
-        if (data.ok) {
-          let patch = {};
-          if (data.undangan) patch.undanganFile = data.undangan;
-          if (data.sambutan) patch.sambutanFile = data.sambutan;
-          await updAndSync(ev.id, patch); 
-        }
-      } catch (err) { console.error(`Error sync ${ev.id}:`, err); }
-      
-      await new Promise(r => setTimeout(r, 600)); // Jeda aman antar request
-    }
-    
-    setSyncState(prev => ({ ...prev, running: false, done: true, fileName: `Misi Selesai! File berhasil dipindahkan via Server.` }));
-  };
-
-  
   const inp = {width: "100%", padding: "9px 11px", borderRadius: 8, border: "1.5px solid #e2e8f0", fontSize: 13, background: "white", color: "#1e293b"};
 
   return (
@@ -4478,42 +4432,7 @@ function AdminModal({onClose, showT, events, updAndSync, tabAwal}) {
               {/* TOMBOL BACKUP JSON */}
               <button onClick={() => {/* Logika export JSON biarkan seperti sebelumnya */ showT("Gunakan backup database jika perlu", "ok"); }} style={{ width: "100%", padding: "12px", borderRadius: 10, border: "1.5px solid #0A1628", background: "white", color: "#0A1628", cursor: "pointer", fontSize: 13, fontWeight: 700, marginBottom: 24 }}>Unduh Backup Lokal (JSON)</button>
 
-              {/* PROGRESS BAR SINKRONISASI DRIVE */}
-              <div style={{ marginTop: 10, borderTop: "2px dashed #E2E8F0", paddingTop: 20 }}>
-                <div style={{ background: "#FFFBEB", padding: 12, borderRadius: 10, border: "1px solid #FDE68A", marginBottom: 12 }}>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: "#92400E", marginBottom: 4 }}>☁️ Sinkronisasi Cloud (Google Drive)</div>
-                  <div style={{ fontSize: 13, color: "#B45309", lineHeight: 1.5 }}>
-                    Pindahkan semua file lama (Undangan & Sambutan) dari database internal ke Google Drive secara otomatis.
-                  </div>
-                </div>
-                
-                {syncState.running ? (
-                  <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: 16, textAlign: "center" }}>
-                    <style>{"@keyframes spinDrive { 100% { transform: rotate(360deg); } }"}</style>
-                    <div style={{ width: 36, height: 36, border: "4px solid #E2E8F0", borderTopColor: "#059669", borderRadius: "50%", animation: "spinDrive 1s linear infinite", margin: "0 auto 12px" }}></div>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: "#0A1628", marginBottom: 4 }}>Memproses {syncState.current} dari {syncState.total} agenda</div>
-                    <div style={{ fontSize: 13, color: "#64748B", marginBottom: 12, fontStyle: "italic", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{syncState.fileName}</div>
-                    
-                    <div style={{ width: "100%", height: 8, background: "#E2E8F0", borderRadius: 4, overflow: "hidden" }}>
-                      <div style={{ width: `${(syncState.current / syncState.total) * 100}%`, height: "100%", background: "linear-gradient(90deg, #059669, #10B981)", transition: "width 0.3s ease" }}></div>
-                    </div>
-                  </div>
-                ) : syncState.done ? (
-                  <div style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 12, padding: 16, textAlign: "center" }}>
-                    <div style={{ fontSize: 32, marginBottom: 8 }}>✅</div>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: "#065F46", marginBottom: 4 }}>Migrasi Selesai</div>
-                    <div style={{ fontSize: 12, color: "#15803D" }}>{syncState.fileName}</div>
-                    <button onClick={() => setSyncState({running: false, total: 0, current: 0, fileName: "", done: false})} style={{ marginTop: 12, padding: "8px 16px", borderRadius: 8, border: "1.5px solid #15803D", background: "white", color: "#15803D", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Kembali</button>
-                  </div>
-                ) : (
-                  <button 
-                    onClick={syncAllToDrive}
-                    style={{ width: "100%", padding: "14px", borderRadius: 12, border: "none", background: "linear-gradient(135deg, #059669, #047857)", color: "white", fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, boxShadow: "0 4px 12px rgba(5, 150, 105, 0.3)" }}
-                  >
-                    <span>🔄</span> Jalankan Sinkronisasi Drive
-                  </button>
-                )}
-              </div>
+              <div style={{ marginTop: 14 }}><ArsipDrive ambil={sesiFetch}/></div>
             </div>
           )}
 
@@ -8166,6 +8085,7 @@ function ArsipModal({events, onClose, user}){
         </div>
 
         <div style={{flex:1,overflowY:"auto",padding:"20px 24px 24px"}}>
+          <ArsipDrive ambil={sesiFetch}/>
 
           {/* Pilih Bulan & Tahun */}
           <div style={{display:"flex",gap:10,marginBottom:14}}>
@@ -9063,9 +8983,7 @@ const submit = async () => {
     // ════════════════════════════════════════════════════════
     // ARSITEKTUR CLOUD-TO-CLOUD
     // ════════════════════════════════════════════════════════
-    let hasNewFile = false;
     if (finalUndanganFile && finalUndanganFile.startsWith("data:")) {
-      hasNewFile = true;
       showT("Mengamankan file ke penyimpanan...", "warn");
       try {
         const blob = await (await fetch(finalUndanganFile)).blob();
@@ -9171,30 +9089,6 @@ const submit = async () => {
       else if(conflict)showT("Potensi tabrakan jadwal!","warn");else showT("Draft disimpan. Kirim ke Kasubbag.");
     }
 
-    // ════════════════════════════════════════════════════════
-    // TRIGGER VERCEL AUTO-UPLOAD KE GOOGLE DRIVE (CLOUD-TO-CLOUD)
-    // ════════════════════════════════════════════════════════
-    if (SUPA_OK) {
-      const isUrlSupabase = typeof finalUndanganFile === 'string' && finalUndanganFile.includes("supabase.co");
-      if (hasNewFile || isUrlSupabase) {
-        showT("Meneruskan arsip ke Google Drive...", "warn");
-        sesiFetch("/api/drive?action=sync_one_from_db", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ agendaId: evId })
-        })
-        .then(res => res.json())
-        .then(data => {
-          if (data.ok) {
-            let patch = {};
-            if (data.undangan) patch.undanganFile = data.undangan;
-            if (data.sambutan) patch.sambutanFile = data.sambutan;
-            setEvents(prev => prev.map(e => String(e.id) === String(evId) ? { ...e, ...patch } : e));
-            showT(BAITUL_ARSIP.masuk+" ✅", "ok");
-          }
-        })
-        .catch(err => console.error("Drive upload gagal:", err));
-      }
-    }
     setGlobalLoading(false);
   };
 

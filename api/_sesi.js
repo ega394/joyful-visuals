@@ -112,20 +112,6 @@ async function wajibSesi(req, res, opts) {
   return u;
 }
 
-/**
- * Permintaan membawa DRIVE_ADMIN_SECRET atau CRON_SECRET (alat admin/diagnosis,
- * bukan peramban). API_SECRET sengaja TIDAK diterima: versi lama aplikasi
- * menanam salinannya (VITE_API_SECRET) di bundel peramban, sehingga nilainya
- * harus dianggap publik.
- */
-function rahasiaCocok(req) {
-  const rahasia = [process.env.DRIVE_ADMIN_SECRET, process.env.CRON_SECRET].filter(Boolean);
-  if (rahasia.length === 0) return false;
-  const auth = req.headers["authorization"] || "";
-  const diberi = req.headers["x-api-secret"] || (auth.startsWith("Bearer ") ? auth.slice(7) : "");
-  return !!diberi && rahasia.includes(diberi);
-}
-
 // "08xx" / "+62 8xx" / "628xx" → "628xx".
 function normalNomor(n) {
   return String(n || "").trim().replace(/^\+/, "").replace(/^0/, "62").replace(/\D/g, "");
@@ -148,4 +134,4 @@ async function penggunaNomor(nomor) {
   return rows.find((u) => !u.disabled && [u.noWA, u.no_wa].some((n) => n && normalNomor(n) === target)) || null;
 }
 
-module.exports = { verifikasiSesi, wajibSesi, rahasiaCocok, peranDipegang, ambilToken, nomorTerdaftar, penggunaNomor, normalNomor };
+module.exports = { verifikasiSesi, wajibSesi, peranDipegang, ambilToken, nomorTerdaftar, penggunaNomor, normalNomor };

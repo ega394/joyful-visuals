@@ -54,5 +54,9 @@ diperlakukan sebagai mendesak.
    (**Ajukan Pembatalan Jadwal**) diputus menurut batas waktu yang sama. Tingkat urgensinya
    dihitung ulang dari saat usulan diajukan.
 
-*Catatan uji coba: tampilan tingkat urgensi di menu Antrian sedang disiapkan; sementara itu
-tingkat dihitung oleh Admin RK dan penelaah.*
+6. Aplikasi menghitung tingkat urgensi dan menampilkannya pada setiap kartu di menu **Antrian**,
+   **Usulan Ubah**, dan **Batal Tayang**, beserta batas waktu keputusannya. Bila Kasubbag PKDP
+   melewati batas 1 jam pada tingkat mendesak, layar Kabag Umum menandai bahwa telaahnya sudah
+   boleh diambil alih. Jadwal tanpa jam mulai tidak diberi tanda.
+7. Hari libur nasional dan cuti bersama mengikuti keputusan bersama tiga menteri. Daftarnya di
+   aplikasi diperbarui setiap tahun.
