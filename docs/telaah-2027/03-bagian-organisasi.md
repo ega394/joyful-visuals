@@ -46,12 +46,14 @@ SOP sendiri, diberi jadwal penyusunan.
 
 ## O-4. Penomoran dan Register SOP
 
-**Temuan.** Sebelas SOP tahun 2026 digabung menjadi empat SOP. Nomor SOP dan tanggal
-efektif masih kosong.
+**Temuan.** Sebelas SOP tahun 2026 digabung menjadi empat SOP, lalu ditambah SOP 5 untuk
+alur kerja petugas lapangan sehingga menjadi lima SOP. Nomor SOP dan tanggal efektif masih
+kosong.
 
 **Usulan.** Nomor diambil dari register SOP Bagian Organisasi. Pada register dicatat bahwa
 SOP lama digantikan, dengan peta asal-usul langkahnya, agar penilaian SOP tidak menganggap
-tujuh SOP hilang.
+enam SOP hilang. Langkah petugas pada SOP 4 dan SOP 11 tahun 2026 (penugasan dan evaluasi
+kinerja) kini berada pada SOP 5 tahun 2027.
 
 **Status:** Mohon verifikasi.
 
