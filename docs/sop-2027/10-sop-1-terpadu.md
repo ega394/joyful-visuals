@@ -95,11 +95,11 @@ Contoh jadwal tingkat biasa. Panjang batang adalah waktu yang tersedia, bukan la
 skala: Disetujui s.d. H-4 | H-3 | H-2 | H-1 | Hari H | H+1 | H+2
 temu: 4 | TITIK TEMU 1: langkah 32
 temu: 7 | TITIK TEMU 2: rekap bulanan, langkah 39
-**1.** Naskah sambutan | 0-1: Menunjuk penyusun dan menyusun (12–14) ; 1-3: Telaah dan pengesahan (15–17) ; 3-4: Naskah sampai ke pembaca
+**1.** Naskah sambutan | 0-1: Penyusunan (12–14) ; 1-3: Telaah dan pengesahan (15–17) ; 3-4: Naskah sampai ke pembaca
 **2.** Disposisi kehadiran | 0-3: Disposisi Pimpinan dan penunjukan (18–20) ; 3-4: Kepastian jawaban (21–23)
 **3.** Petugas dan ruangan | 0-2: Penugasan dan pengajuan ruangan (24–25) ; 2-4: Koordinasi dan kesiapan (26, SOP 5) ; 4-5: Pendampingan (33)
 **4.** Undangan kedinasan | 0-2: Konsep, telaah, tanda tangan, distribusi (27–31)
-**5.** Publikasi | 3-4: Kerangka caption ; 4-5: Peliputan (34) ; 5-6: Caption, telaah, terbit (35–37)
+**5.** Publikasi | 3-4: Kerangka caption ; 4-5: Peliputan (34) ; 5-6: Penerbitan (35–37)
 **6.** Evaluasi petugas | 5-6: Petugas mengisi ; 6-7: Telaah Kasubbag PKDP (38)
 ```
 
