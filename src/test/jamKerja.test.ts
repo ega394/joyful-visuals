@@ -24,13 +24,22 @@ describe("jam satu penugasan (durasi + 1 jam sebelum + 1 jam sesudah)", () => {
     // 15.00–16.00 WIB = 16.00–17.00 Wita → jendela 15.00–18.00 Wita → 1 jam di luar
     expect(h({ zona: "WIB", jam: "15:00", jamSelesai: "16:00" })).toEqual([3, 1]);
   });
+  it("hari libur nasional dan cuti bersama seluruhnya di luar jam dinas", () => {
+    expect(h({ tanggal: "2026-08-17" })).toEqual([4, 4]);
+    expect(h({ tanggal: "2026-12-24" })).toEqual([4, 4]);
+    expect(h({ tanggal: "2026-08-18" })).toEqual([4, 0]);
+  });
   it("tanpa jam: tidak dihitung", () => { expect(hitungPenugasan(ev({ jam: "" }))).toBeNull(); });
 });
 
 describe("minggu kerja dan penanda", () => {
   it("hari Senin–Jumat ÷ 5, dipotong sampai hari ini", () => {
-    expect(mingguKerja("2026-08")).toBe(4.2);
+    expect(mingguKerja("2026-08")).toBe(3.8);   // 21 hari kerja dikurangi 17 dan 25 Agustus
     expect(mingguKerja("2026-08", "2026-08-07")).toBe(1);
+  });
+  it("setahun 2026: 261 hari Senin–Jumat dikurangi 21 hari libur di hari kerja", () => {
+    const bulan = daftarBulan("2026-01", "2026-12");
+    expect(Math.round(bulan.reduce((n: number, b: string) => n + mingguKerja(b) * 5, 0))).toBe(240);
   });
   it("jam hadir dinas 39,5 jam per minggu", () => { expect(HADIR_MINGGU).toBe(39.5); });
   it("penanda menurut jam kerja nyata per minggu", () => {
@@ -93,10 +102,10 @@ describe("rekap periode: triwulan, tahun, rentang", () => {
     expect(bulanAwalData(events, users)).toBe("2026-08");
     const r = rekapPeriode(events, users, { dari: "2026-01-01", sampai: "2026-12-31" }, "2026-10-30");
     expect([r.dari, r.sampai]).toEqual(["2026-08-01", "2026-10-30"]);
-    expect(r.minggu).toBe(13);                    // 3 Agustus–30 Oktober: 65 hari kerja
+    expect(r.minggu).toBe(12.6);                  // 3 Agustus–30 Oktober: 65 hari kerja − 2 hari libur
     expect(rina(r).luar).toBe(16);
-    expect(rina(r).kerjaTotal).toBe(39.5 * 13 + 16);
-    expect(rina(r).kerjaMinggu).toBeCloseTo(39.5 + 16 / 13);
+    expect(rina(r).kerjaTotal).toBe(39.5 * 12.6 + 16);
+    expect(rina(r).kerjaMinggu).toBeCloseTo(39.5 + 16 / 12.6);
   });
   it("rentang memasukkan kedua tanggal tepinya saja", () => {
     const r = rekapPeriode(events, users, { dari: "2026-09-05", sampai: "2026-09-12" }, "2026-10-30");
