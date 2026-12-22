@@ -5,6 +5,7 @@ const { guard } = require("./_middleware");
 const { wajibSesi } = require("./_sesi");
 const { peranTujuan } = require("./_struktur.js");
 const { saringPeran } = require("./_sespri.js");
+const { fetchDB } = require("./_basis.js");
 
 const VAPID_PUBLIC  = process.env.VAPID_PUBLIC;
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE;
@@ -34,7 +35,7 @@ const PILIH_SUB = "select=endpoint,subscription,role,username";
 async function pengampuJabatan(role) {
   const hari = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
   try {
-    const r = await fetch(
+    const r = await fetchDB(
       SUPA_URL + "/rest/v1/users?select=username" +
       "&plh_untuk=eq." + encodeURIComponent(role) +
       "&plh_mulai=lte." + hari + "&plh_selesai=gte." + hari +
@@ -50,7 +51,7 @@ async function pengampuJabatan(role) {
 async function lewatiNonaktif(subs) {
   if (!subs.length) return subs;
   try {
-    const r = await fetch(SUPA_URL + "/rest/v1/users?select=username&disabled=is.true", { headers: supaHeaders() });
+    const r = await fetchDB(SUPA_URL + "/rest/v1/users?select=username&disabled=is.true", { headers: supaHeaders() });
     if (!r.ok) return subs;
     const mati = new Set((await r.json()).map((u) => u.username));
     return mati.size ? subs.filter((x) => !mati.has(x.username)) : subs;
@@ -64,7 +65,7 @@ async function getSubs(role, username, tanpaSespri = false) {
   if (username)  url += "&username=eq." + encodeURIComponent(username);
   // Ajudan → ajudan + Sespri-nya, kecuali Sespri mendapat kabar khusus tersendiri.
   else if (role) url += "&" + (tanpaSespri ? "role=eq." + encodeURIComponent(role) : saringPeran(role));
-  const r = await fetch(url, { headers: supaHeaders() });
+  const r = await fetchDB(url, { headers: supaHeaders() });
   const subs = r.ok ? await r.json() : [];
 
   // Notifikasi yang ditujukan ke sebuah JABATAN harus sampai ke pengampunya.
@@ -79,7 +80,7 @@ async function getSubs(role, username, tanpaSespri = false) {
     const plh = await pengampuJabatan(role);
     if (plh.length) {
       const daftar = plh.map(u => encodeURIComponent(u.username)).join(",");
-      const r2 = await fetch(
+      const r2 = await fetchDB(
         SUPA_URL + "/rest/v1/push_subscriptions?" + PILIH_SUB + "&username=in.(" + daftar + ")",
         { headers: supaHeaders() }
       ).catch(() => null);
@@ -95,7 +96,7 @@ async function getSubs(role, username, tanpaSespri = false) {
 async function saveSub(sub, username, role) {
   const endpoint = sub.endpoint;
   // Upsert: pakai endpoint sebagai key unik
-  await fetch(SUPA_URL + "/rest/v1/push_subscriptions", {
+  await fetchDB(SUPA_URL + "/rest/v1/push_subscriptions", {
     method: "POST",
     headers: { ...supaHeaders(), "Prefer": "resolution=merge-duplicates" },
     body: JSON.stringify({ endpoint, subscription: sub, username, role }),
@@ -103,7 +104,7 @@ async function saveSub(sub, username, role) {
 }
 
 async function deleteSub(endpoint) {
-  await fetch(SUPA_URL + "/rest/v1/push_subscriptions?endpoint=eq." + encodeURIComponent(endpoint), {
+  await fetchDB(SUPA_URL + "/rest/v1/push_subscriptions?endpoint=eq." + encodeURIComponent(endpoint), {
     method: "DELETE",
     headers: supaHeaders(),
   });

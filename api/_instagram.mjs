@@ -20,6 +20,9 @@
 //
 // Tabel: supabase-migrations/2026-10-22_instagram.sql. Hanya kunci layanan.
 
+import basis from "./_basis.js";
+const { fetchDB } = basis;
+
 const API = "https://graph.instagram.com";
 const KOLOM = "id,caption,permalink,timestamp,media_type";
 export const JEDA_SINKRON_MS = 15 * 60 * 1000;   // paling sering sekali per 15 menit
@@ -44,7 +47,7 @@ function sidik(t) {
 }
 
 async function sb(path, init = {}) {
-  const r = await fetch(`${SUPA_URL()}/rest/v1/${path}`, { ...init, headers: { ...H(init.prefer), ...(init.headers || {}) } });
+  const r = await fetchDB(`${SUPA_URL()}/rest/v1/${path}`, { ...init, headers: { ...H(init.prefer), ...(init.headers || {}) } });
   const teks = await r.text();
   if (!r.ok) throw new Error(`supabase ${r.status}: ${teks.slice(0, 200)}`);
   // return=minimal membalas 201/204 tanpa isi.

@@ -10,13 +10,14 @@
 //
 // Dipakai oleh:
 //   - api/_monitorwa.js (Monitor WA): ambil daftar grup, simpan setelan, kirim uji;
-//   - api/notif-cron.mjs (type=pagi, 07.30 WITA): kirim otomatis bila aktif.
+//   - api/notif-cron.mjs (type=grup dan type=susulan): kirim otomatis bila aktif.
 //
 // CommonJS seperti _walog.js; tidak boleh mengimpor dari src/ (scripts/cek-api.mjs).
 
 const { fmtJamDuaZona, epochMulai } = require("./_zona.js");
 const { catatWA, hasilFonnte } = require("./_walog.js");
 const { modeBaru } = require("./_struktur.js");
+const { fetchDB, adalahGangguan } = require("./_basis.js");
 
 const SUPA_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
@@ -118,21 +119,23 @@ function susunPesanGrup(jadwal, tanggal, { bagianSingkat = "Protokol & Komunikas
 const bagianSingkat = async () => ((await modeBaru()) ? "Bagian Umum" : "Protokol & Komunikasi Pimpinan");
 
 // ── Penyimpanan ──────────────────────────────────────────────────────────
-async function bacaPengaturan(kunci) {
+// `ketat`: basis data yang tidak merespons dilaporkan sebagai galat, bukan
+// dibaca sebagai "belum ada setelan". Dipakai cron, supaya dicoba lagi.
+async function bacaPengaturan(kunci, ketat = false) {
   try {
-    const r = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq." + kunci + "&select=nilai", { headers: H() });
+    const r = await fetchDB(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq." + kunci + "&select=nilai", { headers: H() });
     if (!r.ok) return null;
     return ((await r.json()) || [])[0]?.nilai || null;
-  } catch { return null; }
+  } catch (e) { if (ketat && adalahGangguan(e)) throw e; return null; }
 }
 async function simpanPengaturan(kunci, nilai, oleh) {
-  const r = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?on_conflict=kunci", {
+  const r = await fetchDB(SUPA_URL + "/rest/v1/pengaturan_aplikasi?on_conflict=kunci", {
     method: "POST", headers: H("resolution=merge-duplicates,return=minimal"),
     body: JSON.stringify({ kunci, nilai, diubah_oleh: oleh || "sistem", diubah_pada: new Date().toISOString() }),
   });
   if (!r.ok) throw new Error("Setelan tidak tersimpan (" + r.status + ")");
 }
-const bacaSetelan = () => bacaPengaturan(KUNCI_SETELAN);
+const bacaSetelan = (ketat) => bacaPengaturan(KUNCI_SETELAN, ketat === true);
 const bacaDaftarTersimpan = () => bacaPengaturan(KUNCI_DAFTAR);
 
 async function simpanSetelan({ aktif, id, nama, jam }, oleh) {
@@ -197,27 +200,30 @@ async function kirimKeGrup(id, pesan, { jenis = "grup_agenda_pagi", sumber = "cr
 }
 
 async function jadwalHariIni(tanggal) {
-  const r = await fetch(SUPA_URL + "/rest/v1/jadwal?select=data&data->>alur=eq.disetujui&data->>tanggal=eq." + tanggal + "&order=id", { headers: H() });
+  const r = await fetchDB(SUPA_URL + "/rest/v1/jadwal?select=data&data->>alur=eq.disetujui&data->>tanggal=eq." + tanggal + "&order=id", { headers: H() });
   if (!r.ok) throw new Error("Jadwal tidak terbaca (" + r.status + ")");
   return ((await r.json()) || []).map((x) => x.data).filter(Boolean);
 }
 
-/** Setelan aktif dan jamnya sama dengan slot cron "HHMM" ini? */
-async function slotCocok(slot) {
-  const s = await bacaSetelan();
-  if (!s || !s.aktif || !s.id) return false;
-  return jamSetelan(s).replace(":", "") === String(slot || "");
+/**
+ * Setelan bila rekap grup sudah waktunya dikirim pada slot cron "HHMM" ini,
+ * atau null. Slot sesudah jam pilihan juga berlaku: bila pengiriman pada
+ * jamnya gagal karena basis data macet, slot berikutnya yang mengirim (kunci
+ * harian di notif-cron mencegah kiriman ganda).
+ */
+async function slotBerlaku(slot) {
+  const s = await bacaSetelan(true);
+  if (!s || !s.aktif || !s.id || !/^\d{4}$/.test(String(slot || ""))) return null;
+  return jamSetelan(s).replace(":", "") <= String(slot) ? s : null;
 }
 
-/** Dipanggil cron type=grup pada slot jam yang dipilih. */
-async function kirimAgendaPagiKeGrup(jadwal) {
-  const s = await bacaSetelan();
-  if (!s || !s.aktif || !s.id) return { dilewati: "tidak aktif" };
+/** Pesan grup hari ini untuk setelan `s`, dibaca SEBELUM kunci harian diambil. */
+async function siapkanAgendaPagi(s) {
   const tanggal = hariIniWita();
-  const pesan = susunPesanGrup(jadwal || await jadwalHariIni(tanggal), tanggal, { bagianSingkat: await bagianSingkat() });
-  if (!pesan) return { dilewati: "tidak ada agenda" };
-  return kirimKeGrup(s.id, pesan, { nama: s.nama });
+  const pesan = susunPesanGrup(await jadwalHariIni(tanggal), tanggal, { bagianSingkat: await bagianSingkat() });
+  return pesan ? { id: s.id, nama: s.nama, pesan } : null;
 }
+const kirimAgendaPagi = (p) => kirimKeGrup(p.id, p.pesan, { nama: p.nama });
 
 /** Tombol "Kirim uji sekarang" di Monitor WA. */
 async function kirimUjiKeGrup() {
@@ -231,5 +237,5 @@ async function kirimUjiKeGrup() {
 module.exports = {
   susunPesanGrup, teksRekapWA, bacaDaftarFonnte, catatanRekap, waktuKirim,
   bacaSetelan, simpanSetelan, bacaDaftarTersimpan, segarkanDaftarGrup,
-  kirimAgendaPagiKeGrup, kirimUjiKeGrup, slotCocok, jamSetelan, JAM_PILIHAN, JAM_BAWAAN,
+  slotBerlaku, siapkanAgendaPagi, kirimAgendaPagi, kirimUjiKeGrup, jamSetelan, JAM_PILIHAN, JAM_BAWAAN,
 };

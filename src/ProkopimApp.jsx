@@ -33,6 +33,11 @@ const EditorNaskah = React.lazy(() => imporSegar(() => import("./components/Edit
 import { clearAdminToken, adminFetch, sesiFetch, setPenggunaSesi, getPenggunaSesi, simpanTokenSesi } from "./roomAuth";
 import { passkeyDidukung, dibatalkan, konfigMasuk, masukPasskey, daftarPasskey, daftarCaraMasuk, hapusPasskey, putuskanGoogle, pasangTombolGoogle } from "./lib/caraMasuk.js";
 import { JADWAL_STATUS } from "./lib/statusColors.js";
+import { tanpaBatal, sudahBatal, batalkan, pulihkan } from "./lib/jadwalBatal.js";
+import TandaUrgensi from "./components/TandaUrgensi.jsx";
+import { bolehDiambilAlih } from "./lib/urgensi.js";
+import ArsipDrive from "./components/ArsipDrive.jsx";
+import ArsipBatal from "./components/ArsipBatal.jsx";
 import { peranEfektif, plhAktif, punyaPeran, jejakPlh, bolehMemutus, LABEL_PERAN, aturKasubbagGabungan, samaPeran } from "./lib/plh.js";
 import { MODE_BARU, KUNCI_PENGATURAN as KUNCI_STRUKTUR, modeDari } from "./lib/struktur.js";
 import { namaBagian, namaBagianSingkat, namaBagianPendek, jabatanKabag, kabagSingkat, pejabatPerwakilan, kopBagian, penandatangan, aturPenandatangan, KUNCI_PENANDATANGAN, sebutKasubbagProtokol } from "./lib/sebutan.js";
@@ -132,7 +137,8 @@ function mergeChanged(prev,rows){
   let berubah=false;
   for(const r of rows){
     const i=next.findIndex(e=>String(e.id)===String(r.id));
-    if(i<0){next.push(r);berubah=true;}
+    if(sudahBatal(r)){if(i>=0){next.splice(i,1);berubah=true;}}   // dibatalkan pengguna lain
+    else if(i<0){next.push(r);berubah=true;}
     else if(!sameEvent(next[i],r)){next[i]=r;berubah=true;}
   }
   return berubah?next:prev;
@@ -774,12 +780,17 @@ async function ambilHalaman(kueri){
 }
 const pemuatJadwal=buatPemuatJadwal({ambil:ambilHalaman,gudang:gudangPerangkat()});
 // Seluruh jadwal terkini; biasanya hanya menarik yang berubah.
-const dbLoadAll=async()=>(SUPA_OK?pemuatJadwal.muat():null);
+// Jadwal yang sudah dibatalkan tidak pernah masuk ke layar (lib/jadwalBatal.js).
+const dbLoadAll=async()=>(SUPA_OK?tanpaBatal(await pemuatJadwal.muat()):null);
+const dbLoadArsipBatal=async()=>(SUPA_OK?(await pemuatJadwal.muat()).filter(sudahBatal):[]);
 // Hanya baris yang berubah. Mengembalikan null bila tidak bisa dipakai,
 // supaya pemanggil jatuh kembali ke dbLoadAll().
 const dbLoadChanged=async()=>(SUPA_OK?pemuatJadwal.berubah():null);
-async function dbUpsert(ev){if(!SUPA_OK)return;await fetch(SUPA_URL+"/rest/v1/jadwal",{method:"POST",headers:{...H(),Prefer:"resolution=merge-duplicates"},body:JSON.stringify({id:ev.id,data:forDB(ev)})});}
-async function dbDelete(id){if(!SUPA_OK)return;await fetch(SUPA_URL+"/rest/v1/jadwal?id=eq."+id,{method:"DELETE",headers:H()});}
+// Jawaban galat dilempar: dulu penolakan peladen diabaikan, sehingga perubahan
+// yang tidak tersimpan tampak berhasil di layar.
+const wajibOk=r=>{if(!r.ok)throw new Error("HTTP "+r.status);};
+async function dbUpsert(ev){if(!SUPA_OK)return;wajibOk(await fetch(SUPA_URL+"/rest/v1/jadwal",{method:"POST",headers:{...H(),Prefer:"resolution=merge-duplicates"},body:JSON.stringify({id:ev.id,data:forDB(ev)}),signal:batasWaktu(20000)}));}
+async function dbDelete(id){if(!SUPA_OK)return;wajibOk(await fetch(SUPA_URL+"/rest/v1/jadwal?id=eq."+id,{method:"DELETE",headers:H(),signal:batasWaktu(20000)}));}
 
 // ── Pending registrations via Supabase (tabel: pending_regs) ──
 async function dbLoadPendingRegs(){
@@ -1243,6 +1254,17 @@ function appendTimelineEntries(prevEv, patch, actor) {
     });
   }
 
+  // 1a. Permintaan pembatalan: diajukan → diteruskan Kasubbag → ditolak.
+  //     Persetujuannya dicatat lib/jadwalBatal.js.
+  if (patch.alurHapus !== undefined && (patch.alurHapus || null) !== (prevEv.alurHapus || null)) {
+    const ke = patch.alurHapus || null;
+    out.push({
+      ...base,
+      action: !ke ? "batal_ditolak" : prevEv.alurHapus ? "batal_diteruskan" : "batal_diajukan",
+      note: ke && !prevEv.alurHapus ? patch.alasanHapus || null : null,
+    });
+  }
+
   // 1b. Sespri menandai disposisi kehadiran sudah diteruskan ke pejabat.
   //     Penanda gugur sendiri bila kehadiran berubah lagi (lib/teruskanDisposisi.js).
   const dt = patch._diteruskan;
@@ -1400,6 +1422,11 @@ const TIMELINE_LABEL = {
   usulan_edit_ditolak:   { label: "Usulan perubahan ditolak",           color: "#B91C1C", icon: "❌" },
   delegasi_to_wwk:    { label: "Didisposisi ke Wakil Wali Kota",     color: "#7C3AED", icon: "🎯" },
   cancel_delegasi:    { label: "Disposisi dibatalkan",               color: "#B45309", icon: "↩️" },
+  batal_diajukan:     { label: "Pembatalan diajukan",                color: "#B45309", icon: "⚠️" },
+  batal_diteruskan:   { label: "Permintaan pembatalan diteruskan ke Kabag", color: "#B45309", icon: "➡️" },
+  batal_ditolak:      { label: "Permintaan pembatalan ditolak",      color: "#475569", icon: "↩️" },
+  dibatalkan:         { label: "Pembatalan disetujui Kabag",         color: "#B91C1C", icon: "🚫" },
+  dipulihkan:         { label: "Dipulihkan dari arsip oleh Kabag",   color: "#1D4ED8", icon: "♻️" },
   upload_undangan:    { label: "Berkas undangan diunggah",           color: "#1E40AF", icon: "📎" },
   upload_sambutan:    { label: "Berkas sambutan diunggah",           color: "#1E40AF", icon: "📄" },
   update_alur:        { label: "Status alur diperbarui",             color: "#475569", icon: "•" },
@@ -3702,7 +3729,7 @@ function DaftarPeriksa({ ev, tahap, events, onBerubah }) {
 }
 
 // ==================== APPROVAL QUEUE VIEW (Kasubbag / Kabag) ====================
-function ApprovalQueueView({events,role,user,upd,showT,askConfirm,deleteAndSync,isMobile}){
+function ApprovalQueueView({events,role,user,upd,showT,askConfirm,batalkanJadwal,isMobile}){
   const NAVY="#0A1628",GOLD="#C9A84C";
   // Per jadwal, sebab layar ini menampilkan seluruh kartu antrian sekaligus
   // dengan zona aksinya masing-masing.
@@ -3806,7 +3833,7 @@ function ApprovalQueueView({events,role,user,upd,showT,askConfirm,deleteAndSync,
           </div>
           {/* Pimpinan & pengaju */}
           <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:10,alignItems:"center"}}>
-            <TujuanBadge ev={ev}/>
+            <TujuanBadge ev={ev}/><TandaUrgensi ev={ev}/>
             {ev.besertaIstriWK&&<span title="Wali Kota hadir bersama istri" style={{fontSize:12,padding:"2px 8px",borderRadius:10,background:"#F1F5F9",border:"1px solid #CBD5E1",color:"#334155",fontWeight:600}}>Wali Kota beserta Istri</span>}
             {ev.besertaIstriWWK&&<span title="Wakil Wali Kota hadir bersama istri" style={{fontSize:12,padding:"2px 8px",borderRadius:10,background:"#F1F5F9",border:"1px solid #CBD5E1",color:"#334155",fontWeight:600}}>Wakil Wali Kota beserta Istri</span>}
             {ev.submittedBy&&<span style={{fontSize:12,color:"#94A3B8"}}>· Diajukan: {getNamaByUsername(ev.submittedBy)}</span>}
@@ -3886,7 +3913,7 @@ function ApprovalQueueView({events,role,user,upd,showT,askConfirm,deleteAndSync,
             <div style={{fontSize:13,fontWeight:800,color:"#1D4ED8"}}>{ev.namaAcara}</div>
             <div style={{fontSize:13,color:"#64748B",marginTop:2}}>🕐 {fmtJamWita(ev)} · 📅 {fmt(ev.tanggal)}</div>
             <div style={{fontSize:13,color:"#94A3B8",marginTop:1}}>Diusulkan oleh: {getNamaByUsername(ev.usulanEditOleh||ev.submittedBy)}</div>
-            <UmurUsulan ev={ev}/>
+            <UmurUsulan ev={ev}/><TandaUrgensi ev={ev} jenis="usulan"/>
           </div>
           <div style={{padding:"12px 14px"}}>
             {isKasubbag
@@ -3911,7 +3938,7 @@ function ApprovalQueueView({events,role,user,upd,showT,askConfirm,deleteAndSync,
           </div>
           <div style={{padding:"12px 14px"}}>
             <KeputusanBatal ev={ev} tahap={tahap} upd={upd} showT={showT} askConfirm={askConfirm}
-              deleteAndSync={deleteAndSync} rejectTexts={rejectTexts} setRT={setRT} user={user}/>
+              batalkanJadwal={batalkanJadwal} rejectTexts={rejectTexts} setRT={setRT} user={user}/>
           </div>
         </div>
       )}
@@ -4156,8 +4183,6 @@ function AdminModal({onClose, showT, events, updAndSync, tabAwal}) {
   // 1. STATE PINDAHAN (Agar layar tidak blank saat klik tab Pendaftaran)
   const [approveRoles, setApproveRoles] = React.useState({});
   
-  // State untuk animasi Drive
-  const [syncState, setSyncState] = React.useState({ running: false, total: 0, current: 0, fileName: "", done: false });
 
   const refreshPendRegs = async () => {
     const local = loadPendingRegs();
@@ -4246,51 +4271,6 @@ function AdminModal({onClose, showT, events, updAndSync, tabAwal}) {
     showT("Akun " + r.username + " diaktifkan sebagai " + (ALL_ROLE_DEFS.find(x => x.key === chosenRole)?.label || "Staf") + " ✓");
   };
 
-  // 3. FUNGSI SINKRONISASI DRIVE (Server to Server Anti Gagal)
-  const syncAllToDrive = async () => {
-    if (!events || events.length === 0) return;
-    
-    // Cari jadwal yang filenya masih Base64 (panjang karakter > 50 dan bukan link Drive)
-    const pendingSync = events.filter(e => 
-      (e.undanganFile && e.undanganFile.length > 50 && !e.undanganFile.includes("drive.google.com")) ||
-      (e.sambutanFile && e.sambutanFile.length > 50 && !e.sambutanFile.includes("drive.google.com"))
-    );
-
-    if (pendingSync.length === 0) {
-      setSyncState({ running: false, done: true, fileName: "Semua arsip sudah aman di Google Drive ✅", total: 0, current: 0 });
-      return;
-    }
-
-    setSyncState({ running: true, total: pendingSync.length, current: 0, fileName: "Memulai Cloud-to-Cloud Sync...", done: false });
-
-    for (let i = 0; i < pendingSync.length; i++) {
-      const ev = pendingSync[i];
-      setSyncState(prev => ({ ...prev, current: i + 1, fileName: `Memerintahkan server memproses ID: ${ev.id}` }));
-
-      try {
-        // KITA HANYA MENGIRIM ID! (Sangat ringan)
-        const res = await sesiFetch("/api/drive?action=sync_one_from_db", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ agendaId: ev.id })
-        });
-        const data = await res.json();
-
-        // Jika Vercel berhasil mengubahnya, kita perbarui tampilan di layar
-        if (data.ok) {
-          let patch = {};
-          if (data.undangan) patch.undanganFile = data.undangan;
-          if (data.sambutan) patch.sambutanFile = data.sambutan;
-          await updAndSync(ev.id, patch); 
-        }
-      } catch (err) { console.error(`Error sync ${ev.id}:`, err); }
-      
-      await new Promise(r => setTimeout(r, 600)); // Jeda aman antar request
-    }
-    
-    setSyncState(prev => ({ ...prev, running: false, done: true, fileName: `Misi Selesai! File berhasil dipindahkan via Server.` }));
-  };
-
-  
   const inp = {width: "100%", padding: "9px 11px", borderRadius: 8, border: "1.5px solid #e2e8f0", fontSize: 13, background: "white", color: "#1e293b"};
 
   return (
@@ -4452,42 +4432,7 @@ function AdminModal({onClose, showT, events, updAndSync, tabAwal}) {
               {/* TOMBOL BACKUP JSON */}
               <button onClick={() => {/* Logika export JSON biarkan seperti sebelumnya */ showT("Gunakan backup database jika perlu", "ok"); }} style={{ width: "100%", padding: "12px", borderRadius: 10, border: "1.5px solid #0A1628", background: "white", color: "#0A1628", cursor: "pointer", fontSize: 13, fontWeight: 700, marginBottom: 24 }}>Unduh Backup Lokal (JSON)</button>
 
-              {/* PROGRESS BAR SINKRONISASI DRIVE */}
-              <div style={{ marginTop: 10, borderTop: "2px dashed #E2E8F0", paddingTop: 20 }}>
-                <div style={{ background: "#FFFBEB", padding: 12, borderRadius: 10, border: "1px solid #FDE68A", marginBottom: 12 }}>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: "#92400E", marginBottom: 4 }}>☁️ Sinkronisasi Cloud (Google Drive)</div>
-                  <div style={{ fontSize: 13, color: "#B45309", lineHeight: 1.5 }}>
-                    Pindahkan semua file lama (Undangan & Sambutan) dari database internal ke Google Drive secara otomatis.
-                  </div>
-                </div>
-                
-                {syncState.running ? (
-                  <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: 16, textAlign: "center" }}>
-                    <style>{"@keyframes spinDrive { 100% { transform: rotate(360deg); } }"}</style>
-                    <div style={{ width: 36, height: 36, border: "4px solid #E2E8F0", borderTopColor: "#059669", borderRadius: "50%", animation: "spinDrive 1s linear infinite", margin: "0 auto 12px" }}></div>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: "#0A1628", marginBottom: 4 }}>Memproses {syncState.current} dari {syncState.total} agenda</div>
-                    <div style={{ fontSize: 13, color: "#64748B", marginBottom: 12, fontStyle: "italic", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{syncState.fileName}</div>
-                    
-                    <div style={{ width: "100%", height: 8, background: "#E2E8F0", borderRadius: 4, overflow: "hidden" }}>
-                      <div style={{ width: `${(syncState.current / syncState.total) * 100}%`, height: "100%", background: "linear-gradient(90deg, #059669, #10B981)", transition: "width 0.3s ease" }}></div>
-                    </div>
-                  </div>
-                ) : syncState.done ? (
-                  <div style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 12, padding: 16, textAlign: "center" }}>
-                    <div style={{ fontSize: 32, marginBottom: 8 }}>✅</div>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: "#065F46", marginBottom: 4 }}>Migrasi Selesai</div>
-                    <div style={{ fontSize: 12, color: "#15803D" }}>{syncState.fileName}</div>
-                    <button onClick={() => setSyncState({running: false, total: 0, current: 0, fileName: "", done: false})} style={{ marginTop: 12, padding: "8px 16px", borderRadius: 8, border: "1.5px solid #15803D", background: "white", color: "#15803D", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Kembali</button>
-                  </div>
-                ) : (
-                  <button 
-                    onClick={syncAllToDrive}
-                    style={{ width: "100%", padding: "14px", borderRadius: 12, border: "none", background: "linear-gradient(135deg, #059669, #047857)", color: "white", fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, boxShadow: "0 4px 12px rgba(5, 150, 105, 0.3)" }}
-                  >
-                    <span>🔄</span> Jalankan Sinkronisasi Drive
-                  </button>
-                )}
-              </div>
+              <div style={{ marginTop: 14 }}><ArsipDrive ambil={sesiFetch}/></div>
             </div>
           )}
 
@@ -5606,7 +5551,7 @@ function kabarLapangan(ev,jenis,opts={}){
 /** Pembatalan disetujui: pengaju (push) dan pihak lapangan (kabarLapangan). */
 function kabarDibatalkan(ev){
   const pengaju=ev.alurHapusOleh||ev.submittedBy;
-  if(pengaju)sendPush({targetUser:pengaju,title:"🗑️ Pembatalan Disetujui",body:ev.namaAcara+" dibatalkan & dihapus",url:"/",tag:"batal-ok-"+ev.id});
+  if(pengaju)sendPush({targetUser:pengaju,title:"🚫 Pembatalan Disetujui",body:ev.namaAcara+" dibatalkan",url:"/",tag:"batal-ok-"+ev.id});
   kabarLapangan(ev,"dibatalkan",{alasan:ev.alasanHapus||""});
 }
 /** Kabag menarik jadwal tayang: Kasubbag dan pengaju lewat push, lapangan lewat kabarLapangan. */
@@ -7080,9 +7025,9 @@ function UsulanEditKabag({ev,upd,showT,askConfirm,rejectTexts,setRT,user}){
  * untuk perlahan berbeda perilaku tanpa ada yang menyadari.
  *
  * `tahap` menentukan keputusan siapa: Kasubbag meneruskan atau menolak,
- * Kabag menghapus permanen atau menolak.
+ * Kabag menyetujui (jadwal ditarik dan diarsipkan) atau menolak.
  */
-function KeputusanBatal({ev,tahap,upd,showT,askConfirm,deleteAndSync,rejectTexts,setRT,user,onSelesai}){
+function KeputusanBatal({ev,tahap,upd,showT,askConfirm,batalkanJadwal,rejectTexts,setRT,user,onSelesai}){
   if(ev.alurHapus!==tahap)return null;
   const kasubbag=tahap==="menunggu_kasubbag";
   // Kabar keputusan ke orang yang MENGAJUKAN pembatalan (alurHapusOleh),
@@ -7106,6 +7051,7 @@ function KeputusanBatal({ev,tahap,upd,showT,askConfirm,deleteAndSync,rejectTexts
       <div style={{fontSize:12,color:kasubbag?"#78350F":"#92400E",lineHeight:1.6}}>
         <span style={{fontWeight:700}}>Alasan: </span>{ev.alasanHapus||"Tidak ada alasan"}
       </div>
+      <TandaUrgensi ev={ev} jenis="batal"/>
     </div>
 
     {kasubbag&&<div style={{borderRadius:9,border:"1.5px solid #E2E8F0",overflow:"hidden"}}>
@@ -7132,15 +7078,15 @@ function KeputusanBatal({ev,tahap,upd,showT,askConfirm,deleteAndSync,rejectTexts
           Teruskan ke Kabag →
         </button>
         :<button onClick={()=>askConfirm(
-          "Setujui Pembatalan & Hapus Permanen?",
-          "Jadwal '"+ev.namaAcara+"' akan DIHAPUS SELAMANYA. Seluruh data terkait akan hilang. Tindakan ini tidak dapat dibatalkan.",
+          "Setujui Pembatalan?",
+          "Jadwal '"+ev.namaAcara+"' ditarik dari semua layar dan kalender, dan pihak terkait diberi tahu. Datanya tetap tersimpan di arsip jadwal dibatalkan.",
           ()=>{
             kabarDibatalkan(ev);
-            deleteAndSync(ev.id);if(onSelesai)onSelesai();showT("Jadwal dibatalkan & dihapus","warn");
+            batalkanJadwal(ev.id);if(onSelesai)onSelesai();showT("Jadwal dibatalkan & diarsipkan","warn");
           },
-          "Hapus Permanen","#DC2626"
+          "Setujui Pembatalan","#DC2626"
         )} style={{flex:2,padding:"11px",borderRadius:10,border:"none",background:"#DC2626",color:"white",cursor:"pointer",fontSize:12,fontWeight:800}}>
-          🗑️ Setujui &amp; Hapus Permanen
+          🚫 Setujui Pembatalan
         </button>}
       <button onClick={tolak}
         style={{flex:1,padding:"11px",borderRadius:10,border:"1.5px solid #94A3B8",background:"white",color:"#334155",cursor:"pointer",fontSize:12,fontWeight:700}}>
@@ -7153,7 +7099,7 @@ function KeputusanBatal({ev,tahap,upd,showT,askConfirm,deleteAndSync,rejectTexts
 function ExpandedDetail({ev,hariEv}){
   const [periksa,setPeriksa]=React.useState({siap:false,ringkasan:""});
   const simpanPeriksa=(v)=>setPeriksa(p=>(p.siap===v.siap&&p.ringkasan===v.ringkasan)?p:v);
-  const {role,user,isMobile,events,handleUndanganUpload,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,showT,upd,setDelegTarget,setTab,setForm,setEditId,setUsulanMode,setPenugasanEv,setEvaluasiEv,rejectTexts,setRT,askConfirm,deleteAndSync,getNamaByUsername,setExp}=React.useContext(AppCtx);
+  const {role,user,isMobile,events,handleUndanganUpload,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,showT,upd,setDelegTarget,setTab,setForm,setEditId,setUsulanMode,setPenugasanEv,setEvaluasiEv,rejectTexts,setRT,askConfirm,deleteAndSync,batalkanJadwal,getNamaByUsername,setExp}=React.useContext(AppCtx);
   // Membuka form dalam mode usulan, terisi nilai jadwal yang sedang tayang.
   const bukaUsulanEdit=()=>{
     setForm({tanggal:ev.tanggal,jam:ev.jam,jamSelesai:ev.jamSelesai||"",namaAcara:ev.namaAcara,
@@ -7453,7 +7399,7 @@ function ExpandedDetail({ev,hariEv}){
       {role==="kasubbag_protokol"&&<UsulanEditKasubbag ev={ev} upd={upd} showT={showT} askConfirm={askConfirm} rejectTexts={rejectTexts} setRT={setRT} user={user}/>}
 
       <KeputusanBatal ev={ev} tahap="menunggu_kasubbag" upd={upd} showT={showT} askConfirm={askConfirm}
-        deleteAndSync={deleteAndSync} rejectTexts={rejectTexts} setRT={setRT} user={user} onSelesai={()=>setExp(null)}/>
+        batalkanJadwal={batalkanJadwal} rejectTexts={rejectTexts} setRT={setRT} user={user} onSelesai={()=>setExp(null)}/>
       {ev.alur==="disetujui"&&["kasubbag_protokol","kasubbag_komdokpim","kabag"].includes(role)&&(
         <div style={{marginTop:8}}>
           {(!ev.personil||ev.personil.length===0)&&tglAcara(ev)>=new Date()
@@ -7506,7 +7452,7 @@ function ExpandedDetail({ev,hariEv}){
       <UsulanEditKabag ev={ev} upd={upd} showT={showT} askConfirm={askConfirm} rejectTexts={rejectTexts} setRT={setRT} user={user}/>
 
       <KeputusanBatal ev={ev} tahap="menunggu_kabag" upd={upd} showT={showT} askConfirm={askConfirm}
-        deleteAndSync={deleteAndSync} rejectTexts={rejectTexts} setRT={setRT} user={user} onSelesai={()=>setExp(null)}/>
+        batalkanJadwal={batalkanJadwal} rejectTexts={rejectTexts} setRT={setRT} user={user} onSelesai={()=>setExp(null)}/>
     </div>}
 
     {/* Penugasan Komdokpim sudah ditangani blok Kasubbag di atas; dulu blok ini
@@ -8139,6 +8085,7 @@ function ArsipModal({events, onClose, user}){
         </div>
 
         <div style={{flex:1,overflowY:"auto",padding:"20px 24px 24px"}}>
+          <ArsipDrive ambil={sesiFetch}/>
 
           {/* Pilih Bulan & Tahun */}
           <div style={{display:"flex",gap:10,marginBottom:14}}>
@@ -8464,7 +8411,7 @@ export default function App(){
       let isi,galat="";
       try{const rows=await dbLoadAll();isi=rows&&rows.length>0?rows:seed;}
       catch(err){
-        const simpanan=await pemuatJadwal.tersimpan().catch(()=>null);
+        const simpanan=tanpaBatal(await pemuatJadwal.tersimpan().catch(()=>null));
         isi=simpanan||seed;galat=simpanan?"tersimpan":"contoh";
         console.warn("Memuat agenda gagal:",err?.message||err);
       }
@@ -8746,6 +8693,21 @@ export default function App(){
   };
 
   const deleteAndSync=useCallback((id)=>{setEvents(p=>{const ev=p.find(e=>e.id===id);if(ev?.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev?.undanganFile&&!ev.undanganFile.startsWith("data:"))storageDelete("undangan",ev.undanganFile).catch(e=>console.warn("Sync:",e?.message||e));(SUPA_OK?kabarAcaraBatal(ev):Promise.resolve()).then(()=>dbDelete(id)).then(()=>sinkronKalender(id)).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menghapus di server — coba lagi.","error");});return p.filter(e=>e.id!==id);});},[sinkronKalender]);
+  // Pembatalan disetujui Kabag: baris tidak dihapus, hanya ditarik dari semua
+  // layar. Pejabat yang mewakili dikabari LEBIH DULU, karena peladen membaca
+  // agenda yang masih "disetujui".
+  const jejakSaya=()=>({at:new Date().toISOString(),actor:user?.username,actor_role:user?.role,...(jejakPlh(user)||{})});
+  const batalkanJadwal=(id)=>{
+    const ev=events.find(e=>e.id===id);if(!ev)return;
+    setEvents(p=>p.filter(e=>e.id!==id));
+    (SUPA_OK?kabarAcaraBatal(ev):Promise.resolve()).then(()=>dbUpsert(batalkan(ev,jejakSaya()))).then(()=>sinkronKalender(id))
+      .catch(e=>{console.error(e);setEvents(p=>p.some(x=>x.id===id)?p:[...p,ev]);showT("⚠ Pembatalan gagal disimpan — coba lagi.","error");});
+  };
+  const pulihkanJadwal=(ev,selesai)=>askConfirm("Pulihkan Jadwal?","Jadwal '"+ev.namaAcara+"' kembali ke antrian persetujuan Anda. Konfirmasi kehadiran pimpinan dikosongkan dan perlu ditegaskan ulang setelah tayang.",async()=>{
+    const baru=pulihkan(ev,jejakSaya());
+    try{await dbUpsert(baru);}catch(e){console.error(e);showT("⚠ Gagal memulihkan — coba lagi.","error");return;}
+    setEvents(p=>p.some(x=>x.id===ev.id)?p:[...p,baru]);selesai();showT("Jadwal kembali ke antrian persetujuan");
+  },"Pulihkan","#1D4ED8");
   const upd=(id,patch)=>updAndSync(id,patch);
   const getNamaByUsername=un=>loadUsers().find(u=>u.username===un)?.nama||un;
 
@@ -9021,9 +8983,7 @@ const submit = async () => {
     // ════════════════════════════════════════════════════════
     // ARSITEKTUR CLOUD-TO-CLOUD
     // ════════════════════════════════════════════════════════
-    let hasNewFile = false;
     if (finalUndanganFile && finalUndanganFile.startsWith("data:")) {
-      hasNewFile = true;
       showT("Mengamankan file ke penyimpanan...", "warn");
       try {
         const blob = await (await fetch(finalUndanganFile)).blob();
@@ -9102,7 +9062,7 @@ const submit = async () => {
       const evSebelum=events.find(e=>e.id===editId);
       // Berkas undangan yang digantikan tidak lagi dirujuk jadwal ini.
       buangBerkasUsulan(evSebelum&&evSebelum.undanganFile,formDataToSave.undanganFile);
-      setEvents(p=>{const next=p.map(e=>e.id===editId?{...e,...formDataToSave}:e);const u=next.find(e=>e.id===editId);if(u)dbUpsert(u).catch(console.error);return next;});
+      setEvents(p=>{const next=p.map(e=>e.id===editId?{...e,...formDataToSave}:e);const u=next.find(e=>e.id===editId);if(u)dbUpsert(u).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menyimpan ke server — perubahan mungkin belum tersimpan. Periksa koneksi.","error");});return next;});
       if(evSebelum?.alur==="ditolak"){
         upd(editId,{alur:"menunggu_kasubbag",catatanTolak:"",_requiresEdit:false});
         showT("Jadwal diperbaiki & dikirim ulang ke Kasubbag","ok");
@@ -9123,34 +9083,12 @@ const submit = async () => {
       const _createTL=[{at:new Date().toISOString(),action:"create",actor:user?.username,actor_role:user?.role}];
       const n={...formDataToSave,id:evId,alur:"draft",submittedBy:user?.username,catatanTolak:"",statusWK:null,statusWWK:null,perwakilanWK:"",perwakilanWWK:"",delegasiKeWWK:false,besertaIstriWK:!!form.besertaIstriWK,besertaIstriWWK:!!form.besertaIstriWWK,sambutanFile:null,sambutanNama:"",catatanPimpinan:"",tersembunyi:false,alurHapus:null,alurEdit:null,usulanEdit:null,timeline:_createTL};
       setEvents(p=>[...p,n]);
-      await dbUpsert(n).catch(console.error);
-      if(conflict)showT("Potensi tabrakan jadwal!","warn");else showT("Draft disimpan. Kirim ke Kasubbag.");
+      let tersimpan=true;
+      await dbUpsert(n).catch(e=>{console.error(e);tersimpan=false;});
+      if(!tersimpan)showT("⚠ Draft gagal disimpan ke server. Periksa koneksi, lalu simpan lagi.","error");
+      else if(conflict)showT("Potensi tabrakan jadwal!","warn");else showT("Draft disimpan. Kirim ke Kasubbag.");
     }
 
-    // ════════════════════════════════════════════════════════
-    // TRIGGER VERCEL AUTO-UPLOAD KE GOOGLE DRIVE (CLOUD-TO-CLOUD)
-    // ════════════════════════════════════════════════════════
-    if (SUPA_OK) {
-      const isUrlSupabase = typeof finalUndanganFile === 'string' && finalUndanganFile.includes("supabase.co");
-      if (hasNewFile || isUrlSupabase) {
-        showT("Meneruskan arsip ke Google Drive...", "warn");
-        sesiFetch("/api/drive?action=sync_one_from_db", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ agendaId: evId })
-        })
-        .then(res => res.json())
-        .then(data => {
-          if (data.ok) {
-            let patch = {};
-            if (data.undangan) patch.undanganFile = data.undangan;
-            if (data.sambutan) patch.sambutanFile = data.sambutan;
-            setEvents(prev => prev.map(e => String(e.id) === String(evId) ? { ...e, ...patch } : e));
-            showT(BAITUL_ARSIP.masuk+" ✅", "ok");
-          }
-        })
-        .catch(err => console.error("Drive upload gagal:", err));
-      }
-    }
     setGlobalLoading(false);
   };
 
@@ -11108,7 +11046,7 @@ function RejectTextarea({evId,placeholder,rows,style,onCommit}){
 
 // DASHBOARD KABAG — Antrian, Jadwal+Penugasan, Batal Tayang
 // ═══════════════════════════════════════════════════════
-function KabagDashboard({events, user, upd, showT, askConfirm, deleteAndSync, isMobile}){
+function KabagDashboard({events, user, upd, showT, askConfirm, batalkanJadwal, pulihkanJadwal, isMobile}){
   const NAVY="#0A1628",GOLD="#C9A84C",GREEN="#0D6B4F";
   const [activeTab, setActiveTab] = useState("antrian");
   const [expandedId, setExpanded] = useState(null);
@@ -11181,6 +11119,7 @@ function KabagDashboard({events, user, upd, showT, askConfirm, deleteAndSync, is
             <div style={{fontSize:13,fontWeight:800,color:"#0F172A",marginBottom:3}}>{ev.namaAcara}</div>
             <div style={{fontSize:13,color:"#64748B"}}>🕐 {fmtJam(ev)} · {ev.penyelenggara||ev.lokasi||"—"}</div>
             <div style={{marginTop:3,marginBottom:4}}><TujuanBadge ev={ev}/></div>
+            <TandaUrgensi ev={ev}/>
           {/* Progress bar status workflow */}
           <div style={{display:"flex",alignItems:"center",marginTop:6,marginBottom:2}}>
             {ALUR_STEPS.map((s,i)=>{
@@ -11511,7 +11450,7 @@ function KabagDashboard({events, user, upd, showT, askConfirm, deleteAndSync, is
                   <div style={{fontSize:13,fontWeight:800,color:"#1D4ED8"}}>{ev.namaAcara}</div>
                   <div style={{fontSize:13,color:"#64748B",marginTop:2}}>🕐 {fmtJam(ev)} · 📅 {fmt(ev.tanggal)}</div>
                   <div style={{fontSize:13,color:"#94A3B8",marginTop:1}}>Diusulkan oleh: {getNamaByUsername(ev.usulanEditOleh||ev.submittedBy)}</div>
-                  <UmurUsulan ev={ev}/>
+                  <UmurUsulan ev={ev}/><TandaUrgensi ev={ev} jenis="usulan"/>
                 </div>
                 <div style={{padding:"12px 14px"}}>
                   <UsulanEditKabag ev={ev} upd={upd} showT={showT} askConfirm={askConfirm} rejectTexts={rejectTexts} setRT={setRT} user={user}/>
@@ -11537,7 +11476,7 @@ function KabagDashboard({events, user, upd, showT, askConfirm, deleteAndSync, is
         {/* TAB BATAL TAYANG */}
         {activeTab==="batal"&&<>
           <div style={{background:"#FFF1F2",borderRadius:12,padding:"12px 14px",marginBottom:14,border:"1.5px solid #FECDD3",fontSize:12,color:"#B91C1C",fontWeight:600}}>
-            🚫 Berikut adalah jadwal yang diminta untuk dibatalkan tayangnya. Setujui untuk menghapus, atau tolak untuk mempertahankan.
+            🚫 Berikut adalah jadwal yang diminta untuk dibatalkan tayangnya. Setujui untuk menariknya (datanya tetap tersimpan di arsip), atau tolak untuk mempertahankan.
           </div>
           {permintaanBatal.length===0
             ?<div style={{textAlign:"center",padding:"40px 20px",color:"#94A3B8"}}><div style={{fontSize:36,marginBottom:8}}>✅</div><div style={{fontSize:13,fontWeight:600}}>Tidak ada permintaan batal tayang</div></div>
@@ -11547,11 +11486,13 @@ function KabagDashboard({events, user, upd, showT, askConfirm, deleteAndSync, is
                   <div style={{fontSize:13,fontWeight:800,color:"#B91C1C"}}>{ev.namaAcara}</div>
                   <div style={{fontSize:13,color:"#64748B",marginTop:2}}>🕐 {fmtJam(ev)} · 📅 {fmt(ev.tanggal)}</div>
                   <div style={{fontSize:13,color:"#94A3B8",marginTop:1}}>Diajukan oleh: {getNamaByUsername(ev.alurHapusOleh||ev.submittedBy)}</div>
+                  <div style={{fontSize:13,color:"#7F1D1D",marginTop:4,lineHeight:1.5}}><b>Alasan:</b> {ev.alasanHapus||"tidak dicantumkan"}</div>
+                  <TandaUrgensi ev={ev} jenis="batal"/>
                 </div>
                 <div style={{padding:"12px 14px",display:"flex",gap:8}}>
-                  <button onClick={()=>askConfirm("Hapus Jadwal Permanen?","Tindakan ini tidak dapat dibatalkan. Jadwal '"+ev.namaAcara+"' akan dihapus selamanya.",()=>{kabarDibatalkan(ev);deleteAndSync(ev.id);showT("Jadwal dihapus");},"Hapus Permanen")}
+                  <button onClick={()=>askConfirm("Setujui Pembatalan?","Jadwal '"+ev.namaAcara+"' ditarik dari semua layar dan kalender, dan pihak terkait diberi tahu. Datanya tetap tersimpan di arsip jadwal dibatalkan.",()=>{kabarDibatalkan(ev);batalkanJadwal(ev.id);showT("Jadwal dibatalkan & diarsipkan","warn");},"Setujui Pembatalan","#DC2626")}
                     style={{flex:1,padding:"10px",borderRadius:10,border:"none",background:"#B91C1C",color:"white",cursor:"pointer",fontSize:12,fontWeight:700}}>
-                    🗑️ Hapus Permanen
+                    🚫 Setujui Pembatalan
                   </button>
                   <button onClick={()=>{upd(ev.id,{alurHapus:null,alasanHapus:"",alurHapusOleh:null});const _p=ev.alurHapusOleh||ev.submittedBy;if(_p)sendPush({targetUser:_p,title:"↩ Permintaan Pembatalan Ditolak",body:ev.namaAcara+" tetap tayang",url:"/",tag:"batal-tolak-"+ev.id});showT("Permintaan batal ditolak");}}
                     style={{flex:1,padding:"10px",borderRadius:10,border:"1.5px solid #94A3B8",background:"white",color:"#334155",cursor:"pointer",fontSize:12,fontWeight:700}}>
@@ -11560,6 +11501,7 @@ function KabagDashboard({events, user, upd, showT, askConfirm, deleteAndSync, is
                 </div>
               </div>
             ))}
+          <ArsipBatal muat={dbLoadArsipBatal} pulih={pulihkanJadwal} nama={getNamaByUsername} Riwayat={AuditTimeline}/>
         </>}
 
         {/* TAB RIWAYAT ALUR */}
@@ -11630,7 +11572,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
   const tabs=[
     {key:"antrian",label:"Antrian",icon:"📋",badge:antrian.length},
     ...(isProto?[{key:"usulan",label:"Usulan Ubah",icon:"✏️",badge:usulanUbah.length}]:[]),
-    ...(permintaanBatal.length>0||activeTab==="batal"?[{key:"batal",label:"Batal Tayang",icon:"🚫",badge:permintaanBatal.length}]:[]),
+    {key:"batal",label:"Batal Tayang",icon:"🚫",badge:permintaanBatal.length},
     {key:"jadwal",label:"Jadwal",icon:"🗓️",badge:0},
     {key:"personil",label:"Personil",icon:"👥",badge:0},
     {key:"riwayat",label:"Riwayat Alur",icon:"🕓",badge:0},
@@ -11650,6 +11592,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
             <div style={{fontSize:13,fontWeight:800,color:"#0F172A",marginBottom:3}}>{ev.namaAcara}</div>
             <div style={{fontSize:13,color:"#64748B"}}>🕐 {fmtJam(ev)} · {ev.penyelenggara||ev.lokasi||"—"}</div>
             <div style={{fontSize:13,color:"#94A3B8",marginTop:2}}>Diajukan: {getNamaByUsername(ev.submittedBy)}</div>
+            <TandaUrgensi ev={ev}/>
           </div>
           <span style={{fontSize:14,color:"#94A3B8",flexShrink:0}}>{exp?"▲":"▼"}</span>
         </div>
@@ -11831,7 +11774,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
                   <div style={{fontSize:13,fontWeight:800,color:"#1D4ED8"}}>{ev.namaAcara}</div>
                   <div style={{fontSize:13,color:"#64748B",marginTop:2}}>🕐 {fmtJam(ev)} · 📅 {fmt(ev.tanggal)}</div>
                   <div style={{fontSize:13,color:"#94A3B8",marginTop:1}}>Diusulkan oleh: {getNamaByUsername(ev.usulanEditOleh||ev.submittedBy)}</div>
-                  <UmurUsulan ev={ev}/>
+                  <UmurUsulan ev={ev}/><TandaUrgensi ev={ev} jenis="usulan"/>
                 </div>
                 <div style={{padding:"12px 14px"}}>
                   <UsulanEditKasubbag ev={ev} upd={upd} showT={showT} askConfirm={askConfirm} rejectTexts={rejectTexts} setRT={setRT} user={user}/>
@@ -11863,6 +11806,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
                 </div>
               </div>
             ))}
+          <ArsipBatal muat={dbLoadArsipBatal} nama={getNamaByUsername} Riwayat={AuditTimeline}/>
         </>}
 
         {/* TAB JADWAL */}
@@ -13062,7 +13006,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
     getHari,fmt,fmtShort,todayStr,
     handleUndanganUpload,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,
     showT,upd,setDelegTarget,setTab,setForm,setEditId,setUsulanMode,setPenugasanEv,setEvaluasiEv,
-    rejectTexts,setRT,askConfirm,deleteAndSync,PersonilBanner,cabutPersonilSatu,
+    rejectTexts,setRT,askConfirm,deleteAndSync,batalkanJadwal,PersonilBanner,cabutPersonilSatu,
     getNamaByUsername,
   };
 
@@ -13079,8 +13023,10 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
     </div>}
     {/* ── Eskalasi: tahap Kasubbag dapat diambil alih Kabag ── */}
     {role==="kabag"&&tab==="jadwal"&&(()=>{
-      const n=events.filter(e=>e.alur==="menunggu_kasubbag"||e.alurHapus==="menunggu_kasubbag"||e.alurEdit==="menunggu_kasubbag").length;
+      const diKasubbag=events.filter(e=>e.alur==="menunggu_kasubbag"||e.alurHapus==="menunggu_kasubbag"||e.alurEdit==="menunggu_kasubbag");
+      const n=diKasubbag.length;
       if(!n)return null;
+      const perlu=diKasubbag.filter(e=>bolehDiambilAlih(e)).length;
       return (
         <div style={{background:"#FFF8E7",borderBottom:"1px solid #FDE68A",color:"#78350F",
           padding:isMobile?"7px 12px":"8px 32px",fontSize:isMobile?11.5:12.5,
@@ -13092,7 +13038,9 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
               cursor:"pointer",fontSize:11.5,fontWeight:700}}>
             {ambilAlihKasubbag?"Sembunyikan lagi":"Ambil alih"}
           </button>
-          <span style={{opacity:.75}}>Dipakai bila Kasubbag berhalangan dan belum ditunjuk PLH.</span>
+          {perlu>0
+            ?<span style={{fontWeight:700,color:"#B91C1C"}}>⚡ {perlu} mendesak atau segera dan sudah boleh Anda ambil alih.</span>
+            :<span style={{opacity:.75}}>Dipakai bila Kasubbag berhalangan dan belum ditunjuk PLH.</span>}
         </div>
       );
     })()}
@@ -13360,7 +13308,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         
         /* 3. Kabag dashboard */
       :role==="kabag"&&tab==="dashboard"
-        ?<KabagDashboard events={events} user={user} upd={upd} showT={showT} askConfirm={askConfirm} deleteAndSync={deleteAndSync} isMobile={isMobile}/>
+        ?<KabagDashboard events={events} user={user} upd={upd} showT={showT} askConfirm={askConfirm} batalkanJadwal={batalkanJadwal} pulihkanJadwal={pulihkanJadwal} isMobile={isMobile}/>
 
       /* 4. Kasubbag dashboard */
       /* ── Admin Undangan: Generator Undangan PDF ── */
@@ -13391,7 +13339,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
 
       /* 8. Kasubbag/Kabag: Antrian Approval (tab jadwal) */
       :(["kasubbag_protokol","kabag"].includes(role)&&tab==="jadwal")
-        ?<ApprovalQueueView events={events} role={role} user={user} upd={upd} showT={showT} askConfirm={askConfirm} deleteAndSync={deleteAndSync} isMobile={isMobile}/>
+        ?<ApprovalQueueView events={events} role={role} user={user} upd={upd} showT={showT} askConfirm={askConfirm} batalkanJadwal={batalkanJadwal} isMobile={isMobile}/>
 
       /* 8b. Peminjaman Ruangan — dashboard admin */
       :tab==="kalender_bersama"&&bolehAturKalender

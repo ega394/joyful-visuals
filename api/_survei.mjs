@@ -15,6 +15,8 @@ import crypto from "node:crypto";
 import walog from "./_walog.js";
 import { punyaPeran } from "../src/lib/plh.js";
 import { KODE_UNSUR, MASA_BERLAKU_HARI, periksaJawaban, selesaiPadaHari, rentangTanggal } from "../src/lib/survei.js";
+import basis from "./_basis.js";
+const { fetchDB } = basis;
 
 const { catatWA, hasilFonnte } = walog;
 const SUPA_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -27,7 +29,7 @@ const H = (prefer) => ({
   ...(prefer ? { Prefer: prefer } : {}),
 });
 async function sb(path, opsi = {}) {
-  const r = await fetch(`${SUPA_URL}/rest/v1/${path}`, { ...opsi, headers: H(opsi.prefer) });
+  const r = await fetchDB(`${SUPA_URL}/rest/v1/${path}`, { ...opsi, headers: H(opsi.prefer) });
   if (!r.ok) throw new Error(await r.text());
   const t = await r.text();
   return t ? JSON.parse(t) : null;

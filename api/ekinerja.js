@@ -7,6 +7,7 @@
 //       API_SECRET
 // ============================================================
 
+import { fetchDB } from "./_basis.js";
 const SUPA_URL = process.env.VITE_SUPABASE_URL  || process.env.SUPABASE_URL  || "";
 const SUPA_KEY = process.env.SUPABASE_KEY        || process.env.VITE_SUPABASE_ANON_KEY || "";
 
@@ -137,10 +138,13 @@ export default async function handler(req, res) {
   try {
     // Ambil semua jadwal dari Supabase dalam rentang tanggal
     const url = SUPA_URL + "/rest/v1/jadwal" +
-      "?select=id,data" +
+      // Disaring di basis data: tanpa saringan, tabel di atas 1000 baris
+      // terpotong diam-diam (batas Supabase) dan seluruhnya ikut ditarik.
+      "?select=id,data&data->>alur=eq.disetujui" +
+      "&data->>tanggal=gte." + startDate + "&data->>tanggal=lte." + endDate +
       "&order=data->tanggal.asc";
 
-    const r = await fetch(url, {
+    const r = await fetchDB(url, {
       headers: {
         "Content-Type":  "application/json",
         "apikey":        SUPA_KEY,

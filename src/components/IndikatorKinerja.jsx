@@ -34,6 +34,7 @@ const STATUS = {
   terlambat:       { label: "Terlambat",              warna: MERAH,  latar: "#FEF2F2" },
   berjalan:        { label: "Berjalan",               warna: "#1D4ED8", latar: "#EFF6FF" },
   tak_terukur:     { label: "Tanpa catatan waktu",    warna: ABU,    latar: "#F1F5F9" },
+  mendadak:        { label: "Mendadak, di luar rumus", warna: KUNING, latar: "#FFFBEB" },
   tanpa_kehadiran: { label: "Kehadiran belum dikonfirmasi", warna: KUNING, latar: "#FFFBEB" },
 };
 
@@ -112,10 +113,25 @@ function Rincian({ jenis, label, data }) {
   );
 }
 
+/** Kegiatan mendadak dilaporkan tersendiri (JT-03 huruf D). */
+function Mendadak({ m, nilai }) {
+  const p = (n) => (n == null ? "—" : String(n).replace(".", ",") + "%");
+  return (
+    <div style={{ marginTop: 10, padding: "9px 11px", borderRadius: 10, background: "#FFFBEB", border: "1px solid #FDE68A", color: "#78350F", fontSize: 12, lineHeight: 1.6 }}>
+      <b>Kegiatan mendadak: {m.kegiatan} dari {m.dari} kegiatan ({p(m.porsi)})</b>
+      {m.naskah > 0
+        ? <><br />{m.naskah} naskahnya di luar rumus: {m.tepat} tepat waktu, {m.terlambat} terlambat. Bila ikut dihitung, nilai IKU 3 menjadi {p(m.persenTermasuk)} (sekarang {p(nilai)}).</>
+        : <><br />Tidak ada yang memerlukan naskah sambutan.</>}
+      {m.porsi > 20 && <><br />Porsinya lebih dari seperlima kegiatan. Telaah sebabnya bersama penyelenggara.</>}
+    </div>
+  );
+}
+
 const SARINGAN = [
   { key: "perhatian", label: "Perlu perhatian", cocok: (b) => b.status === "terlambat" || b.status === "tanpa_kehadiran" || (b.status === "berjalan" && b.tenggat - Date.now() < 24 * 3600000) },
   { key: "semua", label: "Semua", cocok: () => true },
   { key: "tepat", label: "Tepat waktu", cocok: (b) => b.status === "tepat" },
+  { key: "mendadak", label: "Mendadak", cocok: (b) => b.status === "mendadak" },
 ];
 
 export default function IndikatorKinerja({ events, user, isMobile, allUsers, ambil, upd }) {
@@ -198,6 +214,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
               <Rincian label="Naskah sambutan · ≤ 24 jam sebelum acara" data={iku3.sambutan} />
               <Rincian label={igAktif ? "Berita terbit di Instagram · ≤ 24 jam sesudah acara" : "Berita kegiatan · ≤ 24 jam sesudah acara"} data={iku3.berita} />
             </div>
+            {iku3.mendadak.kegiatan > 0 && <Mendadak m={iku3.mendadak} nilai={iku3.semua.persen} />}
             <StatusInstagram ig={ig} />
           </KartuIndikator>
         )}
@@ -208,7 +225,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 10 }}>
             <div style={{ fontSize: 14, fontWeight: 800, color: NAVY, marginRight: "auto" }}>Rincian layanan komunikasi</div>
             {SARINGAN.map((s) => (
-              <button key={s.key} onClick={() => setSaring(s.key)} style={{ ...tombol(saring === s.key), padding: "5px 10px", fontSize: 12 }}>
+              (s.key !== "mendadak" || iku3.mendadak.naskah > 0 || saring === s.key) && <button key={s.key} onClick={() => setSaring(s.key)} style={{ ...tombol(saring === s.key), padding: "5px 10px", fontSize: 12 }}>
                 {s.label} ({iku3.butir.filter(s.cocok).length})
               </button>
             ))}
@@ -257,7 +274,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
             {igAktif
               ? <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {fmtTanggal(BERITA_TERBIT_SEJAK)}, dari jam terbit postingan di akun resmi. Kecocokan yang meragukan tidak dihitung sampai dipilih manual.{" "}</>
               : <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {fmtTanggal(BERITA_DICATAT_SEJAK)}, dari jam terbit yang dicatat, atau jam persetujuan caption/rilis bila belum dicatat (Instagram belum tersambung).{" "}</>}
-            Naskah sambutan dihitung untuk setiap agenda berjenis Sambutan. Layanan yang tenggatnya belum lewat belum masuk hitungan.
+            Naskah sambutan dihitung untuk setiap agenda berjenis Sambutan, kecuali kegiatan mendadak (disetujui kurang dari 48 jam sebelum dimulai) mulai 1 Januari 2027. Layanan yang tenggatnya belum lewat belum masuk hitungan.
           </div>
         </div>
       )}

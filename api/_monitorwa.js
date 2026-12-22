@@ -50,7 +50,7 @@ async function sbGet(path) {
   return r.json();
 }
 async function simpanPengaturan(kunci, nilai) {
-  await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?on_conflict=kunci", {
+  await fetchDB(SUPA_URL + "/rest/v1/pengaturan_aplikasi?on_conflict=kunci", {
     method: "POST", headers: H("resolution=merge-duplicates,return=minimal"),
     body: JSON.stringify({ kunci, nilai, diubah_oleh: "sistem", diubah_pada: new Date().toISOString() }),
   }).catch(() => {});
@@ -134,7 +134,7 @@ async function bersihkanArsipLama() {
   const tanda = await bacaPengaturan("wa_arsip_dibersihkan");
   if (tanda && tanda.tanggal === hariIni) return;
   const batas = new Date(Date.now() - MASA_ARSIP_HARI * 86400000).toISOString();
-  await fetch(SUPA_URL + "/rest/v1/wa_log?waktu=lt." + encodeURIComponent(batas) + "&or=(isi.not.is.null,nomor.not.is.null,nama_penerima.not.is.null)", {
+  await fetchDB(SUPA_URL + "/rest/v1/wa_log?waktu=lt." + encodeURIComponent(batas) + "&or=(isi.not.is.null,nomor.not.is.null,nama_penerima.not.is.null)", {
     method: "PATCH", headers: H("return=minimal"), body: JSON.stringify({ isi: null, nomor: null, nama_penerima: null }),
   }).catch(() => {});
   await simpanPengaturan("wa_arsip_dibersihkan", { tanggal: hariIni });
@@ -153,7 +153,7 @@ async function webhookStatus(req, res) {
   if (status) ubah.status_kirim = status;
   if (state !== null) ubah.state = state;
   if (status && STATUS_GAGAL.includes(status)) { ubah.berhasil = false; ubah.catatan = "Fonnte: " + status; }
-  await fetch(SUPA_URL + "/rest/v1/wa_log?id_fonnte=eq." + encodeURIComponent(id), {
+  await fetchDB(SUPA_URL + "/rest/v1/wa_log?id_fonnte=eq." + encodeURIComponent(id), {
     method: "PATCH", headers: H("return=minimal"), body: JSON.stringify(ubah),
   }).catch(() => {});
   return res.status(200).json({ ok: true });

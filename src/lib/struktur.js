@@ -190,7 +190,7 @@ export function rencanaPengalihanTugas(events = [], perubahan = [], hari = "") {
   const nama = Object.fromEntries(perubahan.map((c) => [c.username, c.nama]));
   const hasil = [];
   for (const ev of events || []) {
-    if (!ev || !ev.id || ev.alur === "ditolak" || (hari && String(ev.tanggal || "") < hari)) continue;
+    if (!ev || !ev.id || ev.alur === "ditolak" || ev.alur === "dibatalkan" || (hari && String(ev.tanggal || "") < hari)) continue;
     const ubah = {}, ket = [];
     if (lepas.includes(ev.sambutanKasubbag)) {
       ubah.sambutanKasubbag = gabungan;

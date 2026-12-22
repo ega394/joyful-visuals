@@ -10,7 +10,7 @@ naskah sambutan. Bila porsinya besar, nilai IKU 3 tampak baik padahal banyak nas
 terlambat.
 
 **Usulan.** Laporan bulanan memuat IKU 3 **dengan dan tanpa** pengecualian, serta porsi
-kegiatan mendadak. Bila porsinya lebih dari seperlima kegiatan, sebabnya ditelaah bersama
+kegiatan mendadak. Angkanya sudah tersedia di menu Indikator Kinerja. Bila porsinya lebih dari seperlima kegiatan, sebabnya ditelaah bersama
 penyelenggara kegiatan.
 
 **Status:** Keputusan Kabag.
@@ -98,13 +98,14 @@ kapan jadwal masuk, kapan disposisi diperlukan, dan kapan naskah tersedia.
 
 ## S-10. Fitur yang Masih Uji Coba
 
-**Kritik.** Beberapa ketentuan bergantung pada fitur yang belum selesai: tampilan tingkat
+**Kritik.** Beberapa ketentuan bergantung pada fitur yang semula belum selesai: tampilan tingkat
 urgensi di menu Antrian (JT-02) dan perhitungan otomatis kegiatan mendadak (JT-03).
 
-**Usulan.** Fitur ini diselesaikan sebelum 1 Januari 2027. Bila tidak, ketentuan yang
-bergantung padanya diberi tanda **cara manual** dan tanggal batas peralihannya.
+**Usulan.** Kedua fitur sudah tersedia di aplikasi. Kasubbag PKDP dan Admin RK mencocokkan
+hasilnya dengan hitungan manual selama bulan pertama pelaksanaan. Daftar hari libur di aplikasi
+diperbarui setiap tahun.
 
-**Status:** Keputusan Kabag.
+**Status:** Sudah diperbaiki.
 
 ## S-11. Beban Kasubbag PKDP
 
@@ -128,13 +129,14 @@ ditetapkan pada H-2 atau sebelumnya. Pukul 16.00 menjadi batas terakhir.
 
 ## S-13. Pembatalan Menghapus Jadwal
 
-**Kritik.** Persetujuan pembatalan menghapus jadwal secara permanen dari aplikasi. Riwayat
+**Kritik.** Semula persetujuan pembatalan menghapus jadwal secara permanen dari aplikasi. Riwayat
 kegiatan yang batal hilang, padahal diperlukan untuk laporan dan arsip.
 
-**Usulan.** Aplikasi diubah agar jadwal yang batal **diarsipkan** dengan status Dibatalkan.
-Sampai fitur itu siap, daftar pihak dan alasan pembatalan dicatat Kasubbag PKDP (P-40).
+**Usulan.** Aplikasi sudah diubah: jadwal yang batal **diarsipkan** beserta alasan, berkas, dan
+riwayatnya, dan dapat dipulihkan sebelum acaranya lewat. Daftar pihak yang harus dikabari tetap
+dicatat Kasubbag PKDP (P-40).
 
-**Status:** Keputusan Kabag.
+**Status:** Sudah diperbaiki.
 
 ## S-14. Angka Waktu yang Ditetapkan dalam Telaah
 

@@ -1,400 +1,139 @@
-/**
- * api/drive.js — Prokopim v2.0 (True Cloud-to-Cloud Sync)
- * * Vercel HANYA menerima ID Jadwal. File raksasa (Base64) akan disedot 
- * langsung dari Supabase oleh Vercel, lalu dilempar ke Google Drive.
- * 100% BEBAS DARI LIMIT 4.5MB VERCEL!
- */
+// api/drive.js — sumber data untuk arsip di Google Drive kantor
+//
+// Aplikasi TIDAK mengunggah ke Drive. Cara lama memakai akun layanan Google,
+// yang tidak punya ruang simpan sendiri, sehingga setiap unggahan ditolak.
+// Kini arahnya dibalik: skrip di akun Google kantor (docs/arsip-drive) datang
+// mengambil sendiri. Karena itu tidak ada kunci Google di peladen ini.
+//
+//   GET  ?action=berkas&jenis=undangan|sambutan&sejak=YYYY-MM-DD&offset=N
+//   GET  ?action=tabel
+//   GET  ?action=cadangan&tabel=X&offset=N&limit=N
+//   POST ?action=lapor      catatan hasil terakhir, untuk ditampilkan di aplikasi
+//   GET  ?action=status     dibaca aplikasi (sesi Kabag, Admin RK, Superadmin)
+//
+// Semua kecuali `status` wajib membawa KUNCI_ARSIP di kepala x-kunci-arsip.
+// CommonJS: lihat kepala _sesi.js.
 
-export const config = {
-  api: { bodyParser: { sizeLimit: "15mb" } }, // 15MB untuk terima Base64 file undangan/sambutan
+const crypto = require("crypto");
+const { wajibSesi } = require("./_sesi.js");
+const { fetchDB, adalahGangguan, PESAN_GANGGUAN } = require("./_basis.js");
+
+const SUPA_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
+const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
+const KUNCI_STATUS = "arsip_drive";
+const BATAS_BALASAN = 4000000;   // batas jawaban fungsi Vercel 4,5 MB
+const HALAMAN_BERKAS = 500;
+
+// Tabel yang dicadangkan dan kolom pengurutnya. Sesi, tautan masuk, passkey,
+// langganan notifikasi, dan akun Instagram sengaja tidak ikut: isinya kunci
+// masuk, dan tidak diperlukan untuk memulihkan pekerjaan. Survei kepuasan
+// pimpinan juga tidak ikut karena jawabannya tertutup.
+const TABEL = {
+  jadwal: "id", users: "username", rooms: "id", room_bookings: "id", permohonan_tamu: "id",
+  survei_ruangan: "booking_code", news_drafts: "id", pending_regs: "id", buku_pejabat: "kunci",
+  antrean_disposisi: "id", jawaban_disposisi: "kunci", pengaturan_aplikasi: "kunci",
+  instagram_postingan: "id", audit_log: "id",
 };
+// Dibuang di setiap kedalaman (sama dengan cadangan di konsol Superadmin).
+const RAHASIA = /^(password|passwd|pass|pin|sandi|konfirmasi|otp.*|.*token|session_.*|.*secret|.*_hash)$/i;
 
-import { wajibSesi, rahasiaCocok } from "./_sesi.js";
-
-const SUPA_URL    = process.env.SUPABASE_URL    || process.env.VITE_SUPABASE_URL;
-const SUPA_KEY    = process.env.SUPABASE_KEY    || process.env.VITE_SUPABASE_ANON_KEY;
-const SA_EMAIL    = process.env.GOOGLE_SA_EMAIL;
-const SA_KEY_RAW  = process.env.GOOGLE_SA_PRIVATE_KEY;
-const ROOT_FOLDER = process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID;
-
-const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
-
-// ── Supabase helpers ──────────────────────────────────────────
-function sh(prefer) {
-  const h = { "Content-Type":"application/json", "apikey":SUPA_KEY, "Authorization":"Bearer "+SUPA_KEY };
-  if (prefer) h["Prefer"] = prefer;
-  return h;
-}
-async function sbGet(path) {
-  const r = await fetch(SUPA_URL+"/rest/v1/"+path, { headers: sh() });
-  if (!r.ok) throw new Error("sbGet fail: "+await r.text());
-  return r.json();
-}
-async function sbPost(table, body) {
-  const r = await fetch(SUPA_URL+"/rest/v1/"+table, { method:"POST", headers:sh("return=representation"), body:JSON.stringify(body) });
-  if (!r.ok) throw new Error("sbPost fail: "+await r.text());
-  return r.json();
-}
-async function sbPatch(table, filter, body) {
-  const r = await fetch(SUPA_URL+"/rest/v1/"+table+"?"+filter, { method:"PATCH", headers:sh("return=minimal"), body:JSON.stringify(body) });
-  if (!r.ok) throw new Error("sbPatch fail: "+await r.text());
-}
-
-// ── JWT / Google OAuth ────────────────────────────────────────
-function b64u(x) {
-  const s = typeof x==="string" ? Buffer.from(x,"utf8").toString("base64") : Buffer.from(x).toString("base64");
-  return s.replace(/\+/g,"-").replace(/\//g,"_").replace(/=/g,"");
-}
-async function signJWT(hdr, pay, pem) {
-  const msg = b64u(JSON.stringify(hdr))+"."+b64u(JSON.stringify(pay));
-  const raw = pem.replace(/-----BEGIN PRIVATE KEY-----/g,"").replace(/-----END PRIVATE KEY-----/g,"").replace(/\s+/g,"");
-  const key = await crypto.subtle.importKey("pkcs8",Buffer.from(raw,"base64"),{ name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"]);
-  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5",key,Buffer.from(msg));
-  return msg+"."+b64u(new Uint8Array(sig));
-}
-let _tok=null, _tokExp=0;
-async function getToken() {
-  const now=Math.floor(Date.now()/1000);
-  if (_tok && now<_tokExp-60) return _tok;
-  if (!SA_EMAIL||!SA_KEY_RAW) throw new Error("Env Google belum lengkap");
-  const pem=SA_KEY_RAW.replace(/\\n/g,"\n");
-  const jwt=await signJWT({alg:"RS256",typ:"JWT"},{iss:SA_EMAIL,scope:"https://www.googleapis.com/auth/drive",aud:"https://oauth2.googleapis.com/token",exp:now+3600,iat:now},pem);
-  const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:jwt})});
-  if (!r.ok) throw new Error("Token Google gagal: "+await r.text());
-  const d=await r.json(); _tok=d.access_token; _tokExp=now+d.expires_in;
-  return _tok;
-}
-
-// ── Folder helper ─────────────────────────────────────────────
-async function getOrCreateFolder(token, folderPath) {
-  if (!ROOT_FOLDER) throw new Error("GOOGLE_DRIVE_ROOT_FOLDER_ID belum diset di environment variables Vercel");
-  const cached=await sbGet("drive_folder_cache?folder_path=eq."+encodeURIComponent(folderPath)+"&limit=1").catch(()=>[]);
-  if (cached&&cached.length>0) return cached[0].folder_id;
-  let parentId=ROOT_FOLDER;
-  for (const part of folderPath.split("/")) {
-    const q=encodeURIComponent("name='"+part.replace(/'/g,"\\'")+"' and mimeType='application/vnd.google-apps.folder' and '"+parentId+"' in parents and trashed=false");
-    const sr=await (await fetch("https://www.googleapis.com/drive/v3/files?q="+q+"&fields=files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true",{headers:{"Authorization":"Bearer "+token}})).json();
-    if (sr.files&&sr.files.length>0) { parentId=sr.files[0].id; }
-    else {
-      const cr=await (await fetch("https://www.googleapis.com/drive/v3/files?supportsAllDrives=true",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({name:part,mimeType:"application/vnd.google-apps.folder",parents:[parentId]})})).json();
-      parentId=cr.id;
-    }
+function tanpaRahasia(v) {
+  if (Array.isArray(v)) return v.map(tanpaRahasia);
+  if (v && typeof v === "object") {
+    return Object.fromEntries(Object.entries(v).filter(([k]) => !RAHASIA.test(k)).map(([k, x]) => [k, tanpaRahasia(x)]));
   }
-  await sbPost("drive_folder_cache",{folder_path:folderPath,folder_id:parentId}).catch(e=>console.warn("[drive] folder cache skip:",e.message));
-  return parentId;
+  return v;
 }
 
-// ── Upload Buffer ke Drive ────────────────────────────────────
-async function uploadToDrive(token, folderId, fileName, mimeType, buffer) {
-  const boundary="pkm_"+Date.now();
-  const meta=JSON.stringify({name:fileName,parents:[folderId]});
-  const body=Buffer.concat([
-    Buffer.from("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+meta+"\r\n--"+boundary+"\r\nContent-Type: "+mimeType+"\r\n\r\n"),
-    buffer,
-    Buffer.from("\r\n--"+boundary+"--"),
-  ]);
-  const r=await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id&supportsAllDrives=true",{
-    method:"POST",
-    headers:{"Authorization":"Bearer "+token,"Content-Type":"multipart/related; boundary="+boundary,"Content-Length":body.length.toString()},
-    body,
+const H = (prefer) => ({ "Content-Type": "application/json", apikey: SUPA_KEY, Authorization: "Bearer " + SUPA_KEY, ...(prefer ? { Prefer: prefer } : {}) });
+const angka = (x, bawaan, maks) => { const n = parseInt(x, 10); return Number.isFinite(n) && n >= 0 ? Math.min(n, maks) : bawaan; };
+const hariIniWita = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+
+function kunciCocok(req) {
+  const benar = process.env.KUNCI_ARSIP || "";
+  const diberi = String(req.headers["x-kunci-arsip"] || "");
+  if (benar.length < 24 || !diberi) return false;
+  const sidik = (s) => crypto.createHash("sha256").update(s).digest();
+  return crypto.timingSafeEqual(sidik(benar), sidik(diberi));
+}
+
+/** Undangan atau naskah sah dari kegiatan yang sudah lewat. */
+async function daftarBerkas(q) {
+  const sambutan = q.jenis === "sambutan";
+  const kolom = sambutan ? "sambutanFile" : "undanganFile";
+  const sejak = /^\d{4}-\d{2}-\d{2}$/.test(q.sejak || "") ? q.sejak : "2000-01-01";
+  const offset = angka(q.offset, 0, 1000000);
+  const r = await fetchDB(SUPA_URL + "/rest/v1/jadwal?select=id,tanggal:data->>tanggal,nama:data->>namaAcara,url:data->>" + kolom
+    + "&data->>alur=eq.disetujui&data->>tanggal=gte." + sejak + "&data->>tanggal=lt." + hariIniWita()
+    + (sambutan ? "&data->>sambutanSah=eq.true" : "")
+    + "&data->>" + kolom + "=like." + encodeURIComponent(SUPA_URL + "/storage/*")
+    + "&order=id.asc&limit=" + HALAMAN_BERKAS + "&offset=" + offset, { headers: H() }, 20000);
+  if (!r.ok) throw new Error("Daftar berkas tidak terbaca (" + r.status + ")");
+  const berkas = await r.json();
+  return { berkas, lanjut: berkas.length === HALAMAN_BERKAS ? offset + berkas.length : null };
+}
+
+/** Satu halaman tabel. Halaman yang terlalu besar diperkecil sampai muat. */
+async function halamanTabel(q) {
+  const tabel = String(q.tabel || "");
+  const urut = Object.prototype.hasOwnProperty.call(TABEL, tabel) ? TABEL[tabel] : null;
+  if (!urut) throw Object.assign(new Error("Tabel tidak dikenal."), { status: 400 });
+  const offset = angka(q.offset, 0, 10000000);
+  const r = await fetchDB(SUPA_URL + "/rest/v1/" + tabel + "?select=*&order=" + urut + ".asc&limit=" + (angka(q.limit, 200, 500) || 1) + "&offset=" + offset,
+    { headers: H("count=exact") }, 25000);
+  // Tabel yang migrasinya belum dijalankan dilewati, bukan menggagalkan cadangan.
+  if (r.status === 404) return { tabel, baris: [], total: 0, lanjut: null, tiada: true };
+  if (!r.ok && r.status !== 416) throw new Error("Tabel " + tabel + " tidak terbaca (" + r.status + ")");
+  const total = Number((/\/(\d+)$/.exec(r.headers.get("content-range") || "") || [])[1] || 0);
+  let baris = r.status === 416 ? [] : tanpaRahasia(await r.json());
+  while (baris.length > 1 && Buffer.byteLength(JSON.stringify(baris)) > BATAS_BALASAN) baris = baris.slice(0, Math.floor(baris.length / 2));
+  const sampai = offset + baris.length;
+  return { tabel, baris, total, lanjut: baris.length && sampai < total ? sampai : null };
+}
+
+async function bacaStatus() {
+  const r = await fetchDB(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq." + KUNCI_STATUS + "&select=nilai", { headers: H() });
+  return r.ok ? ((await r.json())[0] || {}).nilai || {} : {};
+}
+
+/** Hasil terakhir. Kegagalan tidak menimpa catatan keberhasilan sebelumnya. */
+async function catatLaporan(b) {
+  const jenis = b && b.jenis === "cadangan" ? "cadangan" : b && b.jenis === "berkas" ? "berkas" : null;
+  if (!jenis) throw Object.assign(new Error("Jenis laporan tidak dikenal."), { status: 400 });
+  const pada = new Date().toISOString();
+  const lama = await bacaStatus();
+  const bagian = b.ok === true
+    ? { berhasil: pada, jumlah: angka(b.jumlah, 0, 1e9), total: angka(b.total, 0, 1e9), gagal: angka(b.gagal, 0, 1e9), tertunda: b.tertunda === true, galat: null }
+    : { ...(lama[jenis] || {}), galat: { pada, pesan: String(b.pesan || "Gagal").slice(0, 200) } };
+  const r = await fetchDB(SUPA_URL + "/rest/v1/pengaturan_aplikasi?on_conflict=kunci", {
+    method: "POST", headers: H("resolution=merge-duplicates,return=minimal"),
+    body: JSON.stringify({ kunci: KUNCI_STATUS, nilai: { ...lama, [jenis]: bagian }, diubah_oleh: "arsip-drive", diubah_pada: pada }),
   });
-  if (!r.ok) throw new Error("Drive upload gagal: "+await r.text());
-  return (await r.json()).id;
+  if (!r.ok) throw new Error("Laporan tidak tersimpan (" + r.status + ")");
+  return { ok: true };
 }
 
-async function setPublic(token, fileId) {
-  await fetch("https://www.googleapis.com/drive/v3/files/"+fileId+"/permissions?supportsAllDrives=true",{
-    method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
-    body:JSON.stringify({role:"reader",type:"anyone"}),
-  });
-}
-
-// ── Ambil file dari URL ───────────────────────────────────────
-async function fetchBuf(url) {
-  const headers={};
-  if (SUPA_URL && url.startsWith(SUPA_URL)) {
-    headers["apikey"]=SUPA_KEY;
-    headers["Authorization"]="Bearer "+SUPA_KEY;
-  }
-  const r=await fetch(url,{headers});
-  if (!r.ok) throw new Error("Gagal fetch file ("+r.status+"): "+url);
-  return { buffer:Buffer.from(await r.arrayBuffer()), mimeType:r.headers.get("content-type")||"application/pdf" };
-}
-
-function datePath(dateStr, fileType) {
-  const d=new Date((dateStr||new Date().toISOString().slice(0,10))+"T00:00:00Z");
-  return d.getFullYear()+"/"+BULAN[d.getMonth()]+"/"+(fileType==="sambutan"?"Sambutan":"Undangan");
-}
-
-function buildFileName(ev, fileType) {
-  const cleanName=(ev.namaAcara||"agenda").replace(/[^a-zA-Z0-9 \-]/g,"").substring(0,40).trim();
-  return (ev.tanggal||"")+" - "+fileType.toUpperCase()+" - "+cleanName+".pdf";
-}
-
-// ── Proses satu file: Base64/URL dari DB → Upload ke Drive ────
-async function syncOneFile(token, ev, fileType) {
-  const fileUrl = fileType==="sambutan" ? ev.sambutanFile : ev.undanganFile;
-  console.log("[drive] syncOneFile", fileType, "ev.id=", ev.id||ev.namaAcara, "fileUrl type=", typeof fileUrl, "starts=", typeof fileUrl==="string" ? fileUrl.substring(0,30) : "N/A");
-  const isUrl   = typeof fileUrl==="string" && (fileUrl.startsWith("http://") || fileUrl.startsWith("https://"));
-  const isB64   = typeof fileUrl==="string" && fileUrl.startsWith("data:");
-
-  let buffer, mimeType;
-  if (isUrl) {
-    console.log("[drive] fetching URL...");
-    ({ buffer, mimeType } = await fetchBuf(fileUrl));
-  } else if (isB64) {
-    console.log("[drive] decoding Base64, length=", fileUrl.length);
-    const arr=fileUrl.split(",");
-    mimeType=arr[0].match(/:(.*?);/)?.[1]||"application/pdf";
-    buffer=Buffer.from(arr[1],"base64");
-  } else {
-    console.log("[drive] skip — bukan URL/Base64, value=", String(fileUrl).substring(0,50));
-    return null; 
-  }
-
-  const folderPath = datePath(ev.tanggal, fileType);
-  const folderId   = await getOrCreateFolder(token, folderPath);
-  const fileName   = buildFileName(ev, fileType);
-  const fileId     = await uploadToDrive(token, folderId, fileName, mimeType, buffer);
-  await setPublic(token, fileId);
-  const driveUrl   = "https://drive.google.com/file/d/"+fileId+"/view";
-
-  await sbPost("drive_files",{
-    agenda_id:String(ev.id||""), file_name:fileName, file_type:fileType,
-    mime_type:mimeType, file_size_bytes:buffer.length,
-    drive_file_id:fileId, drive_file_url:driveUrl,
-    drive_folder_id:folderId, drive_folder_path:folderPath,
-    uploaded_by:"Server Vercel",
-  }).catch(()=>null);
-
-  return driveUrl;
-}
-
-// ════════════════════════════════════════════════════════════
-//  MAIN HANDLER VERCEL
-// ════════════════════════════════════════════════════════════
-export default async function handler(req, res) {
-  // CORS Headers
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Secret");
-  if (req.method === "OPTIONS") return res.status(200).end();
-
-  const action=req.query.action;
-
-  // ── Penjagaan akses ──
-  // Peramban hanya memakai sync_one_from_db, dan itu wajib sesi aplikasi.
-  // Aksi lain adalah alat admin/diagnosis yang tidak dipakai aplikasi; hanya
-  // boleh dengan API_SECRET/CRON_SECRET. Token Google TIDAK PERNAH dikirim ke
-  // pemanggil (aksi get_credentials dihapus): token itu berhak penuh atas
-  // seluruh Drive instansi.
-  if (action === "sync_one_from_db") {
-    const pengguna = await wajibSesi(req, res);
-    if (!pengguna) return;
-  } else if (!rahasiaCocok(req)) {
-    return res.status(401).json({ error: "Akses tidak sah." });
-  }
-
+async function handler(req, res) {
+  const q = req.query || {};
+  const kunci = req.method + " " + (q.action || "");
+  res.setHeader("Cache-Control", "no-store");
   try {
-
-    // ──────────────────────────────────────────────────────
-    // 0. DIAGNOSIS TEST — buka /api/drive?action=test
-    // ──────────────────────────────────────────────────────
-    if (req.method==="GET" && action==="test") {
-      const result = { steps:[] };
-      const ok   = (s,d) => result.steps.push({step:s, status:"✅ OK",    detail:d});
-      const fail = (s,d) => result.steps.push({step:s, status:"❌ GAGAL", detail:d});
-
-      ok("1. GOOGLE_SA_EMAIL",          SA_EMAIL    ? SA_EMAIL.substring(0,30)+"..." : "KOSONG!");
-      ok("1. GOOGLE_DRIVE_ROOT_FOLDER", ROOT_FOLDER || "KOSONG!");
-      ok("1. SUPABASE_URL",             SUPA_URL    ? SUPA_URL.substring(0,40)+"..." : "KOSONG!");
-      ok("1. GOOGLE_SA_PRIVATE_KEY",    SA_KEY_RAW  ? "Ada ("+SA_KEY_RAW.length+" chars)" : "KOSONG!");
-
-      const pem = (SA_KEY_RAW||"").replace(/\\n/g,"\n");
-      if (!pem.includes("BEGIN PRIVATE KEY")) {
-        fail("2. Format Private Key", "Tidak ada BEGIN PRIVATE KEY — cek format di Vercel env");
-      } else {
-        ok("2. Format Private Key", "PEM terdeteksi");
-      }
-
-      let token = null;
-      try {
-        token = await getToken();
-        ok("3. Google OAuth Token", "Berhasil: "+token.substring(0,20)+"...");
-      } catch(e) {
-        fail("3. Google OAuth Token", e.message);
-      }
-
-      if (token && ROOT_FOLDER) {
-        try {
-          const r = await fetch("https://www.googleapis.com/drive/v3/files/"+ROOT_FOLDER+"?fields=id,name", {headers:{"Authorization":"Bearer "+token}});
-          const d = await r.json();
-          d.id ? ok("4. Akses Root Folder", "Folder: '"+d.name+"'") : fail("4. Akses Root Folder", JSON.stringify(d));
-        } catch(e) { fail("4. Akses Root Folder", e.message); }
-      }
-
-      if (SUPA_URL && SUPA_KEY) {
-        try {
-          const r = await fetch(SUPA_URL+"/rest/v1/jadwal?select=id,data&limit=1", {headers:{"Content-Type":"application/json","apikey":SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY}});
-          const d = await r.json();
-          if (Array.isArray(d) && d.length>0) {
-            const ev = d[0].data || d[0];
-            ok("5. Supabase jadwal", "id="+d[0].id+" namaAcara="+ev.namaAcara);
-            ok("5a. undanganFile", ev.undanganFile ? String(ev.undanganFile).substring(0,60) : "null/kosong");
-          } else {
-            fail("5. Supabase jadwal", JSON.stringify(d).substring(0,100));
-          }
-        } catch(e) { fail("5. Supabase jadwal", e.message); }
-      }
-
-      if (token && ROOT_FOLDER) {
-        try {
-          const buf = Buffer.from("TEST Prokopim "+new Date().toISOString());
-          const boundary = "pkm_test";
-          const meta = JSON.stringify({name:"TEST-prokopim-"+Date.now()+".txt",parents:[ROOT_FOLDER]});
-          const body = Buffer.concat([Buffer.from("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+meta+"\r\n--"+boundary+"\r\nContent-Type: text/plain\r\n\r\n"),buf,Buffer.from("\r\n--"+boundary+"--")]);
-          const r = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"multipart/related; boundary="+boundary},body});
-          const d = await r.json();
-          d.id ? ok("6. Test Upload ke Drive", "File ID: "+d.id+" — cek di Google Drive ada TEST-prokopim-*.txt") : fail("6. Test Upload ke Drive", JSON.stringify(d));
-        } catch(e) { fail("6. Test Upload ke Drive", e.message); }
-      }
-
-      const gagal = result.steps.filter(s=>s.status.includes("GAGAL"));
-      result.verdict = gagal.length===0 ? "✅ SEMUA OK" : "❌ ADA "+gagal.length+" MASALAH";
-      return res.status(200).json(result);
+    if (kunci === "GET status") {
+      const u = await wajibSesi(req, res, { peran: ["kabag", "admin_rk", "superadmin"] });
+      if (!u) return;
+      return res.status(200).json({ siap: (process.env.KUNCI_ARSIP || "").length >= 24, ...(await bacaStatus()) });
     }
-
-    // ──────────────────────────────────────────────────────
-    // 0a. LIST FILES per agendaId (dari tabel drive_files)
-    // ──────────────────────────────────────────────────────
-    if (req.method==="GET" && action==="files") {
-      const { agendaId } = req.query;
-      if (!agendaId) return res.status(400).json({ error:"agendaId wajib ada" });
-      const rows = await sbGet(
-        "drive_files?agenda_id=eq."+encodeURIComponent(agendaId)+"&order=created_at.asc"
-      ).catch(()=>[]);
-      return res.status(200).json({ ok:true, files: rows||[] });
-    }
-
-    // ──────────────────────────────────────────────────────
-    // 0b. DIRECT UPLOAD — Frontend kirim Base64, langsung ke Drive
-    //     Tidak menyentuh Supabase Storage sama sekali
-    // ──────────────────────────────────────────────────────
-    if (req.method==="POST" && action==="upload") {
-      const { base64, mimeType, fileName, agendaId, agendaDate, fileType, uploadedBy } = req.body;
-      if (!base64 || !agendaId) return res.status(400).json({ error:"base64 & agendaId wajib ada" });
-
-      const rawB64 = base64.includes(",") ? base64.split(",")[1] : base64;
-      const buffer = Buffer.from(rawB64, "base64");
-      const mime   = mimeType || "application/pdf";
-      const fType  = (fileType||"undangan").toLowerCase();
-      const fName  = fileName || (agendaDate+"-"+fType+".pdf");
-
-      const token      = await getToken();
-      const folderPath = datePath(agendaDate, fType);
-      const folderId   = await getOrCreateFolder(token, folderPath);
-      const fileId     = await uploadToDrive(token, folderId, fName, mime, buffer);
-      await setPublic(token, fileId);
-      const driveUrl   = "https://drive.google.com/file/d/"+fileId+"/view";
-
-      await sbPost("drive_files", {
-        agenda_id:         String(agendaId),
-        file_name:         fName,
-        file_type:         fType,
-        mime_type:         mime,
-        file_size_bytes:   buffer.length,
-        drive_file_id:     fileId,
-        drive_file_url:    driveUrl,
-        drive_folder_id:   folderId,
-        drive_folder_path: folderPath,
-        uploaded_by:       uploadedBy || "Sistem",
-      }).catch(()=>null);
-
-      return res.status(200).json({ ok:true, driveUrl, fileId, folderPath });
-    }
-
-    // ──────────────────────────────────────────────────────
-    // 1. INTI CLOUD-TO-CLOUD (Tarik dari DB -> Upload ke Drive)
-    // ──────────────────────────────────────────────────────
-    if (req.method==="POST" && action==="sync_one_from_db") {
-      const { agendaId } = req.body;
-      if (!agendaId) return res.status(400).json({ error:"agendaId wajib ada" });
-
-      // Tarik langsung dari tabel 'jadwal'
-      const rows=await sbGet("jadwal?id=eq."+encodeURIComponent(agendaId)+"&limit=1");
-      if (!rows||rows.length===0) return res.status(404).json({ error:"Jadwal tidak ditemukan: "+agendaId });
-      
-      // Tabel jadwal menyimpan: { id, data: { ...eventObj } }
-      // Jadi ev ada di rows[0].data, bukan rows[0]
-      const rowRaw = rows[0];
-      const ev = rowRaw.data || rowRaw; // fallback jika struktur flat
-      console.log("[drive] ev parsed, id=", ev.id, "namaAcara=", ev.namaAcara, "hasUndangan=", !!ev.undanganFile, "hasSambutan=", !!ev.sambutanFile);
-      console.log("[drive] undanganFile start=", ev.undanganFile ? String(ev.undanganFile).substring(0,40) : "null");
-      const isDriveUrl=(s)=>typeof s==="string"&&s.includes("drive.google.com");
-      const hasFile   =(s)=>typeof s==="string"&&s.length>50&&!isDriveUrl(s);
-
-      const token=await getToken();
-      const dataPatch={}; // patch yang akan masuk ke dalam field 'data' JSONB
-
-      // Eksekusi pemindahan file
-      if (hasFile(ev.undanganFile)) {
-        const driveUrl=await syncOneFile(token,ev,"undangan");
-        if (driveUrl) dataPatch.undanganFile=driveUrl;
-      }
-      if (hasFile(ev.sambutanFile)) {
-        const driveUrl=await syncOneFile(token,ev,"sambutan");
-        if (driveUrl) dataPatch.sambutanFile=driveUrl;
-      }
-
-      // Update field 'data' JSONB di Supabase dengan cara merge
-      if (Object.keys(dataPatch).length>0) {
-        const updatedData = { ...ev, ...dataPatch };
-        await sbPatch("jadwal","id=eq."+encodeURIComponent(agendaId), { data: updatedData });
-      }
-
-      return res.status(200).json({
-        ok:      true,
-        patched: Object.keys(dataPatch),
-        undangan: dataPatch.undanganFile||null,
-        sambutan: dataPatch.sambutanFile||null,
-        message:  Object.keys(dataPatch).length>0
-          ? Object.keys(dataPatch).length+" file berhasil dipindahkan ke Drive"
-          : "Selesai. Tidak ada file Base64 yang perlu dipindah.",
-      });
-    }
-
-    // 2. GET CREDENTIALS — DIHAPUS (9 Okt 2026): mengembalikan access token
-    //    Google berlingkup Drive penuh kepada pemanggil mana pun.
-
-    // ──────────────────────────────────────────────────────
-    // 3. FINALIZE (Cadangan untuk Direct Upload)
-    // ──────────────────────────────────────────────────────
-    if (req.method==="POST" && action==="finalize") {
-      const { fileId,agendaId,fileName,mimeType,fileSizeBytes,folderId,folderPath,targetSub }=req.body;
-      const token=await getToken();
-      await setPublic(token,fileId);
-      const fileUrl="https://drive.google.com/file/d/"+fileId+"/view";
-      await sbPost("drive_files",{ agenda_id:agendaId||null,file_name:fileName,file_type:(targetSub||"undangan").toLowerCase(),mime_type:mimeType,file_size_bytes:fileSizeBytes,drive_file_id:fileId,drive_file_url:fileUrl,drive_folder_id:folderId,drive_folder_path:folderPath,uploaded_by:"Sistem Pengarsipan" }).catch(()=>null);
-      return res.status(200).json({ ok:true, fileUrl });
-    }
-
-    // ──────────────────────────────────────────────────────
-    // 4. DELETE (Hapus File dari Drive)
-    // ──────────────────────────────────────────────────────
-    else if (req.method==="POST" && action==="delete") {
-      const { driveFileId,dbId }=req.body;
-      const token=await getToken();
-      await fetch("https://www.googleapis.com/drive/v3/files/"+driveFileId,{ method:"DELETE",headers:{"Authorization":"Bearer "+token} });
-      if (dbId) await sbPatch("drive_files","id=eq."+dbId,{ drive_file_id:null }).catch(()=>null);
-      return res.status(200).json({ ok:true });
-    }
-
-    else {
-      return res.status(400).json({ error:"Action tidak dikenal" });
-    }
-
-  } catch(err) {
-    console.error("[DRIVE API ERROR]",err.message);
-    return res.status(500).json({ error:err.message });
+    if (!kunciCocok(req)) return res.status(401).json({ error: "Kunci tidak sah." });
+    if (kunci === "GET berkas") return res.status(200).json(await daftarBerkas(q));
+    if (kunci === "GET tabel") return res.status(200).json({ tabel: Object.keys(TABEL) });
+    if (kunci === "GET cadangan") return res.status(200).json(await halamanTabel(q));
+    if (kunci === "POST lapor") return res.status(200).json(await catatLaporan(req.body || {}));
+    return res.status(400).json({ error: "Tindakan tidak dikenal." });
+  } catch (e) {
+    console.error("[arsip-drive]", e.message, e.sebab || "");
+    if (adalahGangguan(e)) return res.status(503).json({ error: PESAN_GANGGUAN });
+    return res.status(e.status || 500).json({ error: e.status ? e.message : "Terjadi kesalahan di peladen." });
   }
 }
+
+module.exports = handler;

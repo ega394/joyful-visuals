@@ -39,6 +39,9 @@
     { "path": "/api/notif-cron?type=grup&jam=0600", "schedule": "0 22 * * *" },
     { "path": "/api/notif-cron?type=grup&jam=0630", "schedule": "30 22 * * *" },
     { "path": "/api/notif-cron?type=grup&jam=0700", "schedule": "0 23 * * *" },
-    { "path": "/api/notif-cron?type=grup&jam=0730", "schedule": "30 23 * * *" }
+    { "path": "/api/notif-cron?type=grup&jam=0730", "schedule": "30 23 * * *" },
+    { "path": "/api/notif-cron?type=susulan&ke=1", "schedule": "30 0 * * *" },
+    { "path": "/api/notif-cron?type=susulan&ke=2", "schedule": "30 1 * * *" },
+    { "path": "/api/notif-cron?type=susulan&ke=3", "schedule": "0 10 * * *" }
   ]
 }

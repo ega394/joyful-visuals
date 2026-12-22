@@ -62,7 +62,7 @@ async function peringatkanAdmin(kunci, notif) {
   const terakhir = Date.parse(catatan[kunci] || "");
   if (Number.isFinite(terakhir) && Date.now() - terakhir < JEDA_PERINGATAN_MS) return false;
   try {
-    await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?on_conflict=kunci", {
+    await fetchDB(SUPA_URL + "/rest/v1/pengaturan_aplikasi?on_conflict=kunci", {
       method: "POST", headers: H("resolution=merge-duplicates,return=minimal"),
       body: JSON.stringify({ kunci: "wa_peringatan", nilai: { ...catatan, [kunci]: new Date().toISOString() }, diubah_oleh: "sistem", diubah_pada: new Date().toISOString() }),
     });

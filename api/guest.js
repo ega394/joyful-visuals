@@ -94,7 +94,7 @@ async function sbGet(path) {
 }
 
 async function sbPost(body) {
-  var r = await fetch(SUPA_URL + "/rest/v1/permohonan_tamu", {
+  var r = await fetchDB(SUPA_URL + "/rest/v1/permohonan_tamu", {
     method: "POST",
     headers: H("return=representation"),
     body: JSON.stringify(body),
@@ -104,7 +104,7 @@ async function sbPost(body) {
 }
 
 async function sbPatch(id, body) {
-  var r = await fetch(SUPA_URL + "/rest/v1/permohonan_tamu?id=eq." + id, {
+  var r = await fetchDB(SUPA_URL + "/rest/v1/permohonan_tamu?id=eq." + id, {
     method: "PATCH",
     headers: H("return=minimal"),
     body: JSON.stringify(body),
@@ -121,7 +121,7 @@ async function sbPatch(id, body) {
 // bernilai true dan penulisan yang sebenarnya gagal terlihat seperti sukses.
 // Dengan representation kita bisa memastikan barisnya benar-benar tersentuh.
 async function sbPatchRow(table, id, body) {
-  var r = await fetch(SUPA_URL + "/rest/v1/" + table + "?id=eq." + encodeURIComponent(id), {
+  var r = await fetchDB(SUPA_URL + "/rest/v1/" + table + "?id=eq." + encodeURIComponent(id), {
     method: "PATCH",
     headers: H("return=representation"),
     body: JSON.stringify(body),
@@ -138,7 +138,7 @@ async function sbPatchRow(table, id, body) {
 }
 
 async function sbDeleteRow(table, id) {
-  var r = await fetch(SUPA_URL + "/rest/v1/" + table + "?id=eq." + encodeURIComponent(id), {
+  var r = await fetchDB(SUPA_URL + "/rest/v1/" + table + "?id=eq." + encodeURIComponent(id), {
     method: "DELETE",
     headers: H("return=minimal"),
   });
@@ -185,7 +185,7 @@ function buildAgendaRow(g, tempat) {
 }
 
 async function sbInsertRow(table, body) {
-  var r = await fetch(SUPA_URL + "/rest/v1/" + table, {
+  var r = await fetchDB(SUPA_URL + "/rest/v1/" + table, {
     method: "POST",
     headers: H("return=representation"),   // lihat catatan di sbPatchRow
     body: JSON.stringify(body),
@@ -222,7 +222,10 @@ async function findAgendaRows(guestId) {
       });
     } catch (e) { rows = []; }
   }
-  if (!rows || !rows.length) return [];
+  // Agenda yang pembatalannya sudah disetujui hanya arsip: jangan diperbarui
+  // atau ditayangkan lagi; penjadwalan ulang membuat agenda baru.
+  rows = (rows || []).filter(function (r) { return (r.data || {}).alur !== "dibatalkan"; });
+  if (!rows.length) return [];
 
   // id terkecil = agenda yang paling dulu dibuat → itu yang dipertahankan
   rows.sort(function (a, b) { return String(a.id).localeCompare(String(b.id)); });
@@ -941,7 +944,7 @@ var MAKS_KIRIM_ULANG_HARIAN = 3;
 async function ambilKunci(nama) {
   var hari = hariIniWita();
   var pasang = function () {
-    return fetch(SUPA_URL + "/rest/v1/notif_daily_log", {
+    return fetchDB(SUPA_URL + "/rest/v1/notif_daily_log", {
       method: "POST", headers: H("return=minimal"),
       body: JSON.stringify({ notif_type: nama, notif_date: hari }),
     });
@@ -959,7 +962,7 @@ async function ambilKunci(nama) {
 }
 async function lepasKunci(nama) {
   try {
-    await fetch(SUPA_URL + "/rest/v1/notif_daily_log?notif_type=eq." + encodeURIComponent(nama) +
+    await fetchDB(SUPA_URL + "/rest/v1/notif_daily_log?notif_type=eq." + encodeURIComponent(nama) +
       "&notif_date=eq." + hariIniWita(), { method: "DELETE", headers: H() });
   } catch (e) {}
 }

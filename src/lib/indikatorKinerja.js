@@ -31,6 +31,11 @@
  *                   AI Newsroom hanya alat bantu: berita yang disusun di luar
  *                   aplikasi tetap terhitung lewat catatan terbitnya.
  *
+ * Kegiatan mendadak (JT-03 huruf D): kegiatan mulai 1 Januari 2027 yang
+ * disetujui Kabag kurang dari 48 jam sebelum dimulai. Naskahnya tidak masuk
+ * rumus, tetapi jumlah dan hasilnya dilaporkan tersendiri; beritanya tetap
+ * dihitung.
+ *
  * Persentase = tepat waktu ÷ (tepat waktu + terlambat). Layanan yang
  * tenggatnya belum lewat ("berjalan") belum dihitung; yang selesai tanpa
  * catatan waktu ("tak terukur") disisihkan dan ditampilkan apa adanya.
@@ -50,6 +55,9 @@ export const BERITA_DICATAT_SEJAK = "2026-10-23";
 // Bila akun Instagram resmi tersambung, berita diukur dari JAM TERBIT
 // postingan — yang bisa dibaca mundur. Dihitung mulai Triwulan IV 2026.
 export const BERITA_TERBIT_SEJAK = "2026-10-01";
+
+export const MENDADAK_SEJAK = "2027-01-01";
+export const BATAS_MENDADAK_JAM = 48;
 
 const JAM = 3600000;
 const SAMBUTAN_JENIS = ["Sambutan", "Sambutan membuka acara"];
@@ -79,6 +87,18 @@ export function waktuTerakhir(ev, aksi) {
     if (!Number.isNaN(at) && (t === null || at > t)) t = at;
   }
   return t;
+}
+
+/**
+ * Kegiatan mendadak menurut persetujuan PERTAMA Kabag. Jadwal yang ditarik
+ * lalu ditayangkan ulang tidak menjadi mendadak karenanya. Tanpa catatan waktu
+ * persetujuan, kegiatan dianggap biasa dan tetap dihitung.
+ */
+export function kegiatanMendadak(ev) {
+  if (!ev || !(ev.tanggal >= MENDADAK_SEJAK)) return false;
+  const terbit = (Array.isArray(ev.timeline) ? ev.timeline : []).find((e) => e && (e.action === "publish" || e.to === "disetujui"));
+  const sisa = epochMulai(ev) - Date.parse(terbit?.at || "");
+  return sisa < BATAS_MENDADAK_JAM * JAM;
 }
 
 function pelakuTerakhir(ev, aksi) {
@@ -131,9 +151,10 @@ export function layananKomunikasi(ev, sekarang = Date.now(), terbit = null) {
     const tenggat = mulai - BATAS_SAMBUTAN_JAM * JAM;
     const t = Date.parse(ev.sambutanSelesaiAt || "");
     const selesai = ev.sambutanSah ? (Number.isNaN(t) ? undefined : t) : null;
+    const hasil = selesai === undefined ? "tak_terukur" : nilaiStatus(selesai, tenggat, sekarang);
     out.push({
-      jenis: "sambutan", ev, tenggat, selesai: selesai ?? null,
-      status: selesai === undefined ? "tak_terukur" : nilaiStatus(selesai, tenggat, sekarang),
+      jenis: "sambutan", ev, tenggat, selesai: selesai ?? null, hasil,
+      status: kegiatanMendadak(ev) ? "mendadak" : hasil,
       pj: ev.sambutanPenyusun || null,
     });
   }
@@ -189,7 +210,7 @@ export function persen(tepat, terlambat) {
 }
 
 function hitung(butir) {
-  const c = { tepat: 0, terlambat: 0, berjalan: 0, tak_terukur: 0, tanpa_kehadiran: 0 };
+  const c = { tepat: 0, terlambat: 0, berjalan: 0, tak_terukur: 0, tanpa_kehadiran: 0, mendadak: 0 };
   for (const b of butir) c[b.status]++;
   return { ...c, jumlah: butir.length, persen: persen(c.tepat, c.terlambat) };
 }
@@ -206,8 +227,20 @@ export function rekapKomunikasi(events, { dari, sampai, sekarang = Date.now(), p
   const butir = [];
   for (const ev of dipilih) butir.push(...layananKomunikasi(ev, sekarang, terbit));
   butir.sort((a, b) => a.tenggat - b.tenggat);
+  const naskah = butir.filter((b) => b.status === "mendadak");
+  const tayang = dipilih.filter((ev) => ev.alur === "disetujui");
+  const jumlahMendadak = tayang.filter(kegiatanMendadak).length;
   return {
     butir,
+    // Dilaporkan tersendiri: porsi kegiatan mendadak, hasil naskahnya, dan
+    // nilai IKU 3 seandainya naskah itu ikut dihitung.
+    mendadak: {
+      kegiatan: jumlahMendadak, dari: tayang.length, porsi: persen(jumlahMendadak, tayang.length - jumlahMendadak),
+      naskah: naskah.length,
+      tepat: naskah.filter((b) => b.hasil === "tepat").length,
+      terlambat: naskah.filter((b) => b.hasil === "terlambat").length,
+      persenTermasuk: hitung(butir.map((b) => (b.hasil ? { ...b, status: b.hasil } : b))).persen,
+    },
     semua: hitung(butir),
     sambutan: hitung(butir.filter((b) => b.jenis === "sambutan")),
     berita: hitung(butir.filter((b) => b.jenis === "berita")),

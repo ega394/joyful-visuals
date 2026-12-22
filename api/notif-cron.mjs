@@ -26,9 +26,17 @@
  *   type=pending   → "0 8 * * *"    = 16:00 WITA  ringkasan sore: SATU WA per pejabat
  *   type=survei_ruangan → "0 9 * * *" = 17:00 WITA  survei kepuasan bagi peminjam ruang rapat
  *                                                yang peminjamannya selesai hari ini (WA, _survei.mjs)
- *   type=grup&jam=HHMM → 05.30/06.00/06.30/07.00/07.30 WITA  Rekap WA hari ini ke satu grup;
- *                    hanya slot yang sama dengan pilihan di Monitor WA yang mengirim (_grupPagi.js)
+ *   type=grup&jam=HHMM → 05.00 s.d. 07.30 WITA tiap 30 menit  Rekap WA hari ini ke satu grup;
+ *                    dikirim slot pertama yang berhasil sejak jam pilihan di Monitor WA (_grupPagi.js)
+ *   type=susulan   → 08.30, 09.30, 18.00 WITA  mengirim kabar di atas yang gagal terkirim pada
+ *                    jamnya karena basis data macet (src/lib/susulanCron.js)
  *   type=reminder  → tidak terjadwal lagi; isinya kini bagian ringkasan sore
+ *
+ * TAHAN GANGGUAN BASIS DATA (Desember 2026):
+ *   Data dibaca LEBIH DULU (dicoba tiga kali), baru hari itu ditandai
+ *   "terkirim". Dulu urutannya terbalik: ketika basis data macet, data yang
+ *   terbaca kosong dan hari itu tetap ditandai, sehingga kabarnya hilang
+ *   tanpa ada yang tahu. Kini cron menjawab 503 dan susulan yang mengirim.
  *
  * HEMAT KUOTA FONNTE (audit Oktober 2026):
  *   - Kabag & Kasubbag tidak lagi menerima rekap pagi lewat WA (cukup push):
@@ -56,8 +64,9 @@ import disposisi from "./_disposisi.js";
 import basis from "./_basis.js";
 import { daftarPengingatNaskah, LABEL_TUGAS_PENGINGAT } from "../src/lib/naskah.js";
 import { aturKasubbagGabungan } from "../src/lib/plh.js";
+import { perluSusulan, jamWita, BATAS_GRUP } from "../src/lib/susulanCron.js";
 const { catatWA, hasilFonnte } = walog;
-const { fetchDB } = basis;
+const { fetchDB, adalahGangguan, galatGangguan, PESAN_GANGGUAN } = basis;
 
 const SUPA_URL  = process.env.SUPABASE_URL  || process.env.VITE_SUPABASE_URL;
 const SUPA_KEY  = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
@@ -82,6 +91,27 @@ async function sbGet(path) {
     if (!r.ok) return null;
     return await r.json();
   } catch (e) { console.warn("[CRON] basis data:", e?.sebab || e?.message); return null; }
+}
+
+/**
+ * Pembacaan yang MENENTUKAN isi kabar. Dicoba tiga kali; bila basis data
+ * tetap tidak merespons, galat dilempar supaya tidak ada kabar kosong yang
+ * terkirim. Galat 4xx (mis. kolom belum ada) → null, seperti sbGet.
+ */
+const JEDA_COBA = [0, 3000, 8000];
+async function sbWajib(path) {
+  let terakhir;
+  for (const jeda of JEDA_COBA) {
+    if (jeda) await new Promise((ok) => setTimeout(ok, process.env.VITEST ? 0 : jeda));
+    try {
+      const r = await fetchDB(`${SUPA_URL}/rest/v1/${path}`, { headers: H() }, 20000);
+      if (r.ok) return await r.json();
+      if (r.status < 500) return null;
+      terakhir = galatGangguan("HTTP " + r.status);   // 500 = kueri melewati batas waktu
+    } catch (e) { terakhir = adalahGangguan(e) ? e : galatGangguan(e?.message); }
+    console.warn("[CRON] basis data:", terakhir.sebab || terakhir.message);
+  }
+  throw terakhir;
 }
 
 // ── Push ke PWA ──────────────────────────────────────────────
@@ -158,7 +188,7 @@ async function sendPushRole(role, { title, body, url, tag }) {
       // Langganan kedaluwarsa → bersihkan agar tidak dicoba terus
       if (e.statusCode === 410 || e.statusCode === 404) {
         const ep = row.subscription?.endpoint;
-        if (ep) await fetch(
+        if (ep) await fetchDB(
           `${SUPA_URL}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(ep)}`,
           { method: "DELETE", headers: H() }
         ).catch(() => {});
@@ -187,7 +217,7 @@ async function sendPushUser(username, { title, body, url, tag }) {
     catch (e) {
       if (e.statusCode === 410 || e.statusCode === 404) {
         const ep = row.subscription?.endpoint;
-        if (ep) await fetch(`${SUPA_URL}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(ep)}`, { method: "DELETE", headers: H() }).catch(() => {});
+        if (ep) await fetchDB(`${SUPA_URL}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(ep)}`, { method: "DELETE", headers: H() }).catch(() => {});
       }
     }
   }));
@@ -195,57 +225,43 @@ async function sendPushUser(username, { title, body, url, tag }) {
 }
 
 // ── DEDUPLICATION: cek & catat log harian ───────────────────
+const jalurLog = (type) => `notif_daily_log?notif_type=eq.${type}&notif_date=eq.${localDateWITA(0)}`;
+
 /**
- * Kembalikan true jika notif jenis `type` sudah terkirim hari ini (WITA).
- * Jika belum, langsung INSERT ke log dan kembalikan false.
+ * Ambil kunci harian untuk notif `type`: true bila hari ini belum terkirim
+ * dan jalannya cron ini yang berhak mengirim.
+ *
+ * Tabel log belum ada → true (jangan blokir kabar). Basis data macet → galat
+ * dilempar: pemanggil tidak mengirim, dan susulan mencobanya lagi.
  */
-async function isDuplicate(type) {
-  // Tanggal hari ini dalam zona WITA (UTC+8)
-  const nowWITA = new Date(Date.now() + 8 * 60 * 60 * 1000);
-  const todayStr = nowWITA.toISOString().slice(0, 10); // "YYYY-MM-DD"
+async function ambilKunciHarian(type) {
+  const ada = await sbWajib(jalurLog(type) + "&select=id&limit=1");
+  if (ada && ada.length) return false;
 
+  // Dengan indeks unik (notif_type, notif_date) dari migrasi 2026-10-10,
+  // dua jalannya cron yang berbarengan tidak bisa sama-sama lolos: yang
+  // kalah mendapat 0 baris kembali dan dianggap duplikat.
+  const sent_at = new Date().toISOString();
   try {
-    // Cek apakah sudah ada record hari ini untuk type ini
-    const existing = await sbGet(
-      `notif_daily_log?select=id&notif_type=eq.${type}&notif_date=eq.${todayStr}&limit=1`
-    );
-
-    if (existing && existing.length > 0) {
-      console.log(`[DEDUP] ${type} sudah terkirim hari ini (${todayStr}), skip.`);
-      return true; // duplikat — jangan kirim
-    }
-
-    // Belum ada → INSERT ke log SEKARANG (sebelum kirim, untuk lock).
-    // Dengan indeks unik (notif_type, notif_date) dari migrasi 2026-10-10,
-    // dua jalannya cron yang berbarengan tidak bisa sama-sama lolos: yang
-    // kalah mendapat 0 baris kembali dan dianggap duplikat.
-    const r = await fetch(`${SUPA_URL}/rest/v1/notif_daily_log?on_conflict=notif_type,notif_date`, {
-      method: "POST",
-      headers: {
-        ...H(),
-        "Prefer": "resolution=ignore-duplicates,return=representation",
-      },
-      body: JSON.stringify({
-        notif_type: type,
-        notif_date: todayStr,
-        sent_at:    new Date().toISOString(),
-      }),
+    const r = await fetchDB(`${SUPA_URL}/rest/v1/notif_daily_log?on_conflict=notif_type,notif_date`, {
+      method: "POST", headers: { ...H(), "Prefer": "resolution=ignore-duplicates,return=representation" },
+      body: JSON.stringify({ notif_type: type, notif_date: localDateWITA(0), sent_at }),
     });
-    if (r.ok) {
-      const baris = await r.json().catch(() => null);
-      if (Array.isArray(baris) && baris.length === 0) {
-        console.log(`[DEDUP] ${type} sedang/sudah dikirim jalannya cron lain, skip.`);
-        return true;
-      }
-    }
-
-    return false; // bukan duplikat — lanjut kirim
-  } catch (err) {
-    // Jika tabel belum ada atau error lain → tetap lanjut kirim
-    // (jangan blokir notif hanya karena tabel log belum dibuat)
-    console.warn(`[DEDUP] Error cek log:`, err?.message || err);
-    return false;
+    if (!r.ok) return true;
+    const baris = await r.json().catch(() => null);
+    return !(Array.isArray(baris) && baris.length === 0);
+  } catch (e) {
+    if (!adalahGangguan(e)) return true;
+    // Jawabannya tidak sampai, tetapi barisnya mungkin sudah tertulis:
+    // kenali dari waktu kirimnya, supaya kabarnya tidak dianggap terkirim.
+    const cek = await sbWajib(jalurLog(type) + "&select=sent_at&limit=1");
+    if (cek && cek[0]) return Date.parse(cek[0].sent_at) === Date.parse(sent_at);
+    throw e;
   }
+}
+/** Batalkan kunci: dipakai bila galat terjadi sebelum ada yang terkirim. */
+async function lepasKunciHarian(type) {
+  await fetchDB(`${SUPA_URL}/rest/v1/${jalurLog(type)}`, { method: "DELETE", headers: H() }).catch(() => {});
 }
 
 // ── Helper: kirim WA via Fonnte ──────────────────────────────
@@ -327,7 +343,7 @@ function fmtRentangJam(e) {
 // jadwal hari ini/besok. Ikut menekan egress Supabase.
 async function loadJadwal() {
   const today = localDateWITA(0);
-  const rows = await sbGet(
+  const rows = await sbWajib(
     `jadwal?select=data&data->>alur=eq.disetujui&data->>tanggal=gte.${today}&order=id`
   );
   if (!rows) return [];
@@ -339,7 +355,7 @@ async function loadJadwal() {
 // Versi untuk pending-approval (semua alur, jadwal aktif belum lewat)
 async function loadJadwalPending() {
   const today = localDateWITA(0);
-  const rows = await sbGet(
+  const rows = await sbWajib(
     `jadwal?select=data&data->>alur=in.(menunggu_kasubbag,menunggu_kabag,ditolak)&data->>tanggal=gte.${today}&order=id`
   );
   if (!rows) return [];
@@ -355,28 +371,15 @@ async function loadJadwalPending() {
 }
 
 // Usulan perubahan jadwal yang SUDAH terbit. Jadwalnya tetap ber-alur
-// "disetujui", jadi tidak terjaring loadJadwalPending() di atas dan perlu
-// query tersendiri agar tidak mengendap tanpa pengingat.
-async function loadUsulanEdit() {
-  const today = localDateWITA(0);
-  const rows = await sbGet(
-    `jadwal?select=data&data->>alur=eq.disetujui&data->>tanggal=gte.${today}&order=id`
-  );
-  if (!rows) return [];
-  return rows
-    .map(r => r.data)
-    .filter(e =>
-      e &&
-      ["menunggu_kasubbag", "menunggu_kabag"].includes(e.alurEdit) &&
-      e.tanggal >= today
-    );
-}
+// "disetujui", jadi tidak terjaring loadJadwalPending() di atas; disaring
+// dari jadwal yang sudah dibaca, tanpa kueri tambahan.
+const usulanEdit = (jadwal) => (jadwal || []).filter(e => ["menunggu_kasubbag", "menunggu_kabag"].includes(e.alurEdit));
 
 // Permohonan tamu yang masih berjalan (belum diputus). Tabel/kolom belum ada
 // → daftar kosong, pengingat jadwal tetap berjalan.
 const TAHAP_TAMU = ["pending_rk", "pending_kasubbag", "pending_kabag", "pending_pimpinan"];
 async function loadTamuAntre() {
-  const rows = await sbGet(
+  const rows = await sbWajib(
     `permohonan_tamu?select=id,nama,instansi,tujuan_pejabat,status,prioritas,created_at` +
     `&status=in.(${TAHAP_TAMU.join(",")})&order=created_at.asc`
   );
@@ -397,9 +400,9 @@ async function loadUsers() {
   // sampai migrasinya dijalankan.
   // Akun nonaktif tidak dikirimi apa pun. `not.is.true`, bukan `is.false`:
   // baris lama yang kolom disabled-nya NULL tetap pengguna aktif.
-  const rows = await sbGet(`users?select=username,nama,jabatan,role,noWA,plh_untuk,plh_mulai,plh_selesai,can_sahkan_naskah,disabled&disabled=not.is.true`)
-    || await sbGet(`users?select=username,nama,jabatan,role,noWA,plh_untuk,plh_mulai,plh_selesai,disabled&disabled=not.is.true`)
-    || await sbGet(`users?select=username,nama,jabatan,role,noWA`);
+  const rows = await sbWajib(`users?select=username,nama,jabatan,role,noWA,plh_untuk,plh_mulai,plh_selesai,can_sahkan_naskah,disabled&disabled=not.is.true`)
+    || await sbWajib(`users?select=username,nama,jabatan,role,noWA,plh_untuk,plh_mulai,plh_selesai,disabled&disabled=not.is.true`)
+    || await sbWajib(`users?select=username,nama,jabatan,role,noWA`);
   return (rows || []).filter(u => !u.disabled);
 }
 
@@ -736,8 +739,8 @@ function semuaPimpinanAbsen(e) {
  * tetap menerima satu pesan berisi kedua bagian. Dikirim juga pada akhir
  * pekan, karena banyak agenda pimpinan jatuh pada Sabtu/Minggu.
  */
-async function notifPendingApproval(users, jadwal, tamu = []) {
-  const [pendings, usulans] = await Promise.all([loadJadwalPending(), loadUsulanEdit()]);
+async function notifPendingApproval(users, jadwal, tamu = [], pendings = []) {
+  const usulans = usulanEdit(jadwal);
   const besok = localDateWITA(1);
 
   const fmtItem = (e) =>
@@ -878,20 +881,13 @@ export default async function handler(req, res) {
   // sekali sehari. Ditangani lebih dulu supaya slot yang tidak dipakai tidak
   // ikut menjalankan pencocokan kalender dan sinkron Instagram di bawah.
   if (type === "grup") {
-    try {
-      if (!(await grupPagi.slotCocok(req.query.jam))) {
-        return res.status(200).json({ ok: true, skipped: true, reason: "Bukan jam kirim yang dipilih / tidak aktif" });
-      }
-      if (await isDuplicate("grup")) {
-        return res.status(200).json({ ok: true, skipped: true, reason: "Rekap grup sudah terkirim hari ini" });
-      }
-      const hasil = await grupPagi.kirimAgendaPagiKeGrup();
-      console.log("[GRUP] Rekap WA ke grup:", JSON.stringify(hasil));
-      return res.status(200).json({ ok: true, type, ...hasil });
-    } catch (e) {
-      console.error("[GRUP] gagal:", e?.message || e);
-      return res.status(500).json({ error: e?.message || "Internal error" });
-    }
+    const h = await kirimGrup(req.query.jam);
+    return res.status(h.kode).json(h.isi);
+  }
+  // Menyusulkan kabar yang gagal terkirim pada jamnya.
+  if (type === "susulan") {
+    const h = await kirimSusulan();
+    return res.status(h.kode).json(h.isi);
   }
   // ?force=1 melewati deduplikasi harian — khusus untuk uji manual, dan hanya
   // dengan CRON_SECRET (tanpanya siapa pun dapat memicu kirim ulang massal).
@@ -918,33 +914,42 @@ export default async function handler(req, res) {
     } catch (e) { console.error("[CRON] Instagram gagal:", e?.message || e); }
   }
 
-  // ── DEDUPLICATION CHECK ──────────────────────────────────────
-  if (!force) {
-    const duplikat = await isDuplicate(type);
-    if (duplikat) {
-      return res.status(200).json({
-        ok: true,
-        skipped: true,
-        reason: `Notifikasi '${type}' sudah terkirim hari ini (pakai &force=1 untuk uji)`,
-      });
-    }
-  }
+  const h = await kirimHarian(type, { force });
+  return res.status(h.kode).json(h.isi);
+}
 
-  // Survei kepuasan peminjam ruang rapat: tidak memerlukan data jadwal.
+const JENIS_HARIAN = ["pagi", "pimpinan", "reminder", "ajudan", "personil", "pending", "survei_ruangan"];
+const gagal = (label, e) => {
+  console.error(label, e?.sebab || e?.message || e);
+  return adalahGangguan(e)
+    ? { kode: 503, isi: { error: PESAN_GANGGUAN + " Kabar ini akan disusulkan." } }
+    : { kode: 500, isi: { error: e?.message || "Internal error" } };
+};
+
+/** Satu kabar terjadwal: baca data → ambil kunci harian → kirim. */
+async function kirimHarian(type, { force = false } = {}) {
+  if (!JENIS_HARIAN.includes(type)) return { kode: 400, isi: { error: `Tipe tidak dikenal: ${type}` } };
+  const duplikat = { kode: 200, isi: { ok: true, skipped: true, reason: `Notifikasi '${type}' sudah terkirim hari ini (pakai &force=1 untuk uji)` } };
+
+  // Survei kepuasan peminjam ruang rapat: tidak memerlukan data jadwal, dan
+  // aman diulang (satu peminjaman hanya mendapat satu survei).
   if (type === "survei_ruangan") {
     try {
-      const hasil = await kirimSurveiRuangan(hariIniWita());
-      console.log("[CRON] Survei ruangan:", JSON.stringify(hasil));
-      return res.status(200).json({ ok: true, type, ...hasil });
-    } catch (err) {
-      console.error("[CRON] Survei ruangan gagal:", err?.message || err);
-      return res.status(500).json({ error: err?.message || "Internal error" });
-    }
+      if (!force && !(await ambilKunciHarian(type))) return duplikat;
+      try {
+        const hasil = await kirimSurveiRuangan(hariIniWita());
+        console.log("[CRON] Survei ruangan:", JSON.stringify(hasil));
+        return { kode: 200, isi: { ok: true, type, ...hasil } };
+      } catch (e) { if (adalahGangguan(e)) await lepasKunciHarian(type); throw e; }
+    } catch (e) { return gagal("[CRON] Survei ruangan gagal:", e); }
   }
 
   try {
-    const [jadwal, users, tamu] = await Promise.all([loadJadwal(), loadUsers(), loadTamuAntre()]);
+    const [jadwal, users, tamu, pendings] = await Promise.all([
+      loadJadwal(), loadUsers(), loadTamuAntre(), type === "pending" ? loadJadwalPending() : [],
+    ]);
     console.log(`[CRON] Data: ${jadwal.length} jadwal, ${users.length} users, ${tamu.length} permohonan tamu berjalan`);
+    if (!force && !(await ambilKunciHarian(type))) return duplikat;
 
     // Pengingat naskah: terbungkus sendiri agar tidak menggagalkan notifikasi utama.
     if (type === "pagi" || type === "pending") {
@@ -956,16 +961,47 @@ export default async function handler(req, res) {
     else if (type === "reminder") await notifReminder(jadwal, users);
     else if (type === "ajudan")   await notifAjudan(jadwal, users, tamu);
     else if (type === "personil") await notifPersonil(jadwal, users);
-    else if (type === "pending")  await notifPendingApproval(users, jadwal, tamu);
-    else {
-      return res.status(400).json({ error: `Tipe tidak dikenal: ${type}` });
-    }
+    else if (type === "pending")  await notifPendingApproval(users, jadwal, tamu, pendings);
 
     console.log(`[CRON] Selesai: type=${type}`);
-    return res.status(200).json({ ok: true, type });
+    return { kode: 200, isi: { ok: true, type } };
+  } catch (e) { return gagal(`[CRON] ${type} gagal:`, e); }
+}
 
-  } catch (err) {
-    console.error(`[CRON] Error:`, err?.message || err);
-    return res.status(500).json({ error: err?.message || "Internal error" });
+/** Rekap WA hari ini ke grup, pada slot jam "HHMM". */
+async function kirimGrup(slot) {
+  try {
+    const setelan = await grupPagi.slotBerlaku(slot);
+    if (!setelan) return { kode: 200, isi: { ok: true, skipped: true, reason: "Belum jam kirim yang dipilih / tidak aktif" } };
+    const siap = await grupPagi.siapkanAgendaPagi(setelan);
+    if (!(await ambilKunciHarian("grup"))) return { kode: 200, isi: { ok: true, skipped: true, reason: "Rekap grup sudah terkirim hari ini" } };
+    const hasil = siap ? await grupPagi.kirimAgendaPagi(siap) : { dilewati: "tidak ada agenda" };
+    console.log("[GRUP] Rekap WA ke grup:", JSON.stringify(hasil));
+    return { kode: 200, isi: { ok: true, type: "grup", ...hasil } };
+  } catch (e) { return gagal("[GRUP] gagal:", e); }
+}
+
+/** Kirim kabar hari ini yang sudah lewat jamnya dan belum tercatat terkirim. */
+async function kirimSusulan() {
+  let tercatat;
+  try { tercatat = await sbWajib(`notif_daily_log?select=notif_type&notif_date=eq.${localDateWITA(0)}`); }
+  catch (e) { return gagal("[SUSULAN] gagal:", e); }
+  // Tanpa tabel log tidak diketahui apa yang sudah terkirim: jangan mengirim ganda.
+  if (!tercatat) return { kode: 200, isi: { ok: true, skipped: true, reason: "Catatan pengiriman harian belum tersedia" } };
+
+  const jam = jamWita(Date.now());
+  const sudah = tercatat.map((x) => x.notif_type);
+  const hasil = {};
+  if (jam < BATAS_GRUP && !sudah.includes("grup")) {
+    const h = await kirimGrup(jam.replace(":", ""));
+    if (!h.isi.skipped) hasil.grup = h.isi;
   }
+  let kode = hasil.grup?.error ? 503 : 200;
+  for (const type of perluSusulan(jam, sudah)) {
+    const h = await kirimHarian(type);
+    hasil[type] = h.isi;
+    if (h.kode !== 200) kode = h.kode;
+  }
+  console.log(`[SUSULAN] ${jam} WITA:`, JSON.stringify(hasil));
+  return { kode, isi: { ok: kode === 200, type: "susulan", hasil } };
 }

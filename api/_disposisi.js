@@ -364,7 +364,7 @@ async function bacaSetelan({ ketat = false } = {}) {
 }
 async function simpanSetelan({ aktif, jeda_menit }, oleh) {
   const nilai = { aktif: !!aktif, jeda_menit: jedaSah(jeda_menit), diubah_oleh: oleh, diubah_pada: new Date().toISOString() };
-  const r = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?on_conflict=kunci", {
+  const r = await fetchDB(SUPA_URL + "/rest/v1/pengaturan_aplikasi?on_conflict=kunci", {
     method: "POST", headers: H("resolution=merge-duplicates,return=minimal"),
     body: JSON.stringify({ kunci: KUNCI_SETELAN, nilai, diubah_oleh: oleh, diubah_pada: nilai.diubah_pada }),
   });
@@ -405,14 +405,14 @@ async function simpanBuku(daftar, oleh) {
   });
   const lama = await bacaBuku();
   if (baris.length) {
-    const r = await fetch(SUPA_URL + "/rest/v1/buku_pejabat?on_conflict=kunci", {
+    const r = await fetchDB(SUPA_URL + "/rest/v1/buku_pejabat?on_conflict=kunci", {
       method: "POST", headers: H("resolution=merge-duplicates,return=minimal"), body: JSON.stringify(baris),
     });
     if (!r.ok) throw Object.assign(new Error("Buku Pejabat tidak tersimpan (" + r.status + ")."), { status: 502 });
   }
   for (const l of lama) {
     if (terpakai.has(l.kunci)) continue;
-    await fetch(SUPA_URL + "/rest/v1/buku_pejabat?kunci=eq." + encodeURIComponent(l.kunci), { method: "DELETE", headers: H("return=minimal") });
+    await fetchDB(SUPA_URL + "/rest/v1/buku_pejabat?kunci=eq." + encodeURIComponent(l.kunci), { method: "DELETE", headers: H("return=minimal") });
   }
   return bacaBuku();
 }
@@ -465,7 +465,7 @@ async function sewa(id) {
 async function lepas(b, { selesai = true } = {}) {
   const syarat = "id=eq." + encodeURIComponent(b.id) + "&diproses_sampai=eq." + encodeURIComponent(b.sewa) +
     (selesai ? "&jatuh_tempo=eq." + encodeURIComponent(b.jatuh_tempo) : "");
-  await fetch(SUPA_URL + "/rest/v1/antrean_disposisi?" + syarat, selesai
+  await fetchDB(SUPA_URL + "/rest/v1/antrean_disposisi?" + syarat, selesai
     ? { method: "DELETE", headers: H("return=minimal") }
     : { method: "PATCH", headers: H("return=minimal"), body: JSON.stringify({ diproses_sampai: null }) }).catch(() => {});
 }
@@ -578,11 +578,11 @@ async function prosesDisposisi(id, { segera = false, setelan, ev } = {}) {
 async function kabarAcaraBatal(id) {
   const ev = await bacaAgenda(id);
   if (!ev || ev.alur !== "disetujui" || (ev.tanggal && ev.tanggal < hariIniWita())) return { hasil: [] };
-  await fetch(SUPA_URL + "/rest/v1/antrean_disposisi?id=eq." + encodeURIComponent(String(id)), { method: "DELETE", headers: H("return=minimal") }).catch(() => {});
+  await fetchDB(SUPA_URL + "/rest/v1/antrean_disposisi?id=eq." + encodeURIComponent(String(id)), { method: "DELETE", headers: H("return=minimal") }).catch(() => {});
   // Kunci sekali jalan (baris "batal:<id>"; bentrok = sedang dikirim pemanggil
   // lain). Bila tertinggal, penyapu membuangnya sesudah 10 menit.
   const kunci = "batal:" + id;
-  const k = await fetch(SUPA_URL + "/rest/v1/antrean_disposisi", {
+  const k = await fetchDB(SUPA_URL + "/rest/v1/antrean_disposisi", {
     method: "POST", headers: H("return=minimal"), body: JSON.stringify({ id: kunci, jatuh_tempo: iso(Date.now() + 10 * 60000) }),
   });
   if (!k.ok) return { sedang: true, hasil: [] };
@@ -597,7 +597,7 @@ async function kabarAcaraBatal(id) {
     if (!tugas.length) return { hasil: [] };
     return await kirimAcaraBatal(ev, tugas, setelan);
   } finally {
-    await fetch(SUPA_URL + "/rest/v1/antrean_disposisi?id=eq." + encodeURIComponent(kunci), { method: "DELETE", headers: H("return=minimal") }).catch(() => {});
+    await fetchDB(SUPA_URL + "/rest/v1/antrean_disposisi?id=eq." + encodeURIComponent(kunci), { method: "DELETE", headers: H("return=minimal") }).catch(() => {});
   }
 }
 async function kirimAcaraBatal(ev, tugas, setelan) {
@@ -827,7 +827,7 @@ async function simpanKonfirmasi(tk, { jawaban, keterangan }) {
   if (!k.berlaku) throw Object.assign(new Error(k.alasan), { status: 409 });
   const baris = { kunci: tk.id + ":" + tk.pim + ":" + tk.sidik, agenda_id: String(tk.id), pim: tk.pim, sidik: tk.sidik, sebutan: k.sebutan,
     jawaban, keterangan: jawaban === "lain" ? ket : null, waktu: new Date().toISOString() };
-  const r = await fetch(SUPA_URL + "/rest/v1/jawaban_disposisi?on_conflict=kunci", {
+  const r = await fetchDB(SUPA_URL + "/rest/v1/jawaban_disposisi?on_conflict=kunci", {
     method: "POST", headers: H("resolution=merge-duplicates,return=minimal"), body: JSON.stringify(baris),
   });
   if (!r.ok) throw Object.assign(new Error("Jawaban belum dapat disimpan. Silakan coba lagi atau hubungi Protokol."), { status: 503 });
