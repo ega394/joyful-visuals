@@ -9,6 +9,8 @@ const RoomCalendarView = React.lazy(() => imporSegar(() => import("./components/
 const DaftarHadirAdmin = React.lazy(() => imporSegar(() => import("./components/DaftarHadirAdmin.jsx")));
 const MonitorWA = React.lazy(() => imporSegar(() => import("./components/MonitorWA.jsx")));
 const SurveiKepuasan = React.lazy(() => imporSegar(() => import("./components/SurveiKepuasan.jsx")));
+const SurveiPimpinan = React.lazy(() => imporSegar(() => import("./components/SurveiPimpinan.jsx")));
+const AjakanSurveiPimpinan = React.lazy(() => imporSegar(() => import("./components/SurveiPimpinan.jsx").then((m) => ({ default: m.AjakanSurveiPimpinan }))));
 const _LazyFallback  = () => (
   <div style={{ padding: 24, textAlign: "center", color: "#64748b" }}>Memuat…</div>
 );
@@ -9704,6 +9706,7 @@ const TH={
     ...(bolehRekapTim?[{key:"indikator_kinerja",icon:"🎯",label:"Indikator Kinerja"}]:[]),
     ...(bolehRekapTim?[{key:"jam_kerja",icon:"⏱️",label:"Jam Kerja Tim"}]:[]),
     ...(bolehSurveiRuangan?[{key:"survei_ruangan",icon:"⭐",label:"Survei Kepuasan Ruangan"}]:[]),
+    ...(role==="walikota"||role==="wakilwalikota"?[{key:"survei_pimpinan",icon:"📝",label:"Survei Layanan"}]:[]),
     ...(bolehRekapTim?[{key:"penugasan",icon:"📈",label:"Rekap Evaluasi Kinerja"}]:[]),
     ...(bolehRekapTim?[{key:"rekap_penugasan",icon:"🏆",label:"Rekap Penugasan Bulanan"}]:[]),
     ...(REKAP_SAYA_ROLES.includes(role)?[{key:"rekap_saya",icon:"🏅",label:"Rekap Kinerja Saya"}]:[]),
@@ -9926,6 +9929,7 @@ const TH={
               ...(bolehRekapTim?[{icon:"🎯",label:"Indikator Kinerja",action:()=>{setTab("indikator_kinerja");setMobMenu(false);}}]:[]),
               ...(bolehRekapTim?[{icon:"⏱️",label:"Jam Kerja Tim",action:()=>{setTab("jam_kerja");setMobMenu(false);}}]:[]),
               ...(bolehSurveiRuangan?[{icon:"⭐",label:"Survei Kepuasan",action:()=>{setTab("survei_ruangan");setMobMenu(false);}}]:[]),
+              ...(role==="walikota"||role==="wakilwalikota"?[{icon:"📝",label:"Survei Layanan",action:()=>{setTab("survei_pimpinan");setMobMenu(false);}}]:[]),
               ...(bolehRekapTim?[{icon:"📈",label:"Rekap Evaluasi",action:()=>{setTab("penugasan");setMobMenu(false);}}]:[]),
               ...(bolehRekapTim?[{icon:"🏆",label:"Rekap Penugasan",action:()=>{setTab("rekap_penugasan");setMobMenu(false);}}]:[]),
               ...(REKAP_SAYA_ROLES.includes(role)?[{icon:"🏅",label:"Rekap Kinerja Saya",action:()=>{setTab("rekap_saya");setMobMenu(false);}}]:[]),
@@ -12840,7 +12844,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
 
 
   // ==================== MAIN CONTENT ====================
-  const pageTitle=tab==="jam_kerja"?"Jam Kerja Tim":tab==="naskah"?"Naskah Sambutan":tab==="survei_ruangan"?"Survei Kepuasan Ruangan":tab==="indikator_kinerja"?"Indikator Kinerja":tab==="beranda"?"Beranda":tab==="monitor_wa"?"Monitor WA":tab==="kalender_bersama"?"Kalender Bersama":tab==="ekinerja"?"Generator E-Kinerja":tab==="tayang"?"Agenda Kegiatan Pimpinan":tab==="pantau"?"Input & Pantau Jadwal":tab==="undangan"?"Generator Undangan Resmi":tab==="form"?"Input Jadwal Baru":tab==="semua"?"Semua Jadwal":tab==="penugasan"?"Penugasan Saya":tab==="audit"?"Riwayat Alur Jadwal":tab==="dashboard"?"Dashboard":tab==="newsroom"?"Newsroom":tab==="tamu"?"Tamu":tab==="ajudan"?"Konfirmasi Kehadiran":tab==="jadwal"?KASUBBAG_ROLES.includes(role)||role==="kabag"?"Antrian Approval":"Jadwal":"Jadwal";
+  const pageTitle=tab==="jam_kerja"?"Jam Kerja Tim":tab==="naskah"?"Naskah Sambutan":tab==="survei_ruangan"?"Survei Kepuasan Ruangan":tab==="survei_pimpinan"?"Survei Layanan":tab==="indikator_kinerja"?"Indikator Kinerja":tab==="beranda"?"Beranda":tab==="monitor_wa"?"Monitor WA":tab==="kalender_bersama"?"Kalender Bersama":tab==="ekinerja"?"Generator E-Kinerja":tab==="tayang"?"Agenda Kegiatan Pimpinan":tab==="pantau"?"Input & Pantau Jadwal":tab==="undangan"?"Generator Undangan Resmi":tab==="form"?"Input Jadwal Baru":tab==="semua"?"Semua Jadwal":tab==="penugasan"?"Penugasan Saya":tab==="audit"?"Riwayat Alur Jadwal":tab==="dashboard"?"Dashboard":tab==="newsroom"?"Newsroom":tab==="tamu"?"Tamu":tab==="ajudan"?"Konfirmasi Kehadiran":tab==="jadwal"?KASUBBAG_ROLES.includes(role)||role==="kabag"?"Antrian Approval":"Jadwal":"Jadwal";
 
   // ═══════════════════════════════════════════════════════════════
   // FITUR 1: SAPAAN CERDAS + RINGKASAN PAGI
@@ -13144,6 +13148,10 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
       })()}
 
 
+      {/* ── Ajakan survei kepuasan layanan (IKU 1) — hanya selama formulir terbuka dan belum diisi ── */}
+      {(role==="walikota"||role==="wakilwalikota")&&tab==="tayang"&&
+        <React.Suspense fallback={null}><AjakanSurveiPimpinan ambil={sesiFetch} isMobile={isMobile} onBuka={()=>setTab("survei_pimpinan")}/></React.Suspense>}
+
       {/* ── Quick Confirm WK/WWK — panel konfirmasi cepat tanpa perlu expand kartu ── */}
       {(role==="walikota"||role==="wakilwalikota")&&tab==="tayang"&&(()=>{
         const now=new Date();
@@ -13237,6 +13245,8 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         ?<RekapPenugasanBulanan mode="saya" events={events} user={user} isMobile={isMobile} allUsers={loadUsers()}/>
       :tab==="survei_ruangan"&&bolehSurveiRuangan
         ?<React.Suspense fallback={<_LazyFallback />}><SurveiKepuasan ambil={sesiFetch} isMobile={isMobile}/></React.Suspense>
+      :tab==="survei_pimpinan"&&(role==="walikota"||role==="wakilwalikota")
+        ?<React.Suspense fallback={<_LazyFallback />}><SurveiPimpinan ambil={sesiFetch} showT={showT} isMobile={isMobile}/></React.Suspense>
       :tab==="indikator_kinerja"&&bolehRekapTim
         ?<IndikatorKinerja events={events} user={user} isMobile={isMobile} allUsers={loadUsers()} ambil={sesiFetch} upd={upd} unggahNaskah={unggahLampiranNaskah}/>
       :tab==="rekap_penugasan"&&bolehRekapTim

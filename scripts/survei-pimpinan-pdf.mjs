@@ -16,10 +16,10 @@
 import { readFileSync, mkdirSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
+import { BUTIR, BAGIAN as BAGIAN_SURVEI, SARAN, BATAS_HARI, TARGET } from "../src/lib/surveiPimpinan.js";
 
 const UNIT = "BAGIAN UMUM";
 const SUBUNIT = "Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan";
-const TARGET = 90;
 
 const ARIAL = [["regular", 400, "normal"], ["bold", 700, "normal"], ["italic", 400, "italic"], ["bolditalic", 700, "italic"]]
   .map(([f, w, g]) => `@font-face { font-family: "Arial"; font-weight: ${w}; font-style: ${g};
@@ -27,31 +27,8 @@ const ARIAL = [["regular", 400, "normal"], ["bold", 700, "normal"], ["italic", 4
   .join("\n");
 const LOGO = `data:image/png;base64,${readFileSync(resolve("public/logo_tarakan.png")).toString("base64")}`;
 
-// [pernyataan, huruf Pasal 19 ayat (3), unsur PermenPAN-RB 14/2017]
-const BAGIAN = [
-  ["A", "Layanan Keprotokolan", [
-    ["Ketepatan dan kelengkapan informasi jadwal acara (waktu, tempat, susunan acara, pakaian, dan peran Bapak/Ibu dalam acara)", "d, e", "Produk spesifikasi jenis pelayanan"],
-    ["Ketepatan waktu penyampaian jadwal serta pemberitahuan bila ada perubahan", "d, e", "Waktu penyelesaian"],
-    ["Pengaturan tata tempat, tata upacara, dan tata penghormatan pada acara resmi", "b", "Produk spesifikasi jenis pelayanan"],
-    ["Koordinasi dengan penyelenggara dan Perangkat Daerah sehingga acara berjalan tertib dan tepat waktu", "c, f", "Sistem, mekanisme, dan prosedur"],
-    ["Pelaksanaan tata protokoler dalam penyambutan tamu Pemerintah Daerah", "a", "Produk spesifikasi jenis pelayanan"],
-    ["Penanganan disposisi kehadiran: pejabat yang ditunjuk mewakili menerima pemberitahuan dan bahan secara tepat waktu", "f", "Sistem, mekanisme, dan prosedur"],
-  ]],
-  ["B", "Layanan Komunikasi Pimpinan", [
-    ["Mutu naskah sambutan dan pidato (isi, data, dan bahasa sesuai acara)", "m", "Produk spesifikasi jenis pelayanan"],
-    ["Ketepatan waktu penyampaian naskah sambutan sebelum acara", "m", "Waktu penyelesaian"],
-    ["Kelengkapan dan ketepatan waktu bahan rapat serta bahan kebijakan", "k, l", "Produk spesifikasi jenis pelayanan"],
-    ["Penghimpunan informasi penting dan mendesak, serta masukan dalam penyampaian informasi kepada publik", "g, h, i, j", "Produk spesifikasi jenis pelayanan"],
-    ["Ketepatan isi dan kecepatan penyelesaian notulensi rapat", "o", "Waktu penyelesaian"],
-    ["Dokumentasi kegiatan serta publikasi dan peliputan media atas kegiatan Bapak/Ibu", "n, p", "Produk spesifikasi jenis pelayanan"],
-  ]],
-  ["C", "Petugas dan Sarana", [
-    ["Kecakapan petugas dalam memahami dan melaksanakan tugas", "—", "Kompetensi pelaksana"],
-    ["Sikap petugas: sopan, sigap, dan menjaga kerahasiaan", "—", "Perilaku pelaksana"],
-    ["Tanggapan atas arahan, koreksi, dan keluhan Bapak/Ibu", "—", "Penanganan pengaduan, saran, dan masukan"],
-    ["Sarana pendukung layanan (aplikasi agenda pimpinan, perlengkapan acara, dan peralatan dokumentasi)", "—", "Sarana dan prasarana"],
-  ]],
-];
+// Butir, bagian, dan masa isi dari satu sumber yang juga dipakai formulir aplikasi.
+const BAGIAN = BAGIAN_SURVEI.map((g) => [g.kode, g.nama, BUTIR.filter((b) => b.bagian === g.kode).map((b) => [b.teks, b.huruf, b.unsur])]);
 
 const GAYA = `
 ${ARIAL}
@@ -79,6 +56,8 @@ th { background: #E8E8E8; font-weight: 700; text-align: center; vertical-align: 
 .noborder td { border: none; padding: .8mm 0; }
 .pisah { page-break-before: always; }
 ol { margin: 0 0 2mm; padding-left: 6mm; } li { margin-bottom: 1mm; text-align: justify; }
+.ttd { width: 75mm; margin: 5mm 0 0 auto; text-align: center; break-inside: avoid; }
+.ttd .ruang { height: 20mm; }
 .catatan { border: .6pt solid #000; padding: 2mm 3mm; margin-top: 3mm; }
 `;
 
@@ -91,22 +70,18 @@ function kuesioner() {
   const baris = BAGIAN.map(([kode, nama, butir]) =>
     `<tr class="grup"><td class="c">${kode}</td><td colspan="6">${nama.toUpperCase()}</td></tr>` +
     butir.map(([teks]) => `<tr><td class="c">${++no}</td><td>${teks}</td>${"<td></td>".repeat(5)}</tr>`).join("")).join("");
-  const terbuka = [
-    "Layanan yang paling membantu Bapak/Ibu pada periode ini",
-    "Hal yang perlu segera diperbaiki",
-    "Arahan atau harapan Bapak/Ibu untuk periode berikutnya",
-  ].map((q, i) => `<p style="margin-top:3mm"><b>${i + 1}.</b> ${q}:</p><div class="garis"></div><div class="garis"></div><div class="garis"></div>`).join("");
+  const terbuka = SARAN.map((x) => x.tanya).map((q, i) => `<p style="margin-top:3mm"><b>${i + 1}.</b> ${q}:</p><div class="garis"></div><div class="garis"></div><div class="garis"></div>`).join("");
   return `${kop()}
 <h1>SURVEI KEPUASAN PIMPINAN</h1>
 <div class="sub"><b>atas Layanan Keprotokolan dan Komunikasi Pimpinan</b><br>Periode: Triwulan ........ Tahun ..........</div>
-<p>Yth. Bapak/Ibu Pimpinan, kami mohon kesediaan Bapak/Ibu memberikan penilaian atas layanan keprotokolan dan
+<p>Yth. Bapak Pimpinan, kami mohon kesediaan Bapak memberikan penilaian atas layanan keprotokolan dan
 komunikasi pimpinan selama periode di atas. Penilaian ini menjadi dasar pengukuran kinerja dan perbaikan layanan
-kami. Pengisian memerlukan waktu sekitar lima menit.</p>
-<table class="noborder"><tr><td style="width:32mm"><b>Responden</b></td><td><span class="kotak"></span>Wali Kota &nbsp;&nbsp;&nbsp;&nbsp; <span class="kotak"></span>Wakil Wali Kota</td></tr>
-<tr><td><b>Tanggal pengisian</b></td><td>.......................................................</td></tr></table>
+kami. Pengisian memerlukan waktu sekitar lima menit, dan dapat juga dilakukan melalui aplikasi Prokopim Hibot
+(menu <i>Survei Layanan</i>).</p>
+<table class="noborder"><tr><td style="width:32mm"><b>Responden</b></td><td><span class="kotak"></span>Wali Kota &nbsp;&nbsp;&nbsp;&nbsp; <span class="kotak"></span>Wakil Wali Kota</td></tr></table>
 <h2>Petunjuk</h2>
 <p>Berilah tanda centang (✓) pada <b>satu</b> kolom untuk setiap pernyataan. Kolom <b>TM</b> (tidak menilai) dipilih bila
-layanan tersebut tidak Bapak/Ibu terima pada periode ini.</p>
+layanan tersebut tidak Bapak terima pada periode ini.</p>
 <table style="margin-bottom:3mm" class="kecil"><tr>
 <td class="c"><b>1</b> = Tidak baik</td><td class="c"><b>2</b> = Kurang baik</td><td class="c"><b>3</b> = Baik</td><td class="c"><b>4</b> = Sangat baik</td><td class="c"><b>TM</b> = Tidak menilai</td></tr></table>
 <table>
@@ -116,8 +91,9 @@ layanan tersebut tidak Bapak/Ibu terima pada periode ini.</p>
 <h2 style="margin-top:6mm">D. SARAN DAN ARAHAN</h2>
 ${terbuka}
 <div class="catatan kecil" style="margin-top:8mm">Mohon lembar ini dikembalikan melalui Sekretaris Pribadi paling lambat tanggal ......................
-Seluruh masukan akan ditindaklanjuti dan hasilnya dilaporkan kembali kepada Bapak/Ibu.</div>
-<p style="text-align:center;margin-top:8mm"><b>Terima kasih atas kesediaan Bapak/Ibu.</b></p>`;
+Seluruh masukan akan ditindaklanjuti dan hasilnya dilaporkan kembali kepada Bapak.</div>
+<p style="text-align:center;margin-top:4mm"><b>Terima kasih atas kesediaan Bapak.</b></p>
+<div class="ttd">Tarakan, ........................................<br>Responden,<div class="ruang"></div>( ................................................... )</div>`;
 }
 
 // ── Pedoman internal ──────────────────────────────────────────────
@@ -156,8 +132,13 @@ internal (SAKIP), <b>bukan</b> Indeks Kepuasan Masyarakat yang wajib diumumkan k
 <li><b>Responden:</b> Wali Kota dan Wakil Wali Kota (sensus, bukan sampel). Ketentuan jumlah minimal sampel dalam
 PermenPAN-RB 14/2017 tidak berlaku.</li>
 <li><b>Periode:</b> triwulanan. Kuesioner disampaikan pada <b>5 hari kerja pertama</b> setelah triwulan berakhir melalui
-Sekretaris Pribadi masing-masing, dan diterima kembali paling lambat <b>10 hari kerja</b> sejak disampaikan.</li>
-<li>Kepala Bagian mengisi periode dan tanggal batas pengembalian sebelum kuesioner disampaikan.</li>
+Sekretaris Pribadi masing-masing, dan diterima kembali paling lambat <b>10 hari kerja</b> sejak disampaikan
+(berlaku sama untuk formulir elektronik: tanggal 1–${BATAS_HARI}).</li>
+<li><b>Cara pengisian:</b> utamanya <b>elektronik</b> melalui aplikasi Prokopim Hibot (menu <i>Survei Layanan</i>) dengan akun
+Wali Kota dan Wakil Wali Kota. Formulir terbuka otomatis pada tanggal <b>1–${BATAS_HARI}</b> bulan pertama triwulan berikutnya,
+dapat diubah selama masih terbuka, dan diingatkan melalui pesan pagi pimpinan pada tanggal 1, 8, dan 13.
+Kuesioner cetak dipakai bila Pimpinan memilihnya; Kepala Bagian mengisi periode dan tanggal batas pengembaliannya,
+lalu jawabannya dimasukkan ke aplikasi agar ikut terhitung.</li>
 <li>Kuesioner yang telah diisi diarsipkan sebagai <b>bukti dukung capaian IKU</b> untuk Laporan Kinerja.</li>
 </ol>
 
@@ -166,7 +147,8 @@ Sekretaris Pribadi masing-masing, dan diterima kembali paling lambat <b>10 hari 
 <thead><tr><th style="width:8mm">No</th><th>Butir</th><th style="width:20mm">Perwali 20/2026 Ps. 19 ayat (3) huruf</th><th style="width:42mm">Unsur PermenPAN-RB 14/2017</th></tr></thead>
 <tbody>${peta}</tbody></table>
 <p class="kecil" style="margin-top:2mm">Unsur <i>persyaratan</i> dan <i>biaya/tarif</i> tidak diukur karena layanan kepada Pimpinan
-tidak bersyarat administratif dan tidak dipungut biaya. Tujuh unsur lainnya terwakili.</p>
+tidak bersyarat administratif dan tidak dipungut biaya. Tujuh unsur lainnya terwakili. Butir 16 (kesungguhan perbaikan)
+menilai tindak lanjut atas masukan periode sebelumnya; pada pengisian pertama Pimpinan dapat memilih TM.</p>
 
 <h2>E. Pengolahan</h2>
 <ol>
@@ -180,9 +162,9 @@ Bila tidak ada yang kembali, IKU triwulan itu dinyatakan <b>tidak terukur</b>, b
 C (petugas dan sarana), dengan rumus yang sama.</li>
 <li>Nilai dibulatkan dua angka di belakang koma.</li>
 </ol>
-<p><b>Contoh.</b> Wali Kota menilai 16 butir dengan jumlah 56: (56 ÷ 16) × 25 = <b>87,50</b>. Wakil Wali Kota menilai
-15 butir (1 butir TM) dengan jumlah 55: (55 ÷ 15) × 25 = <b>91,67</b>. Nilai IKU triwulan = (87,50 + 91,67) ÷ 2 =
-<b>89,58</b>, mutu A, tetapi <b>belum mencapai target ${TARGET}</b>.</p>
+<p><b>Contoh.</b> Wali Kota menilai 17 butir dengan jumlah 60: (60 ÷ 17) × 25 = <b>88,24</b>. Wakil Wali Kota menilai
+16 butir (1 butir TM) dengan jumlah 58: (58 ÷ 16) × 25 = <b>90,63</b>. Nilai IKU triwulan = (88,24 + 90,63) ÷ 2 =
+<b>89,44</b>, mutu A, tetapi <b>belum mencapai target ${TARGET}</b>. Aplikasi menghitungnya dengan cara yang sama.</p>
 
 <h2>F. Mutu dan Target</h2>
 <table class="kecil" style="width:70%">
