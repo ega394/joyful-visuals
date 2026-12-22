@@ -79,11 +79,21 @@ export function hitungPenugasan(ev) {
   return { jam, luar: Math.max(0, jam - jamDalamDinas(w.awal, w.akhir)), awal: w.awal, akhir: w.akhir };
 }
 
-/** Jumlah minggu kerja (hari Senin–Jumat ÷ 5) dalam bulan "YYYY-MM", dipotong sampai `hariIni`. */
-export function mingguKerja(bulan, hariIni) {
+/** Jumlah minggu kerja (hari Senin–Jumat ÷ 5) dari tanggal `dari` sampai `sampai` (inklusif). */
+export function mingguKerjaRentang(dari, sampai) {
   let n = 0;
-  for (let t = bulan + "-01"; t.startsWith(bulan) && (!hariIni || t <= hariIni); t = tambahHari(t, 1)) if (hariIso(t) <= 5) n++;
+  for (let t = dari; t <= sampai; t = tambahHari(t, 1)) if (hariIso(t) <= 5) n++;
   return n / 5;
+}
+
+/** { dari, sampai } satu bulan "YYYY-MM". */
+export const rentangBulan = (bulan) => ({ dari: bulan + "-01", sampai: tambahHari(tambahHari(bulan + "-28", 4).slice(0, 7) + "-01", -1) });
+const lebihAwal = (a, b) => (b && b < a ? b : a);
+
+/** Minggu kerja dalam bulan "YYYY-MM", dipotong sampai `hariIni`. */
+export function mingguKerja(bulan, hariIni) {
+  const { dari, sampai } = rentangBulan(bulan);
+  return mingguKerjaRentang(dari, lebihAwal(sampai, hariIni));
 }
 
 /** Penanda menurut jam kerja nyata per minggu. */
@@ -93,18 +103,40 @@ export function penanda(kerjaPerMinggu) {
   return "wajar";
 }
 
+/** Personel yang jam kerjanya dihitung: peran pelaksana yang akunnya aktif. */
+const personel = (users) => (users || []).filter((u) => u && !u.disabled && PERAN_DIHITUNG.includes(u.role));
+
 /**
- * Rekap satu bulan "YYYY-MM" per orang.
- * Hanya agenda disetujui yang sudah lewat sampai `hariIni` (Wita, "YYYY-MM-DD").
- * Mengembalikan { bulan, minggu, orang: [...], tim } — orang diurutkan dari
- * jam di luar jam dinas terbanyak.
+ * Bulan pertama yang memuat penugasan personel terhitung ("YYYY-MM"), atau null.
+ * Bulan-bulan sebelumnya tidak ikut dihitung: penugasannya belum dicatat di
+ * aplikasi, sehingga rata-rata per minggu akan tampak lebih ringan dari nyatanya.
  */
-export function rekapBulan(events, users, bulan, hariIni) {
-  const minggu = mingguKerja(bulan, hariIni);
-  const daftar = (users || []).filter((u) => u && !u.disabled && PERAN_DIHITUNG.includes(u.role));
-  const per = new Map(daftar.map((u) => [u.username, { user: u, penugasan: [], jam: 0, luar: 0 }]));
+export function bulanAwalData(events, users) {
+  const kenal = new Set(personel(users).map((u) => u.username));
+  let awal = null;
   for (const ev of events || []) {
-    if (!ev || ev.alur !== "disetujui" || !ev.tanggal || !ev.tanggal.startsWith(bulan) || ev.tanggal > hariIni) continue;
+    if (!ev || ev.alur !== "disetujui" || !ev.tanggal || (awal && ev.tanggal.slice(0, 7) >= awal)) continue;
+    if ((ev.personil || []).some((un) => kenal.has(un)) && hitungPenugasan(ev)) awal = ev.tanggal.slice(0, 7);
+  }
+  return awal;
+}
+
+/**
+ * Rekap satu periode { dari, sampai } ("YYYY-MM-DD", inklusif) per orang.
+ * Hanya agenda disetujui yang sudah lewat sampai `hariIni` (Wita).
+ * Mengembalikan { dari, sampai, minggu, orang: [...], tim } — `dari`/`sampai`
+ * adalah rentang yang benar-benar dihitung; orang diurutkan dari jam di luar
+ * jam dinas terbanyak. Tanpa hari kerja (minggu 0) angka per minggu dan
+ * penandanya null, karena tidak ada pembaginya.
+ */
+export function rekapPeriode(events, users, periode, hariIni) {
+  const awal = bulanAwalData(events, users);
+  const dari = awal && periode.dari < awal + "-01" ? awal + "-01" : periode.dari;
+  const sampai = lebihAwal(periode.sampai, hariIni);
+  const minggu = awal ? mingguKerjaRentang(dari, sampai) : 0;
+  const per = new Map(personel(users).map((u) => [u.username, { user: u, penugasan: [], jam: 0, luar: 0 }]));
+  for (const ev of events || []) {
+    if (!ev || ev.alur !== "disetujui" || !ev.tanggal || ev.tanggal < dari || ev.tanggal > sampai) continue;
     const h = hitungPenugasan(ev);
     if (!h) continue;
     for (const un of new Set(ev.personil || [])) {
@@ -115,27 +147,49 @@ export function rekapBulan(events, users, bulan, hariIni) {
     }
   }
   const orang = [...per.values()].map((o) => {
-    const luarMinggu = minggu ? o.luar / minggu : 0;
+    const luarMinggu = minggu ? o.luar / minggu : null;
+    const kerjaMinggu = minggu ? HADIR_MINGGU + luarMinggu : null;
     return {
       ...o,
       jumlah: o.penugasan.length,
       luarMinggu,
-      kerjaMinggu: HADIR_MINGGU + luarMinggu,
-      lebihMinggu: HADIR_MINGGU + luarMinggu - STANDAR_MINGGU,
-      penanda: penanda(HADIR_MINGGU + luarMinggu),
+      kerjaMinggu,
+      lebihMinggu: minggu ? kerjaMinggu - STANDAR_MINGGU : null,
+      kerjaTotal: HADIR_MINGGU * minggu + o.luar,
+      penanda: minggu ? penanda(kerjaMinggu) : null,
       penugasan: o.penugasan.sort((a, b) => a.awal - b.awal),
     };
   }).sort((a, b) => b.luar - a.luar || b.jam - a.jam);
+  return { dari, sampai, minggu, orang, tim: rataTim(orang) };
+}
+
+/** Rata-rata dan jumlah penanda sekelompok orang hasil rekapPeriode. */
+export function rataTim(orang) {
   const n = orang.length || 1;
-  const tim = {
-    rataJumlah: orang.reduce((s, o) => s + o.jumlah, 0) / n,
-    rataJam: orang.reduce((s, o) => s + o.jam, 0) / n,
-    rataLuar: orang.reduce((s, o) => s + o.luar, 0) / n,
-    rataKerjaMinggu: orang.reduce((s, o) => s + o.kerjaMinggu, 0) / n,
+  const rata = (f) => orang.reduce((s, o) => s + f(o), 0) / n;
+  const adaMinggu = orang.length > 0 && orang[0].kerjaMinggu != null;
+  return {
+    rataJumlah: rata((o) => o.jumlah),
+    rataJam: rata((o) => o.jam),
+    rataLuar: rata((o) => o.luar),
+    rataKerjaTotal: rata((o) => o.kerjaTotal),
+    rataKerjaMinggu: adaMinggu ? rata((o) => o.kerjaMinggu) : null,
     berlebih: orang.filter((o) => o.penanda === "berlebih").length,
     perhatian: orang.filter((o) => o.penanda === "perhatian").length,
+    wajar: orang.filter((o) => o.penanda === "wajar").length,
   };
-  return { bulan, minggu, orang, tim };
+}
+
+/** Rekap satu bulan "YYYY-MM". */
+export const rekapBulan = (events, users, bulan, hariIni) => ({ bulan, ...rekapPeriode(events, users, rentangBulan(bulan), hariIni) });
+
+/** Rekap tiap bulan di dalam rentang terhitung sebuah rekapPeriode (bulan tepi dipotong). */
+export function rekapPerBulan(events, users, { dari, sampai }, hariIni) {
+  if (dari > sampai) return [];
+  return daftarBulan(dari.slice(0, 7), sampai.slice(0, 7)).map((bulan) => {
+    const b = rentangBulan(bulan);
+    return { bulan, ...rekapPeriode(events, users, { dari: b.dari < dari ? dari : b.dari, sampai: lebihAwal(b.sampai, sampai) }, hariIni) };
+  });
 }
 
 /** Daftar "YYYY-MM" dari `dari` sampai `sampai` (inklusif). */

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   hitungPenugasan, mingguKerja, penanda, rekapBulan, daftarBulan, HADIR_MINGGU,
+  rekapPeriode, rekapPerBulan, bulanAwalData, rentangBulan,
   // @ts-expect-error — modul JS tanpa berkas tipe
 } from "../lib/jamKerja.js";
 
@@ -75,5 +76,49 @@ describe("rekap satu bulan", () => {
     expect(rina.lebihMinggu).toBe(6);
     expect(rina.penanda).toBe("perhatian");     // 43,5 jam/minggu
     expect(r.orang.find((o: any) => o.user.username === "rk").penanda).toBe("perhatian");   // 39,5: di atas 37,5
+  });
+});
+
+describe("rekap periode: triwulan, tahun, rentang", () => {
+  const users = [{ username: "rina", nama: "Rina", role: "staf" }, { username: "agus", nama: "Agus", role: "timkom" }];
+  const sabtu = (tanggal: string, personil = ["rina"]) => ev({ tanggal, personil });   // 4 jam luar dinas
+  const events = [sabtu("2026-08-08"), sabtu("2026-09-05"), sabtu("2026-09-12"), sabtu("2026-10-03"), ev({ tanggal: "2026-02-02", personil: ["kabag"] })];
+  const rina = (r: any) => r.orang.find((o: any) => o.user.username === "rina");
+
+  it("batas bulan benar, termasuk Februari kabisat", () => {
+    expect(rentangBulan("2028-02")).toEqual({ dari: "2028-02-01", sampai: "2028-02-29" });
+    expect(rentangBulan("2026-12")).toEqual({ dari: "2026-12-01", sampai: "2026-12-31" });
+  });
+  it("bulan sebelum penugasan pertama tidak mengencerkan rata-rata", () => {
+    expect(bulanAwalData(events, users)).toBe("2026-08");
+    const r = rekapPeriode(events, users, { dari: "2026-01-01", sampai: "2026-12-31" }, "2026-10-30");
+    expect([r.dari, r.sampai]).toEqual(["2026-08-01", "2026-10-30"]);
+    expect(r.minggu).toBe(13);                    // 3 Agustus–30 Oktober: 65 hari kerja
+    expect(rina(r).luar).toBe(16);
+    expect(rina(r).kerjaTotal).toBe(39.5 * 13 + 16);
+    expect(rina(r).kerjaMinggu).toBeCloseTo(39.5 + 16 / 13);
+  });
+  it("rentang memasukkan kedua tanggal tepinya saja", () => {
+    const r = rekapPeriode(events, users, { dari: "2026-09-05", sampai: "2026-09-12" }, "2026-10-30");
+    expect(rina(r).jumlah).toBe(2);
+    expect(r.minggu).toBe(1);
+  });
+  it("jumlah per bulan sama dengan jumlah periodenya, bulan tepi dipotong", () => {
+    const r = rekapPeriode(events, users, { dari: "2026-08-10", sampai: "2026-10-10" }, "2026-10-30");
+    const b = rekapPerBulan(events, users, r, "2026-10-30");
+    expect(b.map((x: any) => [x.bulan, x.dari, x.sampai])).toEqual([
+      ["2026-08", "2026-08-10", "2026-08-31"], ["2026-09", "2026-09-01", "2026-09-30"], ["2026-10", "2026-10-01", "2026-10-10"]]);
+    expect(b.reduce((n: number, x: any) => n + x.minggu, 0)).toBeCloseTo(r.minggu);
+    expect(b.reduce((n: number, x: any) => n + rina(x).luar, 0)).toBe(rina(r).luar);
+  });
+  it("tanpa hari kerja: angka per minggu dan penanda dikosongkan", () => {
+    const r = rekapPeriode(events, users, { dari: "2026-09-05", sampai: "2026-09-06" }, "2026-10-30");
+    expect(rina(r)).toMatchObject({ jumlah: 1, luar: 4, kerjaMinggu: null, penanda: null });
+    expect(r.tim.rataKerjaMinggu).toBeNull();
+  });
+  it("periode sebelum ada data: kosong, bukan 39,5 jam", () => {
+    const r = rekapPeriode(events, users, { dari: "2026-01-01", sampai: "2026-03-31" }, "2026-10-30");
+    expect(r.minggu).toBe(0);
+    expect(rekapPerBulan(events, users, r, "2026-10-30")).toEqual([]);
   });
 });
