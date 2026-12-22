@@ -166,4 +166,45 @@ describe("api/_instagram.mjs", () => {
     await sinkronPostingan({ paksa: true });
     expect(db.akun).toMatchObject({ token: "TOKEN-GANTI" });
   });
+
+  // Aplikasi Meta baru (Unified login): host, akun, dan masa berlaku token berbeda.
+  function pasangTerpadu(aset: unknown[], cakupan: unknown[] = []) {
+    const { db } = pasangTiruan();
+    vi.stubEnv("IG_TOKEN", "EAAtoken");
+    const supabase = globalThis.fetch, url: string[] = [];
+    vi.stubGlobal("fetch", async (alamat: string, init: RequestInit) => {
+      const u = new URL(alamat);
+      if (u.host === "sb.contoh") return supabase(alamat, init);
+      url.push(u.host + u.pathname);
+      const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+      if (u.pathname === "/me/assigned_instagram_accounts") return json({ data: aset });
+      if (u.pathname === "/debug_token") return json({ data: { granular_scopes: cakupan } });
+      if (u.pathname === "/1784") return json({ id: "1784", username: "humas_tarakan" });
+      if (u.pathname === "/1784/media") return json({ data: [{ id: "21", caption: "Panen raya", timestamp: "2026-12-20T05:00:00+0000" }],
+        paging: { next: "https://graph.facebook.com/v27.0/1784/media?limit=100&access_token=EAAtoken&after=X" } });
+      return json({ error: { message: "tak dikenal " + u.pathname } }, 400);
+    });
+    return { db, url };
+  }
+
+  it("Unified login: akun resmi dipilih dari aset token, dibaca lewat graph.facebook.com", async () => {
+    const { db, url } = pasangTerpadu([{ id: "9", username: "akun_lain" }, { id: "1784", username: "humas_tarakan" }]);
+    // Halaman kedua sama dengan yang pertama; batas tanggal menghentikannya.
+    expect(await sinkronPostingan({ sejak: "2026-12-21" })).toMatchObject({ ok: true, diambil: 1 });
+    expect(db.akun).toMatchObject({ username: "humas_tarakan", ig_user_id: "1784", galat: null });
+    expect(url).toEqual(["graph.facebook.com/me/assigned_instagram_accounts", "graph.facebook.com/1784/media"]);
+    expect(await perpanjangToken({ sekarang: Date.now() + 90 * 24 * J })).toEqual({ diperpanjang: false });
+    expect(url).toHaveLength(2);
+  });
+
+  it("Unified login: daftar aset kosong → akun dibaca dari cakupan izin", async () => {
+    const { db } = pasangTerpadu([], [{ scope: "instagram_basic", target_ids: ["1784"] }, { scope: "pages_show_list", target_ids: ["5"] }]);
+    expect(await sinkronPostingan({ sejak: "2026-12-21" })).toMatchObject({ ok: true });
+    expect(db.akun).toMatchObject({ ig_user_id: "1784" });
+  });
+
+  it("Unified login: token tanpa akses akun memberi pesan yang jelas", async () => {
+    pasangTerpadu([]);
+    expect(await sinkronPostingan({})).toEqual({ ok: false, galat: "Token belum diberi akses ke akun @humas_tarakan." });
+  });
 });

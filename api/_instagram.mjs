@@ -6,12 +6,15 @@
 // dilakukan di peramban (src/lib/beritaInstagram.js); modul ini hanya
 // mengambil dan menyimpan postingannya.
 //
-// Jalur resmi Meta "Instagram API with Instagram Login", izin hanya-baca
-// `instagram_business_basic`. Tidak ada yang bisa diunggah atau dihapus.
+// Dua jalur resmi Meta, dikenali dari awalan tokennya:
+//   - "EAA…" Unified login (aplikasi Meta yang dibuat sejak akhir 2026):
+//     graph.facebook.com, dibaca lewat nomor akun, token tidak perlu diperpanjang.
+//   - lainnya: Instagram login (aplikasi lama): graph.instagram.com, 60 hari.
+// Modul ini hanya membaca; tidak ada panggilan yang mengunggah atau menghapus.
 //
 // TOKEN
 //   - Token awal diisi di Vercel sebagai IG_TOKEN (lihat docs/PANDUAN-INSTAGRAM.md).
-//   - Masa berlakunya 60 hari. Jadwal harian (notif-cron) memperpanjangnya
+//   - Jalur lama: masa berlakunya 60 hari. Jadwal harian (notif-cron) memperpanjangnya
 //     sebelum habis; token hasil perpanjangan disimpan di tabel
 //     `instagram_akun` (tertutup bagi kunci publik) dan diutamakan daripada
 //     IG_TOKEN. Mengganti IG_TOKEN di Vercel dengan token baru tetap bisa:
@@ -23,7 +26,9 @@
 import basis from "./_basis.js";
 const { fetchDB } = basis;
 
-const API = "https://graph.instagram.com";
+const AKUN_RESMI = "humas_tarakan";
+const terpadu = (token) => /^EAA/.test(token || "");
+const alamat = (token) => (terpadu(token) ? "https://graph.facebook.com" : "https://graph.instagram.com");
 const KOLOM = "id,caption,permalink,timestamp,media_type";
 export const JEDA_SINKRON_MS = 15 * 60 * 1000;   // paling sering sekali per 15 menit
 const PERPANJANG_BILA_SISA_HARI = 30;
@@ -75,8 +80,8 @@ export function jalurBerikut(next) {
 
 // Galat Graph API memuat pesan yang aman ditampilkan; token tidak pernah ikut.
 async function ig(path, token, f = fetch) {
-  const url = `${API}/${path}${path.includes("?") ? "&" : "?"}access_token=${encodeURIComponent(token)}`;
-  const r = await f(url);
+  const url = `${alamat(token)}/${path}${path.includes("?") ? "&" : "?"}access_token=${encodeURIComponent(token)}`;
+  const r = await f(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) {
     const e = new Error((j.error && j.error.message) || `Instagram ${r.status}`);
@@ -86,12 +91,37 @@ async function ig(path, token, f = fetch) {
   return j;
 }
 
+/**
+ * Akun Instagram milik token. Pada Unified login "me" adalah pengguna sistem,
+ * bukan akun Instagram, jadi akunnya dicari dari aset yang diberikan ke token.
+ * Daftar itu bisa kosong bila aplikasi dan akun berada di portofolio yang sama;
+ * karena itu cakupan izin token diperiksa sebagai cadangan.
+ */
+async function kenaliAkun(token, f) {
+  if (!terpadu(token)) {
+    const me = await ig("me?fields=user_id,username", token, f);
+    return { id: String(me.user_id || me.id || ""), username: me.username };
+  }
+  let galat = null;
+  const coba = (jalur) => ig(jalur, token, f).catch((e) => { galat = galat || e; return {}; });
+  let akun = (await coba("me/assigned_instagram_accounts?fields=id,username&limit=100")).data || [];
+  if (!akun.length) {
+    const izin = (await coba("debug_token?input_token=" + encodeURIComponent(token))).data?.granular_scopes || [];
+    const id = [...new Set(izin.filter((s) => /^instagram_/.test(s.scope)).flatMap((s) => s.target_ids || []))].slice(0, 10);
+    akun = (await Promise.all(id.map((x) => coba(`${x}?fields=id,username`)))).filter((a) => a.username);
+  }
+  const pilih = akun.find((a) => a.username === AKUN_RESMI) || (akun.length === 1 ? akun[0] : null);
+  if (pilih) return { id: String(pilih.id), username: pilih.username };
+  if (akun.length) throw new Error(`Token memuat beberapa akun, tetapi bukan @${AKUN_RESMI}.`);
+  throw new Error(galat ? galat.message : `Token belum diberi akses ke akun @${AKUN_RESMI}.`);
+}
+
 /** Token yang berlaku: dari tabel bila masih milik IG_TOKEN yang sama, selain itu IG_TOKEN. */
 async function tokenBerlaku(akun) {
   const env = process.env.IG_TOKEN || "";
   if (akun?.token && akun.sumber_sidik === sidik(env)) return { token: akun.token, akun };
   // IG_TOKEN baru (atau pertama kali): pasang ulang dari awal.
-  const baru = { token: env, sumber_sidik: sidik(env), token_kedaluwarsa: null, token_diperbarui: new Date().toISOString(), galat: null, galat_perpanjang: null };
+  const baru = { token: env, sumber_sidik: sidik(env), token_kedaluwarsa: null, token_diperbarui: new Date().toISOString(), username: null, ig_user_id: null, galat: null, galat_perpanjang: null };
   await simpanAkun(baru);
   return { token: env, akun: { ...(akun || {}), ...baru } };
 }
@@ -100,6 +130,7 @@ async function tokenBerlaku(akun) {
 export async function perpanjangToken({ f = fetch, sekarang = Date.now() } = {}) {
   if (!instagramDisiapkan()) return { nonaktif: true };
   const { token, akun } = await tokenBerlaku(await bacaAkun());
+  if (terpadu(token)) return { diperpanjang: false };   // token pengguna sistem: tidak ada perpanjangan
   const habis = akun.token_kedaluwarsa ? Date.parse(akun.token_kedaluwarsa) : 0;
   const umur = sekarang - Date.parse(akun.token_diperbarui || 0);
   if (habis && habis - sekarang > PERPANJANG_BILA_SISA_HARI * 86400000) return { diperpanjang: false };
@@ -128,9 +159,10 @@ export async function sinkronPostingan({ sejak, paksa = false, f = fetch, sekara
     return { dilewati: true };
   }
   try {
-    if (!akun.username) {
-      const me = await ig("me?fields=user_id,username", token, f);
-      await simpanAkun({ username: me.username, ig_user_id: String(me.user_id || me.id || "") });
+    if (!akun.username || !akun.ig_user_id) {
+      const a = await kenaliAkun(token, f);
+      akun = { ...akun, username: a.username, ig_user_id: a.id };
+      await simpanAkun({ username: a.username, ig_user_id: a.id });
     }
     // Cukup ambil yang belum tersimpan: berhenti begitu bertemu postingan
     // lama (kecuali `sejak` lebih awal dari isi tabel — pengisian awal).
@@ -139,7 +171,7 @@ export async function sinkronPostingan({ sejak, paksa = false, f = fetch, sekara
     const batasSejak = sejak ? Date.parse(sejak + "T00:00:00+08:00") : 0;
     const isiAwal = !tertua || (batasSejak && Date.parse(tertua) > batasSejak + 86400000);
 
-    let url = `me/media?fields=${KOLOM}&limit=100`;
+    let url = `${terpadu(token) ? akun.ig_user_id : "me"}/media?fields=${KOLOM}&limit=100`;
     let baru = 0;
     for (let hal = 0; hal < MAKS_HALAMAN && url; hal++) {
       const j = await ig(url, token, f);
