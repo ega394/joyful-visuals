@@ -207,4 +207,20 @@ describe("api/_instagram.mjs", () => {
     pasangTerpadu([]);
     expect(await sinkronPostingan({})).toEqual({ ok: false, galat: "Token belum diberi akses ke akun @humas_tarakan." });
   });
+
+  it("membaca lebih dari 1.000 postingan tanpa terpotong, dalam rentang yang diminta", async () => {
+    pasangTiruan();
+    const lama = globalThis.fetch, diminta: URLSearchParams[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const u = new URL(url);
+      if (!u.pathname.endsWith("/instagram_postingan")) return lama(url, init);
+      diminta.push(u.searchParams);
+      const dari = Number(u.searchParams.get("offset")), n = Math.max(0, Math.min(1000, 1200 - dari));
+      return new Response(JSON.stringify(Array.from({ length: n }, (_, i) => ({ id: String(dari + i) }))), { status: 200 });
+    });
+    const { postingan } = await bacaPostingan({ sejak: "2027-01-01", sampai: "2027-12-31" });
+    expect(new Set(postingan.map((p: { id: string }) => p.id)).size).toBe(1200);
+    expect(diminta).toHaveLength(2);
+    expect(diminta[0].getAll("terbit_at")).toEqual(["gte.2026-12-31T16:00:00.000Z", "lt.2027-12-31T16:00:00.000Z"]);
+  });
 });

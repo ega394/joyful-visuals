@@ -144,16 +144,19 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
   const [catat, setCatat] = useState(null);    // butir berita yang waktu terbitnya sedang dicatat
 
   const rentang = rentangPeriode(jenis, acuan);
-  const sejak = rentang.dari < BERITA_TERBIT_SEJAK ? rentang.dari : BERITA_TERBIT_SEJAK;
+  // Hanya postingan yang mungkin cocok dengan acara periode ini: berita dapat
+  // terbit sejak 2 jam sebelum acara sampai 7 hari sesudahnya.
+  const sejak = [geserTanggal(rentang.dari, -1), BERITA_TERBIT_SEJAK].sort()[1];
+  const sampai = geserTanggal(rentang.sampai, 8);
   useEffect(() => {
     if (!ambil) return;
     let batal = false;
-    ambil("/api/room-booking?op=instagram&sejak=" + sejak)
+    ambil("/api/room-booking?op=instagram&sejak=" + sejak + "&sampai=" + sampai)
       .then((r) => r.json())
       .then((d) => { if (!batal) setIg(d && d.status ? d : { status: { tersambung: false, alasan: d?.error || "Gagal memuat" }, postingan: [] }); })
       .catch((e) => { if (!batal) setIg({ status: { tersambung: false, alasan: e.message }, postingan: [] }); });
     return () => { batal = true; };
-  }, [ambil, sejak]);
+  }, [ambil, sejak, sampai]);
   const igAktif = !!(ig && ig.status && ig.status.tersambung);
   const bolehAtur = !!upd && (role === "kabag" || samaPeran(role, "kasubbag_komdokpim"));
 
@@ -300,6 +303,8 @@ const tombolKecil = {
   padding: "4px 10px", borderRadius: 8, border: "1.5px solid " + GARIS, background: "white", color: NAVY,
   fontWeight: 700, fontSize: 11.5, cursor: "pointer", fontFamily: "inherit",
 };
+
+const geserTanggal = (tgl, hari) => new Date(Date.parse(tgl + "T00:00:00Z") + hari * 86400000).toISOString().slice(0, 10);
 
 function StatusInstagram({ ig }) {
   if (!ig) return <div style={{ fontSize: 11.5, color: ABU, marginTop: 10 }}>Memeriksa akun Instagram resmi…</div>;
