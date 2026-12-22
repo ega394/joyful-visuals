@@ -5,11 +5,12 @@ waktu**. Setelah tersambung, aplikasi membaca postingan @humas_tarakan sendiri
 dan menganggap berita kegiatan selesai saat postingannya **terbit**, paling
 lambat 24 jam sesudah acara.
 
-- **Izin yang diberikan hanya-baca** (`instagram_business_basic`): profil dan
-  daftar postingan. Aplikasi tidak dapat mengunggah, menghapus, membalas
-  komentar, atau membaca pesan.
-- **Cukup sekali.** Token berlaku 60 hari dan diperpanjang otomatis oleh
-  aplikasi setiap hari; tidak ada yang perlu login ulang.
+- **Aplikasi hanya membaca** profil dan daftar postingan. Tidak ada bagian
+  aplikasi yang mengunggah, menghapus, membalas komentar, atau membaca pesan.
+- **Cukup sekali.** Pilih token tanpa batas waktu bila Meta menanyakannya.
+- **Aplikasi Meta yang dibuat sejak akhir 2026 memakai "Unified login".** Menu
+  *Penyiapan API dengan login Instagram* tidak lagi muncul. Aplikasi mendukung
+  keduanya dan mengenalinya sendiri dari tokennya.
 - Perkiraan waktu: 20–30 menit, lebih nyaman di komputer.
 - Nama menu di situs Meta kadang berubah sedikit; ikuti yang paling mirip.
 
@@ -48,8 +49,9 @@ lambat 24 jam sesudah acara.
 ## Langkah 2 — Batasi izinnya
 
 Di dasbor aplikasi: **Kasus penggunaan** → *Kelola pesan dan konten di
-Instagram* → **Sesuaikan** → **Izin**. Cukup **`instagram_business_basic`**.
-Hapus izin lain bila tercantum (pesan, komentar, publikasi konten).
+Instagram* → **Sesuaikan** → **Izin dan fitur**. Cukup **`instagram_basic`**
+(jalur lama: `instagram_business_basic`). Tidak perlu menambahkan izin pesan,
+komentar, publikasi konten, atau iklan.
 
 ## Langkah 3 — Daftarkan @humas_tarakan sebagai penguji
 
@@ -66,12 +68,13 @@ Hapus izin lain bila tercantum (pesan, komentar, publikasi konten).
 ## Langkah 4 — Buat token
 
 1. Kembali ke dasbor aplikasi → **Kasus penggunaan** → *Kelola pesan dan
-   konten di Instagram* → **Penyiapan API dengan login Instagram**
-   (*API setup with Instagram login*).
-2. Di bagian **Buat token akses** (*Generate access tokens*), klik
-   **Tambahkan akun** → masuk sebagai **@humas_tarakan** → izinkan.
-3. Pada baris @humas_tarakan, klik **Buat token** (*Generate token*).
-   Salin token yang muncul (teks panjang). Jangan ditutup sebelum Langkah 5 selesai.
+   konten di Instagram* → **Sesuaikan** → **API setup with Unified login**.
+2. Bila diminta portofolio bisnis, buat yang gratis atau pilih yang sudah ada.
+3. Tambahkan akun **@humas_tarakan**. Pemegang akun masuk sendiri dan menyetujui.
+4. Pada baris @humas_tarakan, klik **Generate token**. Salin teks yang muncul
+   (berawalan `EAA`). Jangan ditutup sebelum Langkah 5 selesai.
+
+Nama tombol dapat berbeda karena menu ini masih baru.
 
 ## Langkah 5 — Simpan token di Vercel
 
@@ -108,6 +111,7 @@ sekali per 15 menit saat menu dibuka, ditambah pemeriksaan terjadwal harian.
 | Kuning: *IG_TOKEN belum diisi di Vercel* | Token belum tersimpan atau belum *Redeploy* | Ulangi Langkah 5 |
 | Kuning: *Tabel Instagram belum dibuat* | SQL belum dijalankan | Ulangi Langkah 6 |
 | Kuning: *Invalid OAuth access token* / *Error validating access token* | Token salah salin, dicabut Humas, atau kata sandi @humas_tarakan diganti | Ulangi Langkah 4, ganti nilai `IG_TOKEN` di Vercel, *Redeploy*. Aplikasi otomatis memakai token baru |
+| Kuning: *Token belum diberi akses ke akun @humas_tarakan* | Token dibuat tanpa memilih akun Instagram-nya | Ulangi Langkah 4 dan pastikan @humas_tarakan tercentang, lalu ulangi Langkah 5 |
 | Hijau, tetapi ada ⚠️ *Perpanjang token…* | Perpanjangan otomatis gagal | Biasanya pulih sendiri esok hari; bila berulang lebih dari seminggu, buat token baru |
 
 ## Cara kerja pencocokan (ringkas)
