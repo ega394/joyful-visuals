@@ -13,6 +13,7 @@ import {
 } from "../lib/jamKerja.js";
 import { rentangPeriode } from "../lib/indikatorKinerja.js";
 import { hariIniWita } from "../lib/plh.js";
+import { tahunLiburTerisi } from "../lib/hariLibur.js";
 import { kopBagian, jabatanKabag, penandatangan } from "../lib/sebutan.js";
 
 const NAVY = "#0A1628";
@@ -102,10 +103,19 @@ function KartuOrang({ o, buka, onBuka }) {
 const esc = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const WARNA_CETAK = { wajar: ["#DCFCE7", "#166534"], perhatian: ["#FEF3C7", "#92400E"], berlebih: ["#FEE2E2", "#B91C1C"] };
 
+/** Tahun di dalam rentang yang daftar hari liburnya belum diisi. */
+function tahunTanpaLibur({ dari, sampai }) {
+  const out = [];
+  for (let y = +dari.slice(0, 4); y <= +sampai.slice(0, 4); y++) if (!tahunLiburTerisi(String(y))) out.push(y);
+  return out;
+}
+
 /** Kalimat peringatan yang perlu ikut tercetak, atau "". */
 function catatanPeriode(rekap, periode) {
   const c = [];
   if (rekap.dari !== periode.dari) c.push("Tanggal sebelum " + tglPanjang(rekap.dari) + " tidak dihitung karena penugasannya belum tercatat di aplikasi.");
+  const kosong = tahunTanpaLibur(rekap);
+  if (kosong.length) c.push("Hari libur tahun " + kosong.join(", ") + " belum tercatat di aplikasi, sehingga belum dikurangi.");
   if (rekap.minggu < 1) c.push("Periode ini kurang dari satu minggu kerja, sehingga angka per minggu dan penandanya belum dapat dijadikan patokan.");
   if (rekap.dari.slice(0, 7) !== rekap.sampai.slice(0, 7)) c.push("Personel yang mulai bertugas di tengah periode tetap dibagi dengan seluruh minggu kerja periode; personel yang akunnya sudah nonaktif tidak ditampilkan.");
   return c.length ? " " + c.join(" ") : "";
@@ -224,7 +234,7 @@ ${orang.length ? `<table><thead><tr>
 </tr></thead><tbody>${baris}</tbody></table>` : `<p class="ket">Tidak ada data.</p>`}
 ${banyakBulan && orang.length ? `<div class="sec">B. Jam Kerja Nyata per Minggu, Setiap Bulan</div>${tabelPerBulan(orang, perBulan)}` : ""}
 ${rincian ? `<div class="sec">${banyakBulan ? "C" : "B"}. Rincian Penugasan</div>${blokRincian || `<p class="ket">Tidak ada penugasan.</p>`}` : ""}
-<p class="ket"><b>Cara menghitung.</b> Jam tugas = durasi acara + 1 jam sebelum + 1 jam sesudah (tanpa jam selesai: 1 jam). Jam dinas Senin–Kamis 07.30–17.00 (istirahat ½ jam) dan Jumat 07.30–11.00 Wita = ${f1(HADIR_MINGGU)} jam per minggu. Jam kerja nyata = ${f1(HADIR_MINGGU)} jam + jam di luar jam dinas per minggu kerja; total jam kerja = ${f1(HADIR_MINGGU)} jam × minggu kerja + jam di luar jam dinas. Penanda: Wajar sampai ${f1(BATAS.perhatian)} jam, Perlu perhatian di atas ${f1(BATAS.perhatian)} s.d. di bawah ${f1(BATAS.berlebih)} jam, Berlebih ${f1(BATAS.berlebih)} jam ke atas per minggu. Hanya agenda yang disetujui dan sudah terlaksana; hari libur nasional belum dikurangi.${esc(catatanPeriode(rekap, periode))}</p>
+<p class="ket"><b>Cara menghitung.</b> Jam tugas = durasi acara + 1 jam sebelum + 1 jam sesudah (tanpa jam selesai: 1 jam). Jam dinas Senin–Kamis 07.30–17.00 (istirahat ½ jam) dan Jumat 07.30–11.00 Wita = ${f1(HADIR_MINGGU)} jam per minggu. Jam kerja nyata = ${f1(HADIR_MINGGU)} jam + jam di luar jam dinas per minggu kerja; total jam kerja = ${f1(HADIR_MINGGU)} jam × minggu kerja + jam di luar jam dinas. Penanda: Wajar sampai ${f1(BATAS.perhatian)} jam, Perlu perhatian di atas ${f1(BATAS.perhatian)} s.d. di bawah ${f1(BATAS.berlebih)} jam, Berlebih ${f1(BATAS.berlebih)} jam ke atas per minggu. Hanya agenda yang disetujui dan sudah terlaksana. Hari libur nasional dan cuti bersama tidak dihitung sebagai hari kerja; tugas pada hari itu seluruhnya di luar jam dinas.${esc(catatanPeriode(rekap, periode))}</p>
 <div class="ttd"><div class="ttd-box">
   <p class="kota">Tarakan, ${esc(tgl)}</p>
   <p class="jab">${esc(jabatanKabag())}</p>
@@ -260,6 +270,7 @@ export default function JamKerjaTim({ events, allUsers, isMobile }) {
   const tren = useMemo(() => daftarBulan(geser(bulanIni, -5), bulanIni).map((b) => rekapBulan(events, allUsers, b, hariIni)), [events, allUsers, bulanIni, hariIni]);
   const orang = rekap.orang.filter((o) => unit === "semua" || unitPeran(o.user.role) === unit);
   const bisaCetak = adaData && orang.length > 0;
+  const tanpaLibur = adaData ? tahunTanpaLibur(rekap) : [];
   const barisRincian = orang.reduce((n, o) => n + o.jumlah, 0);
   const pindah = (n) => { const b = geser(bulan, n * LANGKAH[jenis]); setBulan(b > bulanIni ? bulanIni : b); setBuka(null); };
   const terakhir = periode.sampai >= hariIni;
@@ -295,10 +306,11 @@ export default function JamKerjaTim({ events, allUsers, isMobile }) {
           <button type="button" aria-label="Periode berikutnya" disabled={terakhir} onClick={() => pindah(1)} style={{ ...pil(false), padding: "7px 13px", opacity: terakhir ? 0.4 : 1 }}>›</button>
         </div>
       )}
-      {adaData && (jenis !== "bulan" || rekap.minggu < 1) && (
+      {adaData && (jenis !== "bulan" || rekap.minggu < 1 || tanpaLibur.length > 0) && (
         <div style={{ fontSize: 12.5, color: "#64748B", lineHeight: 1.5, margin: "-4px 0 12px", textAlign: "center" }}>
           Dihitung {tulisRentang(rekap.dari, rekap.sampai)} ({f1(rekap.minggu)} minggu kerja).
           {rekap.dari !== periode.dari && " Sebelum itu penugasan belum tercatat di aplikasi."}
+          {tanpaLibur.length > 0 && " Hari libur tahun " + tanpaLibur.join(", ") + " belum tercatat di aplikasi, sehingga belum dikurangi."}
           {rekap.minggu < 1 && " Kurang dari satu minggu kerja: angka per minggu belum dapat dijadikan patokan."}
         </div>
       )}
@@ -374,7 +386,7 @@ export default function JamKerjaTim({ events, allUsers, isMobile }) {
         Kerja nyata = {f1(HADIR_MINGGU)} jam + jam di luar jam dinas per minggu kerja.
         Penanda menurut jam kerja nyata per minggu: Wajar sampai {f1(BATAS.perhatian)} jam, Perlu perhatian di atas {f1(BATAS.perhatian)} s.d. di bawah {f1(BATAS.berlebih)} jam, Berlebih {f1(BATAS.berlebih)} jam ke atas (120% dari {f1(STANDAR_MINGGU)} jam).
         Admin RK dihitung bersama Staf Protokol.
-        Hanya agenda disetujui yang sudah terlaksana; hari libur nasional belum dikurangi.
+        Hanya agenda disetujui yang sudah terlaksana. Hari libur nasional dan cuti bersama tidak dihitung sebagai hari kerja; tugas pada hari itu seluruhnya di luar jam dinas.
       </div>
     </div>
   );

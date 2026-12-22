@@ -7,13 +7,16 @@
  *   jam hadir dinas   = Senin–Kamis 07.30–17.00 (istirahat ½ jam),
  *                       Jumat 07.30–11.00 Wita → 39,5 jam per minggu
  *   di luar jam dinas = bagian jam penugasan di luar jam hadir dinas
- *                       (malam, Jumat siang/sore, akhir pekan, sebelum 07.30)
+ *                       (malam, Jumat siang/sore, akhir pekan, hari libur, sebelum 07.30)
  *   kerja nyata       = 39,5 jam per minggu + jam di luar jam dinas per minggu
  *
  * Semua waktu dihitung dalam Wita; acara di zona lain dikonversi lewat zona.js.
- * Hari libur nasional belum dikurangi.
+ * Hari libur nasional dan cuti bersama (hariLibur.js) diperlakukan seperti akhir
+ * pekan: tidak dihitung sebagai hari kerja, dan tugas pada hari itu seluruhnya
+ * di luar jam dinas.
  */
 import { epochMulai } from "./zona.js";
+import { hariLibur } from "./hariLibur.js";
 
 export const STANDAR_MINGGU = 37.5;
 export const HADIR_MINGGU = 39.5;
@@ -63,7 +66,7 @@ export function jamDalamDinas(awal, akhir) {
   let total = 0;
   for (let t = tglWita(awal), batas = tglWita(akhir); t <= batas; t = tambahHari(t, 1)) {
     const dinas = JAM_DINAS[hariIso(t)];
-    if (!dinas) continue;
+    if (!dinas || hariLibur(t)) continue;
     const nol = Date.parse(t + "T00:00:00+08:00");
     const lo = Math.max(awal, nol + dinas[0] * 60000), hi = Math.min(akhir, nol + dinas[1] * 60000);
     if (hi > lo) total += (hi - lo) / JAM;
@@ -79,10 +82,10 @@ export function hitungPenugasan(ev) {
   return { jam, luar: Math.max(0, jam - jamDalamDinas(w.awal, w.akhir)), awal: w.awal, akhir: w.akhir };
 }
 
-/** Jumlah minggu kerja (hari Senin–Jumat ÷ 5) dari tanggal `dari` sampai `sampai` (inklusif). */
+/** Jumlah minggu kerja (hari Senin–Jumat yang bukan hari libur ÷ 5) dari tanggal `dari` sampai `sampai` (inklusif). */
 export function mingguKerjaRentang(dari, sampai) {
   let n = 0;
-  for (let t = dari; t <= sampai; t = tambahHari(t, 1)) if (hariIso(t) <= 5) n++;
+  for (let t = dari; t <= sampai; t = tambahHari(t, 1)) if (hariIso(t) <= 5 && !hariLibur(t)) n++;
   return n / 5;
 }
 

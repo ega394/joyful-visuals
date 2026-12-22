@@ -8,6 +8,9 @@ const w = (s: string) => Date.parse(s + ":00+08:00");
 const iso = (s: string) => new Date(w(s)).toISOString();
 
 describe("jam kerja dan hari libur", () => {
+  it("17 libur nasional dan 8 cuti bersama 2026", () => {
+    expect([...LIBUR].filter((d) => d.startsWith("2026"))).toHaveLength(25);
+  });
   it("18 libur nasional dan 8 cuti bersama 2027", () => {
     expect([...LIBUR].filter((d) => d.startsWith("2027"))).toHaveLength(26);
   });
