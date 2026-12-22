@@ -547,7 +547,7 @@ export default async function handler(req, res) {
       const sejak = /^\d{4}-\d{2}-\d{2}$/.test(String(query.sejak || "")) ? String(query.sejak) : BERITA_TERBIT_SEJAK;
       try {
         await sinkronPostingan({ sejak: sejak < BERITA_TERBIT_SEJAK ? sejak : BERITA_TERBIT_SEJAK });
-        return res.status(200).json(await bacaPostingan({ sejak }));
+        return res.status(200).json(await bacaPostingan({ sejak, sampai: /^\d{4}-\d{2}-\d{2}$/.test(String(query.sampai || "")) ? String(query.sampai) : null }));
       } catch (e) {
         if (tabelBelumAda(e) || /instagram_/.test(e.message))
           return res.status(200).json({ status: { tersambung: false, alasan: "Tabel Instagram belum dibuat — jalankan migrasi 2026-10-22_instagram.sql." }, postingan: [] });

@@ -171,7 +171,7 @@ export async function sinkronPostingan({ sejak, paksa = false, f = fetch, sekara
     const batasSejak = sejak ? Date.parse(sejak + "T00:00:00+08:00") : 0;
     const isiAwal = !tertua || (batasSejak && Date.parse(tertua) > batasSejak + 86400000);
 
-    let url = `${terpadu(token) ? akun.ig_user_id : "me"}/media?fields=${KOLOM}&limit=100`;
+    let url = `${terpadu(token) ? akun.ig_user_id : "me"}/media?fields=${KOLOM}&limit=${isiAwal ? 100 : 30}`;
     let baru = 0;
     for (let hal = 0; hal < MAKS_HALAMAN && url; hal++) {
       const j = await ig(url, token, f);
@@ -201,14 +201,24 @@ export async function sinkronPostingan({ sejak, paksa = false, f = fetch, sekara
   }
 }
 
-/** Status sambungan dan postingan sejak tanggal tertentu — untuk peramban. */
-export async function bacaPostingan({ sejak }) {
+/**
+ * Status sambungan dan postingan dalam rentang tanggal — untuk peramban.
+ * Berhalaman, karena Supabase memotong satu jawaban pada 1.000 baris tanpa
+ * pemberitahuan; postingan yang terpotong akan terhitung "belum terbit".
+ */
+const HALAMAN_BACA = 1000;
+export async function bacaPostingan({ sejak, sampai }) {
   if (!instagramDisiapkan()) return { status: { tersambung: false, alasan: "IG_TOKEN belum diisi di Vercel." }, postingan: [] };
   const akun = await bacaAkun().catch(() => null);
   const batas = sejak ? new Date(sejak + "T00:00:00+08:00").toISOString() : new Date(Date.now() - 400 * 86400000).toISOString();
-  const postingan = await sb(
-    `instagram_postingan?select=id,caption,permalink,terbit_at,media_type&terbit_at=gte.${encodeURIComponent(batas)}&order=terbit_at.desc&limit=3000`
-  );
+  const akhir = sampai ? `&terbit_at=lt.${encodeURIComponent(new Date(Date.parse(sampai + "T00:00:00+08:00") + 86400000).toISOString())}` : "";
+  const postingan = [];
+  for (let offset = 0; offset < 20 * HALAMAN_BACA; offset += HALAMAN_BACA) {
+    const rows = await sb(`instagram_postingan?select=id,caption,permalink,terbit_at,media_type&terbit_at=gte.${encodeURIComponent(batas)}${akhir}`
+      + `&order=terbit_at.desc,id.desc&limit=${HALAMAN_BACA}&offset=${offset}`) || [];
+    postingan.push(...rows);
+    if (rows.length < HALAMAN_BACA) break;
+  }
   return {
     status: {
       tersambung: !!akun?.sinkron_ok_at && !akun.galat,
@@ -217,6 +227,6 @@ export async function bacaPostingan({ sejak }) {
       token_kedaluwarsa: akun?.token_kedaluwarsa || null,
       galat: akun?.galat || akun?.galat_perpanjang || null,
     },
-    postingan: postingan || [],
+    postingan,
   };
 }
