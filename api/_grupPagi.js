@@ -10,7 +10,7 @@
 //
 // Dipakai oleh:
 //   - api/_monitorwa.js (Monitor WA): ambil daftar grup, simpan setelan, kirim uji;
-//   - api/notif-cron.mjs (type=grup dan type=susulan): kirim otomatis bila aktif.
+//   - api/notif-cron.mjs (type=grup): kirim otomatis bila aktif.
 //
 // CommonJS seperti _walog.js; tidak boleh mengimpor dari src/ (scripts/cek-api.mjs).
 

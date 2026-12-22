@@ -105,6 +105,16 @@ describe("kabar terjadwal ketika basis data macet", () => {
     expect(wa).toHaveLength(1);
   });
 
+  it("grup: susulan tidak pernah mengirim ke grup", async () => {
+    setelan = { aktif: true, id: "120363012345678901@g.us", jam: "05:00" };
+    for (const jam of ["00:35", "02:18"]) {   // 08.35 dan 10.18 WITA
+      vi.setSystemTime(UTC(jam));
+      expect((await cron({ type: "susulan" })).kode).toBe(200);
+    }
+    expect(wa.map((x) => x.target)).toEqual(["0811000001", "0811000002"]);
+    expect(jenisLog()).not.toContain("grup");
+  });
+
   it("kabar pagi tidak disusulkan sesudah tengah hari", () => {
     expect(jamWita(Date.parse("2027-01-05T00:30:00Z"))).toBe("08:30");
     expect(perluSusulan("08:30", ["pagi"])).toEqual(["pimpinan"]);
