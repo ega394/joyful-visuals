@@ -29,7 +29,7 @@
  *   type=grup&jam=HHMM → 05.00 s.d. 07.30 WITA tiap 30 menit  Rekap WA hari ini ke satu grup;
  *                    dikirim slot pertama yang berhasil sejak jam pilihan di Monitor WA (_grupPagi.js)
  *   type=susulan   → 08.30, 09.30, 18.00 WITA  mengirim kabar di atas yang gagal terkirim pada
- *                    jamnya karena basis data macet (src/lib/susulanCron.js)
+ *                    jamnya karena basis data macet, kecuali grup (src/lib/susulanCron.js)
  *   type=reminder  → tidak terjadwal lagi; isinya kini bagian ringkasan sore
  *
  * TAHAN GANGGUAN BASIS DATA (Desember 2026):
@@ -64,7 +64,7 @@ import disposisi from "./_disposisi.js";
 import basis from "./_basis.js";
 import { daftarPengingatNaskah, LABEL_TUGAS_PENGINGAT } from "../src/lib/naskah.js";
 import { aturKasubbagGabungan } from "../src/lib/plh.js";
-import { perluSusulan, jamWita, BATAS_GRUP } from "../src/lib/susulanCron.js";
+import { perluSusulan, jamWita } from "../src/lib/susulanCron.js";
 const { catatWA, hasilFonnte } = walog;
 const { fetchDB, adalahGangguan, galatGangguan, PESAN_GANGGUAN } = basis;
 
@@ -919,10 +919,10 @@ export default async function handler(req, res) {
 }
 
 const JENIS_HARIAN = ["pagi", "pimpinan", "reminder", "ajudan", "personil", "pending", "survei_ruangan"];
-const gagal = (label, e) => {
+const gagal = (label, e, lanjut = "Kabar ini akan disusulkan.") => {
   console.error(label, e?.sebab || e?.message || e);
   return adalahGangguan(e)
-    ? { kode: 503, isi: { error: PESAN_GANGGUAN + " Kabar ini akan disusulkan." } }
+    ? { kode: 503, isi: { error: PESAN_GANGGUAN + " " + lanjut } }
     : { kode: 500, isi: { error: e?.message || "Internal error" } };
 };
 
@@ -978,7 +978,7 @@ async function kirimGrup(slot) {
     const hasil = siap ? await grupPagi.kirimAgendaPagi(siap) : { dilewati: "tidak ada agenda" };
     console.log("[GRUP] Rekap WA ke grup:", JSON.stringify(hasil));
     return { kode: 200, isi: { ok: true, type: "grup", ...hasil } };
-  } catch (e) { return gagal("[GRUP] gagal:", e); }
+  } catch (e) { return gagal("[GRUP] gagal:", e, "Slot grup berikutnya mencoba lagi."); }
 }
 
 /** Kirim kabar hari ini yang sudah lewat jamnya dan belum tercatat terkirim. */
@@ -992,11 +992,7 @@ async function kirimSusulan() {
   const jam = jamWita(Date.now());
   const sudah = tercatat.map((x) => x.notif_type);
   const hasil = {};
-  if (jam < BATAS_GRUP && !sudah.includes("grup")) {
-    const h = await kirimGrup(jam.replace(":", ""));
-    if (!h.isi.skipped) hasil.grup = h.isi;
-  }
-  let kode = hasil.grup?.error ? 503 : 200;
+  let kode = 200;
   for (const type of perluSusulan(jam, sudah)) {
     const h = await kirimHarian(type);
     hasil[type] = h.isi;
