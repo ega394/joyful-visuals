@@ -23,10 +23,11 @@ const SARINGAN = [
   { key: "perhatian", label: "Perlu perhatian", cocok: (b) => ["tidak", "berjalan", "tanpa_kehadiran", "tak_terukur"].includes(b.status) },
   { key: "semua", label: "Semua", cocok: () => true },
   { key: "sesuai", label: "Sesuai standar", cocok: (b) => b.status === "sesuai" },
+  { key: "catatan", label: "Ada catatan", cocok: (b) => b.tanda?.jenis === "penyimpangan" },
 ];
 const TANDA = {
   tanpa_pendamping: { judul: "Tanpa pendampingan protokol", ket: "Kegiatan ini tidak dihitung dalam IKU 2.", contoh: "Contoh: rapat daring dari ruang kerja Pimpinan" },
-  penyimpangan: { judul: "Beri catatan evaluasi", ket: "Bahan perbaikan untuk kegiatan berikutnya, bukan penilaian terhadap petugas. Kegiatan ini dihitung belum sesuai standar.", contoh: "Contoh: tempat duduk tamu utama perlu dicek ulang sebelum acara", isian: "Catatan", galat: "Tuliskan catatannya dengan jelas." },
+  penyimpangan: { judul: "Beri catatan evaluasi", ket: "Bahan perbaikan untuk kegiatan berikutnya, bukan penilaian terhadap petugas. Tidak mengurangi nilai IKU 2.", contoh: "Contoh: tempat duduk tamu utama perlu dicek ulang sebelum acara", isian: "Catatan", galat: "Tuliskan catatannya dengan jelas." },
 };
 const tombolKecil = {
   padding: "4px 10px", borderRadius: 8, border: "1.5px solid " + GARIS, background: "white", color: NAVY,
@@ -99,9 +100,9 @@ export default function RincianStandar({ rekap, isMobile, bolehAtur, onTandai })
             {b.tanda && <div style={{ fontSize: 11.5, color: "#78350F", marginTop: 6, lineHeight: 1.5 }}><b>{b.tanda.jenis === "penyimpangan" ? "Catatan evaluasi" : "Tanpa pendampingan"}:</b> {b.tanda.alasan}</div>}
             {bolehAtur && b.status !== "tanpa_kehadiran" && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 7 }}>
-                {b.tanda ? <button onClick={() => onTandai(b.ev, null)} style={tombolKecil}>Batalkan tanda</button>
-                  // Tanda hanya ditawarkan bila mengubah hasilnya.
-                  : (b.status === "sesuai" ? ["penyimpangan"] : b.status === "tidak" ? ["tanpa_pendamping"] : Object.keys(TANDA)).map((j) => <button key={j} onClick={() => setIsi({ b, jenis: j })} style={tombolKecil}>{TANDA[j].judul}</button>)}
+                {b.tanda ? <button onClick={() => onTandai(b.ev, null)} style={tombolKecil}>{b.tanda.jenis === "penyimpangan" ? "Hapus catatan" : "Batalkan tanda"}</button>
+                  // Pengecualian hanya ditawarkan bila mengubah hasilnya; catatan selalu boleh.
+                  : (b.status === "sesuai" ? ["penyimpangan"] : Object.keys(TANDA)).map((j) => <button key={j} onClick={() => setIsi({ b, jenis: j })} style={tombolKecil}>{TANDA[j].judul}</button>)}
               </div>
             )}
           </div>

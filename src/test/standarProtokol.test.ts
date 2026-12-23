@@ -119,8 +119,12 @@ describe("IKU 2: standar keprotokolan", () => {
       acara({ id: 6, statusWK: null }), acara({ id: 7, tanggal: "2026-10-01" }),
     ];
     const r = rekapStandar(evs, { dari: "2026-11-01", sampai: "2026-11-30", sekarang: KINI, users });
-    expect(r).toMatchObject({ sesuai: 2, tidak: 2, dikecualikan: 1, tanpa_kehadiran: 1, persen: 50, penyimpangan: 1 });
+    expect(r).toMatchObject({ sesuai: 3, tidak: 1, dikecualikan: 1, tanpa_kehadiran: 1, persen: 75 });
     expect(r.perSyarat.map((s: { persen: number }) => s.persen)).toEqual([100, 75, 100, 100, 100]);
     expect(rekapStandar([], {}).persen).toBeNull();
+    // Catatan evaluasi tidak mengubah hasil, baik yang sesuai maupun yang belum.
+    const catatan = { standarProtokol: { jenis: "penyimpangan", alasan: "Cek kursi tamu" } };
+    expect(n(catatan).status).toBe("sesuai");
+    expect(n({ ...catatan, undanganFile: null }).status).toBe("tidak");
   });
 });

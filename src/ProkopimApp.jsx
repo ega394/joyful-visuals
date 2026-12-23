@@ -1379,7 +1379,7 @@ function appendTimelineEntries(prevEv, patch, actor) {
   if (patch.beritaTolak !== undefined && (patch.beritaTolak || []).length > (prevEv.beritaTolak || []).length) {
     out.push({ ...base, action: "berita_ditolak", note: (patch.beritaTolak || []).slice(-1)[0] || null });
   }
-  // Tanda Kasubbag Protokol/Kabag yang mengubah angka IKU 2 (lib/standarProtokol.js).
+  // Pengecualian dan catatan evaluasi IKU 2 dari Kasubbag Protokol/Kabag (lib/standarProtokol.js).
   if (patch.standarProtokol !== undefined && JSON.stringify(patch.standarProtokol) !== JSON.stringify(prevEv.standarProtokol || null)) {
     const t = patch.standarProtokol;
     out.push({ ...base, action: !t ? "standar_tanda_dibatalkan" : t.jenis === "penyimpangan" ? "standar_penyimpangan" : "standar_tanpa_pendamping", note: t ? t.alasan : null });
@@ -1479,7 +1479,7 @@ const TIMELINE_LABEL = {
   berita_pilihan_dibatalkan: { label: "Pilihan postingan berita dibatalkan", color: "#B45309", icon: "↩" },
   standar_penyimpangan: { label: "Catatan evaluasi keprotokolan diberikan", color: "#1E40AF", icon: "📝" },
   standar_tanpa_pendamping: { label: "Ditandai tanpa pendampingan protokol", color: "#475569", icon: "🚫" },
-  standar_tanda_dibatalkan: { label: "Tanda standar keprotokolan dibatalkan", color: "#475569", icon: "↩" },
+  standar_tanda_dibatalkan: { label: "Tanda atau catatan keprotokolan dibatalkan", color: "#475569", icon: "↩" },
   berita_ditolak:     { label: "Tautan postingan otomatis ditolak", color: "#B45309", icon: "🚫" },
 };
 

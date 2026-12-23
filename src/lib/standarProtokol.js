@@ -19,8 +19,9 @@
  * Yang dihitung: agenda tayang yang dihadiri sendiri oleh WK atau WWK dan sudah
  * selesai. Kasubbag Protokol dan Kabag dapat menandai (`standarProtokol`):
  *  - "tanpa_pendamping"  kegiatan memang tidak didampingi protokol → tidak dihitung;
- *  - "penyimpangan"      di layar "Catatan evaluasi": kenyataan berbeda dari nilai petugas
- *                        → belum sesuai standar. Kuncinya tetap demi data lama.
+ *  - "penyimpangan"      di layar "Catatan evaluasi": bahan perbaikan berikutnya; TIDAK
+ *                        mengubah hasil (keputusan Kabag, 23 Desember 2026). Kuncinya
+ *                        tetap demi data lama.
  * Keduanya wajib beralasan dan tercatat di riwayat agenda.
  *
  * Persentase = sesuai ÷ (sesuai + tidak sesuai). Tahun 2026 adalah data awal;
@@ -178,7 +179,7 @@ export function nilaiStandar(ev, { sekarang = Date.now(), peran = () => undefine
   const hadirDariBerita = hadir === "belum" && !!hadirMenurutBerita?.has(ev.id);
   const status = tanda?.jenis === "tanpa_pendamping" ? "dikecualikan"
     : hadir === "belum" && !hadirDariBerita ? "tanpa_kehadiran"
-    : tanda?.jenis === "penyimpangan" || semua.includes(false) ? "tidak"
+    : semua.includes(false) ? "tidak"
     : semua.includes(null) ? "berjalan"
     : semua.includes(undefined) ? "tak_terukur"
     : "sesuai";
@@ -202,8 +203,5 @@ export function rekapStandar(events, { dari, sampai, sekarang = Date.now(), user
     const tidak = dinilai.filter((b) => b.syarat[s.key] === false).length;
     return { ...s, ya, tidak, persen: persen(ya, tidak) };
   });
-  return {
-    butir, ...c, persen: persen(c.sesuai, c.tidak), perSyarat,
-    penyimpangan: butir.filter((b) => b.status === "tidak" && b.tanda?.jenis === "penyimpangan").length,
-  };
+  return { butir, ...c, persen: persen(c.sesuai, c.tidak), perSyarat };
 }
