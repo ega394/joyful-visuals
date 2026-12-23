@@ -59,6 +59,7 @@ import { naskahTerlihat, timNaskah, patchNaskahBaru, ringkasCatatan, statusNaska
 import { blobDari } from "./lib/naskahEditor.js";
 import { teksRekapWA } from "./lib/rekapWA.js";
 import { DAFTAR_ZONA, zonaAcara, zonaPerangkat, jamMenurut, fmtJamZona, fmtJamDuaZona, epochMulai, epochSelesai, sudahSelesai, sedangBerlangsung, urutAcara, waktuBertumpuk, tebakZonaLokasi } from "./lib/zona.js";
+import { NILAI_AWAL, pengisiEvaluasi } from "./lib/standarProtokol.js";
 
 // ═══════════════════════════════════════════════════════
 // PENDAFTARAN AKUN (Register → Menunggu Persetujuan Kabag)
@@ -4509,7 +4510,7 @@ const EVAL_PROTOKOL=[
   "Persiapan tata acara & koordinasi dengan panitia",
   "Pengaturan posisi pimpinan, tamu, dan alur acara",
   "Koordinasi antar petugas protokol di lapangan",
-  "Pelaksanaan acara sesuai rundown yang disusun",
+  "Pelaksanaan acara sesuai rundown yang disusun, termasuk tata penghormatan",
   "Penanganan kendala di lapangan secara cepat & tepat",
 ];
 const EVAL_KOMDOK=[
@@ -4530,7 +4531,7 @@ function EvaluasiModal({ev, onClose, onSave, currentUser}){
   // Load existing eval jika ada
   const existing=(ev.evaluasi||{})[currentUser.username]||{};
   const[scores,setScores]=React.useState(
-    Object.fromEntries(pertanyaan.map((_,i)=>[i, existing["s"+i]!==undefined?existing["s"+i]:60]))
+    Object.fromEntries(pertanyaan.map((_,i)=>[i, existing["s"+i]!==undefined?existing["s"+i]:isKominfo?60:NILAI_AWAL]))
   );
   const[catatan,setCatatan]=React.useState(existing.catatan||"");
   const[submitted,setSubmitted]=React.useState(!!existing.submitted);
@@ -5601,7 +5602,8 @@ function PersonilBanner({ev,role,user,setPenugasanEv,setEvaluasiEv,onCabutPerson
   const hoursLeft=(evTime-new Date())/(1000*60*60);
   const urgent=hoursLeft>0&&hoursLeft<=12&&(!ev.personil||ev.personil.length===0);
   const showNames=pLabels.length>0;
-  const sudahEval=!!(ev.evaluasi||{})[user.username]?.submitted;
+  const pengisi=pengisiEvaluasi(ev,user.username,all);
+  const sudahEval=!!pengisi;
   const sudahLewat=new Date()>evTime;
   const isKasubbag=["kasubbag_protokol","kasubbag_komdokpim"].includes(role);
   return <div style={{background:isAssigned?"#F0FDF4":urgent?"#FFF7ED":showNames?"#F0F9FF":"#F8FAFC",padding:"6px 14px",borderBottom:"1px solid "+(isAssigned?"#BBF7D0":urgent?"#FED7AA":showNames?"#BAE6FD":"#E2E8F0"),display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
@@ -5626,7 +5628,8 @@ function PersonilBanner({ev,role,user,setPenugasanEv,setEvaluasiEv,onCabutPerson
         color:"white",cursor:"pointer",fontSize:12,fontWeight:700}}>
       {showNames?"Edit":"+ Tugaskan"}
     </button>}
-    {isAssigned&&sudahLewat&&<button onClick={e=>{e.stopPropagation();setEvaluasiEv(ev);}} style={{flexShrink:0,padding:"2px 8px",borderRadius:5,border:"1px solid "+(sudahEval?"#16A34A":"#7C3AED"),background:"white",color:sudahEval?"#16A34A":"#7C3AED",cursor:"pointer",fontSize:12,fontWeight:700}}>{sudahEval?"✅ Evaluasi":"📝 Evaluasi"}</button>}
+    {isAssigned&&sudahLewat&&pengisi&&pengisi!==user.username&&<span style={{flexShrink:0,color:"#16A34A",fontSize:12,fontWeight:700}}>✅ Dievaluasi {getNamaByUsername(pengisi)}</span>}
+    {isAssigned&&sudahLewat&&(!pengisi||pengisi===user.username)&&<button onClick={e=>{e.stopPropagation();setEvaluasiEv(ev);}} style={{flexShrink:0,padding:"2px 8px",borderRadius:5,border:"1px solid "+(sudahEval?"#16A34A":"#7C3AED"),background:"white",color:sudahEval?"#16A34A":"#7C3AED",cursor:"pointer",fontSize:12,fontWeight:700}}>{sudahEval?"✅ Evaluasi":"📝 Evaluasi"}</button>}
   </div>;
 }
 
@@ -10082,7 +10085,9 @@ function PenugasanSayaView({events, user, onOpenEvaluasi, isMobile}){
   const selesai=e=>sudahSelesai(e,now);
   const upcoming=myEvents.filter(e=>!selesai(e));
   const past=myEvents.filter(selesai);
-  const perluEvaluasi=myEvents.filter(e=>bertugas(e)&&selesai(e)&&!(e.evaluasi||{})[user.username]?.submitted);
+  const semuaUser=loadUsers();
+  // Satu kegiatan cukup dievaluasi satu petugas protokol.
+  const perluEvaluasi=myEvents.filter(e=>bertugas(e)&&selesai(e)&&!pengisiEvaluasi(e,user.username,semuaUser));
 
   const PenCard=({ev,isMyTask})=>{
     const pendamping=isMyTask&&!bertugas(ev);
@@ -10091,14 +10096,15 @@ function PenugasanSayaView({events, user, onOpenEvaluasi, isMobile}){
     const hoursLeft=(evDt-now)/(1000*60*60);
     // Tanpa jam tidak ada hitung mundur — jam 23:59 hanya batas "sudah lewat".
     const isUrgent=!!ev.jam&&hoursLeft>0&&hoursLeft<=24;
-    const sudahEval=!!(ev.evaluasi||{})[user.username]?.submitted;
+    const pengisi=pengisiEvaluasi(ev,user.username,semuaUser);
+    const sudahEval=!!pengisi;
     return(
       <div style={{background:isMyTask?(isPast?"#F8FFFE":"#FAFFFD"):"#FAFBFF",borderRadius:14,border:"1.5px solid "+(isMyTask?(isPast?"#a7f3d0":"#6ee7b7"):"#E2E8F0"),marginBottom:8,overflow:"hidden",opacity:isPast&&!isMyTask?0.6:1}}>
         {isMyTask&&<div style={{background:isPast?"linear-gradient(90deg,#d1fae5,#a7f3d0)":"linear-gradient(90deg,#ECFDF5,#d1fae5)",padding:"5px 14px",fontSize:12,color:isPast?"#065f46":"#047857",fontWeight:800,letterSpacing:0.5,display:"flex",alignItems:"center",gap:5,borderBottom:"1px solid "+(isPast?"#a7f3d0":"#bbf7d0")}}>
           <span>{pendamping?"🤝":"🎯"}</span> {pendamping?(isPast?"SUDAH MENDAMPINGI":"ANDA MENDAMPINGI"):(isPast?"SUDAH BERTUGAS":"ANDA BERTUGAS")}
           {isUrgent&&<span style={{marginLeft:"auto",background:"#FEF3C7",color:"#92400E",borderRadius:4,padding:"1px 7px",fontSize:12}}>⚠️ {hoursLeft<1?Math.max(1,Math.round(hoursLeft*60))+" MENIT LAGI":Math.round(hoursLeft)+" JAM LAGI"}</span>}
           {isPast&&!pendamping&&!sudahEval&&onOpenEvaluasi&&<button onClick={()=>onOpenEvaluasi(ev)} style={{marginLeft:"auto",background:"#7c3aed",color:"white",border:"none",borderRadius:5,padding:"2px 8px",fontSize:12,fontWeight:700,cursor:"pointer"}}>📝 Isi Evaluasi</button>}
-          {isPast&&!pendamping&&sudahEval&&<span style={{marginLeft:"auto",background:"#d1fae5",color:"#065f46",borderRadius:4,padding:"1px 7px",fontSize:12,fontWeight:700}}>✅ Dievaluasi</span>}
+          {isPast&&!pendamping&&sudahEval&&<span style={{marginLeft:"auto",background:"#d1fae5",color:"#065f46",borderRadius:4,padding:"1px 7px",fontSize:12,fontWeight:700}}>✅ Dievaluasi{pengisi!==user.username?" "+getNamaByUsername(pengisi):""}</span>}
         </div>}
         <div style={{padding:"12px 14px",display:"flex",gap:12,alignItems:"flex-start"}}>
           <div style={{minWidth:44,textAlign:"center",background:isMyTask?(isPast?"#d1fae5":"#ecfdf5"):"#f1f5f9",borderRadius:10,padding:"6px 0"}}>
@@ -12804,12 +12810,12 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
           );
         })()}
         {/* Evaluasi reminder untuk staf/timkom */}
-        {myEvs.filter(e=>(e.personil||[]).includes(user.username)&&tglAcara(e,"23:59")<now&&!(e.evaluasi||{})[user.username]?.submitted&&e.alur==="disetujui").length>0&&(
+        {myEvs.filter(e=>(e.personil||[]).includes(user.username)&&tglAcara(e,"23:59")<now&&!pengisiEvaluasi(e,user.username,loadUsers())&&e.alur==="disetujui").length>0&&(
             <div style={{background:"#FEF3C7",border:"1.5px solid #F59E0B",borderRadius:12,padding:"12px 16px",marginBottom:14,display:"flex",gap:10,alignItems:"center",cursor:"pointer"}}
               onClick={()=>showT("Buka kartu kegiatan → tombol 📝 Isi Evaluasi","info")}>
               <span style={{fontSize:20,flexShrink:0}}>📝</span>
               <div style={{flex:1}}>
-                <div style={{fontSize:13,fontWeight:700,color:"#92400E"}}>{myEvs.filter(e=>(e.personil||[]).includes(user.username)&&tglAcara(e,"23:59")<now&&!(e.evaluasi||{})[user.username]?.submitted&&e.alur==="disetujui").length} kegiatan belum dievaluasi</div>
+                <div style={{fontSize:13,fontWeight:700,color:"#92400E"}}>{myEvs.filter(e=>(e.personil||[]).includes(user.username)&&tglAcara(e,"23:59")<now&&!pengisiEvaluasi(e,user.username,loadUsers())&&e.alur==="disetujui").length} kegiatan belum dievaluasi</div>
                 <div style={{fontSize:12,color:"#B45309",marginTop:2}}>Buka kartu kegiatan yang sudah selesai → tombol "Isi Evaluasi"</div>
               </div>
               <span style={{fontSize:18,color:"#B45309"}}>→</span>

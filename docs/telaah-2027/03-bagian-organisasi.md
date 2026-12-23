@@ -59,8 +59,8 @@ kinerja) kini berada pada SOP 5 tahun 2027.
 
 ## O-5. Indikator Kinerja
 
-**Temuan.** Dokumen memakai nama **IKU 3** dengan target ketepatan waktu 90% dan target
-IKM 88,31.
+**Temuan.** Dokumen memakai nama **IKU 2** (standar keprotokolan) dan **IKU 3** (ketepatan
+waktu) dengan target masing-masing 90%, serta target IKM 88,31.
 
 **Usulan.** Nama, rumus, dan target dicocokkan dengan Rencana Strategis, Perjanjian
 Kinerja 2027, dan pohon kinerja Sekretariat Daerah. Bila istilahnya berbeda, dokumen

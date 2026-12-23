@@ -109,7 +109,7 @@ export default function RincianStandar({ rekap, isMobile, bolehAtur, onTandai })
       })}
       {daftar.length > tampil.length && <button onClick={() => setPenuh(true)} style={{ ...tombolKecil, width: "100%", padding: "9px", marginTop: 6 }}>Tampilkan semua ({daftar.length})</button>}
       <div style={{ fontSize: 11, color: "#94A3B8", lineHeight: 1.6, marginTop: 10, borderTop: "1px solid #F1F5F9", paddingTop: 8 }}>
-        Dihitung untuk kegiatan yang sudah selesai dan dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota. Kegiatan sesuai standar bila kelima syarat terpenuhi. Nilai tata tempat diambil dari butir 2 dan tata upacara dari butir 4 evaluasi petugas protokol, minimal {NILAI_MINIMAL}. Kegiatan mendadak (agenda masuk kurang dari 24 jam kerja sebelum acara): petugas cukup ditugaskan sebelum acara dimulai. Evaluasi yang belum diisi sampai akhir hari kerja berikutnya dihitung belum sesuai.
+        Dihitung untuk kegiatan yang sudah selesai dan dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota. Kegiatan sesuai standar bila kelima syarat terpenuhi. Nilai tata tempat diambil dari butir 2 dan tata upacara dari butir 4 evaluasi petugas protokol, minimal {NILAI_MINIMAL}. Cukup satu petugas protokol yang mengisi; bila ada dua, yang dipakai yang pertama masuk. Kegiatan mendadak (agenda masuk kurang dari 24 jam kerja sebelum acara): petugas cukup ditugaskan sebelum acara dimulai. Evaluasi yang belum diisi sampai akhir hari kerja berikutnya dihitung belum sesuai.
       </div>
       {isi && <IsiAlasan {...isi} onTutup={() => setIsi(null)} onSimpan={(alasan) => { onTandai(isi.b.ev, { jenis: isi.jenis, alasan }); setIsi(null); }} />}
     </div>

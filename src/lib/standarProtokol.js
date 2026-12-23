@@ -13,6 +13,9 @@
  *  4 Upacara   tata upacara dan penghormatan: butir 4 evaluasi ≥ 80
  *  5 Evaluasi  evaluasi diisi paling lambat akhir hari kerja berikutnya
  *
+ * Satu kegiatan cukup dievaluasi SATU petugas protokol. Bila ada dua pengiriman,
+ * yang dipakai yang pertama masuk. Nilai awal formulirnya NILAI_AWAL.
+ *
  * Yang dihitung: agenda tayang yang dihadiri sendiri oleh WK atau WWK dan sudah
  * selesai. Kasubbag Protokol dan Kabag dapat menandai (`standarProtokol`):
  *  - "tanpa_pendamping"  kegiatan memang tidak didampingi protokol → tidak dihitung;
@@ -29,6 +32,7 @@ import { kehadiranPimpinan, kegiatanMendadak, bacaEvaluasi, persen } from "./ind
 
 export const BATAS_PENUGASAN_JAM = 12;
 export const NILAI_MINIMAL = 80;
+export const NILAI_AWAL = 80;
 export const TARGET_BERLAKU_SEJAK = "2027-01-01";
 export const SYARAT = [
   { key: "petugas",  label: "Petugas ditugaskan ≤ 12 jam sebelum acara", singkat: "Petugas" },
@@ -73,7 +77,7 @@ function saatUndangan(ev) {
   return !e || e.mengganti ? -Infinity : e.t;
 }
 
-/** Evaluasi yang dikirim petugas protokol, dengan saat pengiriman pertamanya. */
+/** Evaluasi yang dikirim petugas protokol, terurut dari yang pertama masuk. */
 function evaluasiProtokol(ev, protokol) {
   const isi = riwayat(ev, "evaluasi_diisi");
   return Object.entries(bacaEvaluasi(ev))
@@ -81,7 +85,20 @@ function evaluasiProtokol(ev, protokol) {
     .map(([u, v]) => {
       const saat = [Date.parse(v.savedAt || ""), ...isi.filter((e) => e.actor === u).map((e) => e.t)].filter((t) => !Number.isNaN(t));
       return { oleh: u, tempat: Number(v.s1), upacara: Number(v.s3), t: saat.length ? Math.min(...saat) : undefined };
-    });
+    })
+    .sort((a, b) => (a.t ?? Number.MAX_VALUE) - (b.t ?? Number.MAX_VALUE));
+}
+
+/**
+ * Siapa yang sudah mengevaluasi untuk petugas `username`: dirinya sendiri, atau
+ * rekan petugas protokol yang lebih dulu mengisi. null = masih perlu diisi.
+ * Pramu Tamu dan Timkom tetap mengisi formulirnya sendiri.
+ */
+export function pengisiEvaluasi(ev, username, users = []) {
+  if (bacaEvaluasi(ev)[username]?.submitted) return username;
+  const daftar = new Map((users || []).map((u) => [u.username, u.role]));
+  const protokol = (u) => !BUKAN_PROTOKOL.includes(daftar.get(u));
+  return protokol(username) ? evaluasiProtokol(ev, protokol)[0]?.oleh || null : null;
 }
 
 /**
@@ -101,22 +118,18 @@ export function nilaiStandar(ev, { sekarang = Date.now(), peran = () => undefine
   const tenggat = akhirHariKerjaBerikut(selesai);
   const tugas = saatDitugaskan(ev, protokol);
   const undangan = saatUndangan(ev);
-  const evals = evaluasiProtokol(ev, protokol);
+  const isian = evaluasiProtokol(ev, protokol)[0];
   const lewat = sekarang > tenggat;
-  const rata = (k) => {
-    const n = evals.map((e) => e[k]).filter(Number.isFinite);
-    return n.length ? Math.round(n.reduce((a, b) => a + b, 0) / n.length) : null;
-  };
-  const nilai = { tempat: rata("tempat"), upacara: rata("upacara") };
+  const angka = (n) => (Number.isFinite(n) ? n : null);
+  const nilai = { tempat: angka(isian?.tempat), upacara: angka(isian?.upacara) };
   const cukup = (n) => (n === null ? (lewat ? false : null) : n >= NILAI_MINIMAL);
-  const tDiisi = evals.map((e) => e.t).filter((t) => t !== undefined);
 
   const syarat = {
     petugas: tugas === undefined ? undefined : tugas !== null && tugas <= batasTugas,
     undangan: undangan !== null && undangan <= mulai,
     tempat: cukup(nilai.tempat),
     upacara: cukup(nilai.upacara),
-    evaluasi: !evals.length ? (lewat ? false : null) : tDiisi.length ? Math.min(...tDiisi) <= tenggat : undefined,
+    evaluasi: !isian ? (lewat ? false : null) : isian.t === undefined ? undefined : isian.t <= tenggat,
   };
   const semua = Object.values(syarat);
   const tanda = ev.standarProtokol || null;
