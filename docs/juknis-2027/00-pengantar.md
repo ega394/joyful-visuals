@@ -39,6 +39,7 @@ adalah SOP.
 | JT-09 | Penyusunan dan Pengesahan Naskah Sambutan | SOP 1 langkah 12–17, 32, 44–47 | IK-08, IK-09 |
 | JT-10 | Peliputan dan Publikasi Kegiatan Pimpinan | SOP 1 langkah 34–37 | IK-11 |
 | JT-11 | Pengukuran Standar Keprotokolan (IKU 2) | SOP 1 langkah 24, 38, 39; SOP 5 | IK-07, IK-15, IK-17 |
+| JT-12 | Survei Kepuasan Pimpinan (IKU 1) | SOP 1 langkah 39 | IK-15 |
 
 ## C. Pemutakhiran
 

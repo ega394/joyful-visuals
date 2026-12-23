@@ -33,7 +33,7 @@ celah keamanan di kode, dokumen, commit, maupun PR.
 - **IKU 1, kepuasan pimpinan** (`src/lib/surveiPimpinan.js`, `api/_surveiPimpinan.mjs`): 17 butir, triwulanan, diisi Wali Kota dan Wakil Wali Kota tanggal 1-15 bulan pertama triwulan berikutnya, lewat aplikasi atau kertas. Target 90. Jawabannya tertutup dan sengaja tidak ikut cadangan mingguan.
 - **IKU 2, standar keprotokolan** (`src/lib/standarProtokol.js`): lima syarat; evaluasi petugas paling lambat 2 hari kerja, cukup satu pengisi. Catatan evaluasi adalah bahan perbaikan dan **tidak mengurangi nilai**; jangan memakai istilah "penyimpangan". Admin RK dan Pramu Tamu dihitung.
 - **IKU 3, layanan komunikasi** (`src/lib/indikatorKinerja.js`): dua layanan. Naskah sambutan paling lambat 12 jam kerja sebelum acara, diukur saat selesai di tangan tim; kegiatan mendadak cukup sebelum acara dimulai. Publikasi dan dokumentasi paling lambat 24 jam sesudah acara. Berita yang terbit berarti kegiatan sudah terdokumentasikan; **tidak ada penilaian dokumentasi tersendiri**.
-- Aturan ini juga tertulis di `docs/juknis-2027/` (JT-03, JT-11), SOP, dan IK. Bila rumus berubah, ubah dokumennya juga.
+- Aturan ini juga tertulis di `docs/juknis-2027/` (JT-12 untuk IKU 1, JT-11 untuk IKU 2, JT-03 untuk IKU 3), SOP, dan IK. Bila rumus berubah, ubah dokumennya juga.
 
 ## E-Kinerja (menu E-Kinerja)
 
@@ -41,7 +41,7 @@ celah keamanan di kode, dokumen, commit, maupun PR.
 - Nama kegiatan paling panjang 255 karakter. Semua yang disalin atau diunduh hanya memuat kegiatan yang sudah terlaksana (`sudahTerlaksana`).
 - Supervisi lapangan: `supervisi[username]` di agenda, hanya ditandai oleh pegawai itu sendiri. Belum menambah jam di Jam Kerja Tim.
 - Link bukti hanya dari Arsip Prokopim Hibot di Google Drive (`docs/arsip-drive/`), tidak pernah dari alamat penyimpanan Supabase. Perubahan `ArsipProkopim.gs` baru berlaku sesudah ditempel ulang di script.google.com.
-- Pengajuan dan persetujuan caption/rilis belum dihitung sebagai kinerja harian.
+- Caption dan rilis **sengaja tidak dihitung** sebagai kinerja harian: AI Newsroom hanya alat bantu.
 
 ## Cara kerja
 

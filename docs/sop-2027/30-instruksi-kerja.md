@@ -25,6 +25,6 @@ perlu diperhatikan.
 | IK-12 | Memutus permohonan peminjaman ruangan | Pengelola Ruangan | SOP 3 A.4–A.7; B.3 | JT-07 |
 | IK-13 | Membuat daftar hadir digital | Staf Protokol | SOP 4 A.2–A.7 | JT-05 |
 | IK-14 | Mendaftarkan Pelaksana Harian dan pengesah naskah | Kabag Umum | — | JT-06 |
-| IK-15 | Menyusun rekap kinerja bulanan | Kasubbag PKDP | SOP 1.39 | JT-03, JT-07, JT-08, JT-11 |
+| IK-15 | Menyusun rekap kinerja bulanan | Kasubbag PKDP | SOP 1.39 | JT-03, JT-07, JT-08, JT-11, JT-12 |
 | IK-16 | Memperbarui Buku Pejabat | Kabag Umum | — | JT-04 |
 | IK-17 | Menerima penugasan dan mengisi evaluasi pascakegiatan | Staf Protokol, Staf Komdok, Pramu Tamu | SOP 5.1–5.2, 5.8, 5.11; SOP 1.33–1.34; SOP 2.14–2.15 | JT-01, JT-05, JT-11 |
