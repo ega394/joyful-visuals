@@ -11,7 +11,7 @@ describe("rincian IKU 2 di layar", () => {
   it("tanda wajib beralasan, dan hanya yang mengubah hasil yang ditawarkan", () => {
     const onTandai = vi.fn();
     render(<RincianStandar rekap={rekap} bolehAtur onTandai={onTandai} isMobile={false} />);
-    expect(screen.queryByText("Beri catatan evaluasi")).toBeNull();
+    expect(screen.getByText("Beri catatan evaluasi")).toBeTruthy();
     fireEvent.click(screen.getByText("Tanpa pendampingan protokol"));
     fireEvent.click(screen.getByText("Simpan"));
     expect(onTandai).not.toHaveBeenCalled();
