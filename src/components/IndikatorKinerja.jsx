@@ -150,7 +150,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
   const rentang = rentangPeriode(jenis, acuan);
   // Hanya postingan yang mungkin cocok dengan acara periode ini: berita dapat
   // terbit sejak 2 jam sebelum acara sampai 7 hari sesudahnya.
-  const sejak = [geserTanggal(rentang.dari, -1), BERITA_TERBIT_SEJAK].sort()[1];
+  const sejak = geserTanggal(rentang.dari, -1);
   const sampai = geserTanggal(rentang.sampai, 8);
   useEffect(() => {
     if (!ambil) return;
@@ -279,7 +279,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
           })}
           <div style={{ fontSize: 11, color: "#94A3B8", lineHeight: 1.6, marginTop: 10, borderTop: "1px solid #F1F5F9", paddingTop: 8 }}>
             {igAktif
-              ? <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {fmtTanggal(BERITA_TERBIT_SEJAK)}, dari jam terbit postingan di akun resmi. {ig.status.cakupan && "Acara di luar rentang berkas yang diunggah dihitung dari jam terbit yang dicatat, atau jam persetujuan caption/rilis. "}Kecocokan yang meragukan tidak dihitung sampai dipilih manual.{" "}</>
+              ? <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {ig.status.cakupan ? rentangCakupan(ig.status.cakupan[0]).split(" – ")[0] : fmtTanggal(BERITA_TERBIT_SEJAK)}, dari jam terbit postingan di akun resmi. {ig.status.cakupan && "Acara di luar rentang berkas yang diunggah dihitung dari jam terbit yang dicatat, atau jam persetujuan caption/rilis. "}Kecocokan yang meragukan tidak dihitung sampai dipilih manual.{" "}</>
               : <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {fmtTanggal(BERITA_DICATAT_SEJAK)}, dari jam terbit yang dicatat, atau jam persetujuan caption/rilis bila belum dicatat (Instagram belum tersambung).{" "}</>}
             Naskah sambutan dihitung untuk setiap agenda berjenis Sambutan, kecuali kegiatan mendadak (disetujui kurang dari 48 jam sebelum dimulai) mulai 1 Januari 2027. Layanan yang tenggatnya belum lewat belum masuk hitungan.
           </div>
