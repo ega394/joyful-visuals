@@ -158,8 +158,8 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
   const tanpaBukti = hasil ? hasil.baris.filter(x => !x.bukti).length : 0;
 
   const today = hariIni();
-  const tabelHarian = () => [["No", "Nama Aktivitas", "Tanggal", "Waktu", "Capaian Kuantitas", "Satuan", "Rencana Aksi (Aktivitas Bulanan)", "Jenis"],
-    ...hasil.baris.map(x => [x.no, x.aktivitas, tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.kuantitas, x.satuan, x.noRA + ". " + x.raNama, x.jenis])];
+  const tabelHarian = () => [["No", "Nama Aktivitas", "Tanggal", "Waktu", "Capaian Kuantitas", "Satuan", "Rencana Aksi (Aktivitas Bulanan)", "Jenis", "Link Bukti Dukung"],
+    ...hasil.baris.map(x => [x.no, x.aktivitas, tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.kuantitas, x.satuan, x.noRA + ". " + x.raNama, x.jenis, x.bukti || ""])];
   const tabelRA = () => [["No", "Rencana Aksi", "Jenis Rencana Aksi", "Target Kuantitas", "Satuan Kuantitas", "Target Waktu", "Satuan Waktu"],
     ...hasil.rencanaAksi.map(r => [r.no, r.nama, r.jenis, r.target, r.satuan, r.targetWaktu, r.satuanWaktu])];
   const unduhCSV = () => {
@@ -274,12 +274,17 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
             <div style={{ fontSize: 14, fontWeight: 800, color: NAVY, marginBottom: 8 }}>3. Bukti dukung per rencana aksi</div>
             {hasil.rencanaAksi.map(r => {
               const rows = hasil.baris.filter(x => x.ra === r.kunci);
-              const teks = tsv([["Periode Kinerja", labelBulan(bulan)], ["Nama Rencana Aksi", r.no + ". " + r.nama], [], ["Tanggal", "Waktu", "Uraian", "Realisasi"],
-                ...rows.map(x => [tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.aktivitas, x.jenis === "Trajectory" ? x.kuantitas + " " + x.satuan : (x.kuantitas ? "1 Laporan" : "")])]);
+              const teks = tsv([["Periode Kinerja", labelBulan(bulan)], ["Nama Rencana Aksi", r.no + ". " + r.nama], [], ["Tanggal", "Waktu", "Uraian", "Realisasi", "Link Bukti Dukung"],
+                ...rows.map(x => [tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.aktivitas, x.jenis === "Trajectory" ? x.kuantitas + " " + x.satuan : (x.kuantitas ? "1 Laporan" : ""), x.bukti || ""])]);
+              // Daftar link saja (tanpa ganda), satu per baris, untuk ditempel di kolom bukti e-Kinerja.
+              const link = [...new Set(rows.map(x => x.bukti).filter(Boolean))];
               return (
                 <div key={r.kunci} style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", padding: "8px 0", borderBottom: "1px solid #F1F5F9", flexWrap: "wrap" }}>
                   <div style={{ fontSize: 13, color: NAVY }}>{r.no}. {r.nama} <span style={{ color: "#64748B" }}>· {rows.length} baris</span></div>
-                  <button style={tombol(false)} onClick={() => salin(teks, setTanda, "b" + r.kunci)}>{tanda === "b" + r.kunci ? "Tersalin" : "Salin bukti dukung"}</button>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <button style={tombol(true)} onClick={() => salin(link.join("\n"), setTanda, "l" + r.kunci)} disabled={!link.length}>{tanda === "l" + r.kunci ? "Tersalin" : "Salin link bukti (" + link.length + ")"}</button>
+                    <button style={tombol(false)} onClick={() => salin(teks, setTanda, "b" + r.kunci)}>{tanda === "b" + r.kunci ? "Tersalin" : "Salin tabel bukti"}</button>
+                  </div>
                 </div>
               );
             })}

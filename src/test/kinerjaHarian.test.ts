@@ -122,3 +122,16 @@ describe("supervisi lapangan yang dicatat sendiri", () => {
     expect(b.bukti).toBe("https://drive.google.com/file/d/N/view");
   });
 });
+
+describe("batas 255 karakter nama kegiatan e-Kinerja", () => {
+  it("baris gabungan dan baris tunggal tidak pernah melewati 255 karakter", () => {
+    const panjang = "Rapat Koordinasi Lintas Sektor Penanganan dan Pengendalian Inflasi Daerah serta Ketahanan Pangan Tahun 2026";
+    const jadwal = Array.from({ length: 8 }, (_, i) => agenda({ id: i + 1, namaAcara: panjang + " Sesi " + (i + 1) }));
+    const b = susun(jadwal, "kabag", "kabag").baris;
+    expect(b.length).toBeGreaterThan(0);
+    for (const x of b) expect(x.aktivitas.length).toBeLessThanOrEqual(255);
+    expect(b[0].aktivitas).toMatch(/kegiatan lainnya$/);
+    const satu = susun([agenda({ namaAcara: "X".repeat(400) })], "rina", "staf").baris[0];
+    expect(satu.aktivitas.length).toBeLessThanOrEqual(255);
+  });
+});
