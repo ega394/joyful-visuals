@@ -193,15 +193,15 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
     ...hasil.rencanaAksi.map(r => [r.no, r.nama, r.jenis, r.target, r.satuan, r.targetWaktu, r.satuanWaktu])];
   // Satu berkas CSV untuk Bot Progres Harian: seluruh triwulan dari bulan yang
   // dipilih, sampai hari ini. Kegiatan yang belum terlaksana tidak ikut.
-  const unduhCSVBot = () => {
+  const unduhCSVBot = (hanyaBulanIni) => {
     const [y, m] = bulan.split("-").map(Number);
     const awal = Math.floor((m - 1) / 3) * 3 + 1;
-    const bulanTW = [0, 1, 2].map(i => y + "-" + String(awal + i).padStart(2, "0")).filter(b => b <= today.slice(0, 7));
+    const bulanTW = hanyaBulanIni ? [bulan] : [0, 1, 2].map(i => y + "-" + String(awal + i).padStart(2, "0")).filter(b => b <= today.slice(0, 7));
     const semua = bulanTW.flatMap(b => susunKinerjaHarian({ jadwal: events || [], pegawai, bulan: b, opsi: { ringkas, laporanBulanan: laporan, arsip: arsip || {} } }).baris)
       .filter(x => x.tanggal <= today);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csvBot(semua)], { type: "text/csv;charset=utf-8" }));
-    a.download = "bot-progres-harian-TW" + ((awal + 2) / 3) + "-" + y + "-" + String(pegawai.nama).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + ".csv";
+    a.download = "bot-progres-harian-" + (hanyaBulanIni ? bulan : "TW" + ((awal + 2) / 3) + "-" + y) + "-" + String(pegawai.nama).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + ".csv";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
@@ -345,12 +345,13 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
               <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>4. Bahan untuk bot pengisi</div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <button style={tombol(true)} onClick={unduhCSVBot} disabled={!pegawai}>Unduh CSV satu triwulan</button>
+                <button style={tombol(true)} onClick={() => unduhCSVBot(true)} disabled={!hasil || !hasil.baris.length}>Unduh CSV bulan ini</button>
+                <button style={tombol(true)} onClick={() => unduhCSVBot(false)} disabled={!pegawai}>Unduh CSV satu triwulan</button>
                 <button style={tombol(false)} onClick={() => salin(teksBot(hasil.baris), setTanda, "bot")} disabled={!hasil.baris.length}>{tanda === "bot" ? "Tersalin" : "Salin teks bulan ini"}</button>
               </div>
             </div>
             <div style={{ fontSize: 12, color: "#64748B", marginBottom: 6, lineHeight: 1.5 }}>
-              CSV berisi semua bulan dalam triwulan dari bulan yang dipilih, sampai hari ini, lengkap dengan rencana aksi, jam, realisasi, dan link bukti. Impor berkasnya di Bot Progres Harian (bagian 1, Impor CSV).
+              CSV bulan ini berisi bulan yang dipilih saja. CSV satu triwulan berisi semua bulan dalam triwulan itu sampai hari ini. Keduanya lengkap dengan rencana aksi, jam, realisasi, dan link bukti. Impor berkasnya di Bot Progres Harian (bagian 1, Impor CSV).
             </div>
             <div style={{ fontSize: 12, color: "#64748B", marginBottom: 8 }}>
               Format teks: <code style={{ background: "#E2E8F0", padding: "1px 5px", borderRadius: 3 }}>tanggal | jam mulai-selesai | nomor rencana aksi | nama kegiatan | kuantitas | link bukti Drive</code>
