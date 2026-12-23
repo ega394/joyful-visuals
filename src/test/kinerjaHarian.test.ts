@@ -84,3 +84,29 @@ describe("lain-lain", () => {
     expect(teksBot(baris)).toBe("2026-12-01 | 10:15-10:45 | 1 | Menelaah dan menyetujui jadwal pimpinan pada kegiatan Rapat Koordinasi Persiapan Hari Jadi | 1");
   });
 });
+
+describe("supervisi lapangan yang dicatat sendiri", () => {
+  it("Kabag yang menandai agenda mendapat baris lapangan dengan jam catatannya", () => {
+    const ev = agenda({ supervisi: { kabag: { jamTiba: "08:45", jamSelesai: "10:30", catatan: "" } },
+      undanganFile: "https://contoh.test/undangan.pdf" });
+    const { baris, rencanaAksi } = susun([ev], "kabag", "kabag");
+    const lap = baris.find((b: { ra: string }) => b.ra === "lapangan");
+    expect(lap).toMatchObject({ tanggal: "2026-12-02", mulai: "08:45", selesai: "10:30", kuantitas: 1, sumber: "Catatan supervisi lapangan", bukti: "https://contoh.test/undangan.pdf" });
+    expect(lap.aktivitas).toMatch(/supervisi|Mengawasi|Memantau/);
+    expect(rencanaAksi.some((r: { kunci: string }) => r.kunci === "lapangan")).toBe(true);
+  });
+  it("tanpa jam memakai jam acara; tanpa tanda tidak ada baris lapangan", () => {
+    const ada = susun([agenda({ supervisi: { kabag: {} } })], "kabag", "kabag").baris.find((b: { ra: string }) => b.ra === "lapangan");
+    expect(ada).toMatchObject({ mulai: "09:00", selesai: "11:00" });
+    expect(susun([agenda({})], "kabag", "kabag").baris.some((b: { ra: string }) => b.ra === "lapangan")).toBe(false);
+  });
+  it("tanda milik orang lain tidak dihitung", () => {
+    const b = susun([agenda({ supervisi: { ksp: {} } })], "kabag", "kabag").baris;
+    expect(b.some((x: { ra: string }) => x.ra === "lapangan")).toBe(false);
+  });
+  it("teks bot menambahkan link bukti sebagai kolom keenam", () => {
+    const { baris } = susun([agenda({ supervisi: { kabag: {} }, undanganFile: "https://contoh.test/u.pdf" })], "kabag", "kabag");
+    const t = teksBot(baris).split("\n").find((l: string) => l.includes("contoh.test"));
+    expect(t.split(" | ")).toHaveLength(6);
+  });
+});
