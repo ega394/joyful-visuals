@@ -7,16 +7,23 @@
 //
 //  Masukan:
 //    jadwal  : [{ id, tanggal, jam, jamSelesai, zona, namaAcara, alur,
-//                 personil:[username], timeline:[{at, actor, action, actor_role}] }]
+//                 personil:[username], timeline:[{at, actor, action, actor_role}],
+//                 supervisi:{ [username]: { jamTiba, jamSelesai, catatan, at } } }]
+//              `supervisi` = catatan pegawai sendiri bahwa ia turun ke lapangan
+//              (mis. Kabag mengawasi kegiatan) walau tidak tercantum sebagai personel.
 //    pegawai : { username, nama, jabatan, role }
 //    bulan   : "YYYY-MM"
 //    opsi    : { durasiLapangan:120, durasiAdmin:30, laporanBulanan:false, ringkas:true,
-//                namaRA:{kunci:"nama"}, rhk:{kunci:"nomor RHK"} }
+//                namaRA:{kunci:"nama"}, rhk:{kunci:"nomor RHK"},
+//                arsip:{ [alamat berkas sumber]: { d: tautan Drive, j } } }
+//              `arsip` = tautan berkas di folder Arsip Prokopim Hibot (Google Drive
+//              kantor), dari /api/drive?action=daftar_tautan. Bukti dukung HANYA
+//              diambil dari sini; alamat penyimpanan aplikasi tidak pernah dipakai.
 //
 //  Keluaran:
 //    { baris:[...], rencanaAksi:[...] }
 //    baris  : { tanggal, mulai, selesai, aktivitas, kuantitas, satuan,
-//               ra, raNama, jenis, acara, sumber }
+//               ra, raNama, jenis, acara, sumber, bukti }
 // ============================================================
 
 export const ROLE_LABEL = {
@@ -105,6 +112,45 @@ const T_LAPANGAN = {
     a => `Mendukung pelaksanaan kegiatan ${a}`,
   ],
 };
+
+// Kalimat untuk kehadiran di lapangan yang dicatat sendiri (supervisi).
+const T_SUPERVISI = {
+  kabag: [
+    a => `Melakukan supervisi dan pengendalian keprotokolan di lokasi kegiatan ${a}`,
+    a => `Mengawasi kinerja tim protokol dan komunikasi pimpinan di lokasi kegiatan ${a}`,
+    a => `Memantau langsung pelaksanaan keprotokolan dan dokumentasi pada kegiatan ${a}`,
+  ],
+  kasubbag_protokol: [
+    a => `Melakukan supervisi teknis keprotokolan di lokasi kegiatan ${a}`,
+    a => `Mengawasi pelaksanaan tugas tim protokol di lokasi kegiatan ${a}`,
+  ],
+  kasubbag_komdokpim: [
+    a => `Melakukan supervisi peliputan dan dokumentasi di lokasi kegiatan ${a}`,
+    a => `Mengawasi pelaksanaan tugas tim komunikasi pimpinan di lokasi kegiatan ${a}`,
+  ],
+  _: [a => `Melakukan supervisi pelaksanaan kegiatan ${a} di lokasi`],
+};
+
+/** Catatan supervisi milik `username` pada satu agenda, atau null. */
+export function supervisiMilik(j, username) {
+  let d = j && j.supervisi;
+  if (typeof d === "string") { try { d = JSON.parse(d); } catch { d = null; } }
+  const x = d && d[username];
+  return x && typeof x === "object" ? x : null;
+}
+
+/**
+ * Link bukti dukung sebuah agenda dari arsip Google Drive kantor.
+ * Rencana aksi naskah memakai salinan naskah sambutan; yang lain salinan undangan.
+ * Bila berkas itu belum diarsipkan, dicoba berkas yang lain. Tidak ada di arsip: "".
+ */
+export function buktiAgenda(j, arsip, ra) {
+  if (!j || !arsip) return "";
+  const ambil = u => (typeof u === "string" && arsip[u] && arsip[u].d) || "";
+  const naskah = ra === "naskahSusun" || ra === "naskahSah";
+  const utama = naskah ? ambil(j.sambutanFile) : ambil(j.undanganFile);
+  return utama || (naskah ? ambil(j.undanganFile) : ambil(j.sambutanFile));
+}
 
 // Peta riwayat alur Hibot (timeline.action) -> rencana aksi + kalimat.
 // prioritas: bila satu agenda punya beberapa aksi pada RA dan hari yang sama,
@@ -204,6 +250,7 @@ export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
   const durA = opsi.durasiAdmin ?? 30;
   const namaRA = k => (opsi.namaRA && opsi.namaRA[k]) || (k === "lapangan" && RA_LAPANGAN[role]) || RA[k].nama;
   const peta = role === "kabag" ? { ...AKSI, ...AKSI_KABAG } : AKSI;
+  const arsip = opsi.arsip || null;
   const kelompok = new Map(); // kunci: ra|idAgenda|tanggal
   const baris = [];
 
@@ -225,11 +272,14 @@ export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
         continue;
       }
       kelompok.set(kunci, { ra: def.ra, p: def.p, tanggal: w.tanggal, mulaiM: w.menit, akhirM: w.menit,
-        aktivitas: def.t(acara), acara, idAgenda: j.id, sumber: "Riwayat alur Hibot" });
+        aktivitas: def.t(acara), acara, idAgenda: j.id, bukti: buktiAgenda(j, arsip, def.ra), sumber: "Riwayat alur Hibot" });
     }
 
-    // 2) Penugasan lapangan: pegawai tercantum sebagai personel agenda yang disetujui
-    if (j.alur === "disetujui" && (j.personil || []).includes(user) && String(j.tanggal || "").slice(0, 7) === bulan) {
+    // 2) Penugasan lapangan: pegawai tercantum sebagai personel agenda yang disetujui,
+    //    atau mencatat sendiri bahwa ia turun ke lapangan (supervisi).
+    const sup = supervisiMilik(j, user);
+    const personel = (j.personil || []).includes(user);
+    if (j.alur === "disetujui" && (personel || sup) && String(j.tanggal || "").slice(0, 7) === bulan) {
       let mulai = keMenit(j.jam);
       if (mulai == null) mulai = 8 * 60;
       const geser = GESER_ZONA[String(j.zona || "WITA").toUpperCase()] ?? 0;
@@ -237,8 +287,15 @@ export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
       akhir = akhir != null && akhir > keMenit(j.jam) ? akhir + geser : null;
       mulai += geser;
       if (akhir == null || akhir <= mulai) akhir = mulai + durL;
+      // Jam yang dicatat sendiri (sudah dalam Wita) didahulukan.
+      if (sup) {
+        const t = keMenit(sup.jamTiba), s2 = keMenit(sup.jamSelesai);
+        if (t != null) { mulai = t; if (akhir <= mulai) akhir = mulai + durL; }
+        if (s2 != null && s2 > mulai) akhir = s2;
+      }
       kelompok.set("lapangan|" + j.id + "|" + j.tanggal, { ra: "lapangan", p: 9, tanggal: j.tanggal,
-        mulaiM: mulai, akhirM: akhir, lapangan: true, acara, idAgenda: j.id, sumber: "Penugasan personel Hibot" });
+        mulaiM: mulai, akhirM: akhir, lapangan: true, supervisi: !personel, acara, idAgenda: j.id,
+        bukti: buktiAgenda(j, arsip, "lapangan"), sumber: personel ? "Penugasan personel Hibot" : "Catatan supervisi lapangan" });
     }
   }
 
@@ -254,11 +311,13 @@ export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
       lama.mulaiM = Math.min(lama.mulaiM, k.mulaiM);
       lama.akhirM = Math.max(lama.akhirM, k.mulaiM);
       lama.jumlah++; lama.daftar.push(k.acara);
+      if (!lama.bukti && k.bukti) lama.bukti = k.bukti;
     }
     isi = [...g.values()];
   }
   const tpl = T_LAPANGAN[role] || (role === "admin_rk" ? T_LAPANGAN.staf : T_LAPANGAN._);
-  let iLap = 0;
+  const tplSup = T_SUPERVISI[role] || T_SUPERVISI._;
+  let iLap = 0, iSup = 0;
   const kunciUrut = k => k.tanggal + String(k.mulaiM).padStart(4, "0");
   isi.sort((a, b) => kunciUrut(a).localeCompare(kunciUrut(b)) || String(a.ra).localeCompare(b.ra));
   const potong = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
@@ -266,12 +325,13 @@ export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
     const mulaiM = k.lapangan ? k.mulaiM : Math.floor(k.mulaiM / 5) * 5;
     // Aksi di aplikasi: tiap agenda dihitung durA menit, dimulai dari aksi pertama hari itu.
     const akhirM = k.lapangan ? k.akhirM : Math.min(Math.max(k.akhirM, mulaiM) + durA, mulaiM + durA * k.jumlah);
-    let aktivitas = k.lapangan ? tpl[iLap++ % tpl.length](k.acara) : k.aktivitas;
+    let aktivitas = k.supervisi ? tplSup[iSup++ % tplSup.length](k.acara)
+      : k.lapangan ? tpl[iLap++ % tpl.length](k.acara) : k.aktivitas;
     if (k.jumlah > 1) aktivitas = RINGKAS[k.ra](k.jumlah) + ": " + k.daftar.map(a => potong(a, 70)).join("; ");
     baris.push({
       tanggal: k.tanggal, mulai: keJam(mulaiM), selesai: keJam(akhirM), aktivitas,
       kuantitas: k.jumlah, satuan: RA[k.ra].satuan, ra: k.ra, raNama: namaRA(k.ra), jenis: RA[k.ra].jenis,
-      acara: k.daftar.join("; "), sumber: k.sumber,
+      acara: k.daftar.join("; "), sumber: k.sumber, bukti: k.bukti || "",
     });
   }
 
@@ -328,7 +388,12 @@ export function hariKerja(bulan) {
 }
 
 // Satu baris teks per aktivitas, untuk ditempel ke bot pengisi:
-// YYYY-MM-DD | HH:MM-HH:MM | no rencana aksi | nama kegiatan harian | kuantitas
+// YYYY-MM-DD | HH:MM-HH:MM | no rencana aksi | nama kegiatan harian | kuantitas | link bukti (bila ada)
 export function teksBot(baris) {
-  return baris.map(b => [b.tanggal, b.mulai + "-" + b.selesai, b.noRA, b.aktivitas, b.kuantitas].join(" | ")).join("\n");
+  const bersih = t => String(t ?? "").replace(/\|/g, "/").replace(/\s+/g, " ").trim();
+  return baris.map(b => {
+    const kol = [b.tanggal, b.mulai + "-" + b.selesai, b.noRA, bersih(b.aktivitas), b.kuantitas];
+    if (b.bukti) kol.push(b.bukti);
+    return kol.join(" | ");
+  }).join("\n");
 }

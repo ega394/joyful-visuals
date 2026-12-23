@@ -1,6 +1,7 @@
 import React from "react";
-import { susunKinerjaHarian, teksBot, ROLE_LABEL, labelBulan, tanggalPanjang, namaHari } from "./lib/kinerjaHarian.js";
+import { susunKinerjaHarian, teksBot, ROLE_LABEL, labelBulan, tanggalPanjang, namaHari, supervisiMilik, rapikanAcara } from "./lib/kinerjaHarian.js";
 import { samaPeran } from "./lib/plh.js";
+import { sesiFetch } from "./roomAuth";
 
 // ══════════════════════════════════════════════════════════════════
 // GENERATOR KINERJA HARIAN — sesuai juknis e-Kinerja harian BKPSDM
@@ -44,19 +45,117 @@ function salin(teks, setTanda, kunci) {
   }
 }
 
-export default function KinerjaHarianGenerator({ events, user, role, allUsers, isMobile }) {
+// Status kehadiran pimpinan pada satu agenda, untuk membantu mengingat.
+function ringkasPimpinan(ev) {
+  const lbl = { hadir: "hadir", diwakilkan: "diwakilkan", tidak_hadir: "tidak hadir", batal: "batal" };
+  const out = [];
+  if (ev.statusWK) out.push("WK " + (lbl[ev.statusWK] || ev.statusWK));
+  if (ev.statusWWK) out.push("WWK " + (lbl[ev.statusWWK] || ev.statusWWK));
+  return out.join(" · ");
+}
+const pimpinanHadir = ev => ev.statusWK === "hadir" || ev.statusWWK === "hadir";
+
+// Daftar agenda yang bisa ditandai "saya turun ke lapangan" oleh pegawai itu
+// sendiri. Kehadiran ini tidak tercatat di tempat lain di Hibot, jadi hanya
+// pegawai yang bersangkutan yang boleh menandainya, dan tidak pernah ditebak.
+function DaftarSupervisi({ events, user, bulan, upd, isMobile, kartu, label, masukan, tombol }) {
+  const NAVY_ = "#0A1628";
+  const [hanyaHadir, setHanyaHadir] = React.useState(true);
+  const [buka, setBuka] = React.useState(false);
+  const today = hariIni();
+  const semua = React.useMemo(() => (events || [])
+    .filter(e => e && e.alur === "disetujui" && String(e.tanggal || "").slice(0, 7) === bulan && e.tanggal <= today
+      && !(e.personil || []).includes(user.username))
+    .sort((a, b) => (a.tanggal + (a.jam || "")).localeCompare(b.tanggal + (b.jam || ""))), [events, bulan, today, user.username]);
+  const tertanda = semua.filter(e => supervisiMilik(e, user.username));
+  const tampil = semua.filter(e => !hanyaHadir || pimpinanHadir(e) || supervisiMilik(e, user.username));
+
+  const simpan = (ev, entri) => {
+    let d = ev.supervisi || {};
+    if (typeof d === "string") { try { d = JSON.parse(d); } catch { d = {}; } }
+    const baru = { ...d };
+    if (entri) baru[user.username] = { ...(d[user.username] || {}), ...entri, at: new Date().toISOString() };
+    else delete baru[user.username];
+    upd(ev.id, { supervisi: baru });
+  };
+
+  return (
+    <div style={kartu}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: NAVY_ }}>Supervisi lapangan saya · {labelBulan(bulan)}</div>
+          <div style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
+            {tertanda.length} agenda ditandai. Tandai agenda yang Anda datangi untuk mengawasi pelaksanaannya, walau tidak tercantum sebagai personel.
+          </div>
+        </div>
+        <button style={tombol(!buka)} onClick={() => setBuka(!buka)}>{buka ? "Tutup daftar" : "Tandai agenda"}</button>
+      </div>
+      {buka && (
+        <div style={{ marginTop: 10 }}>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontSize: 13, color: NAVY_, marginBottom: 8 }}>
+            <input type="checkbox" checked={hanyaHadir} onChange={e => setHanyaHadir(e.target.checked)} /> Tampilkan hanya agenda yang dihadiri Wali Kota atau Wakil Wali Kota
+          </label>
+          {!tampil.length && <div style={{ fontSize: 13, color: "#64748B" }}>Tidak ada agenda yang sudah lewat pada bulan ini.</div>}
+          {tampil.map(ev => {
+            const sup = supervisiMilik(ev, user.username);
+            return (
+              <div key={ev.id} style={{ padding: "10px 0", borderTop: "1px solid #F1F5F9", display: "flex", gap: 10, alignItems: "flex-start" }}>
+                <input type="checkbox" checked={!!sup} aria-label="Saya turun ke lapangan"
+                  onChange={e => simpan(ev, e.target.checked ? { jamTiba: "", jamSelesai: "", catatan: "" } : null)}
+                  style={{ width: 22, height: 22, marginTop: 2, flexShrink: 0 }} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: NAVY_ }}>{rapikanAcara(ev.namaAcara)}</div>
+                  <div style={{ fontSize: 12, color: "#64748B" }}>
+                    {namaHari(ev.tanggal)}, {tanggalPanjang(ev.tanggal)} · {ev.jam || "-"}{ev.jamSelesai ? "–" + ev.jamSelesai : ""}{ev.lokasi ? " · " + ev.lokasi : ""}{ringkasPimpinan(ev) ? " · " + ringkasPimpinan(ev) : ""}
+                  </div>
+                  {sup && (
+                    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "110px 110px 1fr", gap: 8, marginTop: 8 }}>
+                      <div><span style={label}>Jam tiba</span>
+                        <input type="time" defaultValue={sup.jamTiba || ""} onBlur={e => e.target.value !== (sup.jamTiba || "") && simpan(ev, { jamTiba: e.target.value })} style={masukan} /></div>
+                      <div><span style={label}>Jam selesai</span>
+                        <input type="time" defaultValue={sup.jamSelesai || ""} onBlur={e => e.target.value !== (sup.jamSelesai || "") && simpan(ev, { jamSelesai: e.target.value })} style={masukan} /></div>
+                      <div style={{ gridColumn: isMobile ? "1 / -1" : undefined }}><span style={label}>Catatan (opsional)</span>
+                        <input type="text" defaultValue={sup.catatan || ""} placeholder="Mis. mengarahkan tata letak kursi" maxLength={200}
+                          onBlur={e => e.target.value !== (sup.catatan || "") && simpan(ev, { catatan: e.target.value })} style={masukan} /></div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 8 }}>Jam kosong memakai jam acara. Tanda ini tersimpan di agenda dan tercatat di riwayatnya, lalu masuk ke daftar kinerja harian di bawah.</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function KinerjaHarianGenerator({ events, user, role, allUsers, isMobile, upd }) {
   const daftar = React.useMemo(() => pegawaiTerpilih(user, role, allUsers), [user, role, allUsers]);
   const [bulan, setBulan] = React.useState(bulanIni);
   const [siapa, setSiapa] = React.useState(user?.username || "");
   const [ringkas, setRingkas] = React.useState(true);
   const [laporan, setLaporan] = React.useState(false);
   const [tanda, setTanda] = React.useState("");
+  // Tautan bukti dukung dari arsip Google Drive kantor (docs/arsip-drive).
+  // null = sedang dimuat; {} = belum ada / gagal dimuat.
+  const [arsip, setArsip] = React.useState(null);
+  const [arsipInfo, setArsipInfo] = React.useState("");
+  React.useEffect(() => {
+    let batal = false;
+    sesiFetch("/api/drive?action=daftar_tautan")
+      .then(async r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(x => { if (batal) return; setArsip((x && x.tautan) || {}); setArsipInfo(x && x.diperbarui ? x.diperbarui : ""); })
+      .catch(() => { if (!batal) { setArsip({}); setArsipInfo("gagal"); } });
+    return () => { batal = true; };
+  }, []);
 
   const pegawai = daftar.find(p => p.username === siapa) || daftar[0];
   const hasil = React.useMemo(() => {
     if (!pegawai || !/^\d{4}-\d{2}$/.test(bulan)) return null;
-    return susunKinerjaHarian({ jadwal: events || [], pegawai, bulan, opsi: { ringkas, laporanBulanan: laporan } });
-  }, [events, pegawai, bulan, ringkas, laporan]);
+    return susunKinerjaHarian({ jadwal: events || [], pegawai, bulan, opsi: { ringkas, laporanBulanan: laporan, arsip: arsip || {} } });
+  }, [events, pegawai, bulan, ringkas, laporan, arsip]);
+  const tanpaBukti = hasil ? hasil.baris.filter(x => !x.bukti).length : 0;
 
   const today = hariIni();
   const tabelHarian = () => [["No", "Nama Aktivitas", "Tanggal", "Waktu", "Capaian Kuantitas", "Satuan", "Rencana Aksi (Aktivitas Bulanan)", "Jenis"],
@@ -111,6 +210,11 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
           </label>
         </div>
       </div>
+
+      {upd && pegawai && user && pegawai.username === user.username && /^\d{4}-\d{2}$/.test(bulan) && (
+        <DaftarSupervisi events={events} user={user} bulan={bulan} upd={upd} isMobile={isMobile}
+          kartu={kartu} label={label} masukan={masukan} tombol={tombol} />
+      )}
 
       {hasil && (
         <>
@@ -179,7 +283,14 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
                 </div>
               );
             })}
-            <div style={{ fontSize: 12, color: "#64748B", marginTop: 8 }}>Tempel ke dokumen, tambahkan foto undangan dan foto kegiatan, unggah ke Google Drive, lalu isikan tautannya di e-Kinerja.</div>
+            <div style={{ fontSize: 12, color: "#64748B", marginTop: 8, lineHeight: 1.5 }}>
+              Link bukti tiap baris diambil dari folder Arsip Prokopim Hibot di Google Drive kantor (salinan undangan dan naskah sambutan sah), tidak dari penyimpanan aplikasi.{" "}
+              {arsip === null ? "Memuat daftar arsip…"
+                : arsipInfo === "gagal" ? "Daftar arsip Drive belum dapat dimuat, jadi link bukti dikosongkan."
+                : !Object.keys(arsip).length ? "Tautan arsip Drive belum dikirim skrip arsip, jadi link bukti dikosongkan."
+                : tanpaBukti ? tanpaBukti + " baris belum punya link Drive: berkasnya belum diarsipkan (arsip berjalan tiap malam untuk kegiatan yang sudah lewat) atau agendanya tidak punya undangan."
+                : "Semua baris sudah punya link Drive."}
+            </div>
           </div>
 
           <div style={kartu}>
@@ -188,7 +299,7 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
               <button style={tombol(false)} onClick={() => salin(teksBot(hasil.baris), setTanda, "bot")} disabled={!hasil.baris.length}>{tanda === "bot" ? "Tersalin" : "Salin teks"}</button>
             </div>
             <div style={{ fontSize: 12, color: "#64748B", marginBottom: 8 }}>
-              Format: <code style={{ background: "#E2E8F0", padding: "1px 5px", borderRadius: 3 }}>tanggal | jam mulai-selesai | nomor rencana aksi | nama kegiatan | kuantitas</code>
+              Format: <code style={{ background: "#E2E8F0", padding: "1px 5px", borderRadius: 3 }}>tanggal | jam mulai-selesai | nomor rencana aksi | nama kegiatan | kuantitas | link bukti Drive</code>
             </div>
             <textarea readOnly value={teksBot(hasil.baris)} rows={Math.min(hasil.baris.length + 1, 10)}
               style={{ width: "100%", padding: 12, borderRadius: 8, border: "1.5px solid #E2E8F0", fontSize: 12, fontFamily: "'Courier New', monospace", lineHeight: 1.6, boxSizing: "border-box", color: NAVY }} />
@@ -196,7 +307,7 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
         </>
       )}
       <div style={{ fontSize: 12, color: "#94A3B8", textAlign: "center", margin: "6px 0 18px" }}>
-        Jam aktivitas di aplikasi diambil dari waktu tombol ditekan (Wita). Jam kegiatan lapangan dari jadwal acara{" "}
+        Jam aktivitas di aplikasi diambil dari waktu tombol ditekan (Wita). Jam kegiatan lapangan dari jadwal acara, atau dari jam tiba yang Anda catat pada supervisi lapangan{" "}
         <span style={{ color: GOLD }}>·</span> agenda yang dibatalkan tidak dihitung.
       </div>
     </div>

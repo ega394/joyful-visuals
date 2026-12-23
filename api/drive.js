@@ -9,9 +9,12 @@
 //   GET  ?action=tabel
 //   GET  ?action=cadangan&tabel=X&offset=N&limit=N
 //   POST ?action=lapor      catatan hasil terakhir, untuk ditampilkan di aplikasi
+//   POST ?action=tautan     daftar tautan Drive tiap berkas yang sudah diarsipkan
 //   GET  ?action=status     dibaca aplikasi (sesi Kabag, Admin RK, Superadmin)
+//   GET  ?action=daftar_tautan  dibaca menu E-Kinerja (semua sesi yang sah):
+//                           tautan Drive per berkas, untuk bukti dukung
 //
-// Semua kecuali `status` wajib membawa KUNCI_ARSIP di kepala x-kunci-arsip.
+// Semua kecuali `status` dan `daftar_tautan` wajib membawa KUNCI_ARSIP di kepala x-kunci-arsip.
 // CommonJS: lihat kepala _sesi.js.
 
 const crypto = require("crypto");
@@ -21,6 +24,7 @@ const { fetchDB, adalahGangguan, PESAN_GANGGUAN } = require("./_basis.js");
 const SUPA_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
 const KUNCI_STATUS = "arsip_drive";
+const KUNCI_TAUTAN = "arsip_drive_tautan";
 const BATAS_BALASAN = 4000000;   // batas jawaban fungsi Vercel 4,5 MB
 const HALAMAN_BERKAS = 500;
 
@@ -113,6 +117,35 @@ async function catatLaporan(b) {
   return { ok: true };
 }
 
+// Tautan Drive dari lembar Indeks Arsip. Dikirim utuh oleh skrip setiap malam,
+// jadi isi lama diganti, bukan ditambah. Kuncinya alamat berkas sumber di
+// aplikasi (undanganFile / sambutanFile), karena itulah yang dicatat indeks.
+const POLA_DRIVE = /^https:\/\/(drive|docs)\.google\.com\/[A-Za-z0-9_\-\/?=&.]+$/;
+async function simpanTautan(b) {
+  const daftar = Array.isArray(b && b.tautan) ? b.tautan : null;
+  if (!daftar) throw Object.assign(new Error("Daftar tautan tidak ada."), { status: 400 });
+  const awalan = SUPA_URL + "/storage/";
+  const tautan = {};
+  let ditolak = 0;
+  for (const t of daftar.slice(0, 20000)) {
+    const sumber = String((t && t.s) || ""), drive = String((t && t.d) || ""), jenis = t && t.j === "sambutan" ? "sambutan" : "undangan";
+    if (!sumber.startsWith(awalan) || !POLA_DRIVE.test(drive) || sumber.length > 600 || drive.length > 300) { ditolak++; continue; }
+    tautan[sumber] = { d: drive, j: jenis, ...(t.bagi === true ? { bagi: true } : {}) };
+  }
+  const pada = new Date().toISOString();
+  const r = await fetchDB(SUPA_URL + "/rest/v1/pengaturan_aplikasi?on_conflict=kunci", {
+    method: "POST", headers: H("resolution=merge-duplicates,return=minimal"),
+    body: JSON.stringify({ kunci: KUNCI_TAUTAN, nilai: { diperbarui: pada, tautan }, diubah_oleh: "arsip-drive", diubah_pada: pada }),
+  }, 20000);
+  if (!r.ok) throw new Error("Tautan tidak tersimpan (" + r.status + ")");
+  return { ok: true, jumlah: Object.keys(tautan).length, ditolak };
+}
+
+async function bacaTautan() {
+  const r = await fetchDB(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq." + KUNCI_TAUTAN + "&select=nilai", { headers: H() });
+  return r.ok ? ((await r.json())[0] || {}).nilai || { tautan: {} } : { tautan: {} };
+}
+
 async function handler(req, res) {
   const q = req.query || {};
   const kunci = req.method + " " + (q.action || "");
@@ -123,11 +156,17 @@ async function handler(req, res) {
       if (!u) return;
       return res.status(200).json({ siap: (process.env.KUNCI_ARSIP || "").length >= 24, ...(await bacaStatus()) });
     }
+    if (kunci === "GET daftar_tautan") {
+      const u = await wajibSesi(req, res);
+      if (!u) return;
+      return res.status(200).json(await bacaTautan());
+    }
     if (!kunciCocok(req)) return res.status(401).json({ error: "Kunci tidak sah." });
     if (kunci === "GET berkas") return res.status(200).json(await daftarBerkas(q));
     if (kunci === "GET tabel") return res.status(200).json({ tabel: Object.keys(TABEL) });
     if (kunci === "GET cadangan") return res.status(200).json(await halamanTabel(q));
     if (kunci === "POST lapor") return res.status(200).json(await catatLaporan(req.body || {}));
+    if (kunci === "POST tautan") return res.status(200).json(await simpanTautan(req.body || {}));
     return res.status(400).json({ error: "Tindakan tidak dikenal." });
   } catch (e) {
     console.error("[arsip-drive]", e.message, e.sebab || "");

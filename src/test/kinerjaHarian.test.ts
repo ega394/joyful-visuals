@@ -84,3 +84,41 @@ describe("lain-lain", () => {
     expect(teksBot(baris)).toBe("2026-12-01 | 10:15-10:45 | 1 | Menelaah dan menyetujui jadwal pimpinan pada kegiatan Rapat Koordinasi Persiapan Hari Jadi | 1");
   });
 });
+
+describe("supervisi lapangan yang dicatat sendiri", () => {
+  it("Kabag yang menandai agenda mendapat baris lapangan dengan jam catatannya", () => {
+    const ev = agenda({ supervisi: { kabag: { jamTiba: "08:45", jamSelesai: "10:30", catatan: "" } },
+      undanganFile: "https://supa.test/storage/undangan.pdf" });
+    const arsip = { "https://supa.test/storage/undangan.pdf": { d: "https://drive.google.com/file/d/ABC/view", j: "undangan" } };
+    const { baris, rencanaAksi } = susun([ev], "kabag", "kabag", { arsip });
+    const lap = baris.find((b: { ra: string }) => b.ra === "lapangan");
+    expect(lap).toMatchObject({ tanggal: "2026-12-02", mulai: "08:45", selesai: "10:30", kuantitas: 1, sumber: "Catatan supervisi lapangan", bukti: "https://drive.google.com/file/d/ABC/view" });
+    expect(lap.aktivitas).toMatch(/supervisi|Mengawasi|Memantau/);
+    expect(rencanaAksi.some((r: { kunci: string }) => r.kunci === "lapangan")).toBe(true);
+  });
+  it("tanpa jam memakai jam acara; tanpa tanda tidak ada baris lapangan", () => {
+    const ada = susun([agenda({ supervisi: { kabag: {} } })], "kabag", "kabag").baris.find((b: { ra: string }) => b.ra === "lapangan");
+    expect(ada).toMatchObject({ mulai: "09:00", selesai: "11:00" });
+    expect(susun([agenda({})], "kabag", "kabag").baris.some((b: { ra: string }) => b.ra === "lapangan")).toBe(false);
+  });
+  it("tanda milik orang lain tidak dihitung", () => {
+    const b = susun([agenda({ supervisi: { ksp: {} } })], "kabag", "kabag").baris;
+    expect(b.some((x: { ra: string }) => x.ra === "lapangan")).toBe(false);
+  });
+  it("teks bot menambahkan link Drive sebagai kolom keenam, tidak pernah alamat penyimpanan aplikasi", () => {
+    const u = "https://supa.test/storage/u.pdf";
+    const ev = agenda({ supervisi: { kabag: {} }, undanganFile: u });
+    const tanpa = teksBot(susun([ev], "kabag", "kabag").baris);
+    expect(tanpa).not.toContain("supa.test");
+    const arsip = { [u]: { d: "https://drive.google.com/file/d/XYZ/view", j: "undangan" } };
+    const baris = teksBot(susun([ev], "kabag", "kabag", { arsip }).baris).split("\n");
+    expect(baris.every((l: string) => l.split(" | ").length === 6 && l.endsWith("https://drive.google.com/file/d/XYZ/view"))).toBe(true);
+  });
+  it("baris naskah memakai salinan naskah sambutan di Drive", () => {
+    const tl = [{ at: "2026-12-01T03:00:00Z", actor: "kabag", action: "sambutan_disahkan", actor_role: "kabag" }];
+    const ev = agenda({ timeline: tl, undanganFile: "https://s/u", sambutanFile: "https://s/n" });
+    const arsip = { "https://s/u": { d: "https://drive.google.com/file/d/U/view", j: "undangan" }, "https://s/n": { d: "https://drive.google.com/file/d/N/view", j: "sambutan" } };
+    const b = susun([ev], "kabag", "kabag", { arsip }).baris.find((x: { ra: string }) => x.ra === "naskahSah");
+    expect(b.bukti).toBe("https://drive.google.com/file/d/N/view");
+  });
+});

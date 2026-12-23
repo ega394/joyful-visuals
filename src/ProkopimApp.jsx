@@ -1365,6 +1365,16 @@ function appendTimelineEntries(prevEv, patch, actor) {
     out.push({ ...base, action: "evaluasi_diisi" });
   }
 
+  // 8d. Supervisi lapangan yang dicatat sendiri oleh pegawai (mis. Kabag
+  //     turun mengawasi kegiatan tanpa tercantum sebagai personel). Hanya
+  //     catatan milik pelaku yang dibandingkan, karena hanya itu yang boleh ia ubah.
+  if (patch.supervisi !== undefined) {
+    const milik = (o) => { let d = o || {}; if (typeof d === "string") { try { d = JSON.parse(d); } catch { d = {}; } } return (d || {})[actor.username] || null; };
+    const lama = milik(prevEv.supervisi), baru = milik(patch.supervisi);
+    if (baru && !lama) out.push({ ...base, action: "supervisi_dicatat", note: [baru.jamTiba, baru.jamSelesai].filter(Boolean).join("–") || null });
+    else if (!baru && lama) out.push({ ...base, action: "supervisi_dibatalkan" });
+  }
+
   // 8c. Arahan pimpinan untuk tim. Dulu tersimpan diam-diam: tidak tercatat
   //     di riwayat dan tidak dikabarkan kepada siapa pun.
   if (patch.catatanPimpinan !== undefined && String(patch.catatanPimpinan || "").trim() !== String(prevEv.catatanPimpinan || "").trim()) {
@@ -1491,6 +1501,8 @@ const TIMELINE_LABEL = {
   arahan_pimpinan:    { label: "Arahan pimpinan untuk tim",         color: "#4338CA", icon: "💬" },
   arahan_dihapus:     { label: "Arahan pimpinan dihapus",           color: "#475569", icon: "💬" },
   evaluasi_diisi:     { label: "Evaluasi pasca kegiatan diisi",     color: "#0D6B4F", icon: "📝" },
+  supervisi_dicatat:  { label: "Supervisi lapangan dicatat",        color: "#0F766E", icon: "🧭" },
+  supervisi_dibatalkan:{ label: "Catatan supervisi lapangan dihapus", color: "#475569", icon: "🧭" },
   caption_diajukan:   { label: "Caption berita diajukan",           color: "#1E40AF", icon: "📰" },
   caption_disetujui:  { label: "Caption berita disetujui",          color: "#047857", icon: "📰" },
   caption_revisi:     { label: "Caption berita dikembalikan",       color: "#B45309", icon: "↩" },
@@ -1520,7 +1532,7 @@ const TIMELINE_PELAKSANAAN = {
   wwk_hadir:1, wwk_tidak_hadir:1, wwk_diwakilkan:1, wwk_update:1, wwk_ganti_wakil:1, wwk_batal:1,
   wk_diteruskan:1, wwk_diteruskan:1, wk_pembatalan_diteruskan:1, wwk_pembatalan_diteruskan:1,
   delegasi_to_wwk:1, cancel_delegasi:1, delegasi_jajaran:1,
-  penugasan_personil:1, sambutan_disahkan:1, sambutan_diajukan:1, sambutan_dikembalikan:1, sambutan_diteruskan:1, sambutan_disunting:1, sambutan_dibuka_kembali:1, sambutan_dibatalkan:1, sambutan_dihapus:1, evaluasi_diisi:1,
+  penugasan_personil:1, sambutan_disahkan:1, sambutan_diajukan:1, sambutan_dikembalikan:1, sambutan_diteruskan:1, sambutan_disunting:1, sambutan_dibuka_kembali:1, sambutan_dibatalkan:1, sambutan_dihapus:1, evaluasi_diisi:1, supervisi_dicatat:1, supervisi_dibatalkan:1,
   arahan_pimpinan:1, arahan_dihapus:1,
   caption_diajukan:1, caption_disetujui:1, caption_revisi:1, rilis_diajukan:1, rilis_disetujui:1, rilis_revisi:1,
   berita_dicatat:1, berita_dipilih:1, berita_pilihan_dibatalkan:1, berita_ditolak:1,
@@ -11932,7 +11944,7 @@ function getOverlappingPairs(evList){
 // HALAMAN E-KINERJA — dua format: kinerja harian juknis BKPSDM (bawaan)
 // dan format lama "tanggal | indikator | teks" untuk bot versi lama.
 // ══════════════════════════════════════════════════════════════════
-function EKinerjaHalaman({ events, role, user, isMobile }) {
+function EKinerjaHalaman({ events, role, user, isMobile, upd }) {
   const [mode, setMode] = React.useState("harian");
   const allUsers = React.useMemo(() => loadUsers(), []);
   const NAVY = "#0A1628";
@@ -11944,7 +11956,7 @@ function EKinerjaHalaman({ events, role, user, isMobile }) {
         ))}
       </div>
       {mode==="harian"
-        ? <KinerjaHarianGenerator events={events} role={role} user={user} allUsers={allUsers} isMobile={isMobile}/>
+        ? <KinerjaHarianGenerator events={events} role={role} user={user} allUsers={allUsers} isMobile={isMobile} upd={upd}/>
         : <EKinerjaGenerator events={events} role={role} user={user} isMobile={isMobile}/>}
     </div>
   );
@@ -13310,7 +13322,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
       /* 4. Kasubbag dashboard */
       /* ── Admin Undangan: Generator Undangan PDF ── */
       :tab==="ekinerja"
-      ?<EKinerjaHalaman events={events} role={role} user={user} isMobile={isMobile}/>
+      ?<EKinerjaHalaman events={events} role={role} user={user} isMobile={isMobile} upd={upd}/>
       :role==="admin_undangan"&&tab==="undangan"
       ?<UndanganGenerator isMobile={isMobile} showT={showT} user={user}/>
       :["admin_rk"].includes(role)&&tab==="undangan"
