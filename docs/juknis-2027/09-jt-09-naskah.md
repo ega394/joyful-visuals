@@ -58,8 +58,9 @@
    final** paling lambat **12 jam kerja** sebelum acara.
 5. Bila Kasubbag PKDP tidak menelaah tepat waktu, Kabag Umum dapat **Ambil alih telaah…**.
 6. Perbaikan kecil (salah ketik, nama) boleh dilakukan pengesah dengan **✏️ Sunting langsung**.
-7. Untuk kegiatan mendadak, tahapan dipadatkan: rancangan diajukan secepatnya dan pengesahan
-   diupayakan sebelum acara. Ketepatan waktunya dilaporkan terpisah (JT-03 huruf D).
+7. Untuk kegiatan mendadak, tahapan dipadatkan: rancangan diajukan secepatnya dan naskah
+   disahkan **sebelum acara dimulai**. Ketepatan waktunya tetap dihitung (JT-03 huruf D).
+8. Naskah yang disetujui di luar aplikasi dicatat dengan **Catat naskah selesai** (JT-03 huruf E).
 
 ## E. Membuka Kembali Naskah yang Sah
 
@@ -67,7 +68,7 @@
    berubah atau ada data yang keliru. Alasan wajib diisi.
 2. Berkas yang disahkan adalah berkas akhir. Perubahan sesudah pengesahan memerlukan
    pengesahan ulang.
-3. Waktu yang dipakai untuk IKU 3 tetap pengesahan **pertama** (JT-03).
+3. IKU 3 tetap memakai catatan pengesahan **pertama** (JT-03).
 4. Alurnya mengikuti SOP 1 langkah 44–47: dibuka kembali oleh Kabag Umum atau pengesah,
    diperbaiki penyusun semula, ditelaah Kasubbag PKDP paling lama 1 jam, lalu disahkan ulang
    sebelum kegiatan dimulai.

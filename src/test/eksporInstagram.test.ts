@@ -86,8 +86,8 @@ describe("IKU 3 dengan berkas unggahan", () => {
   const postingan = [{ id: "A", caption: "Peresmian Jembatan Gunung Lingkas", permalink: "x", terbit_at: new Date(w("2026-11-02T13:00:00")).toISOString() }];
   const hitung = (evs: unknown[]) => rekapKomunikasi(evs, { sekarang, postingan, cakupan }).berita;
 
-  it("di dalam rentang: cocok = tepat, tanpa postingan = terlambat", () => {
-    expect(hitung([acara({ id: 1, tanggal: "2026-11-02" }), acara({ id: 2, tanggal: "2026-11-10", namaAcara: "Panen Raya Juata" })])).toMatchObject({ tepat: 1, terlambat: 1 });
+  it("di dalam rentang: cocok = tepat, tanpa postingan = belum selesai", () => {
+    expect(hitung([acara({ id: 1, tanggal: "2026-11-02" }), acara({ id: 2, tanggal: "2026-11-10", namaAcara: "Panen Raya Juata" })])).toMatchObject({ tepat: 1, belum: 1 });
   });
   it("di luar rentang: memakai jam persetujuan caption, bukan dianggap belum terbit", () => {
     const luar = acara({ id: 3, tanggal: "2026-12-10", captionStatus: "disetujui", timeline: [{ action: "caption_disetujui", at: new Date(w("2026-12-10T15:00:00")).toISOString() }] });

@@ -28,6 +28,8 @@ export const KUAT = 0.6;
 export const YAKIN = 0.095;   // 10 persen sesudah dibulatkan, seperti yang ditampilkan
 export const KANDIDAT = 0.05;
 const TAHAN = 0.09;
+// Satu berita untuk dua acara: hampir seluruh nama acara kedua harus tertulis.
+const BERSAMA = 0.8;
 const SEBELUM_MS = 2 * 3600000;
 const SESUDAH_MS = 7 * 86400000;
 
@@ -130,7 +132,9 @@ export function skorKecocokan(ev, post) {
 /**
  * Pasangkan agenda dengan postingan. Mengembalikan Map id agenda →
  * { post, skor, cara: "manual"|"otomatis"|null, kandidat: [{post, skor}] }.
- * Satu postingan hanya ditautkan otomatis ke satu agenda (skor tertinggi).
+ * Satu postingan ditautkan ke agenda yang paling cocok. Agenda lain pada HARI
+ * YANG SAMA boleh ikut memakainya bila kecocokannya kuat (`bersama`): satu
+ * berita sering memuat dua acara.
  */
 export function cocokkanBerita(events, postingan) {
   const posts = (postingan || []).map((p) => ({ ...p, _t: Date.parse(p.terbit_at) })).filter((p) => !Number.isNaN(p._t));
@@ -158,12 +162,17 @@ export function cocokkanBerita(events, postingan) {
   }
   // Rakus: pasangan terkuat lebih dulu; postingan yang sudah terpakai dilewati.
   pasangan.sort((a, b) => b.skor - a.skor);
-  const terpakai = new Set();
+  const terpakai = new Map();   // id postingan → tanggal agendanya
   for (const { ev, post, skor } of pasangan) {
     const h = hasil.get(ev.id);
     if (h.post || terpakai.has(post.id)) continue;
     h.post = post; h.skor = skor; h.cara = "otomatis";
-    terpakai.add(post.id);
+    terpakai.set(post.id, ev.tanggal);
+  }
+  for (const { ev, post, skor } of pasangan) {
+    const h = hasil.get(ev.id);
+    if (h.post || skor < BERSAMA || terpakai.get(post.id) !== ev.tanggal) continue;
+    h.post = post; h.skor = skor; h.cara = "otomatis"; h.bersama = true;
   }
   return hasil;
 }

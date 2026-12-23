@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { rekapKomunikasi, rentangPeriode, periksaCatatanTerbit, TARGET, BERITA_DICATAT_SEJAK, BERITA_TERBIT_SEJAK } from "../lib/indikatorKinerja.js";
+import { rekapKomunikasi, rentangPeriode, periksaCatatanTerbit, TARGET, BERITA_DICATAT_SEJAK, BERITA_TERBIT_SEJAK, DOKUMENTASI_SEJAK, JENIS_LAYANAN, PENGECUALIAN } from "../lib/indikatorKinerja.js";
 import { rekapStandar, TARGET_BERLAKU_SEJAK } from "../lib/standarProtokol.js";
 import RincianStandar, { RincianSyarat } from "./StandarProtokol.jsx";
 import { epochMulai } from "../lib/zona.js";
 import { samaPeran, kasubbagGabungan } from "../lib/plh.js";
 import UnggahInstagram from "./UnggahInstagram.jsx";
+import { CatatNaskah, CatatDokumentasi, Kecualikan } from "./CatatKomunikasi.jsx";
 import { sebutKasubbagProtokol, sebutKasubbagKomdokpim } from "../lib/sebutan.js";
 
 /**
@@ -38,7 +39,9 @@ const STATUS = {
   terlambat:       { label: "Terlambat",              warna: MERAH,  latar: "#FEF2F2" },
   berjalan:        { label: "Berjalan",               warna: "#1D4ED8", latar: "#EFF6FF" },
   tak_terukur:     { label: "Tanpa catatan waktu",    warna: ABU,    latar: "#F1F5F9" },
-  mendadak:        { label: "Mendadak, di luar rumus", warna: KUNING, latar: "#FFFBEB" },
+  belum:           { label: "Belum selesai",          warna: MERAH,  latar: "#FEF2F2" },
+  menunggu_catatan:{ label: "Menunggu catatan",       warna: KUNING, latar: "#FFFBEB" },
+  dikecualikan:    { label: "Dikecualikan",           warna: ABU,    latar: "#F1F5F9" },
   tanpa_kehadiran: { label: "Kehadiran belum dikonfirmasi", warna: KUNING, latar: "#FFFBEB" },
 };
 
@@ -110,36 +113,69 @@ function KartuIndikator({ no, judul, pj, nilai, satuan, ket, children, dataAwal 
 
 function Rincian({ jenis, label, data }) {
   return (
-    <div style={{ flex: 1, minWidth: 0, background: "#F8FAFD", border: "1px solid " + GARIS, borderRadius: 10, padding: "9px 11px" }}>
+    <div style={{ flex: "1 1 130px", minWidth: 0, background: "#F8FAFD", border: "1px solid " + GARIS, borderRadius: 10, padding: "9px 11px" }}>
       <div style={{ fontSize: 11.5, fontWeight: 700, color: ABU }}>{label}</div>
       <div style={{ fontSize: 18, fontWeight: 800, color: NAVY, margin: "2px 0" }}>{data.persen == null ? "—" : String(data.persen).replace(".", ",") + "%"}</div>
-      <div style={{ fontSize: 11, color: ABU }}>{data.tepat} tepat · {data.terlambat} terlambat{data.berjalan ? ` · ${data.berjalan} berjalan` : ""}</div>
+      <div style={{ fontSize: 11, color: ABU }}>{data.tepat} tepat · {data.terlambat} terlambat{data.belum ? ` · ${data.belum} belum selesai` : ""}{data.menunggu_catatan ? ` · ${data.menunggu_catatan} menunggu catatan` : ""}{data.berjalan ? ` · ${data.berjalan} berjalan` : ""}</div>
     </div>
   );
 }
 
-/** Kegiatan mendadak (masuk kurang dari 24 jam kerja) dilaporkan tersendiri. */
-function Mendadak({ m, nilai }) {
-  const p = (n) => (n == null ? "—" : String(n).replace(".", ",") + "%");
+const persenId = (n) => (n == null ? "—" : String(n).replace(".", ",") + "%");
+
+/** Selesai atau tidaknya pekerjaan, terpisah dari ketepatan waktunya. */
+function Diselesaikan({ d }) {
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 10, padding: "9px 11px", borderRadius: 10, background: "#F0F9FF", border: "1px solid #BAE6FD", fontSize: 12.5, color: "#075985" }}>
+      <b style={{ flex: 1 }}>Diselesaikan: {d.diselesaikan} dari {d.dihitung} layanan</b>
+      <b style={{ fontSize: 15 }}>{persenId(d.persenSelesai)}</b>
+    </div>
+  );
+}
+
+/** Kegiatan mendadak ikut dihitung; porsinya dilaporkan tersendiri. */
+function Mendadak({ m }) {
   return (
     <div style={{ marginTop: 10, padding: "9px 11px", borderRadius: 10, background: "#FFFBEB", border: "1px solid #FDE68A", color: "#78350F", fontSize: 12, lineHeight: 1.6 }}>
-      <b>Kegiatan mendadak: {m.kegiatan} dari {m.dari} kegiatan ({p(m.porsi)})</b><br />Agendanya masuk kurang dari 24 jam kerja sebelum acara.
-      {m.naskah > 0
-        ? <><br />{m.naskah} naskahnya di luar rumus: {m.tepat} tepat waktu, {m.terlambat} terlambat. Bila ikut dihitung, nilai IKU 3 menjadi {p(m.persenTermasuk)} (sekarang {p(nilai)}).</>
-        : <><br />Tidak ada yang memerlukan naskah sambutan.</>}
+      <b>Kegiatan mendadak: {m.kegiatan} dari {m.dari} kegiatan ({persenId(m.porsi)})</b><br />Agendanya masuk kurang dari 24 jam kerja sebelum acara, dan tetap dihitung.
+      {m.naskah > 0 && <><br />{m.tepat} dari {m.naskah} naskahnya selesai sebelum acara dimulai.</>}
       {m.porsi > 20 && <><br />Porsinya lebih dari seperlima kegiatan. Telaah sebabnya bersama penyelenggara.</>}
     </div>
   );
 }
 
+/** Catatan naskah dan dokumentasi, serta pengecualian (hanya Kabag). */
+function TombolButir({ b, bolehAtur, kabag, onBuka, onHapus }) {
+  const isi = [];
+  if (b.kecuali) {
+    if (kabag) isi.push(<button key="k" onClick={() => { const sisa = { ...b.ev.komunikasiKecuali }; delete sisa[b.jenis]; onHapus({ komunikasiKecuali: Object.keys(sisa).length ? sisa : null }); }} style={tombolKecil}>Batalkan pengecualian</button>);
+  } else if (bolehAtur && b.status !== "tanpa_kehadiran") {
+    if (b.luar) isi.push(<button key="h" onClick={() => onHapus({ sambutanLuar: null })} style={tombolKecil}>Batalkan catatan naskah</button>);
+    else if (b.jenis === "sambutan" && ["terlambat", "belum", "menunggu_catatan", "tak_terukur", "berjalan"].includes(b.status)) isi.push(<button key="n" onClick={() => onBuka("naskah")} style={tombolKecil}>Catat naskah selesai</button>);
+    if (b.jenis === "dokumentasi" && b.dokumentasi) isi.push(<button key="hd" onClick={() => onHapus({ dokumentasi: null })} style={tombolKecil}>Hapus tautan</button>);
+    else if (b.jenis === "dokumentasi" && !b.dariBerita) isi.push(<button key="d" onClick={() => onBuka("dokumentasi")} style={tombolKecil}>Catat dokumentasi</button>);
+    if (kabag && ["terlambat", "belum", "menunggu_catatan"].includes(b.status)) isi.push(<button key="e" onClick={() => onBuka("kecuali")} style={tombolKecil}>Kecualikan</button>);
+  }
+  const tautan = b.luar?.url || (b.jenis === "dokumentasi" && b.dokumentasi?.tautan) || "";
+  const berkas = /^https?:/.test(tautan) ? tautan : null;
+  if (!isi.length && !berkas) return null;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 6 }}>
+      {berkas && <a href={berkas} target="_blank" rel="noopener" style={{ fontSize: 12, fontWeight: 700, color: "#1E3A6E" }}>{b.luar ? "Lihat naskah ↗" : "Lihat dokumentasi ↗"}</a>}
+      {isi}
+    </div>
+  );
+}
+
 const SARINGAN = [
-  { key: "perhatian", label: "Perlu perhatian", cocok: (b) => b.status === "terlambat" || b.status === "tanpa_kehadiran" || (b.status === "berjalan" && b.tenggat - Date.now() < 24 * 3600000) },
+  { key: "perhatian", label: "Perlu perhatian", cocok: (b) => ["terlambat", "belum", "menunggu_catatan", "tanpa_kehadiran"].includes(b.status) || (b.status === "berjalan" && b.tenggat - Date.now() < 24 * 3600000) },
   { key: "semua", label: "Semua", cocok: () => true },
   { key: "tepat", label: "Tepat waktu", cocok: (b) => b.status === "tepat" },
-  { key: "mendadak", label: "Mendadak", cocok: (b) => b.status === "mendadak" },
+  { key: "mendadak", label: "Mendadak", cocok: (b) => !!b.mendadak },
+  { key: "dikecualikan", label: "Dikecualikan", cocok: (b) => b.status === "dikecualikan" },
 ];
 
-export default function IndikatorKinerja({ events, user, isMobile, allUsers, ambil, upd }) {
+export default function IndikatorKinerja({ events, user, isMobile, allUsers, ambil, upd, unggahNaskah }) {
   const role = user?.role || "";
   const [jenis, setJenis] = useState("bulan");
   const [acuan, setAcuan] = useState(hariIniWita());
@@ -147,6 +183,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
   const [ig, setIg] = useState(null);          // { status, postingan } dari peladen
   const [pilih, setPilih] = useState(null);    // butir berita yang sedang dipilihkan postingannya
   const [catat, setCatat] = useState(null);    // butir berita yang waktu terbitnya sedang dicatat
+  const [lembar, setLembar] = useState(null);  // { jenis: "naskah"|"dokumentasi"|"kecuali", b }
   const [unggah, setUnggah] = useState(false);
   const [muatIg, setMuatIg] = useState(0);
 
@@ -166,6 +203,9 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
   }, [ambil, sejak, sampai, muatIg]);
   const igAktif = !!(ig && ig.status && ig.status.tersambung);
   const bolehAtur = !!upd && (role === "kabag" || samaPeran(role, "kasubbag_komdokpim"));
+
+  const kabag = !!upd && role === "kabag";
+  const jejak = () => ({ oleh: user?.username, pada: new Date().toISOString() });
 
   const iku3 = useMemo(
     () => rekapKomunikasi(events, { ...rentang, postingan: igAktif ? ig.postingan : null, cakupan: ig?.status?.cakupan || null }),
@@ -238,14 +278,25 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
         {lihat3 && (
           <KartuIndikator no="3" judul="Persentase layanan komunikasi pimpinan yang diselesaikan tepat waktu"
             pj={sebutKasubbagKomdokpim()} satuan="%" nilai={iku3.semua.persen}
-            ket={iku3.semua.tepat + iku3.semua.terlambat === 0
+            ket={iku3.semua.dihitung === 0
               ? "Belum ada layanan yang jatuh tempo pada periode ini."
-              : `${iku3.semua.tepat} dari ${iku3.semua.tepat + iku3.semua.terlambat} layanan yang jatuh tempo selesai tepat waktu.`}>
-            <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+              : `${iku3.semua.tepat} dari ${iku3.semua.dihitung} layanan yang jatuh tempo selesai tepat waktu.`
+                + (iku3.semua.menunggu_catatan ? ` ${iku3.semua.menunggu_catatan} menunggu catatan, belum dihitung.` : "")}>
+            {iku3.semua.dihitung > 0 && <Diselesaikan d={iku3.semua} />}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
               <Rincian label="Naskah sambutan · paling lambat 12 jam kerja sebelum acara" data={iku3.sambutan} />
-              <Rincian label={igAktif ? "Berita terbit di Instagram · ≤ 24 jam sesudah acara" : "Berita kegiatan · ≤ 24 jam sesudah acara"} data={iku3.berita} />
+              <Rincian label="Berita kegiatan · ≤ 24 jam sesudah acara" data={iku3.berita} />
+              {rentang.sampai >= DOKUMENTASI_SEJAK && <Rincian label="Dokumentasi foto dan video" data={iku3.dokumentasi} />}
             </div>
-            {iku3.mendadak.kegiatan > 0 && <Mendadak m={iku3.mendadak} nilai={iku3.semua.persen} />}
+            {(iku3.terbit.dari > 0 || iku3.semua.dikecualikan > 0) && (
+              <div style={{ fontSize: 11.5, color: ABU, lineHeight: 1.6, marginTop: 9 }}>
+                Tidak memengaruhi nilai: {[
+                  iku3.terbit.dari > 0 && `${iku3.terbit.dalam24} dari ${iku3.terbit.dari} berita terbit di akun resmi dalam 24 jam`,
+                  iku3.semua.dikecualikan > 0 && `${iku3.semua.dikecualikan} layanan dikecualikan`,
+                ].filter(Boolean).join(" · ")}.
+              </div>
+            )}
+            {iku3.mendadak.kegiatan > 0 && <Mendadak m={iku3.mendadak} />}
             <StatusInstagram ig={ig} onUnggah={bolehAtur ? () => setUnggah(true) : null} />
           </KartuIndikator>
         )}
@@ -263,7 +314,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 10 }}>
             <div style={{ fontSize: 14, fontWeight: 800, color: NAVY, marginRight: "auto" }}>Rincian layanan komunikasi</div>
             {SARINGAN.map((s) => (
-              (s.key !== "mendadak" || iku3.mendadak.naskah > 0 || saring === s.key) && <button key={s.key} onClick={() => setSaring(s.key)} style={{ ...tombol(saring === s.key), padding: "5px 10px", fontSize: 12 }}>
+              (!["mendadak", "dikecualikan"].includes(s.key) || saring === s.key || iku3.butir.some(s.cocok)) && <button key={s.key} onClick={() => setSaring(s.key)} style={{ ...tombol(saring === s.key), padding: "5px 10px", fontSize: 12 }}>
                 {s.label} ({iku3.butir.filter(s.cocok).length})
               </button>
             ))}
@@ -276,24 +327,27 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
             const st = STATUS[b.status] || STATUS.berjalan;
             return (
               <div key={b.jenis + b.ev.id + i} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 4px", borderTop: i ? "1px solid #F1F5F9" : "none" }}>
-                <div style={{ flexShrink: 0, fontSize: 18, lineHeight: 1.2 }} aria-hidden="true">{b.jenis === "sambutan" ? "🎤" : "📰"}</div>
+                <div style={{ flexShrink: 0, fontSize: 18, lineHeight: 1.2 }} aria-hidden="true">{{ sambutan: "🎤", berita: "📰", dokumentasi: "📷" }[b.jenis]}</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, lineHeight: 1.35 }}>{b.ev.namaAcara || "(tanpa nama acara)"}</div>
                   <div style={{ fontSize: 11.5, color: ABU, marginTop: 2, lineHeight: 1.5 }}>
-                    {b.jenis === "sambutan" ? "Naskah sambutan" : "Berita kegiatan"} · acara {fmtTanggal(b.ev.tanggal)} · PJ {nama(b.pj)}{b.belumTercakup ? " · di luar rentang berkas Instagram" : ""}
-                    <br />Tenggat {fmtWaktu(b.tenggat)} · {b.jenis === "berita" && ((igAktif && !b.belumTercakup) || b.postingan) ? "Terbit" : "Selesai"} {fmtWaktu(b.selesai)}
+                    {JENIS_LAYANAN[b.jenis]}{b.mendadak ? " · mendadak" : b.mepet ? " · disetujui menjelang acara" : ""} · acara {fmtTanggal(b.ev.tanggal)} · PJ {nama(b.pj)}{b.belumTercakup ? " · di luar rentang berkas Instagram" : ""}
+                    <br />{b.jenis === "dokumentasi" && b.dariBerita ? "Terpenuhi dari beritanya"
+                      : <>Tenggat {fmtWaktu(b.jenis === "dokumentasi" ? b.tenggat - 60000 : b.tenggat)} · Selesai {fmtWaktu(b.selesai)}{b.terbitAt && b.terbitAt !== b.selesai ? " · Terbit " + fmtWaktu(b.terbitAt) : ""}</>}
+                    {["belum", "menunggu_catatan"].includes(b.status) && <><br />{b.status === "belum" ? "Tidak ada catatan sampai " : "Lengkapi catatannya sampai "}{fmtWaktu(b.batasCatatan - 60000)}</>}
+                    {b.kecuali && <><br /><b>{PENGECUALIAN[b.kecuali.jenis]}:</b> {b.kecuali.alasan}</>}
                   </div>
                   {b.jenis === "berita" && (
                     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 6 }}>
                       {b.postingan ? (
                         <>
                           <a href={b.postingan.permalink} target="_blank" rel="noopener" style={{ fontSize: 12, fontWeight: 700, color: "#1E3A6E" }}>Lihat berita ↗</a>
-                          <span style={{ fontSize: 11, color: ABU }}>{b.postingan.dicatat ? "dicatat manual" : b.cara === "manual" ? "dipilih manual" : b.mirip ? `otomatis karena mirip ${Math.round(b.mirip * 100)}%` : "terdeteksi otomatis"}{b.hadirDariBerita ? " · hadir menurut berita" : ""}</span>
+                          <span style={{ fontSize: 11, color: ABU }}>{b.postingan.dicatat ? "dicatat manual" : b.bersama ? "satu berita untuk beberapa acara" : b.cara === "manual" ? "dipilih manual" : b.mirip ? `otomatis karena mirip ${Math.round(b.mirip * 100)}%` : "terdeteksi otomatis"}{b.hadirDariBerita ? " · hadir menurut berita" : ""}</span>
                           {bolehAtur && (b.cara === "manual"
                             ? <button onClick={() => upd(b.ev.id, { beritaTerbit: null })} style={tombolKecil}>{b.postingan.dicatat ? "Batalkan catatan" : "Batalkan pilihan"}</button>
                             : <button onClick={() => upd(b.ev.id, { beritaTolak: [...(b.ev.beritaTolak || []), b.postingan.id] })} style={tombolKecil}>Bukan postingan ini</button>)}
                         </>
-                      ) : bolehAtur && b.status !== "tanpa_kehadiran" && Date.now() > epochMulai(b.ev) ? (
+                      ) : bolehAtur && !["tanpa_kehadiran", "dikecualikan"].includes(b.status) && Date.now() > epochMulai(b.ev) ? (
                         <>
                           {igAktif && <button onClick={() => setPilih(b)} style={tombolKecil}>
                             Pilih postingan{b.kandidat && b.kandidat.length ? ` · ${b.kandidat.length} kandidat` : ""}
@@ -303,16 +357,17 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
                       ) : null}
                     </div>
                   )}
+                  <TombolButir b={b} bolehAtur={bolehAtur} kabag={kabag} onBuka={(jenis) => setLembar({ jenis, b })}
+                    onHapus={(patch) => upd(b.ev.id, patch)} />
                 </div>
                 <div style={{ flexShrink: 0, fontSize: 11, fontWeight: 800, color: st.warna, background: st.latar, borderRadius: 20, padding: "3px 9px", whiteSpace: "nowrap" }}>{st.label}</div>
               </div>
             );
           })}
           <div style={{ fontSize: 11, color: "#94A3B8", lineHeight: 1.6, marginTop: 10, borderTop: "1px solid #F1F5F9", paddingTop: 8 }}>
-            {igAktif
-              ? <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {ig.status.cakupan ? rentangCakupan(ig.status.cakupan[0]).split(" – ")[0] : fmtTanggal(BERITA_TERBIT_SEJAK)}, dari jam terbit postingan di akun resmi. {ig.status.cakupan && "Acara di luar rentang berkas yang diunggah dihitung dari jam terbit yang dicatat, atau jam persetujuan caption/rilis. "}Postingan yang mirip ditautkan otomatis, mulai dari kemiripan 10%. Acara yang kehadirannya belum dikonfirmasi dianggap dihadiri bila beritanya menyebut Wali Kota atau Wakil Wali Kota.{" "}</>
-              : <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {fmtTanggal(BERITA_DICATAT_SEJAK)}, dari jam terbit yang dicatat, atau jam persetujuan caption/rilis bila belum dicatat (Instagram belum tersambung).{" "}</>}
-            Naskah sambutan dihitung untuk setiap agenda berjenis Sambutan, dengan tenggat 12 jam kerja sebelum acara, kecuali kegiatan mendadak (agenda masuk kurang dari 24 jam kerja sebelum acara). Jam kerja: Senin–Kamis 07.30–17.00 dan Jumat 07.30–11.00 WITA, tanpa hari libur. Layanan yang tenggatnya belum lewat belum masuk hitungan.
+            Yang diukur adalah saat pekerjaan selesai di tangan tim. <b>Naskah sambutan:</b> saat naskah yang akhirnya disahkan diteruskan ke Kabag, dengan tenggat 12 jam kerja sebelum acara. Pada kegiatan mendadak, atau bila jadwalnya baru disetujui kurang dari 24 jam kerja sebelum acara, cukup sebelum acara dimulai. <b>Berita:</b> untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {igAktif ? (ig.status.cakupan ? rentangCakupan(ig.status.cakupan[0]).split(" – ")[0] : fmtTanggal(BERITA_TERBIT_SEJAK)) : fmtTanggal(BERITA_DICATAT_SEJAK)}, saat bahannya disetujui atau beritanya terbit, mana yang lebih dulu. <b>Dokumentasi:</b> terpenuhi bila beritanya sudah ada atau tautan foto/videonya dicatat, mulai acara tanggal {fmtTanggal(DOKUMENTASI_SEJAK)}. Layanan tanpa catatan ditunggu sampai akhir hari kerja ketiga sesudah acara; sesudah itu dihitung belum selesai.
+            {igAktif && <> Postingan yang mirip ditautkan otomatis, mulai dari kemiripan 10%. Acara yang kehadirannya belum dikonfirmasi dianggap dihadiri bila beritanya menyebut Wali Kota atau Wakil Wali Kota.</>}
+            {" "}Jam kerja: Senin–Kamis 07.30–17.00 dan Jumat 07.30–11.00 WITA, tanpa hari libur.
           </div>
         </div>
       )}
@@ -323,6 +378,12 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
             setPilih(null);
           }} />
       )}
+      {lembar?.jenis === "naskah" && <CatatNaskah ev={lembar.b.ev} unggah={unggahNaskah} onTutup={() => setLembar(null)}
+        onSimpan={(h) => { upd(lembar.b.ev.id, { sambutanLuar: { ...h, ...jejak() } }); setLembar(null); }} />}
+      {lembar?.jenis === "dokumentasi" && <CatatDokumentasi ev={lembar.b.ev} onTutup={() => setLembar(null)}
+        onSimpan={(h) => { upd(lembar.b.ev.id, { dokumentasi: { ...h, ...jejak() } }); setLembar(null); }} />}
+      {lembar?.jenis === "kecuali" && <Kecualikan ev={lembar.b.ev} jenis={lembar.b.jenis} onTutup={() => setLembar(null)}
+        onSimpan={(h) => { upd(lembar.b.ev.id, { komunikasiKecuali: { ...(lembar.b.ev.komunikasiKecuali || {}), [lembar.b.jenis]: { ...h, ...jejak() } } }); setLembar(null); }} />}
       {unggah && <UnggahInstagram events={events} ambil={ambil} onTutup={() => setUnggah(false)}
         onTersimpan={(p) => { setUnggah(false); setMuatIg((n) => n + 1); if (p) { setJenis(p.jenis); setAcuan(p.acuan); } }} />}
       {catat && (

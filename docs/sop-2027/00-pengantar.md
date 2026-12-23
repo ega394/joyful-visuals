@@ -141,13 +141,14 @@ dan jam mulai kegiatan. Rinciannya dijabarkan dalam Petunjuk Teknis JT-02.
 
 ## E. Standar Ketepatan Waktu Layanan Komunikasi Pimpinan
 
-Naskah sambutan diukur dalam **jam kerja**, sedangkan publikasi diukur dalam **jam kalender**.
+Naskah sambutan diukur dalam **jam kerja**, publikasi dalam **jam kalender**, dan dokumentasi dalam **hari kerja**.
 Ukuran ini menjadi dasar Indikator Kinerja Utama (IKU) 3 dengan target **90 persen**. Cara menghitungnya dijabarkan dalam Petunjuk Teknis JT-03.
 
 | Layanan | Tenggat | Dianggap selesai saat |
 |---|---|---|
-| Naskah sambutan | Paling lambat **12 jam kerja sebelum** jam mulai kegiatan | Naskah **disahkan** Kabag Umum |
-| Publikasi kegiatan | Paling lambat **24 jam sesudah** kegiatan selesai | Berita **terbit** di akun Instagram resmi Pemerintah Kota Tarakan. Bila akun belum tersambung dengan aplikasi: saat terbit yang dicatat beserta tautannya, atau saat bahan disetujui Kasubbag PKDP bila belum dicatat |
+| Naskah sambutan | Paling lambat **12 jam kerja sebelum** jam mulai kegiatan | Versi yang akhirnya disahkan **diteruskan** ke Kabag Umum |
+| Publikasi kegiatan | Paling lambat **24 jam sesudah** kegiatan selesai | Bahan **disetujui** Kasubbag PKDP atau berita **terbit**, mana yang lebih dulu |
+| Dokumentasi kegiatan | Akhir **hari kerja ketiga** sesudah kegiatan | Beritanya sudah ada, atau tautan foto/videonya dicatat |
 
 Penyusunan naskah sambutan **dimulai seketika** begitu jadwal disetujui Kabag Umum (SOP 1 langkah 10), tanpa menunggu disposisi kehadiran Pimpinan. Tenggat bertahapnya:
 
@@ -160,17 +161,16 @@ Penyusunan naskah sambutan **dimulai seketika** begitu jadwal disetujui Kabag Um
 
 1. Jam kerja pada bagian ini adalah **Senin–Kamis pukul 07.30–17.00** dan **Jumat pukul
    07.30–11.00 WITA**; akhir pekan dan hari libur dilewati. Contoh: naskah untuk kegiatan Senin
-   pukul 09.00 sah paling lambat Kamis pukul 10.00.
+   pukul 09.00 selesai paling lambat Kamis pukul 10.00.
 2. Bila jadwal disetujui **kurang dari 36 jam kerja** sebelum kegiatan, sisa jam kerja sampai tenggat
    pengesahan dibagi dua: untuk menyusun, lalu untuk telaah dan pengesahan (JT-03 huruf C).
 3. Kegiatan yang jadwalnya **pertama kali diinput kurang dari 24 jam kerja** sebelum dimulai dicatat
-   sebagai **mendadak**. Naskahnya tidak dihitung, tetapi dilaporkan terpisah. Publikasinya tetap dihitung.
+   sebagai **mendadak**. Naskahnya tetap dihitung, dan tepat waktu bila selesai sebelum acara dimulai (JT-03 huruf D).
 4. Yang dihitung adalah **pengesahan pertama**. Perubahan sesudah disahkan atas permintaan
    Pimpinan tidak mengubah catatan ketepatan waktu.
-5. Naskah tetap dihitung walaupun Pimpinan akhirnya diwakilkan. Naskah final juga disampaikan
-   kepada pejabat yang mewakili.
+5. Naskah tetap dihitung walaupun Pimpinan diwakilkan, dan disampaikan juga kepada yang mewakili.
 6. Publikasi dihitung untuk kegiatan yang dihadiri Wali Kota atau Wakil Wali Kota.
-7. Persentase dihitung dari layanan tepat waktu dibagi seluruh layanan yang tenggatnya sudah lewat.
+7. Persentase dihitung dari layanan tepat waktu dibagi seluruh layanan yang jatuh tempo (JT-03).
 
 ---
 
