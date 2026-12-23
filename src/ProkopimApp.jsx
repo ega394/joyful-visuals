@@ -19,6 +19,7 @@ import { HUT, hutAktif } from "./lib/hut.js";
 import { hitungLencana, pasangLencana } from "./lib/lencana.js";
 import { imporSegar } from "./lib/imporSegar.js";
 import RekapPenugasanBulanan from "./RekapPenugasanBulanan.jsx"
+import KinerjaHarianGenerator from "./KinerjaHarianGenerator.jsx"
 import IndikatorKinerja from "./components/IndikatorKinerja.jsx";
 import WaliKotaAudiensiDashboard from "./WaliKotaAudiensiDashboard.jsx"
 import NewsroomDashboard from "./NewsroomDashboard.jsx";
@@ -11924,6 +11925,28 @@ function getOverlappingPairs(evList){
 
 
 // ══════════════════════════════════════════════════════════════════
+// HALAMAN E-KINERJA — dua format: kinerja harian juknis BKPSDM (bawaan)
+// dan format lama "tanggal | indikator | teks" untuk bot versi lama.
+// ══════════════════════════════════════════════════════════════════
+function EKinerjaHalaman({ events, role, user, isMobile }) {
+  const [mode, setMode] = React.useState("harian");
+  const allUsers = React.useMemo(() => loadUsers(), []);
+  const NAVY = "#0A1628";
+  return (
+    <div>
+      <div style={{ display:"flex", gap:4, background:"white", padding:4, borderRadius:12, border:"1px solid #E2E8F0", margin:"0 auto 14px", width:"fit-content", maxWidth:"100%", flexWrap:"wrap" }}>
+        {[["harian","Kinerja harian (juknis BKPSDM)"],["lama","Format lama (bot)"]].map(([k,l])=>(
+          <button key={k} onClick={()=>setMode(k)} style={{ padding:"8px 16px", borderRadius:9, border:"none", background:mode===k?NAVY:"transparent", color:mode===k?"white":"#64748B", cursor:"pointer", fontSize:13, fontWeight:700 }}>{l}</button>
+        ))}
+      </div>
+      {mode==="harian"
+        ? <KinerjaHarianGenerator events={events} role={role} user={user} allUsers={allUsers} isMobile={isMobile}/>
+        : <EKinerjaGenerator events={events} role={role} user={user} isMobile={isMobile}/>}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════
 // EKINERJA GENERATOR — laporan harian massal untuk bot Chrome Extension
 // Format output: YYYY-MM-DD | [Deskripsi Kegiatan]
 // ══════════════════════════════════════════════════════════════════
@@ -13277,7 +13300,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
       /* 4. Kasubbag dashboard */
       /* ── Admin Undangan: Generator Undangan PDF ── */
       :tab==="ekinerja"
-      ?<EKinerjaGenerator events={events} role={role} user={user} isMobile={isMobile}/>
+      ?<EKinerjaHalaman events={events} role={role} user={user} isMobile={isMobile}/>
       :role==="admin_undangan"&&tab==="undangan"
       ?<UndanganGenerator isMobile={isMobile} showT={showT} user={user}/>
       :["admin_rk"].includes(role)&&tab==="undangan"
