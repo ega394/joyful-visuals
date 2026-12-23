@@ -1,0 +1,51 @@
+# Prokopim Hibot: catatan untuk sesi kerja
+
+Aplikasi agenda dan layanan pimpinan Bagian Umum, Sekretariat Daerah Kota Tarakan.
+React + Vite (PWA), data di Supabase, tayang di Vercel. Bahasa antarmuka, dokumen,
+dan nama di kode: Indonesia. Semua waktu memakai WITA (UTC+8).
+
+**Repositori ini publik.** Jangan menulis kunci, kata sandi, token, data pribadi
+(NIK, nomor HP pejabat, tanda tangan), foto kegiatan, ekspor data, atau rincian
+celah keamanan di kode, dokumen, commit, maupun PR.
+
+## Perintah
+
+- `npx vitest run` (bagi dua dengan `--shard=1/2` dan `--shard=2/2`), `npm run build`, `npm run cek:api`. Ketiganya harus lulus sebelum digabung ke `main`.
+- PDF dokumen: `node scripts/sop-pdf.mjs --dir docs/<sop|juknis|ik|telaah>-2027`; kuesioner IKU 1: `node scripts/survei-pimpinan-pdf.mjs`.
+- PDF di `docs/*-2027/` tidak dimasukkan ke git; PDF di `docs/survei/` dimasukkan.
+
+## Batasan
+
+- Vercel paket gratis: kuota 12 fungsi `api/` sudah penuh. Tambahkan fitur peladen sebagai modul berawalan `_` yang dipanggil fungsi yang ada.
+- Cron paling sering sekali sehari per entri, dan dapat terlambat hingga 59 menit.
+- `api/*.js` memakai CommonJS dan tidak boleh mengimpor `src/`; `api/*.mjs` boleh.
+- Supabase paket gratis: hindari kueri berulang atau berat. Migrasi di `supabase-migrations/` dijalankan pemilik sendiri di SQL Editor; harus aman dijalankan berulang, dan aplikasi harus tetap berjalan sebelum migrasi dipasang.
+- `SUPABASE_SERVICE_KEY` tidak pernah diberi awalan `VITE_`.
+
+## Peta singkat
+
+- `src/ProkopimApp.jsx`: aplikasi utama. Riwayat agenda dicatat di `appendTimelineEntries`; label aksinya di `TIMELINE_LABEL`.
+- `api/notif-cron.mjs`: pesan WA terjadwal. `api/room-booking.mjs`: ruang rapat, survei, struktur, masuk. `api/drive.js`: arsip Google Drive.
+- `src/lib/plh.js`: aturan peran dan PLH. `src/lib/urgensi.js`: hari kerja, jam kerja, kegiatan mendadak.
+
+## Indikator kinerja (menu Indikator Kinerja)
+
+- **IKU 1, kepuasan pimpinan** (`src/lib/surveiPimpinan.js`, `api/_surveiPimpinan.mjs`): 17 butir, triwulanan, diisi Wali Kota dan Wakil Wali Kota tanggal 1-15 bulan pertama triwulan berikutnya, lewat aplikasi atau kertas. Target 90. Jawabannya tertutup dan sengaja tidak ikut cadangan mingguan.
+- **IKU 2, standar keprotokolan** (`src/lib/standarProtokol.js`): lima syarat; evaluasi petugas paling lambat 2 hari kerja, cukup satu pengisi. Catatan evaluasi adalah bahan perbaikan dan **tidak mengurangi nilai**; jangan memakai istilah "penyimpangan". Admin RK dan Pramu Tamu dihitung.
+- **IKU 3, layanan komunikasi** (`src/lib/indikatorKinerja.js`): dua layanan. Naskah sambutan paling lambat 12 jam kerja sebelum acara, diukur saat selesai di tangan tim; kegiatan mendadak cukup sebelum acara dimulai. Publikasi dan dokumentasi paling lambat 24 jam sesudah acara. Berita yang terbit berarti kegiatan sudah terdokumentasikan; **tidak ada penilaian dokumentasi tersendiri**.
+- Aturan ini juga tertulis di `docs/juknis-2027/` (JT-03, JT-11), SOP, dan IK. Bila rumus berubah, ubah dokumennya juga.
+
+## E-Kinerja (menu E-Kinerja)
+
+- `src/lib/kinerjaHarian.js` menyusun kinerja harian sesuai juknis BKPSDM dari riwayat agenda dan penugasan; tampilannya `src/KinerjaHarianGenerator.jsx`.
+- Nama kegiatan paling panjang 255 karakter. CSV dan teks untuk bot hanya memuat kegiatan sampai hari ini.
+- Supervisi lapangan: `supervisi[username]` di agenda, hanya ditandai oleh pegawai itu sendiri. Belum menambah jam di Jam Kerja Tim.
+- Link bukti hanya dari Arsip Prokopim Hibot di Google Drive (`docs/arsip-drive/`), tidak pernah dari alamat penyimpanan Supabase. Perubahan `ArsipProkopim.gs` baru berlaku sesudah ditempel ulang di script.google.com.
+- Pengajuan dan persetujuan caption/rilis belum dihitung sebagai kinerja harian.
+
+## Cara kerja
+
+- Kerjakan di cabang sendiri. Gabungkan ke `main` hanya atas permintaan pemilik; `main` langsung tayang.
+- Beberapa sesi dapat bekerja bersamaan: ambil `origin/main` terbaru sebelum mulai dan periksa PR yang terbuka.
+- Periksa tampilan pada lebar 375 px; sebagian besar pengguna memakai ponsel.
+- Bahasa dokumen dan layar singkat dan lugas. Jangan menambah kewajiban yang tidak diminta ke SOP atau juknis.
