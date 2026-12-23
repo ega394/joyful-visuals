@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { rekapKomunikasi, rentangPeriode, periksaCatatanTerbit, TARGET, BERITA_DICATAT_SEJAK, BERITA_TERBIT_SEJAK } from "../lib/indikatorKinerja.js";
 import { epochMulai } from "../lib/zona.js";
 import { samaPeran, kasubbagGabungan } from "../lib/plh.js";
+import UnggahInstagram from "./UnggahInstagram.jsx";
 import { sebutKasubbagProtokol, sebutKasubbagKomdokpim } from "../lib/sebutan.js";
 
 /**
@@ -12,7 +13,8 @@ import { sebutKasubbagProtokol, sebutKasubbagKomdokpim } from "../lib/sebutan.js
  * lib/indikatorKinerja.js; berkas ini hanya menampilkan dan merinci.
  *
  * Berita kegiatan dibaca dari akun Instagram resmi (@humas_tarakan) lewat
- * /api/room-booking?op=instagram. Kabag dan Kasubbag Komdokpim dapat
+ * /api/room-booking?op=instagram: dari berkas ekspor Meta Business Suite yang
+ * diunggah di sini, atau langsung bila tokennya terpasang. Kabag dan Kasubbag Komdokpim dapat
  * memilih postingan secara manual atau menolak tautan otomatis yang keliru;
  * pilihan itu tersimpan di agenda dan tercatat di riwayatnya. Berita yang
  * terbit di laman resmi, atau saat akun belum tersambung, dicatat manual
@@ -142,6 +144,8 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
   const [ig, setIg] = useState(null);          // { status, postingan } dari peladen
   const [pilih, setPilih] = useState(null);    // butir berita yang sedang dipilihkan postingannya
   const [catat, setCatat] = useState(null);    // butir berita yang waktu terbitnya sedang dicatat
+  const [unggah, setUnggah] = useState(false);
+  const [muatIg, setMuatIg] = useState(0);
 
   const rentang = rentangPeriode(jenis, acuan);
   // Hanya postingan yang mungkin cocok dengan acara periode ini: berita dapat
@@ -156,12 +160,12 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
       .then((d) => { if (!batal) setIg(d && d.status ? d : { status: { tersambung: false, alasan: d?.error || "Gagal memuat" }, postingan: [] }); })
       .catch((e) => { if (!batal) setIg({ status: { tersambung: false, alasan: e.message }, postingan: [] }); });
     return () => { batal = true; };
-  }, [ambil, sejak, sampai]);
+  }, [ambil, sejak, sampai, muatIg]);
   const igAktif = !!(ig && ig.status && ig.status.tersambung);
   const bolehAtur = !!upd && (role === "kabag" || samaPeran(role, "kasubbag_komdokpim"));
 
   const iku3 = useMemo(
-    () => rekapKomunikasi(events, { ...rentang, postingan: igAktif ? ig.postingan : null }),
+    () => rekapKomunikasi(events, { ...rentang, postingan: igAktif ? ig.postingan : null, cakupan: ig?.status?.cakupan || null }),
     [events, rentang.dari, rentang.sampai, igAktif, ig]
   );
   const nama = (u) => (allUsers || []).find((x) => x.username === u)?.nama || u || "—";
@@ -218,7 +222,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
               <Rincian label={igAktif ? "Berita terbit di Instagram · ≤ 24 jam sesudah acara" : "Berita kegiatan · ≤ 24 jam sesudah acara"} data={iku3.berita} />
             </div>
             {iku3.mendadak.kegiatan > 0 && <Mendadak m={iku3.mendadak} nilai={iku3.semua.persen} />}
-            <StatusInstagram ig={ig} />
+            <StatusInstagram ig={ig} onUnggah={bolehAtur ? () => setUnggah(true) : null} />
           </KartuIndikator>
         )}
       </div>
@@ -245,8 +249,8 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, lineHeight: 1.35 }}>{b.ev.namaAcara || "(tanpa nama acara)"}</div>
                   <div style={{ fontSize: 11.5, color: ABU, marginTop: 2, lineHeight: 1.5 }}>
-                    {b.jenis === "sambutan" ? "Naskah sambutan" : "Berita kegiatan"} · acara {fmtTanggal(b.ev.tanggal)} · PJ {nama(b.pj)}
-                    <br />Tenggat {fmtWaktu(b.tenggat)} · {b.jenis === "berita" && (igAktif || b.postingan) ? "Terbit" : "Selesai"} {fmtWaktu(b.selesai)}
+                    {b.jenis === "sambutan" ? "Naskah sambutan" : "Berita kegiatan"} · acara {fmtTanggal(b.ev.tanggal)} · PJ {nama(b.pj)}{b.belumTercakup ? " · di luar rentang berkas Instagram" : ""}
+                    <br />Tenggat {fmtWaktu(b.tenggat)} · {b.jenis === "berita" && ((igAktif && !b.belumTercakup) || b.postingan) ? "Terbit" : "Selesai"} {fmtWaktu(b.selesai)}
                   </div>
                   {b.jenis === "berita" && (
                     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 6 }}>
@@ -275,7 +279,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
           })}
           <div style={{ fontSize: 11, color: "#94A3B8", lineHeight: 1.6, marginTop: 10, borderTop: "1px solid #F1F5F9", paddingTop: 8 }}>
             {igAktif
-              ? <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {fmtTanggal(BERITA_TERBIT_SEJAK)}, dari jam terbit postingan di akun resmi. Kecocokan yang meragukan tidak dihitung sampai dipilih manual.{" "}</>
+              ? <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {fmtTanggal(BERITA_TERBIT_SEJAK)}, dari jam terbit postingan di akun resmi. {ig.status.cakupan && "Acara di luar rentang berkas yang diunggah dihitung dari jam terbit yang dicatat, atau jam persetujuan caption/rilis. "}Kecocokan yang meragukan tidak dihitung sampai dipilih manual.{" "}</>
               : <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {fmtTanggal(BERITA_DICATAT_SEJAK)}, dari jam terbit yang dicatat, atau jam persetujuan caption/rilis bila belum dicatat (Instagram belum tersambung).{" "}</>}
             Naskah sambutan dihitung untuk setiap agenda berjenis Sambutan, kecuali kegiatan mendadak (disetujui kurang dari 48 jam sebelum dimulai) mulai 1 Januari 2027. Layanan yang tenggatnya belum lewat belum masuk hitungan.
           </div>
@@ -288,6 +292,8 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
             setPilih(null);
           }} />
       )}
+      {unggah && <UnggahInstagram events={events} ambil={ambil} onTutup={() => setUnggah(false)}
+        onTersimpan={() => { setUnggah(false); setMuatIg((n) => n + 1); }} />}
       {catat && (
         <CatatTerbit ev={catat.ev} onTutup={() => setCatat(null)}
           onSimpan={(c) => {
@@ -306,7 +312,10 @@ const tombolKecil = {
 
 const geserTanggal = (tgl, hari) => new Date(Date.parse(tgl + "T00:00:00Z") + hari * 86400000).toISOString().slice(0, 10);
 
-function StatusInstagram({ ig }) {
+const rentangCakupan = (c) => fmtTanggal(new Date(c.dari + 8 * 3600000).toISOString().slice(0, 10)) + " – "
+  + fmtTanggal(new Date(c.sampai - 1 + 8 * 3600000).toISOString().slice(0, 10));
+
+function StatusInstagram({ ig, onUnggah }) {
   if (!ig) return <div style={{ fontSize: 11.5, color: ABU, marginTop: 10 }}>Memeriksa akun Instagram resmi…</div>;
   const s = ig.status || {};
   const ok = !!s.tersambung;
@@ -315,10 +324,13 @@ function StatusInstagram({ ig }) {
       background: ok ? "#F0FDF4" : "#FFFBEB", color: ok ? "#166534" : "#92400E", border: "1px solid " + (ok ? "#BBF7D0" : "#FDE68A") }}>
       <span aria-hidden="true">📸</span>
       <span>
-        {ok
-          ? <>Terhubung ke <b>@{s.username || "akun resmi"}</b> · diperbarui {fmtWaktu(Date.parse(s.sinkron_at))}</>
-          : <>Instagram belum tersambung — berita dihitung dari jam terbit yang dicatat, atau jam persetujuan caption bila belum dicatat. {s.alasan || s.galat || ""}</>}
+        {ok && s.sumber === "unggahan"
+          ? <>Berita @{s.username} dari berkas unggahan: <b>{(s.cakupan || []).map(rentangCakupan).join("; ")}</b> · diunggah {fmtWaktu(Date.parse(s.sinkron_at))}</>
+          : ok ? <>Terhubung ke <b>@{s.username || "akun resmi"}</b> · diperbarui {fmtWaktu(Date.parse(s.sinkron_at))}</>
+          : <>Belum ada data Instagram — berita dihitung dari jam terbit yang dicatat, atau jam persetujuan caption bila belum dicatat. {s.alasan || s.galat || ""}</>}
         {ok && s.galat && <><br />⚠️ {s.galat}</>}
+        {onUnggah && (!ok || s.sumber === "unggahan") && <><br />
+          <button onClick={onUnggah} style={{ ...tombolKecil, marginTop: 6 }}>Unggah berkas ekspor Instagram</button></>}
       </span>
     </div>
   );

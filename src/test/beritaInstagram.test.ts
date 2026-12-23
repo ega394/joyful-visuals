@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { kataKunci, skorKecocokan, cocokkanBerita, YAKIN } from "../lib/beritaInstagram.js";
+import { kataKunci, akarKata, tanggalDiCaption, skorKecocokan, cocokkanBerita, YAKIN } from "../lib/beritaInstagram.js";
 import { rekapKomunikasi } from "../lib/indikatorKinerja.js";
 import { jalurBerikut, sinkronPostingan, perpanjangToken, bacaPostingan } from "../../api/_instagram.mjs";
 
@@ -45,6 +45,24 @@ describe("pencocokan postingan @humas_tarakan dengan agenda", () => {
     const h = cocokkanBerita([acara()], [post("E", "Pembangunan jembatan Gunung di Tarakan terus berlanjut.", SELESAI + J)]).get(1)!;
     expect(h.post).toBeNull();
     expect(h.kandidat.map((k: { post: { id: string } }) => k.post.id)).toEqual(["E"]);
+  });
+
+  it("kata berimbuhan dan tanggal acara di caption dikenali", () => {
+    expect(["peresmian", "meresmikan", "diresmikan"].map(akarKata)).toEqual(["resmi", "resmi", "resmi"]);
+    expect(["pelantikan", "melantik", "penyerahan", "menyerahkan"].map(akarKata)).toEqual(["lanti", "lanti", "serah", "serah"]);
+    expect([...tanggalDiCaption("Rabu (30/9/2026), Selasa (3/11), pukul 10/12", "2026")]).toEqual(["2026-09-30", "2026-11-03"]);
+  });
+
+  it("tanggal acara yang sama menguatkan; tanggal berbeda tidak pernah ditautkan otomatis", () => {
+    const ev = acara({ statusWK: null, statusWWK: "hadir", namaAcara: "Pelantikan Pengurus Pemaaf dan Pembukaan MTQ Mualaf", lokasi: "", penyelenggara: "" });
+    const teks = (tgl: string) => `Wakil Wali Kota melantik pengurus Persaudaraan Mualaf, Senin (${tgl}).`;
+    expect(skorKecocokan(ev, post("A", teks("2/11/2026"), SELESAI))).toBeGreaterThanOrEqual(YAKIN);
+    expect(skorKecocokan(ev, post("B", teks("2/11/2026").replace(/\(.*\)/, ""), SELESAI))).toBeLessThan(YAKIN);
+    expect(skorKecocokan(acara(), post("C", "Peresmian Jembatan Gunung Lingkas, Selasa (3/11/2026)", SELESAI))).toBeLessThan(YAKIN);
+    // Caption hanya menyebut pimpinan lain → tidak ditautkan otomatis.
+    expect(skorKecocokan(ev, post("E", teks("2/11/2026").replace("Wakil ", ""), SELESAI))).toBeLessThan(YAKIN);
+    // Hanya tanggalnya yang sama: bukan bukti.
+    expect(skorKecocokan(ev, post("D", "Panen raya di Juata, Senin (2/11/2026)", SELESAI))).toBeLessThan(0.3);
   });
 
   it("pilihan manual menang; postingan yang ditolak dilewati", () => {
@@ -255,6 +273,7 @@ describe("api/_instagram.mjs", () => {
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
       const u = new URL(url);
       if (!u.pathname.endsWith("/instagram_postingan")) return lama(url, init);
+      if (u.searchParams.get("id") === "like.cakupan:*") return new Response("[]", { status: 200 });
       diminta.push(u.searchParams);
       const dari = Number(u.searchParams.get("offset")), n = Math.max(0, Math.min(1000, 1200 - dari));
       return new Response(JSON.stringify(Array.from({ length: n }, (_, i) => ({ id: String(dari + i) }))), { status: 200 });
