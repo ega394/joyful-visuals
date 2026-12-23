@@ -14,7 +14,7 @@
  * 24 jam sesudah acara; kegiatan yang diwakilkan ke pejabat lain tidak dihitung.
  * Keputusan Kabag (23 Desember 2026), berlaku untuk semua periode:
  *
- * IKU 3 — tiga satuan layanan. Yang diukur adalah saat pekerjaan selesai DI
+ * IKU 3 — dua satuan layanan. Yang diukur adalah saat pekerjaan selesai DI
  * TANGAN tim komunikasi, bukan lamanya menunggu pihak lain:
  *
  *  Naskah sambutan  setiap agenda tayang berjenis Sambutan. Selesai = saat versi
@@ -36,9 +36,8 @@
  *                   Kehadiran yang belum dikonfirmasi dianggap hadir bila berita
  *                   yang tertaut menyebut WK atau WWK. Catatan kehadiran di
  *                   agenda tidak diubah.
- *  Dokumentasi      agenda yang sama, sejak DOKUMENTASI_SEJAK. Terpenuhi bila
- *                   beritanya sudah ada, atau tautan foto/videonya dicatat
- *                   (`dokumentasi`) sampai batas pencatatan.
+ *                   Dokumentasi menyatu dengan publikasi: yang sudah terbit
+ *                   berarti sudah terdokumentasikan (keputusan Kabag).
  *
  * "Belum tercatat" tidak sama dengan "terlambat": sampai akhir hari kerja
  * ketiga sesudah acara layanannya menunggu catatan dan tidak dihitung. Sesudah
@@ -69,13 +68,10 @@ export const BERITA_DICATAT_SEJAK = "2026-10-23";
 // untuk periode yang tercakup berkas ekspor: seluruh isi berkas dihitung.
 export const BERITA_TERBIT_SEJAK = "2026-10-01";
 
-// Dokumentasi dihitung sejak tautannya dapat dicatat di aplikasi.
-export const DOKUMENTASI_SEJAK = "2026-12-24";
-
 export const BATAS_MENDADAK_JAM_KERJA = 24;
 export const BATAS_CATATAN_HARI_KERJA = 3;
 
-export const JENIS_LAYANAN = { sambutan: "Naskah sambutan", berita: "Berita kegiatan", dokumentasi: "Dokumentasi" };
+export const JENIS_LAYANAN = { sambutan: "Naskah sambutan", berita: "Publikasi dan dokumentasi" };
 export const PENGECUALIAN = { tidak_publikasi: "Tidak untuk dipublikasikan", luar_kendali: "Di luar kendali Komdok" };
 
 const JAM = 3600000;
@@ -211,19 +207,12 @@ export function periksaCatatanNaskah(ev, { lokal, adaBerkas }, sekarang = Date.n
   return { selesai_at: new Date(t).toISOString() };
 }
 
-/** Memeriksa tautan foto/video: { galat } atau { tautan }. */
-export function periksaTautan(isi) {
-  let url = null;
-  try { url = new URL(String(isi || "").trim()); } catch { /* galat di bawah */ }
-  return url && ["https:", "http:"].includes(url.protocol) ? { tautan: url.href } : { galat: "Tempel tautan yang lengkap, diawali https://" };
-}
-
 function nilaiStatus(selesai, tenggat, batasCatatan, sekarang) {
   if (selesai != null) return selesai <= tenggat ? "tepat" : "terlambat";
   return sekarang <= tenggat ? "berjalan" : sekarang < batasCatatan ? "menunggu_catatan" : "belum";
 }
 
-/** Satuan layanan komunikasi pimpinan dari satu agenda (0 sampai 3 butir). */
+/** Satuan layanan komunikasi pimpinan dari satu agenda (0 sampai 2 butir). */
 export function layananKomunikasi(ev, sekarang = Date.now(), terbitSemua = null, cakupan = null) {
   if (!ev || ev.alur !== "disetujui") return [];
   const mulai = epochMulai(ev);
@@ -288,17 +277,6 @@ export function layananKomunikasi(ev, sekarang = Date.now(), terbitSemua = null,
     }),
   });
 
-  if (dihitung && ev.tanggal >= DOKUMENTASI_SEJAK) {
-    // Berita yang sudah ada membuktikan liputannya, walaupun beritanya terlambat.
-    const dariBerita = selesai !== null || takTerukur;
-    const d = Date.parse(ev.dokumentasi?.pada || "");
-    const dicatatAt = Number.isNaN(d) ? null : d;
-    tambah({
-      jenis: "dokumentasi", tenggat: batasCatatan, selesai: dicatatAt, dariBerita, dokumentasi: ev.dokumentasi || null,
-      status: dariBerita ? "tepat" : nilaiStatus(dicatatAt, batasCatatan, batasCatatan, sekarang),
-      pj: ev.dokumentasi?.oleh || null,
-    });
-  }
   return out;
 }
 
@@ -343,7 +321,6 @@ export function rekapKomunikasi(events, { dari, sampai, sekarang = Date.now(), p
     semua: hitung(butir),
     sambutan: hitung(butir.filter((b) => b.jenis === "sambutan")),
     berita: hitung(butir.filter((b) => b.jenis === "berita")),
-    dokumentasi: hitung(butir.filter((b) => b.jenis === "dokumentasi")),
   };
 }
 

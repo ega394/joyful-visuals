@@ -62,7 +62,7 @@ import { DAFTAR_ZONA, zonaAcara, zonaPerangkat, jamMenurut, fmtJamZona, fmtJamDu
 import { pengisiEvaluasi, faktaEvaluasi, galatFakta } from "./lib/standarProtokol.js";
 import { hitungCPI, KRITERIA } from "./lib/rekapEvaluasi.js";
 import FaktaKegiatan from "./components/FaktaKegiatan.jsx";
-import { periksaTautan, JENIS_LAYANAN, PENGECUALIAN } from "./lib/indikatorKinerja.js";
+import { JENIS_LAYANAN, PENGECUALIAN } from "./lib/indikatorKinerja.js";
 
 // ═══════════════════════════════════════════════════════
 // PENDAFTARAN AKUN (Register → Menunggu Persetujuan Kabag)
@@ -1382,13 +1382,10 @@ function appendTimelineEntries(prevEv, patch, actor) {
   if (patch.beritaTolak !== undefined && (patch.beritaTolak || []).length > (prevEv.beritaTolak || []).length) {
     out.push({ ...base, action: "berita_ditolak", note: (patch.beritaTolak || []).slice(-1)[0] || null });
   }
-  // Catatan naskah di luar aplikasi, tautan dokumentasi, dan pengecualian IKU 3.
+  // Catatan naskah di luar aplikasi dan pengecualian IKU 3.
   if (patch.sambutanLuar !== undefined && JSON.stringify(patch.sambutanLuar) !== JSON.stringify(prevEv.sambutanLuar || null)) {
     const n = patch.sambutanLuar;
     out.push({ ...base, action: n ? "naskah_dicatat" : "naskah_catatan_dibatalkan", note: n ? "Selesai " + fmtTimelineAt(n.selesai_at) + (n.nama ? " · " + n.nama : "") : null });
-  }
-  if (patch.dokumentasi !== undefined && JSON.stringify(patch.dokumentasi) !== JSON.stringify(prevEv.dokumentasi || null)) {
-    out.push({ ...base, action: patch.dokumentasi ? "dokumentasi_dicatat" : "dokumentasi_dihapus", note: patch.dokumentasi ? patch.dokumentasi.tautan : null });
   }
   if (patch.komunikasiKecuali !== undefined) {
     const baru = patch.komunikasiKecuali || {}, lama = prevEv.komunikasiKecuali || {};
@@ -4561,7 +4558,6 @@ function EvaluasiModal({ev, onClose, onSave, currentUser}){
   // Petugas protokol menjawab fakta, bukan angka, dan tanpa jawaban bawaan.
   const[fakta,setFakta]=React.useState(existing.submitted?faktaEvaluasi(existing):{});
   const[galat,setGalat]=React.useState("");
-  const[tautanDok,setTautanDok]=React.useState(ev.dokumentasi?.tautan||"");
   const[catatan,setCatatan]=React.useState(existing.catatan||"");
   const[submitted,setSubmitted]=React.useState(!!existing.submitted);
 
@@ -4580,11 +4576,8 @@ function EvaluasiModal({ev, onClose, onSave, currentUser}){
     const g=isKominfo?null:galatFakta(fakta,catatan);
     setGalat(g||"");
     if(g)return;
-    // Tautan foto/video boleh dikosongkan: berita yang terbit sudah cukup.
-    const dok=isKominfo&&tautanDok.trim()?periksaTautan(tautanDok):null;
-    if(dok?.galat){setGalat(dok.galat);return;}
     const entry={...(isKominfo?Object.fromEntries(Object.entries(scores).map(([i,v])=>["s"+i,v])):{fakta}),catatan,submitted:true,tipe:tipeTugas,savedAt:new Date().toISOString()};
-    onSave(entry,dok&&dok.tautan!==ev.dokumentasi?.tautan?dok.tautan:null);
+    onSave(entry);
     setSubmitted(true);
   };
 
@@ -4657,11 +4650,6 @@ function EvaluasiModal({ev, onClose, onSave, currentUser}){
             })}
           </div>}
 
-          {isKominfo&&<div style={{marginTop:16}}>
-            <label htmlFor="tautan-dokumentasi" style={{display:"block",fontSize:12,color:"#475569",fontWeight:700,marginBottom:6,letterSpacing:0.5}}>TAUTAN FOTO / VIDEO (Opsional)</label>
-            <input id="tautan-dokumentasi" type="url" inputMode="url" autoComplete="off" placeholder="https://" value={tautanDok} onChange={e=>{setTautanDok(e.target.value);setGalat("");}} style={{...inp,fontSize:16,boxSizing:"border-box"}}/>
-            <div style={{fontSize:12,color:"#64748B",marginTop:5,lineHeight:1.5}}>Isi bila acara ini tidak diberitakan. Bila beritanya sudah terbit, dokumentasi otomatis terpenuhi.</div>
-          </div>}
           {/* Catatan */}
           <div style={{marginTop:16,marginBottom:4}}>
             <label htmlFor="catatan-evaluasi" style={{display:"block",fontSize:12,color:"#475569",fontWeight:700,marginBottom:6,letterSpacing:0.5}}>{!isKominfo&&Object.values(fakta).includes("luar")?"CATATAN (wajib: apa yang di luar kendali protokol)":"CATATAN / SARAN (Opsional)"}</label>
@@ -8803,11 +8791,11 @@ export default function App(){
 
   // ── Simpan penugasan personil ──
   // ── Simpan evaluasi pasca kegiatan ──
-  const saveEvaluasi=(evId, entry, tautanDok)=>{
+  const saveEvaluasi=(evId, entry)=>{
     const ev=events.find(e=>e.id===evId);
     const existing=ev?.evaluasi||{};
     const updated={...existing,[user.username]:entry};
-    upd(evId,{evaluasi:updated,...(tautanDok?{dokumentasi:{tautan:tautanDok,oleh:user.username,pada:entry.savedAt}}:{})});
+    upd(evId,{evaluasi:updated});
     showT("Evaluasi berhasil dikirim ✓");
   };
 
@@ -13505,7 +13493,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
     {evaluasiEv&&<EvaluasiModal
       ev={evaluasiEv}
       onClose={()=>setEvaluasiEv(null)}
-      onSave={(entry,tautanDok)=>{saveEvaluasi(evaluasiEv.id,entry,tautanDok);}}
+      onSave={(entry)=>{saveEvaluasi(evaluasiEv.id,entry);}}
       currentUser={user}
     />}
 
