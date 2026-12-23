@@ -1,0 +1,204 @@
+import React from "react";
+import { susunKinerjaHarian, teksBot, ROLE_LABEL, labelBulan, tanggalPanjang, namaHari } from "./lib/kinerjaHarian.js";
+import { samaPeran } from "./lib/plh.js";
+
+// ══════════════════════════════════════════════════════════════════
+// GENERATOR KINERJA HARIAN — sesuai juknis e-Kinerja harian BKPSDM
+// (rencana aksi → progres harian dengan jam → realisasi + bukti dukung).
+// Sumber: riwayat alur agenda (siapa menginput, memverifikasi, menugaskan,
+// menyetujui, mengesahkan sambutan, pada jam berapa) dan penugasan personel.
+// Hanya menyusun teks; pengisian ke e-Kinerja tetap dilakukan pegawai.
+// ══════════════════════════════════════════════════════════════════
+
+const NAVY = "#0A1628", GOLD = "#C9A84C";
+const PERAN_KINERJA = Object.keys(ROLE_LABEL);
+
+// Siapa boleh menyusun kinerja harian siapa.
+function pegawaiTerpilih(user, role, allUsers) {
+  const semua = (allUsers || []).filter(u => u && !u.disabled && PERAN_KINERJA.includes(u.role));
+  const diri = semua.find(u => u.username === user?.username) || (user ? { username: user.username, nama: user.nama || user.username, jabatan: user.jabatan || "", role } : null);
+  let bawahan = [];
+  if (role === "kabag" || role === "superadmin") bawahan = semua;
+  else if (role === "kasubbag_protokol") {
+    const peran = ["staf", "pramu_tamu", "admin_rk", "admin_undangan", ...(samaPeran(role, "kasubbag_komdokpim") ? ["timkom"] : [])];
+    bawahan = semua.filter(u => peran.includes(u.role));
+  } else if (role === "kasubbag_komdokpim") bawahan = semua.filter(u => u.role === "timkom");
+  const out = [];
+  [diri, ...bawahan].forEach(u => { if (u && !out.some(x => x.username === u.username)) out.push(u); });
+  return out.map(u => ({ username: u.username, nama: u.nama || u.username, jabatan: u.jabatan || "", role: u.role === "superadmin" ? "kabag" : u.role }));
+}
+
+const bulanIni = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7);
+const hariIni = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+const tsv = rows => rows.map(r => r.map(c => String(c ?? "").replace(/[\t\n]+/g, " ")).join("\t")).join("\n");
+
+function salin(teks, setTanda, kunci) {
+  const tandai = () => { setTanda(kunci); setTimeout(() => setTanda(""), 2000); };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(teks).then(tandai).catch(() => cadangan());
+  else cadangan();
+  function cadangan() {
+    const ta = document.createElement("textarea");
+    ta.value = teks; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); tandai(); } catch { /* biarkan */ }
+    document.body.removeChild(ta);
+  }
+}
+
+export default function KinerjaHarianGenerator({ events, user, role, allUsers, isMobile }) {
+  const daftar = React.useMemo(() => pegawaiTerpilih(user, role, allUsers), [user, role, allUsers]);
+  const [bulan, setBulan] = React.useState(bulanIni);
+  const [siapa, setSiapa] = React.useState(user?.username || "");
+  const [ringkas, setRingkas] = React.useState(true);
+  const [laporan, setLaporan] = React.useState(false);
+  const [tanda, setTanda] = React.useState("");
+
+  const pegawai = daftar.find(p => p.username === siapa) || daftar[0];
+  const hasil = React.useMemo(() => {
+    if (!pegawai || !/^\d{4}-\d{2}$/.test(bulan)) return null;
+    return susunKinerjaHarian({ jadwal: events || [], pegawai, bulan, opsi: { ringkas, laporanBulanan: laporan } });
+  }, [events, pegawai, bulan, ringkas, laporan]);
+
+  const today = hariIni();
+  const tabelHarian = () => [["No", "Nama Aktivitas", "Tanggal", "Waktu", "Capaian Kuantitas", "Satuan", "Rencana Aksi (Aktivitas Bulanan)", "Jenis"],
+    ...hasil.baris.map(x => [x.no, x.aktivitas, tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.kuantitas, x.satuan, x.noRA + ". " + x.raNama, x.jenis])];
+  const tabelRA = () => [["No", "Rencana Aksi", "Jenis Rencana Aksi", "Target Kuantitas", "Satuan Kuantitas", "Target Waktu", "Satuan Waktu"],
+    ...hasil.rencanaAksi.map(r => [r.no, r.nama, r.jenis, r.target, r.satuan, r.targetWaktu, r.satuanWaktu])];
+  const unduhCSV = () => {
+    const csv = "\ufeff" + tabelHarian().map(r => r.map(c => { const s = String(c ?? ""); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(";")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = "kinerja-harian-" + bulan + "-" + String(pegawai.nama).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+
+  const kartu = { background: "white", borderRadius: 14, padding: "16px 18px", marginBottom: 14, border: "1.5px solid #E2E8F0", boxShadow: "0 2px 8px rgba(0,0,0,0.04)" };
+  const label = { display: "block", fontSize: 13, color: "#64748B", fontWeight: 600, marginBottom: 4 };
+  const masukan = { width: "100%", padding: "9px 11px", borderRadius: 8, border: "1.5px solid #E2E8F0", fontSize: 14, color: NAVY, boxSizing: "border-box", minHeight: 42, background: "white" };
+  const tombol = (utama) => ({ padding: "8px 14px", borderRadius: 8, border: utama ? "none" : "1.5px solid #CBD5E1", background: utama ? NAVY : "white", color: utama ? "white" : NAVY, fontWeight: 700, fontSize: 13, cursor: "pointer", minHeight: 40 });
+  const th = { textAlign: "left", fontSize: 12, color: "#64748B", fontWeight: 700, padding: "8px 8px", borderBottom: "2px solid " + NAVY, verticalAlign: "bottom" };
+  const td = { fontSize: 13, color: NAVY, padding: "8px 8px", borderBottom: "1px solid #E2E8F0", verticalAlign: "top" };
+  const kuant = hasil ? hasil.baris.reduce((s, x) => s + (x.jenis === "Trajectory" ? x.kuantitas : 0), 0) : 0;
+
+  return (
+    <div style={{ maxWidth: 980, margin: "0 auto" }}>
+      <div style={{ background: "linear-gradient(135deg," + NAVY + ",#1A2F50)", borderRadius: 16, padding: "20px 22px", marginBottom: 16 }}>
+        <div style={{ fontSize: 16, fontWeight: 800, color: "white" }}>Kinerja Harian (juknis BKPSDM)</div>
+        <div style={{ fontSize: 13, color: "rgba(255,255,255,0.7)", marginTop: 4, lineHeight: 1.5 }}>
+          Disusun otomatis dari agenda yang tercatat: rencana aksi, kegiatan harian dengan tanggal dan jam, kuantitas, dan bukti dukung. Periksa dulu sebelum diisikan ke e-Kinerja.
+        </div>
+      </div>
+
+      <div style={kartu}>
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 2fr", gap: 12 }}>
+          <div>
+            <label style={label}>Bulan</label>
+            <input type="month" value={bulan} onChange={e => setBulan(e.target.value)} style={masukan} />
+          </div>
+          <div>
+            <label style={label}>Pegawai</label>
+            <select value={pegawai?.username || ""} onChange={e => setSiapa(e.target.value)} style={masukan} disabled={daftar.length < 2}>
+              {daftar.map(p => <option key={p.username} value={p.username}>{p.nama} · {ROLE_LABEL[p.role] || p.role}</option>)}
+            </select>
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginTop: 12, fontSize: 13, color: NAVY }}>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer" }}>
+            <input type="checkbox" checked={ringkas} onChange={e => setRingkas(e.target.checked)} /> Gabungkan aktivitas sejenis per hari
+          </label>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer" }}>
+            <input type="checkbox" checked={laporan} onChange={e => setLaporan(e.target.checked)} /> Tambah rencana aksi laporan bulanan
+          </label>
+        </div>
+      </div>
+
+      {hasil && (
+        <>
+          <div style={{ ...kartu, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 8 }}>
+            {[[hasil.baris.length, "progres harian"], [hasil.rencanaAksi.length, "rencana aksi"], [new Set(hasil.baris.map(x => x.tanggal)).size, "hari terisi"], [kuant, "total kuantitas"]].map(([n, l]) => (
+              <div key={l}><div style={{ fontSize: 26, fontWeight: 800, color: NAVY }}>{n}</div><div style={{ fontSize: 12, color: "#64748B" }}>{l} · {labelBulan(bulan)}</div></div>
+            ))}
+          </div>
+
+          <div style={kartu}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>1. Daftar rencana aksi</div>
+              <button style={tombol(false)} onClick={() => salin(tsv(tabelRA()), setTanda, "ra")}>{tanda === "ra" ? "Tersalin" : "Salin tabel"}</button>
+            </div>
+            <div style={{ fontSize: 12, color: "#64748B", marginBottom: 8 }}>Disusun dulu di e-Kinerja (menu SKP, Penilaian, Rencana Aksi), di bawah RHK yang sesuai.</div>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead><tr><th style={th}>No</th><th style={th}>Rencana aksi</th><th style={th}>Jenis</th><th style={th}>Target</th><th style={th}>Waktu</th></tr></thead>
+                <tbody>
+                  {hasil.rencanaAksi.length ? hasil.rencanaAksi.map(r => (
+                    <tr key={r.kunci}><td style={td}>{r.no}</td><td style={td}>{r.nama}</td><td style={td}>{r.jenis}</td><td style={{ ...td, whiteSpace: "nowrap" }}>{r.target} {r.satuan}</td><td style={{ ...td, whiteSpace: "nowrap" }}>{r.targetWaktu} hari</td></tr>
+                  )) : <tr><td style={td} colSpan={5}>Tidak ada kegiatan untuk pegawai ini pada {labelBulan(bulan)}.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style={kartu}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>2. Daftar pelaksanaan kinerja harian</div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button style={tombol(true)} onClick={() => salin(tsv(tabelHarian()), setTanda, "harian")} disabled={!hasil.baris.length}>{tanda === "harian" ? "Tersalin" : "Salin untuk Excel"}</button>
+                <button style={tombol(false)} onClick={unduhCSV} disabled={!hasil.baris.length}>Unduh CSV</button>
+              </div>
+            </div>
+            <div style={{ fontSize: 12, color: "#64748B", marginBottom: 8 }}>Satu baris satu progres harian. Realisasi trajectory diisi kuantitasnya setelah kegiatan terlaksana, lalu lampirkan tautan bukti dukung.</div>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: isMobile ? 640 : 0 }}>
+                <thead><tr><th style={th}>No</th><th style={th}>Tanggal</th><th style={th}>Waktu</th><th style={th}>Nama kegiatan harian</th><th style={th}>Kuantitas</th><th style={th}>RA</th></tr></thead>
+                <tbody>
+                  {hasil.baris.map(x => (
+                    <tr key={x.no} style={{ background: x.tanggal > today ? "#FFFBEB" : undefined }}>
+                      <td style={td}>{x.no}</td>
+                      <td style={{ ...td, whiteSpace: "nowrap" }}>{namaHari(x.tanggal)}, {tanggalPanjang(x.tanggal)}</td>
+                      <td style={{ ...td, whiteSpace: "nowrap" }}>{x.mulai}–{x.selesai}</td>
+                      <td style={td}>{x.aktivitas}{x.tanggal > today && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: "#92400E" }}>belum terlaksana</span>}</td>
+                      <td style={{ ...td, whiteSpace: "nowrap" }}>{x.jenis === "Trajectory" ? x.kuantitas + " " + x.satuan : "tahap"}</td>
+                      <td style={td}>{x.noRA}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style={kartu}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: NAVY, marginBottom: 8 }}>3. Bukti dukung per rencana aksi</div>
+            {hasil.rencanaAksi.map(r => {
+              const rows = hasil.baris.filter(x => x.ra === r.kunci);
+              const teks = tsv([["Periode Kinerja", labelBulan(bulan)], ["Nama Rencana Aksi", r.no + ". " + r.nama], [], ["Tanggal", "Waktu", "Uraian", "Realisasi"],
+                ...rows.map(x => [tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.aktivitas, x.jenis === "Trajectory" ? x.kuantitas + " " + x.satuan : (x.kuantitas ? "1 Laporan" : "")])]);
+              return (
+                <div key={r.kunci} style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", padding: "8px 0", borderBottom: "1px solid #F1F5F9", flexWrap: "wrap" }}>
+                  <div style={{ fontSize: 13, color: NAVY }}>{r.no}. {r.nama} <span style={{ color: "#64748B" }}>· {rows.length} baris</span></div>
+                  <button style={tombol(false)} onClick={() => salin(teks, setTanda, "b" + r.kunci)}>{tanda === "b" + r.kunci ? "Tersalin" : "Salin bukti dukung"}</button>
+                </div>
+              );
+            })}
+            <div style={{ fontSize: 12, color: "#64748B", marginTop: 8 }}>Tempel ke dokumen, tambahkan foto undangan dan foto kegiatan, unggah ke Google Drive, lalu isikan tautannya di e-Kinerja.</div>
+          </div>
+
+          <div style={kartu}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>4. Teks untuk bot pengisi</div>
+              <button style={tombol(false)} onClick={() => salin(teksBot(hasil.baris), setTanda, "bot")} disabled={!hasil.baris.length}>{tanda === "bot" ? "Tersalin" : "Salin teks"}</button>
+            </div>
+            <div style={{ fontSize: 12, color: "#64748B", marginBottom: 8 }}>
+              Format: <code style={{ background: "#E2E8F0", padding: "1px 5px", borderRadius: 3 }}>tanggal | jam mulai-selesai | nomor rencana aksi | nama kegiatan | kuantitas</code>
+            </div>
+            <textarea readOnly value={teksBot(hasil.baris)} rows={Math.min(hasil.baris.length + 1, 10)}
+              style={{ width: "100%", padding: 12, borderRadius: 8, border: "1.5px solid #E2E8F0", fontSize: 12, fontFamily: "'Courier New', monospace", lineHeight: 1.6, boxSizing: "border-box", color: NAVY }} />
+          </div>
+        </>
+      )}
+      <div style={{ fontSize: 12, color: "#94A3B8", textAlign: "center", margin: "6px 0 18px" }}>
+        Jam aktivitas di aplikasi diambil dari waktu tombol ditekan (Wita). Jam kegiatan lapangan dari jadwal acara{" "}
+        <span style={{ color: GOLD }}>·</span> agenda yang dibatalkan tidak dihitung.
+      </div>
+    </div>
+  );
+}

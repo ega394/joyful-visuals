@@ -1,0 +1,334 @@
+// ============================================================
+//  kinerjaHarian.js — Mesin penyusun isian Kinerja Harian sesuai juknis
+//  e-Kinerja harian BKPSDM Kota Tarakan (Oktober 2026), dari data agenda
+//  Prokopim Hibot: riwayat alur (ev.timeline) dan penugasan personel.
+//
+//  Dipakai KinerjaHarianGenerator.jsx (menu Laporan & Tools > E-Kinerja).
+//
+//  Masukan:
+//    jadwal  : [{ id, tanggal, jam, jamSelesai, zona, namaAcara, alur,
+//                 personil:[username], timeline:[{at, actor, action, actor_role}] }]
+//    pegawai : { username, nama, jabatan, role }
+//    bulan   : "YYYY-MM"
+//    opsi    : { durasiLapangan:120, durasiAdmin:30, laporanBulanan:false, ringkas:true,
+//                namaRA:{kunci:"nama"}, rhk:{kunci:"nomor RHK"} }
+//
+//  Keluaran:
+//    { baris:[...], rencanaAksi:[...] }
+//    baris  : { tanggal, mulai, selesai, aktivitas, kuantitas, satuan,
+//               ra, raNama, jenis, acara, sumber }
+// ============================================================
+
+export const ROLE_LABEL = {
+  kabag: "Kepala Bagian",
+  kasubbag_protokol: "Kasubbag Protokol",
+  kasubbag_komdokpim: "Kasubbag Komunikasi Pimpinan",
+  admin_rk: "Staf Protokol (input agenda)",
+  admin_undangan: "Admin undangan",
+  staf: "Staf Protokol",
+  pramu_tamu: "Pramu Tamu",
+  timkom: "Staf Komunikasi Pimpinan",
+  ajudan_walikota: "Ajudan Wali Kota",
+  ajudan_wakilwalikota: "Ajudan Wakil Wali Kota",
+  sespri_walikota: "Sespri Wali Kota",
+  sespri_wakilwalikota: "Sespri Wakil Wali Kota",
+  walpri: "Walpri / Sespri",
+};
+
+// Rencana aksi baku. Nama bisa diganti pengguna (opsi.namaRA).
+// Semua trajectory (selesai dalam 1 hari, dihitung per kuantitas),
+// kecuali "laporan" yang non-trajectory (bertahap, satuan "Kegiatan").
+export const RA = {
+  input:       { nama: "Menginput dan mengadministrasikan usulan agenda pimpinan pada aplikasi Prokopim Hibot", satuan: "Agenda", jenis: "Trajectory" },
+  verifikasi:  { nama: "Memverifikasi usulan agenda pimpinan sebelum diteruskan kepada Kepala Bagian", satuan: "Agenda", jenis: "Trajectory" },
+  penugasan:   { nama: "Menetapkan penugasan personel pada kegiatan pimpinan", satuan: "Penugasan", jenis: "Trajectory" },
+  persetujuan: { nama: "Menelaah dan menyetujui jadwal kegiatan pimpinan", satuan: "Agenda", jenis: "Trajectory" },
+  naskahSusun: { nama: "Menyusun dan memeriksa naskah sambutan pimpinan", satuan: "Naskah", jenis: "Trajectory" },
+  naskahSah:   { nama: "Menelaah dan mengesahkan naskah sambutan pimpinan", satuan: "Naskah", jenis: "Trajectory" },
+  publikasi:   { nama: "Menyeleksi dan menetapkan berita kegiatan pimpinan untuk dipublikasikan", satuan: "Berita", jenis: "Trajectory" },
+  konfirmasi:  { nama: "Mengoordinasikan konfirmasi kehadiran dan pendelegasian agenda pimpinan", satuan: "Agenda", jenis: "Trajectory" },
+  lapangan:    { nama: "Melaksanakan tugas pendampingan pada kegiatan pimpinan", satuan: "Kegiatan", jenis: "Trajectory" },
+  laporan:     { nama: "Menyusun laporan kegiatan pimpinan bulanan", satuan: "Kegiatan", jenis: "Non-Trajectory" },
+};
+
+// Nama rencana aksi lapangan menyesuaikan peran.
+const RA_LAPANGAN = {
+  kabag: "Mengendalikan pelaksanaan keprotokolan dan komunikasi pimpinan pada kegiatan pimpinan",
+  kasubbag_protokol: "Mengoordinasikan pelaksanaan keprotokolan pada kegiatan pimpinan",
+  kasubbag_komdokpim: "Mengoordinasikan peliputan dan dokumentasi kegiatan pimpinan",
+  staf: "Melaksanakan pendampingan keprotokolan pada kegiatan pimpinan",
+  admin_rk: "Melaksanakan pendampingan keprotokolan pada kegiatan pimpinan",
+  timkom: "Melaksanakan peliputan dan dokumentasi kegiatan pimpinan",
+  ajudan_walikota: "Mendampingi Wali Kota pada kegiatan pimpinan",
+  ajudan_wakilwalikota: "Mendampingi Wakil Wali Kota pada kegiatan pimpinan",
+};
+
+// Kalimat aktivitas lapangan per peran (dirotasi agar tidak seragam).
+const T_LAPANGAN = {
+  kabag: [
+    a => `Mengendalikan pelaksanaan keprotokolan pada kegiatan ${a}`,
+    a => `Memantau dan mengarahkan tim protokol dan komunikasi pimpinan pada kegiatan ${a}`,
+    a => `Mendampingi pimpinan dan mengoordinasikan tim pada kegiatan ${a}`,
+  ],
+  kasubbag_protokol: [
+    a => `Mengoordinasikan pelaksanaan keprotokolan pada kegiatan ${a}`,
+    a => `Melakukan supervisi teknis keprotokolan pada kegiatan ${a}`,
+    a => `Memastikan kesiapan tim protokol dan tata acara pada kegiatan ${a}`,
+  ],
+  kasubbag_komdokpim: [
+    a => `Mengoordinasikan peliputan dan dokumentasi kegiatan ${a}`,
+    a => `Mengarahkan tim komunikasi pimpinan dalam peliputan kegiatan ${a}`,
+    a => `Melakukan supervisi dokumentasi dan publikasi kegiatan ${a}`,
+  ],
+  staf: [
+    a => `Melaksanakan pendampingan keprotokolan pada kegiatan ${a}`,
+    a => `Menyiapkan kesiapan tempat dan tata acara serta mendampingi pimpinan pada kegiatan ${a}`,
+    a => `Melaksanakan tugas keprotokolan di lapangan pada kegiatan ${a}`,
+    a => `Mendampingi pelaksanaan protokoler dan memastikan kelancaran kegiatan ${a}`,
+  ],
+  timkom: [
+    a => `Melaksanakan peliputan dan dokumentasi foto/video kegiatan ${a}`,
+    a => `Mendokumentasikan dan menyiapkan bahan publikasi kegiatan ${a}`,
+    a => `Meliput kegiatan dan menyusun draf rilis/caption kegiatan ${a}`,
+    a => `Melaksanakan dokumentasi audiovisual kegiatan ${a}`,
+  ],
+  ajudan_walikota: [
+    a => `Mendampingi dan memfasilitasi kehadiran Wali Kota pada kegiatan ${a}`,
+    a => `Melaksanakan tugas ajudansi Wali Kota pada kegiatan ${a}`,
+  ],
+  ajudan_wakilwalikota: [
+    a => `Mendampingi dan memfasilitasi kehadiran Wakil Wali Kota pada kegiatan ${a}`,
+    a => `Melaksanakan tugas ajudansi Wakil Wali Kota pada kegiatan ${a}`,
+  ],
+  _: [
+    a => `Melaksanakan tugas pendampingan pada kegiatan ${a}`,
+    a => `Mendukung pelaksanaan kegiatan ${a}`,
+  ],
+};
+
+// Peta riwayat alur Hibot (timeline.action) -> rencana aksi + kalimat.
+// prioritas: bila satu agenda punya beberapa aksi pada RA dan hari yang sama,
+// yang prioritasnya paling tinggi yang dipakai (satu baris saja).
+const AKSI = {
+  create:                { ra: "input", p: 1, t: a => `Menginput usulan agenda ${a} ke aplikasi Prokopim Hibot` },
+  submit:                { ra: "input", p: 2, t: a => `Menginput dan mengajukan usulan agenda ${a} untuk diverifikasi` },
+  resubmit:              { ra: "input", p: 2, t: a => `Memperbaiki dan mengajukan kembali usulan agenda ${a}` },
+  usulan_edit_diajukan:  { ra: "input", p: 1, t: a => `Mengajukan perubahan data agenda ${a}` },
+  upload_undangan:       { ra: "input", p: 0, t: a => `Mengunggah dan mengarsipkan undangan kegiatan ${a}` },
+  forward_to_kabag:      { ra: "verifikasi", p: 2, t: a => `Memverifikasi kelengkapan usulan agenda ${a} dan meneruskannya kepada Kepala Bagian` },
+  return_by_kasubbag:    { ra: "verifikasi", p: 1, t: a => `Memeriksa usulan agenda ${a} dan mengembalikannya untuk diperbaiki` },
+  usulan_edit_ke_kabag:  { ra: "verifikasi", p: 1, t: a => `Memverifikasi usulan perubahan agenda ${a}` },
+  penugasan_personil:    { ra: "penugasan", p: 1, t: a => `Menetapkan personel yang bertugas pada kegiatan ${a}` },
+  publish:               { ra: "persetujuan", p: 3, t: a => `Menelaah dan menyetujui jadwal pimpinan pada kegiatan ${a}` },
+  recall_published:      { ra: "persetujuan", p: 1, t: a => `Menelaah ulang jadwal pimpinan pada kegiatan ${a}` },
+  usulan_edit_disetujui: { ra: "persetujuan", p: 2, t: a => `Menelaah dan menyetujui perubahan jadwal kegiatan ${a}` },
+  upload_sambutan:       { ra: "naskahSusun", p: 2, t: a => `Menyusun dan mengunggah naskah sambutan pimpinan untuk kegiatan ${a}` },
+  sambutan_diajukan:     { ra: "naskahSusun", p: 1, t: a => `Mengajukan naskah sambutan pimpinan untuk kegiatan ${a}` },
+  sambutan_diteruskan:   { ra: "naskahSusun", p: 3, t: a => `Memeriksa dan meneruskan naskah sambutan pimpinan untuk kegiatan ${a}` },
+  sambutan_disahkan:     { ra: "naskahSah", p: 2, t: a => `Menelaah dan mengesahkan naskah sambutan pimpinan untuk kegiatan ${a}` },
+  sambutan_dikembalikan: { ra: "naskahSah", p: 1, t: a => `Menelaah naskah sambutan pimpinan untuk kegiatan ${a} dan mengembalikannya untuk diperbaiki` },
+  berita_dipilih:        { ra: "publikasi", p: 1, t: a => `Menyeleksi dan menetapkan berita kegiatan ${a} untuk dipublikasikan` },
+  wk_hadir:              { ra: "konfirmasi", p: 2, t: a => `Mengonfirmasi kehadiran Wali Kota pada kegiatan ${a}` },
+  wk_diwakilkan:         { ra: "konfirmasi", p: 2, t: a => `Mengoordinasikan perwakilan Wali Kota pada kegiatan ${a}` },
+  wk_batal:              { ra: "konfirmasi", p: 1, t: a => `Mengoordinasikan pembatalan kehadiran Wali Kota pada kegiatan ${a}` },
+  wwk_hadir:             { ra: "konfirmasi", p: 2, t: a => `Mengonfirmasi kehadiran Wakil Wali Kota pada kegiatan ${a}` },
+  wwk_diwakilkan:        { ra: "konfirmasi", p: 2, t: a => `Mengoordinasikan perwakilan Wakil Wali Kota pada kegiatan ${a}` },
+  wwk_tidak_hadir:       { ra: "konfirmasi", p: 1, t: a => `Mengonfirmasi ketidakhadiran Wakil Wali Kota pada kegiatan ${a}` },
+  delegasi_to_wwk:       { ra: "konfirmasi", p: 3, t: a => `Mengoordinasikan pendelegasian kegiatan ${a} kepada Wakil Wali Kota` },
+  delegasi_jajaran:      { ra: "konfirmasi", p: 3, t: a => `Mengoordinasikan pendelegasian kegiatan ${a} kepada jajaran` },
+};
+
+// Kepala Bagian: unggah undangan dihitung sebagai bagian dari telaah.
+const AKSI_KABAG = { upload_undangan: { ra: "persetujuan", p: 0, t: a => `Menelaah undangan kegiatan ${a}` } };
+
+// Kalimat gabungan untuk mode ringkas.
+const RINGKAS = {
+  input:       n => `Menginput dan mengajukan ${n} usulan agenda pimpinan ke aplikasi Prokopim Hibot`,
+  verifikasi:  n => `Memverifikasi ${n} usulan agenda pimpinan`,
+  penugasan:   n => `Menetapkan personel yang bertugas pada ${n} kegiatan pimpinan`,
+  persetujuan: n => `Menelaah dan menyetujui ${n} jadwal kegiatan pimpinan`,
+  naskahSusun: n => `Menyusun dan memeriksa ${n} naskah sambutan pimpinan`,
+  naskahSah:   n => `Menelaah dan mengesahkan ${n} naskah sambutan pimpinan`,
+  publikasi:   n => `Menyeleksi dan menetapkan ${n} berita kegiatan pimpinan untuk dipublikasikan`,
+  konfirmasi:  n => `Mengoordinasikan konfirmasi kehadiran pimpinan pada ${n} agenda`,
+};
+
+const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const HARI = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+
+// ---------- utilitas waktu (semua dalam Wita, UTC+8) ----------
+const pad = n => String(n).padStart(2, "0");
+const keMenit = s => {
+  const m = String(s || "").trim().match(/^(\d{1,2})[.:](\d{2})/);
+  return m ? (+m[1]) * 60 + (+m[2]) : null;
+};
+const keJam = m => { m = Math.max(0, Math.min(m, 23 * 60 + 59)); return pad(Math.floor(m / 60)) + ":" + pad(m % 60); };
+const GESER_ZONA = { WIB: 60, WITA: 0, WIT: -60 }; // menit ditambahkan agar jadi Wita
+
+function waktuWita(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return null;
+  const w = new Date(d.getTime() + 8 * 3600 * 1000);
+  return { tanggal: w.toISOString().slice(0, 10), menit: w.getUTCHours() * 60 + w.getUTCMinutes() };
+}
+
+export function namaHari(tgl) { return HARI[new Date(tgl + "T00:00:00Z").getUTCDay()]; }
+export function labelBulan(bulan) { const [y, m] = bulan.split("-"); return BULAN[+m - 1] + " " + y; }
+export function tanggalPanjang(tgl) { const [y, m, d] = tgl.split("-"); return (+d) + " " + BULAN[+m - 1] + " " + y; }
+
+// ---------- merapikan nama acara ----------
+const KECIL = new Set(["dan","di","ke","dari","yang","untuk","pada","dengan","oleh","tentang","atas","serta","dalam","bagi","atau","se"]);
+const SINGKATAN = /^(DPRD|DPR|HUT|RI|TNI|POLRI|POLRES|POLDA|BAZNAS|OPD|ASN|PKK|KORPRI|BPK|BPKP|KPU|BAWASLU|RT|RW|UMKM|APBD|RKA|RKPD|SKPD|BUMN|BUMD|PDAM|PLN|MTQ|STQ|IKN|DKISP|BKPSDM|BAPPEDA|SAKIP|SPBE|PAUD|SD|SMP|SMA|SMK|MUI|NU|FKUB|KNPI|IDI|PGRI|BPJS|LKPJ|LKPD|LPJ|PAD|PBB|KB|TP|UPTD|PT|CV|PERUMDA|WITA|WIB|TA|T\.A\.|KALTARA)$/;
+const ROMAWI = /^(?=[MDCLXVI]+$)M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/;
+
+export function rapikanAcara(s) {
+  s = String(s || "").replace(/\s+/g, " ").trim().replace(/[.;,]+$/, "");
+  if (!s) return "(tanpa nama acara)";
+  const huruf = s.replace(/[^A-Za-z]/g, "");
+  const besar = huruf.replace(/[^A-Z]/g, "").length;
+  if (huruf.length < 8 || besar / huruf.length < 0.8) return s;
+  return s.split(" ").map((w, i) => {
+    const bersih = w.replace(/[^A-Za-z.]/g, "");
+    if (SINGKATAN.test(bersih) || ROMAWI.test(bersih) || /\d/.test(w)) return w;
+    const low = w.toLowerCase();
+    if (i > 0 && KECIL.has(low)) return low;
+    return low.replace(/(^|[-(/"'])([a-z])/g, (m, p, c) => p + c.toUpperCase());
+  }).join(" ");
+}
+
+// ---------- mesin utama ----------
+export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
+  const user = pegawai.username;
+  const role = pegawai.role || "";
+  const durL = opsi.durasiLapangan ?? 120;
+  const durA = opsi.durasiAdmin ?? 30;
+  const namaRA = k => (opsi.namaRA && opsi.namaRA[k]) || (k === "lapangan" && RA_LAPANGAN[role]) || RA[k].nama;
+  const peta = role === "kabag" ? { ...AKSI, ...AKSI_KABAG } : AKSI;
+  const kelompok = new Map(); // kunci: ra|idAgenda|tanggal
+  const baris = [];
+
+  for (const j of jadwal || []) {
+    const acara = rapikanAcara(j.namaAcara);
+
+    // 1) Riwayat alur: apa yang dikerjakan pegawai ini di aplikasi
+    for (const e of j.timeline || []) {
+      if (!e || e.actor !== user) continue;
+      const def = peta[e.action];
+      if (!def) continue;
+      if (def.ra === "konfirmasi" && /^(walikota|wakilwalikota)$/.test(e.actor_role || "")) continue;
+      const w = waktuWita(e.at);
+      if (!w || w.tanggal.slice(0, 7) !== bulan) continue;
+      const kunci = def.ra + "|" + j.id + "|" + w.tanggal;
+      const lama = kelompok.get(kunci);
+      if (lama) {
+        if (def.p > lama.p) { lama.p = def.p; lama.aktivitas = def.t(acara); lama.mulaiM = w.menit; }
+        continue;
+      }
+      kelompok.set(kunci, { ra: def.ra, p: def.p, tanggal: w.tanggal, mulaiM: w.menit, akhirM: w.menit,
+        aktivitas: def.t(acara), acara, idAgenda: j.id, sumber: "Riwayat alur Hibot" });
+    }
+
+    // 2) Penugasan lapangan: pegawai tercantum sebagai personel agenda yang disetujui
+    if (j.alur === "disetujui" && (j.personil || []).includes(user) && String(j.tanggal || "").slice(0, 7) === bulan) {
+      let mulai = keMenit(j.jam);
+      if (mulai == null) mulai = 8 * 60;
+      const geser = GESER_ZONA[String(j.zona || "WITA").toUpperCase()] ?? 0;
+      let akhir = keMenit(j.jamSelesai);
+      akhir = akhir != null && akhir > keMenit(j.jam) ? akhir + geser : null;
+      mulai += geser;
+      if (akhir == null || akhir <= mulai) akhir = mulai + durL;
+      kelompok.set("lapangan|" + j.id + "|" + j.tanggal, { ra: "lapangan", p: 9, tanggal: j.tanggal,
+        mulaiM: mulai, akhirM: akhir, lapangan: true, acara, idAgenda: j.id, sumber: "Penugasan personel Hibot" });
+    }
+  }
+
+  // Bentuk baris. Mode ringkas (bawaan): aktivitas sejenis pada hari yang sama
+  // digabung menjadi satu baris dengan kuantitas = jumlah agenda.
+  let isi = [...kelompok.values()].map(k => ({ ...k, akhirM: k.lapangan ? k.akhirM : k.mulaiM, jumlah: 1, daftar: [k.acara] }));
+  if (opsi.ringkas !== false) {
+    const g = new Map();
+    for (const k of isi) {
+      if (k.lapangan) { g.set(Symbol(), k); continue; }
+      const kunci = k.ra + "|" + k.tanggal, lama = g.get(kunci);
+      if (!lama) { g.set(kunci, k); continue; }
+      lama.mulaiM = Math.min(lama.mulaiM, k.mulaiM);
+      lama.akhirM = Math.max(lama.akhirM, k.mulaiM);
+      lama.jumlah++; lama.daftar.push(k.acara);
+    }
+    isi = [...g.values()];
+  }
+  const tpl = T_LAPANGAN[role] || (role === "admin_rk" ? T_LAPANGAN.staf : T_LAPANGAN._);
+  let iLap = 0;
+  const kunciUrut = k => k.tanggal + String(k.mulaiM).padStart(4, "0");
+  isi.sort((a, b) => kunciUrut(a).localeCompare(kunciUrut(b)) || String(a.ra).localeCompare(b.ra));
+  const potong = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
+  for (const k of isi) {
+    const mulaiM = k.lapangan ? k.mulaiM : Math.floor(k.mulaiM / 5) * 5;
+    // Aksi di aplikasi: tiap agenda dihitung durA menit, dimulai dari aksi pertama hari itu.
+    const akhirM = k.lapangan ? k.akhirM : Math.min(Math.max(k.akhirM, mulaiM) + durA, mulaiM + durA * k.jumlah);
+    let aktivitas = k.lapangan ? tpl[iLap++ % tpl.length](k.acara) : k.aktivitas;
+    if (k.jumlah > 1) aktivitas = RINGKAS[k.ra](k.jumlah) + ": " + k.daftar.map(a => potong(a, 70)).join("; ");
+    baris.push({
+      tanggal: k.tanggal, mulai: keJam(mulaiM), selesai: keJam(akhirM), aktivitas,
+      kuantitas: k.jumlah, satuan: RA[k.ra].satuan, ra: k.ra, raNama: namaRA(k.ra), jenis: RA[k.ra].jenis,
+      acara: k.daftar.join("; "), sumber: k.sumber,
+    });
+  }
+
+  // 3) Opsional: rencana aksi non-trajectory laporan bulanan (3 tahap di akhir bulan)
+  if (opsi.laporanBulanan) {
+    const kerja = hariKerja(bulan);
+    const tiga = kerja.slice(-3);
+    const tahap = [
+      "Menghimpun data agenda dan dokumentasi kegiatan pimpinan",
+      "Menyusun draf laporan kegiatan pimpinan",
+      "Memfinalkan dan menyampaikan laporan kegiatan pimpinan",
+    ];
+    tiga.forEach((t, i) => baris.push({
+      tanggal: t, mulai: "13:30", selesai: "15:30",
+      aktivitas: tahap[i] + " bulan " + labelBulan(bulan),
+      kuantitas: i === tiga.length - 1 ? 1 : 0, satuan: "Laporan", ra: "laporan",
+      raNama: namaRA("laporan") + " " + labelBulan(bulan), jenis: RA.laporan.jenis, acara: "", sumber: "Tahapan laporan bulanan",
+    }));
+    baris.sort((a, b) => (a.tanggal + a.mulai).localeCompare(b.tanggal + b.mulai));
+  }
+
+  // Daftar rencana aksi bulan ini
+  const urutanRA = Object.keys(RA);
+  const rekap = new Map();
+  for (const b of baris) {
+    const r = rekap.get(b.ra) || { kunci: b.ra, nama: b.raNama, jenis: b.jenis, target: 0, satuan: b.jenis === "Non-Trajectory" ? "Kegiatan" : b.satuan, hari: new Set() };
+    r.target += b.jenis === "Non-Trajectory" ? 0 : b.kuantitas;
+    r.hari.add(b.tanggal);
+    rekap.set(b.ra, r);
+  }
+  const rencanaAksi = [...rekap.values()]
+    .sort((a, b) => urutanRA.indexOf(a.kunci) - urutanRA.indexOf(b.kunci))
+    .map((r, i) => ({
+      no: i + 1, kunci: r.kunci, nama: r.nama, jenis: r.jenis,
+      target: r.jenis === "Non-Trajectory" ? 1 : r.target, satuan: r.satuan,
+      targetWaktu: r.hari.size, satuanWaktu: "Hari",
+      rhk: (opsi.rhk && opsi.rhk[r.kunci]) || "",
+    }));
+  const noRA = Object.fromEntries(rencanaAksi.map(r => [r.kunci, r.no]));
+  baris.forEach((b, i) => { b.no = i + 1; b.noRA = noRA[b.ra]; });
+  return { baris, rencanaAksi };
+}
+
+export function hariKerja(bulan) {
+  const [y, m] = bulan.split("-").map(Number);
+  const out = [];
+  for (let d = 1; d <= 31; d++) {
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCMonth() !== m - 1) break;
+    const h = dt.getUTCDay();
+    if (h !== 0 && h !== 6) out.push(dt.toISOString().slice(0, 10));
+  }
+  return out;
+}
+
+// Satu baris teks per aktivitas, untuk ditempel ke bot pengisi:
+// YYYY-MM-DD | HH:MM-HH:MM | no rencana aksi | nama kegiatan harian | kuantitas
+export function teksBot(baris) {
+  return baris.map(b => [b.tanggal, b.mulai + "-" + b.selesai, b.noRA, b.aktivitas, b.kuantitas].join(" | ")).join("\n");
+}
