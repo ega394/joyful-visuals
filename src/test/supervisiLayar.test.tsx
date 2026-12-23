@@ -46,3 +46,27 @@ describe("Supervisi lapangan: centang banyak agenda sekaligus", () => {
     expect(upd).toHaveBeenCalledTimes(3);
   });
 });
+
+describe("Teks untuk bot pengisi", () => {
+  beforeEach(() => { sessionStorage.clear(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-23T04:00:00Z")); });
+
+  it("hanya memuat kegiatan yang sudah selesai (Wita)", async () => {
+    const events = [ag(1, "2026-12-22", "Rapat Kemarin"), ag(2, "2026-12-23", "Rapat Hari Ini"), { ...ag(4, "2026-12-23", "Rapat Sore"), jam: "14:00", jamSelesai: "15:00" }, ag(3, "2026-12-24", "Rapat Besok")];
+    const { container } = render(<KinerjaHarianGenerator events={events} user={{ username: "rina", role: "staf", nama: "Rina" }} role="staf" allUsers={[]} isMobile={false} upd={() => {}} />);
+    await act(async () => {});
+    const teks = (container.querySelector("textarea[readonly]") as HTMLTextAreaElement).value;
+    expect(teks).toContain("Rapat Kemarin");
+    expect(teks).toContain("Rapat Hari Ini");
+    expect(teks).not.toContain("Rapat Besok");
+    expect(teks).not.toContain("Rapat Sore");
+    expect(screen.getByText(/2 baris yang belum terlaksana tidak dimasukkan/)).toBeTruthy();
+    // Tetap tampil di tabel, tetapi tidak ikut tersalin ke tabel harian dan tabel bukti.
+    expect(screen.getAllByText("belum terlaksana")).toHaveLength(2);
+    const salinan: string[] = [];
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (t: string) => { salinan.push(t); return Promise.resolve(); } } });
+    await act(async () => { fireEvent.click(screen.getByText("Salin untuk Excel")); });
+    await act(async () => { fireEvent.click(screen.getByText("Salin tabel bukti")); });
+    expect(salinan).toHaveLength(2);
+    salinan.forEach((t) => { expect(t).toContain("Rapat Hari Ini"); expect(t).not.toMatch(/Rapat (Sore|Besok)/); });
+  });
+});
