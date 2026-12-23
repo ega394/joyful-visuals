@@ -221,10 +221,18 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
             ket={(iku2.sesuai + iku2.tidak === 0
               ? "Belum ada kegiatan yang dapat dinilai pada periode ini."
               : `${iku2.sesuai} dari ${iku2.sesuai + iku2.tidak} kegiatan memenuhi kelima syarat.`)
+              + (iku2.mendadak.sesuai + iku2.mendadak.tidak ? ` Termasuk ${iku2.mendadak.sesuai + iku2.mendadak.tidak} kegiatan mendadak, ${iku2.mendadak.sesuai} di antaranya sesuai standar.` : "")
               + (iku2.berjalan ? ` ${iku2.berjalan} menunggu evaluasi petugas.` : "")
               + (iku2.dikecualikan ? ` ${iku2.dikecualikan} tanpa pendampingan, tidak dihitung.` : "")
               + (rentang.sampai < TARGET_BERLAKU_SEJAK ? " Target berlaku mulai 1 Januari 2027; sebelum itu nilainya menjadi data awal." : "")}>
             <RincianSyarat rekap={iku2} dataAwal={rentang.sampai < TARGET_BERLAKU_SEJAK} />
+            {iku2.undangan.dari > 0 && (
+              <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid #F1F5F9", fontSize: 11.5, color: ABU, lineHeight: 1.6 }}>
+                Tidak memengaruhi nilai: berkas undangan tersedia pada {iku2.undangan.ada} dari {iku2.undangan.dari} kegiatan
+                {iku2.luar ? ` · ${iku2.luar} kegiatan memuat hal di luar kendali protokol` : ""}
+                {" · uji petik: "}{iku2.ujiPetik.diperiksa ? `${iku2.ujiPetik.diperiksa} diperiksa, ${iku2.ujiPetik.cocok} cocok` : "belum ada"}.
+              </div>
+            )}
           </KartuIndikator>
         )}
         {lihat3 && (
@@ -245,6 +253,8 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
 
       {lihat2 && (
         <RincianStandar rekap={iku2} isMobile={isMobile} bolehAtur={!!upd && ["kabag", "kasubbag_protokol"].includes(role)}
+          saya={user?.username}
+          onPetik={(ev, t) => upd(ev.id, { ujiPetik: t && { ...t, oleh: user?.username, pada: new Date().toISOString() } })}
           onTandai={(ev, t) => upd(ev.id, { standarProtokol: t && { ...t, oleh: user?.username, pada: new Date().toISOString() } })} />
       )}
 

@@ -59,7 +59,9 @@ import { naskahTerlihat, timNaskah, patchNaskahBaru, ringkasCatatan, statusNaska
 import { blobDari } from "./lib/naskahEditor.js";
 import { teksRekapWA } from "./lib/rekapWA.js";
 import { DAFTAR_ZONA, zonaAcara, zonaPerangkat, jamMenurut, fmtJamZona, fmtJamDuaZona, epochMulai, epochSelesai, sudahSelesai, sedangBerlangsung, urutAcara, waktuBertumpuk, tebakZonaLokasi } from "./lib/zona.js";
-import { NILAI_AWAL, pengisiEvaluasi } from "./lib/standarProtokol.js";
+import { pengisiEvaluasi, faktaEvaluasi, galatFakta } from "./lib/standarProtokol.js";
+import { hitungCPI, KRITERIA } from "./lib/rekapEvaluasi.js";
+import FaktaKegiatan from "./components/FaktaKegiatan.jsx";
 
 // ═══════════════════════════════════════════════════════
 // PENDAFTARAN AKUN (Register → Menunggu Persetujuan Kabag)
@@ -1384,6 +1386,10 @@ function appendTimelineEntries(prevEv, patch, actor) {
     const t = patch.standarProtokol;
     out.push({ ...base, action: !t ? "standar_tanda_dibatalkan" : t.jenis === "penyimpangan" ? "standar_penyimpangan" : "standar_tanpa_pendamping", note: t ? t.alasan : null });
   }
+  if (patch.ujiPetik !== undefined && JSON.stringify(patch.ujiPetik) !== JSON.stringify(prevEv.ujiPetik || null)) {
+    const p = patch.ujiPetik;
+    out.push({ ...base, action: p ? "uji_petik" : "uji_petik_dihapus", note: p ? (p.cocok ? "Cocok" : "Tidak cocok") + (p.alasan ? ": " + p.alasan : "") : null });
+  }
   const LANGKAH_RILIS = { review: "rilis_diajukan", approved: "rilis_disetujui", revisi: "rilis_revisi" };
   const rilisBaru = patch.evaluasi !== undefined ? bacaObj(patch.evaluasi).news_status : undefined;
   const rilisLama = bacaObj(prevEv.evaluasi).news_status;
@@ -1478,6 +1484,8 @@ const TIMELINE_LABEL = {
   berita_dicatat:     { label: "Berita terbit dicatat manual",        color: "#1E40AF", icon: "🔗" },
   berita_pilihan_dibatalkan: { label: "Pilihan postingan berita dibatalkan", color: "#B45309", icon: "↩" },
   standar_penyimpangan: { label: "Catatan evaluasi keprotokolan diberikan", color: "#1E40AF", icon: "📝" },
+  uji_petik:         { label: "Uji petik evaluasi keprotokolan",   color: "#1E40AF", icon: "🔍" },
+  uji_petik_dihapus: { label: "Uji petik keprotokolan dihapus",    color: "#475569", icon: "↩" },
   standar_tanpa_pendamping: { label: "Ditandai tanpa pendampingan protokol", color: "#475569", icon: "🚫" },
   standar_tanda_dibatalkan: { label: "Tanda atau catatan keprotokolan dibatalkan", color: "#475569", icon: "↩" },
   berita_ditolak:     { label: "Tautan postingan otomatis ditolak", color: "#B45309", icon: "🚫" },
@@ -1493,7 +1501,7 @@ const TIMELINE_PELAKSANAAN = {
   arahan_pimpinan:1, arahan_dihapus:1,
   caption_diajukan:1, caption_disetujui:1, caption_revisi:1, rilis_diajukan:1, rilis_disetujui:1, rilis_revisi:1,
   berita_dicatat:1, berita_dipilih:1, berita_pilihan_dibatalkan:1, berita_ditolak:1,
-  standar_penyimpangan:1, standar_tanpa_pendamping:1, standar_tanda_dibatalkan:1,
+  uji_petik:1, uji_petik_dihapus:1, standar_penyimpangan:1, standar_tanpa_pendamping:1, standar_tanda_dibatalkan:1,
 };
 
 function fmtTimelineAt(iso) {
@@ -4506,13 +4514,6 @@ function FormUndanganUpload({onFile,compact,label}){
 // ═══════════════════════════════════════════════════════
 // EVALUASI PASCA KEGIATAN MODAL
 // ═══════════════════════════════════════════════════════
-const EVAL_PROTOKOL=[
-  "Persiapan tata acara & koordinasi dengan panitia",
-  "Pengaturan posisi pimpinan, tamu, dan alur acara",
-  "Koordinasi antar petugas protokol di lapangan",
-  "Pelaksanaan acara sesuai rundown yang disusun, termasuk tata penghormatan",
-  "Penanganan kendala di lapangan secara cepat & tepat",
-];
 const EVAL_KOMDOK=[
   "Pengambilan foto/video menangkap momen penting",
   "Koordinasi dengan tim protokol terkait momen penting",
@@ -4525,14 +4526,17 @@ function EvaluasiModal({ev, onClose, onSave, currentUser}){
   const NAVY="#0A1628",GOLD="#C9A84C",GREEN="#0D6B4F";
   // Kasubbag gabungan (Bagian Umum) mengisi butir protokol, dasar IKU 2.
   const isKominfo=["timkom","kasubbag_komdokpim"].includes(currentUser.role);
-  const pertanyaan=isKominfo?EVAL_KOMDOK:EVAL_PROTOKOL;
+  const pertanyaan=EVAL_KOMDOK;
   const tipeTugas=isKominfo?"Komdok":"Protokol";
 
   // Load existing eval jika ada
   const existing=(ev.evaluasi||{})[currentUser.username]||{};
   const[scores,setScores]=React.useState(
-    Object.fromEntries(pertanyaan.map((_,i)=>[i, existing["s"+i]!==undefined?existing["s"+i]:isKominfo?60:NILAI_AWAL]))
+    Object.fromEntries(pertanyaan.map((_,i)=>[i, existing["s"+i]!==undefined?existing["s"+i]:60]))
   );
+  // Petugas protokol menjawab fakta, bukan angka, dan tanpa jawaban bawaan.
+  const[fakta,setFakta]=React.useState(existing.submitted?faktaEvaluasi(existing):{});
+  const[galat,setGalat]=React.useState("");
   const[catatan,setCatatan]=React.useState(existing.catatan||"");
   const[submitted,setSubmitted]=React.useState(!!existing.submitted);
 
@@ -4548,7 +4552,10 @@ function EvaluasiModal({ev, onClose, onSave, currentUser}){
   const avgLabel=scoreLabel(avgScore);
 
   const handleSave=()=>{
-    const entry={...Object.fromEntries(Object.entries(scores).map(([i,v])=>["s"+i,v])),catatan,submitted:true,tipe:tipeTugas,savedAt:new Date().toISOString()};
+    const g=isKominfo?null:galatFakta(fakta,catatan);
+    setGalat(g||"");
+    if(g)return;
+    const entry={...(isKominfo?Object.fromEntries(Object.entries(scores).map(([i,v])=>["s"+i,v])):{fakta}),catatan,submitted:true,tipe:tipeTugas,savedAt:new Date().toISOString()};
     onSave(entry);
     setSubmitted(true);
   };
@@ -4571,7 +4578,7 @@ function EvaluasiModal({ev, onClose, onSave, currentUser}){
         <div style={{background:"#f8fafc",padding:"10px 16px",borderBottom:"1px solid #e2e8f0",display:"flex",gap:16,flexShrink:0}}>
           <div><div style={{fontSize:12,color:"#94a3b8",fontWeight:700,letterSpacing:1,textTransform:"uppercase"}}>Nama</div><div style={{fontSize:13,fontWeight:700,color:NAVY}}>{currentUser.nama}</div></div>
           <div><div style={{fontSize:12,color:"#94a3b8",fontWeight:700,letterSpacing:1,textTransform:"uppercase"}}>Jabatan</div><div style={{fontSize:13,fontWeight:700,color:NAVY}}>{currentUser.jabatan}</div></div>
-          {avgScore>0&&<div style={{marginLeft:"auto",textAlign:"right"}}>
+          {isKominfo&&avgScore>0&&<div style={{marginLeft:"auto",textAlign:"right"}}>
             <div style={{fontSize:12,color:"#94a3b8",fontWeight:700,letterSpacing:1,textTransform:"uppercase"}}>Rata-rata</div>
             <div style={{fontSize:20,fontWeight:900,color:avgLabel.color}}>{avgScore}<span style={{fontSize:13,fontWeight:500}}>&nbsp;{"/"}100</span></div>
           </div>}
@@ -4582,8 +4589,9 @@ function EvaluasiModal({ev, onClose, onSave, currentUser}){
             <span>✅</span> Evaluasi sudah dikirim. Anda masih bisa mengedit dan mengirim ulang.
           </div>}
 
+          {!isKominfo&&<FaktaKegiatan jawab={fakta} onJawab={(k,v)=>{setFakta(p=>({...p,[k]:v}));setGalat("");}}/>}
           {/* Pertanyaan slider */}
-          <div style={{display:"flex",flexDirection:"column",gap:18}}>
+          {isKominfo&&<div style={{display:"flex",flexDirection:"column",gap:18}}>
             {pertanyaan.map((q,i)=>{
               const v=scores[i];
               const lbl=scoreLabel(v);
@@ -4619,15 +4627,16 @@ function EvaluasiModal({ev, onClose, onSave, currentUser}){
                 </div>
               );
             })}
-          </div>
+          </div>}
 
           {/* Catatan */}
           <div style={{marginTop:16,marginBottom:4}}>
-            <label style={{display:"block",fontSize:12,color:"#475569",fontWeight:700,marginBottom:6,letterSpacing:0.5}}>CATATAN / SARAN (Opsional)</label>
-            <textarea value={catatan} onChange={e=>setCatatan(e.target.value)} rows={3} placeholder="Catatan penting terkait pelaksanaan acara, kendala, atau saran perbaikan..." style={inp}/>
+            <label htmlFor="catatan-evaluasi" style={{display:"block",fontSize:12,color:"#475569",fontWeight:700,marginBottom:6,letterSpacing:0.5}}>{!isKominfo&&Object.values(fakta).includes("luar")?"CATATAN (wajib: apa yang di luar kendali protokol)":"CATATAN / SARAN (Opsional)"}</label>
+            <textarea id="catatan-evaluasi" value={catatan} onChange={e=>{setCatatan(e.target.value);setGalat("");}} rows={3} placeholder="Catatan penting terkait pelaksanaan acara, kendala, atau saran perbaikan..." style={inp}/>
           </div>
         </div>
 
+        {galat&&<div role="alert" style={{padding:"10px 16px 0",fontSize:13,fontWeight:700,color:"#B91C1C",background:"white"}}>{galat}</div>}
         {/* Footer */}
         <div style={{padding:"12px 16px",borderTop:"1px solid #e2e8f0",display:"flex",gap:8,flexShrink:0,background:"white"}}>
           <button onClick={onClose} style={{flex:1,padding:"12px",borderRadius:10,border:"1.5px solid #e2e8f0",background:"white",color:"#64748b",cursor:"pointer",fontSize:13,fontWeight:600}}>Tutup</button>
@@ -7180,7 +7189,7 @@ function ExpandedDetail({ev,hariEv}){
     {/* KONFIRMASI KEHADIRAN — Admin RK bisa isi untuk WK dan WWK */}
     {role==="admin_rk"&&ev.alur==="disetujui"&&<AdminRKKehadiran ev={ev} upd={upd} showT={showT} setDelegTarget={setDelegTarget}/>}
     {/* REKAN KERJA — tampilkan untuk staf & timkom yang ditugaskan */}
-    {[...PERAN_PETUGAS,"timkom"].includes(role)&&(ev.personil||[]).includes(user.username)&&ev.alur==="disetujui"&&<div style={{marginBottom:12,padding:"11px 14px",borderRadius:11,background:"linear-gradient(90deg,#ECFDF5,#F0FDF4)",border:"1.5px solid #6EE7B7"}}>
+    {STAF_ROLES.includes(role)&&(ev.personil||[]).includes(user.username)&&ev.alur==="disetujui"&&<div style={{marginBottom:12,padding:"11px 14px",borderRadius:11,background:"linear-gradient(90deg,#ECFDF5,#F0FDF4)",border:"1.5px solid #6EE7B7"}}>
       <div style={{fontSize:12,fontWeight:800,color:"#065F46",letterSpacing:1,textTransform:"uppercase",marginBottom:8,display:"flex",alignItems:"center",gap:5}}>
         🎯 Tim Bertugas di Acara Ini
       </div>
@@ -9599,6 +9608,7 @@ const TH={
     ...(r==="admin_rk"?[
       {key:"pantau",  icon:"✏️", label:"Input & Pantau"},
       {key:"tayang",  icon:"📅", label:"Agenda"},
+      {key:"penugasan",icon:"🎯",label:"Penugasan"},
       {key:"tamu",    icon:"👥", label:"Manajemen Tamu"},
       {key:"audit",   icon:"🕓", label:"Riwayat Alur"},
     ]:[]),
@@ -9768,6 +9778,7 @@ const TH={
   ...(r==="admin_rk"?[
     {key:"pantau", label:"Input & Pantau", icon:"✏️"},
     {key:"tayang", label:"Agenda",          icon:"📅"},
+    {key:"penugasan",label:"Penugasan",     icon:"🎯"},
     {key:"tamu",   label:"Tamu",            icon:"👥"},
     {key:"audit",  label:"Riwayat",         icon:"🕓"},
   ]:[]),
@@ -10742,76 +10753,6 @@ function NotifCenter({events, user, onClose, isMobile}){
 // REKAP EVALUASI — Organizational CPI (penilaian kinerja tim, bukan individu)
 // Setiap kegiatan: skor dirata-rata dari seluruh evaluator yang mengisi
 // ═══════════════════════════════════════════════════════
-const EVAL_PROTOKOL_KEYS=["Persiapan tata acara","Pengaturan posisi & alur","Koordinasi lapangan","Pelaksanaan rundown","Penanganan kendala"];
-const EVAL_KOMDOK_KEYS=["Tangkapan foto/video","Koordinasi protokol","Kesiapan peralatan","Kecepatan publikasi","Kelayakan dokumentasi"];
-
-// calcCPIOrg: agregasi semua evaluator per kegiatan, lalu hitung CPI organisasi
-function calcCPIOrg(evList){
-  // Untuk setiap kegiatan, rata-ratakan semua evaluasi yang submitted
-  const records=evList.map(e=>{
-    const allEvals=Object.values(e.evaluasi||{}).filter(v=>v.submitted);
-    if(allEvals.length===0)return null;
-    const nK=5;
-    const avgScores=Array(nK).fill(0).map((_,k)=>
-      allEvals.reduce((a,v)=>a+(v["s"+k]??60),0)/allEvals.length
-    );
-    // Tipe dominan
-    const tipes=allEvals.map(v=>v.tipe||"Protokol");
-    const tipe=tipes.sort((a,b)=>tipes.filter(x=>x===b).length-tipes.filter(x=>x===a).length)[0];
-    return{
-      date:new Date(e.tanggal),
-      scores:avgScores,
-      tipe,
-      eventName:e.namaAcara,
-      evalCount:allEvals.length,
-      eventId:e.id,
-    };
-  }).filter(Boolean).sort((a,b)=>a.date-b.date);
-
-  if(records.length===0)return null;
-
-  const eventScores=records.map(r=>r.scores.reduce((a,b)=>a+b,0)/r.scores.length);
-  const now=new Date();
-  const λ=0.08;
-  const weights=records.map(r=>{
-    const monthsAgo=(now-r.date)/(1000*60*60*24*30.44);
-    return Math.exp(-λ*monthsAgo);
-  });
-  const wSum=weights.reduce((a,b)=>a+b,0);
-  const WPS=weights.reduce((acc,w,i)=>acc+w*eventScores[i],0)/wSum;
-
-  const mean=eventScores.reduce((a,b)=>a+b,0)/eventScores.length;
-  const variance=eventScores.reduce((a,s)=>a+(s-mean)**2,0)/eventScores.length;
-  const stdDev=Math.sqrt(variance);
-  const CV=mean>0?stdDev/mean:0;
-  const CS=Math.max(0,100*(1-CV));
-
-  let trendScore=50;
-  if(records.length>=3){
-    const n=eventScores.length,xMean=(n-1)/2,yMean=mean;
-    const num=eventScores.reduce((a,y,x)=>a+(x-xMean)*(y-yMean),0);
-    const den=eventScores.reduce((a,_,x)=>a+(x-xMean)**2,0);
-    const slope=den!==0?num/den:0;
-    trendScore=Math.min(100,Math.max(0,50+slope*2.5));
-  }
-
-  const CPI=Math.round(0.60*WPS+0.25*CS+0.15*trendScore);
-  const nKriteria=5;
-  const kriteriaScores=Array(nKriteria).fill(0).map((_,k)=>{
-    const wS=records.reduce((a,r,i)=>a+weights[i]*r.scores[k],0);
-    return Math.round(wS/wSum);
-  });
-  const grade=CPI>=85?"A":CPI>=70?"B":CPI>=55?"C":CPI>=40?"D":"E";
-  const gradeColor=CPI>=85?"#065F46":CPI>=70?"#1D4ED8":CPI>=55?"#D97706":CPI>=40?"#B45309":"#991B1B";
-  const gradeBg=CPI>=85?"#D1FAE5":CPI>=70?"#DBEAFE":CPI>=55?"#FEF3C7":CPI>=40?"#FEF9C3":"#FEE2E2";
-  return{
-    records,eventScores,WPS:Math.round(WPS),CS:Math.round(CS),
-    trendScore:Math.round(trendScore),CPI,grade,gradeColor,gradeBg,
-    kriteriaScores,stdDev:Math.round(stdDev),
-    trend:trendScore>60?"naik":trendScore<40?"turun":"stabil",
-  };
-}
-
 function RekapEvaluasi({events,user,isMobile,allUsers}){
   const NAVY="#0A1628",GOLD="#C9A84C",GREEN="#0D6B4F";
   const [mainTab,setMainTab]=React.useState("evaluasi");
@@ -10830,31 +10771,11 @@ function RekapEvaluasi({events,user,isMobile,allUsers}){
     return true;
   }),[events,filterPeriod]);
 
-  // CPI per tim (berdasarkan tipe evaluasi dominan per kegiatan)
-  const evProto=periodFiltered.filter(e=>{
-    const vals=Object.values(e.evaluasi||{}).filter(v=>v.submitted);
-    if(!vals.length)return false;
-    const tipes=vals.map(v=>v.tipe||"Protokol");
-    const proto=tipes.filter(t=>t==="Protokol").length;
-    return proto>=tipes.length/2;
-  });
-  const evKomdok=periodFiltered.filter(e=>{
-    const vals=Object.values(e.evaluasi||{}).filter(v=>v.submitted);
-    if(!vals.length)return false;
-    const tipes=vals.map(v=>v.tipe||"Protokol");
-    const komdok=tipes.filter(t=>t==="Komdok"||t==="Komdok").length;
-    return komdok>tipes.length/2;
-  });
-
-  const evAll=periodFiltered.filter(e=>Object.values(e.evaluasi||{}).some(v=>v.submitted));
-  const cpiSemua=calcCPIOrg(evAll);
-  const cpiProto=calcCPIOrg(evProto);
-  const cpiKomdok=calcCPIOrg(evKomdok);
-
-  // Yang ditampilkan di tabel berdasarkan filter
-  const activeEv=activeTeam==="Protokol"?evProto:activeTeam==="Komdok"?evKomdok:evAll;
+  // Per tim: hanya evaluasi tim itu yang dihitung, walau kegiatannya sama.
+  const cpiSemua=hitungCPI(periodFiltered,null,now);
+  const cpiProto=hitungCPI(periodFiltered,"Protokol",now);
+  const cpiKomdok=hitungCPI(periodFiltered,"Komdok",now);
   const cpiActive=activeTeam==="Protokol"?cpiProto:activeTeam==="Komdok"?cpiKomdok:cpiSemua;
-  const activeKeys=activeTeam==="Komdok"?EVAL_KOMDOK_KEYS:EVAL_PROTOKOL_KEYS;
 
   // Ring chart
   const Ring=({value,size=52,stroke=7,color="#065F46"})=>{
@@ -10946,7 +10867,7 @@ function RekapEvaluasi({events,user,isMobile,allUsers}){
         <div style={{color:GOLD,fontSize:13,fontWeight:800,letterSpacing:1.5,textTransform:"uppercase",marginBottom:4}}>Rekap Kinerja Tim</div>
         <div style={{color:"white",fontSize:isMobile?16:20,fontWeight:900,marginBottom:3}}>Evaluasi Kinerja Organisasi</div>
         <div style={{color:"rgba(255,255,255,0.55)",fontSize:13}}>
-          Skor digabungkan dari seluruh personil · {evAll.length} kegiatan terevaluasi
+          Skor digabungkan dari seluruh personil · {cpiSemua?.records.length||0} kegiatan terevaluasi
         </div>
       </div>
 
@@ -10972,25 +10893,25 @@ function RekapEvaluasi({events,user,isMobile,allUsers}){
         </div>
 
         {cpiActive&&<>
-          {/* Per Kriteria */}
-          <div style={{background:"white",borderRadius:14,padding:"16px",marginBottom:14,border:"1px solid #E2E8F0"}}>
+          {/* Per kriteria: butirnya berbeda tiap tim, jadi hanya tampil bila satu tim dipilih. */}
+          {activeTeam!=="semua"&&<div style={{background:"white",borderRadius:14,padding:"16px",marginBottom:14,border:"1px solid #E2E8F0"}}>
             <div style={{fontSize:13,fontWeight:800,color:NAVY,letterSpacing:1,textTransform:"uppercase",marginBottom:14}}>🎯 Skor Per Kriteria (Rata-rata Tertimbang Waktu)</div>
-            {(activeTeam==="Komdok"?EVAL_KOMDOK_KEYS:EVAL_PROTOKOL_KEYS).map((k,i)=>{
+            {KRITERIA[activeTeam].map((k,i)=>{
               const s=cpiActive.kriteriaScores[i];
               const barColor=s>=80?"#059669":s>=60?"#2563EB":s>=40?"#D97706":"#DC2626";
               return(
                 <div key={i} style={{marginBottom:11}}>
                   <div style={{display:"flex",justifyContent:"space-between",marginBottom:5}}>
                     <span style={{fontSize:12,color:"#334155",fontWeight:600}}>{i+1}. {k}</span>
-                    <span style={{fontSize:13,fontWeight:900,color:barColor}}>{s}</span>
+                    <span style={{fontSize:13,fontWeight:900,color:s==null?"#94A3B8":barColor}}>{s??"—"}</span>
                   </div>
                   <div style={{height:8,borderRadius:5,background:"#F1F5F9",overflow:"hidden"}}>
-                    <div style={{height:"100%",width:s+"%",background:barColor,borderRadius:5,transition:"width 0.6s ease"}}/>
+                    <div style={{height:"100%",width:(s||0)+"%",background:barColor,borderRadius:5,transition:"width 0.6s ease"}}/>
                   </div>
                 </div>
               );
             })}
-          </div>
+          </div>}
 
           {/* Riwayat per kegiatan */}
           <div style={{background:"white",borderRadius:14,overflow:"hidden",border:"1px solid #E2E8F0",marginBottom:14}}>
@@ -11031,6 +10952,7 @@ function RekapEvaluasi({events,user,isMobile,allUsers}){
               <span style={{fontWeight:700,color:NAVY}}>CPI</span> = 0.60 × WPS + 0.25 × CS + 0.15 × Tren<br/>
               <span style={{color:"#94A3B8",fontSize:12}}>
                 · Setiap kegiatan: skor dirata-rata dari semua personil yang mengisi evaluasi<br/>
+                · Tim Protokol: jawaban sesuai = 100, tidak sesuai = 0; di luar kendali dan tidak berlaku tidak dihitung<br/>
                 · <b>WPS</b>: Rata-rata tertimbang waktu (kegiatan terbaru bobot lebih tinggi, λ=0.08/bln)<br/>
                 · <b>CS</b>: Konsistensi antar kegiatan — 100×(1−CV) di mana CV=σ/μ<br/>
                 · <b>Tren</b>: Regresi linier skor kegiatan, dinormalisasi ke 0–100 (50=stabil)
