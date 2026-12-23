@@ -1477,7 +1477,7 @@ const TIMELINE_LABEL = {
   berita_dipilih:     { label: "Postingan berita dipilih manual",   color: "#047857", icon: "📸" },
   berita_dicatat:     { label: "Berita terbit dicatat manual",        color: "#1E40AF", icon: "🔗" },
   berita_pilihan_dibatalkan: { label: "Pilihan postingan berita dibatalkan", color: "#B45309", icon: "↩" },
-  standar_penyimpangan: { label: "Penyimpangan standar keprotokolan dicatat", color: "#B91C1C", icon: "⚠️" },
+  standar_penyimpangan: { label: "Catatan evaluasi keprotokolan diberikan", color: "#1E40AF", icon: "📝" },
   standar_tanpa_pendamping: { label: "Ditandai tanpa pendampingan protokol", color: "#475569", icon: "🚫" },
   standar_tanda_dibatalkan: { label: "Tanda standar keprotokolan dibatalkan", color: "#475569", icon: "↩" },
   berita_ditolak:     { label: "Tautan postingan otomatis ditolak", color: "#B45309", icon: "🚫" },
