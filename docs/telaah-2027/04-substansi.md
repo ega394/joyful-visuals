@@ -5,13 +5,14 @@ keputusan Kepala Bagian Umum.
 
 ## S-1. Pengecualian Kegiatan Mendadak
 
-**Kritik.** Kegiatan yang disetujui kurang dari 48 jam sebelum dimulai tidak masuk rumus
+**Kritik.** Kegiatan yang jadwalnya masuk kurang dari 24 jam kerja sebelum dimulai tidak masuk rumus
 naskah sambutan. Bila porsinya besar, nilai IKU 3 tampak baik padahal banyak naskah
-terlambat.
+terlambat. Pengecualian ini juga bergantung pada saat input: jadwal yang terlambat diinput ikut
+dikecualikan walaupun suratnya sudah lama diterima.
 
 **Usulan.** Laporan bulanan memuat IKU 3 **dengan dan tanpa** pengecualian, serta porsi
 kegiatan mendadak. Angkanya sudah tersedia di menu Indikator Kinerja. Bila porsinya lebih dari seperlima kegiatan, sebabnya ditelaah bersama
-penyelenggara kegiatan.
+penyelenggara kegiatan. Jadwal diinput pada hari surat diterima (SOP 1 langkah 3).
 
 **Status:** Keputusan Kabag.
 
