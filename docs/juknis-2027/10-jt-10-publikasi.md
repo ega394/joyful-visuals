@@ -15,7 +15,7 @@
    yang dihadiri Pimpinan.
 2. Peliput mengambil foto Pimpinan, suasana, dan momen pokok, serta mencatat pokok sambutan dan arahan.
 3. Foto tidak boleh memuat data pribadi yang tidak relevan, seperti dokumen yang terbuka.
-4. Bila kegiatan tidak diberitakan, tautan foto atau videonya dicatat (JT-03 huruf E).
+4. Kegiatan yang sudah terbit dianggap sudah terdokumentasikan (JT-03 huruf A).
 
 ## B. Menyusun Caption dan Rilis
 

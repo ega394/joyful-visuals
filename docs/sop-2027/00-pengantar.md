@@ -141,14 +141,13 @@ dan jam mulai kegiatan. Rinciannya dijabarkan dalam Petunjuk Teknis JT-02.
 
 ## E. Standar Ketepatan Waktu Layanan Komunikasi Pimpinan
 
-Naskah sambutan diukur dalam **jam kerja**, publikasi dalam **jam kalender**, dan dokumentasi dalam **hari kerja**.
+Naskah sambutan diukur dalam **jam kerja**, sedangkan publikasi dan dokumentasi dalam **jam kalender**.
 Ukuran ini menjadi dasar Indikator Kinerja Utama (IKU) 3 dengan target **90 persen**. Cara menghitungnya dijabarkan dalam Petunjuk Teknis JT-03.
 
 | Layanan | Tenggat | Dianggap selesai saat |
 |---|---|---|
 | Naskah sambutan | Paling lambat **12 jam kerja sebelum** jam mulai kegiatan | Versi yang akhirnya disahkan **diteruskan** ke Kabag Umum |
-| Publikasi kegiatan | Paling lambat **24 jam sesudah** kegiatan selesai | Bahan **disetujui** Kasubbag PKDP atau berita **terbit**, mana yang lebih dulu |
-| Dokumentasi kegiatan | Akhir **hari kerja ketiga** sesudah kegiatan | Beritanya sudah ada, atau tautan foto/videonya dicatat |
+| Publikasi dan dokumentasi kegiatan | Paling lambat **24 jam sesudah** kegiatan selesai | Bahan **disetujui** Kasubbag PKDP atau berita **terbit**, mana yang lebih dulu |
 
 Penyusunan naskah sambutan **dimulai seketika** begitu jadwal disetujui Kabag Umum (SOP 1 langkah 10), tanpa menunggu disposisi kehadiran Pimpinan. Tenggat bertahapnya:
 

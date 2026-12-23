@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   layananKomunikasi, rekapKomunikasi, rentangPeriode, kehadiranPimpinan, persen, BERITA_DICATAT_SEJAK, periksaCatatanTerbit,
-  saatNaskahSelesai, periksaCatatanNaskah, periksaTautan, DOKUMENTASI_SEJAK,
+  saatNaskahSelesai, periksaCatatanNaskah,
 } from "../lib/indikatorKinerja.js";
 
 const J = 3600000;
@@ -191,33 +191,20 @@ describe("IKU 3 — berita tidak harus disusun di AI Newsroom", () => {
   });
 });
 
-describe("IKU 3 — dokumentasi dan pengecualian", () => {
-  // Acara Senin 11 Jan 2027, 09.00–11.00 WITA; batas catatan Kamis 14 Jan 24.00.
-  const AKHIR = Date.parse("2027-01-11T11:00:00+08:00"), BATAS = Date.parse("2027-01-15T00:00:00+08:00");
+describe("IKU 3 — dokumentasi menyatu dengan publikasi, dan pengecualian", () => {
+  // Acara Senin 11 Jan 2027, 09.00–11.00 WITA.
+  const AKHIR = Date.parse("2027-01-11T11:00:00+08:00");
   const ev = (o: Record<string, unknown> = {}) => acara({ tanggal: "2027-01-11", ...o });
-  const dok = (o: Record<string, unknown>, t = BATAS + J) => layananKomunikasi(ev(o), t).find((b) => b.jenis === "dokumentasi");
+  const terbit = { terbit_at: iso(AKHIR + 5 * J), permalink: "https://x/y", dicatat: true };
 
-  it("terpenuhi dari beritanya, walaupun beritanya terlambat", () => {
-    const terbit = { terbit_at: iso(AKHIR + 40 * J), permalink: "https://x/y", dicatat: true };
-    expect(dok({ beritaTerbit: terbit })).toMatchObject({ status: "tepat", dariBerita: true });
+  it("sudah terbit = sudah terdokumentasikan: satu butir, tanpa isian tersendiri", () => {
+    const b = layananKomunikasi(ev({ beritaTerbit: terbit }), AKHIR + 200 * J);
+    expect(b.map((x) => [x.jenis, x.status])).toEqual([["berita", "tepat"]]);
   });
-  it("tanpa berita: tautan foto dicatat sampai batasnya", () => {
-    expect(dok({}, AKHIR + 5 * J)!.status).toBe("berjalan");
-    expect(dok({})!.status).toBe("belum");
-    expect(dok({ dokumentasi: { tautan: "https://drive/x", pada: iso(BATAS - J) } })!.status).toBe("tepat");
-    expect(dok({ dokumentasi: { tautan: "https://drive/x", pada: iso(BATAS + J) } })!.status).toBe("terlambat");
-    expect(periksaTautan("javascript:alert(1)").galat).toBeTruthy();
-    expect(periksaTautan(" https://drive.google.com/x ")).toEqual({ tautan: "https://drive.google.com/x" });
-  });
-  it("hanya sejak tautannya dapat dicatat, dan tidak bila kehadiran belum pasti", () => {
-    expect(DOKUMENTASI_SEJAK).toBe("2026-12-24");
-    expect(layananKomunikasi(acara(), SELESAI + J).map((b) => b.jenis)).toEqual(["berita"]);
-    expect(dok({ statusWK: null })).toBeUndefined();
-  });
-  it("pengecualian per layanan: tidak dihitung, tetap dilaporkan", () => {
-    const evs = [ev({ id: 1, komunikasiKecuali: { berita: { jenis: "tidak_publikasi", alasan: "Pertemuan tertutup" } }, dokumentasi: { tautan: "https://x/y", pada: iso(AKHIR + J) } })];
-    const r = rekapKomunikasi(evs, { sekarang: BATAS + J });
-    expect(r.berita).toMatchObject({ dikecualikan: 1, dihitung: 0, persen: null });
+  it("pengecualian: tidak dihitung, tetap dilaporkan", () => {
+    const evs = [ev({ id: 1, komunikasiKecuali: { berita: { jenis: "tidak_publikasi", alasan: "Pertemuan tertutup" } } }), ev({ id: 2, beritaTerbit: terbit })];
+    const r = rekapKomunikasi(evs, { sekarang: AKHIR + 200 * J });
+    expect(r.berita).toMatchObject({ dikecualikan: 1, dihitung: 1, persen: 100 });
     expect(r.semua).toMatchObject({ tepat: 1, dihitung: 1, persen: 100, dikecualikan: 1 });
   });
 });

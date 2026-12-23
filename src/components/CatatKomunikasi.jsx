@@ -1,9 +1,9 @@
 import React, { useState } from "react";
-import { periksaCatatanNaskah, periksaTautan, JENIS_LAYANAN, PENGECUALIAN } from "../lib/indikatorKinerja.js";
+import { periksaCatatanNaskah, JENIS_LAYANAN, PENGECUALIAN } from "../lib/indikatorKinerja.js";
 
 /**
- * Dialog pencatatan IKU 3: naskah yang selesai di luar aplikasi, tautan
- * dokumentasi, dan pengecualian beralasan. Aturannya di lib/indikatorKinerja.js.
+ * Dialog pencatatan IKU 3: naskah yang selesai di luar aplikasi
+ * dan pengecualian beralasan. Aturannya di lib/indikatorKinerja.js.
  */
 const NAVY = "#0A1628", ABU = "#64748B", MERAH = "#B91C1C";
 const BATAS_BERKAS = 3 * 1024 * 1024;
@@ -56,19 +56,6 @@ export function CatatNaskah({ ev, unggah, onSimpan, onTutup }) {
       <label style={label} htmlFor="naskah-berkas">Berkas naskah (PDF atau Word){ev.sambutanFile ? ", boleh dikosongkan" : ""}</label>
       <input id="naskah-berkas" type="file" accept=".pdf,.doc,.docx" onChange={(e) => { setBerkas(e.target.files?.[0] || null); setGalat(""); }} style={{ ...isian, fontSize: 13 }} />
       {ev.sambutanFile && <div style={{ fontSize: 11.5, color: ABU, marginTop: 5 }}>Naskahnya sudah ada di aplikasi: {ev.sambutanNama || "naskah"}.</div>}
-    </Lembar>
-  );
-}
-
-export function CatatDokumentasi({ ev, onSimpan, onTutup }) {
-  const [isi, setIsi] = useState("");
-  const [galat, setGalat] = useState("");
-  const simpan = () => { const h = periksaTautan(isi); if (h.galat) setGalat(h.galat); else onSimpan(h); };
-  return (
-    <Lembar judul="Catat dokumentasi" ev={ev} galat={galat} tombol="Simpan catatan" onSimpan={simpan} onTutup={onTutup}
-      ket="Cukup satu tautan ke folder atau berkas foto dan video. Tidak perlu diisi bila beritanya sudah terbit.">
-      <label style={label} htmlFor="dok-tautan">Tautan foto atau video</label>
-      <input id="dok-tautan" type="url" inputMode="url" autoComplete="off" placeholder="https://" value={isi} onChange={(e) => { setIsi(e.target.value); setGalat(""); }} style={isian} />
     </Lembar>
   );
 }
