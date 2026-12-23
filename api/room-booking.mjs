@@ -55,7 +55,7 @@ import { tanganiSurvei } from "./_survei.mjs";
 // CommonJS (lihat kepala _walog.js) — impor bawaan, lalu ambil fungsinya.
 import walog from "./_walog.js";
 import persetujuan from "./_persetujuan.js";
-import { sinkronPostingan, bacaPostingan } from "./_instagram.mjs";
+import { sinkronPostingan, bacaPostingan, simpanUnggahan } from "./_instagram.mjs";
 import { BERITA_TERBIT_SEJAK } from "../src/lib/indikatorKinerja.js";
 import { bolehTtdScan } from "../src/lib/ttdScan.js";
 const { catatWA, hasilFonnte } = walog;
@@ -551,6 +551,21 @@ export default async function handler(req, res) {
       } catch (e) {
         if (tabelBelumAda(e) || /instagram_/.test(e.message))
           return res.status(200).json({ status: { tersambung: false, alasan: "Tabel Instagram belum dibuat — jalankan migrasi 2026-10-22_instagram.sql." }, postingan: [] });
+        throw e;
+      }
+    }
+
+    // ?op=instagram (POST) → postingan dari berkas ekspor Meta Business Suite.
+    if (query.op === "instagram" && method === "POST") {
+      const pemohon = await verifySession(req);
+      if (!pemohon) return res.status(403).json({ error: "Sesi tidak valid — silakan login ulang." });
+      if (!["kabag", "kasubbag_protokol", "kasubbag_komdokpim", "superadmin"].includes(pemohon.role))
+        return res.status(403).json({ error: "Tidak berwenang." });
+      try {
+        return res.status(200).json(await simpanUnggahan({ postingan: body?.postingan, cakupan: body?.cakupan, oleh: pemohon.username }));
+      } catch (e) {
+        if (e.salahIsi) return res.status(400).json({ error: e.message });
+        if (tabelBelumAda(e)) return res.status(409).json({ error: "Tabel Instagram belum dibuat — jalankan migrasi 2026-10-22_instagram.sql." });
         throw e;
       }
     }

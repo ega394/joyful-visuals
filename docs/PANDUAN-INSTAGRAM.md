@@ -5,6 +5,27 @@ waktu**. Setelah tersambung, aplikasi membaca postingan @humas_tarakan sendiri
 dan menganggap berita kegiatan selesai saat postingannya **terbit**, paling
 lambat 24 jam sesudah acara.
 
+## Cara yang dipakai: unggah berkas ekspor (tanpa token)
+
+1. Admin Humas membuka **business.facebook.com** → **Insight** → **Konten**,
+   memilih akun Instagram **@humas_tarakan**, menentukan rentang tanggal (paling
+   lama sekitar 92 hari), lalu **Ekspor data** sebagai CSV.
+2. Kabag atau Kasubbag Komdokpim membuka **Indikator Kinerja** → kartu IKU 3 →
+   **Unggah berkas ekspor Instagram**, dan memilih berkas itu. Jangan dibuka atau
+   disimpan ulang di Excel lebih dulu.
+3. Periksa ringkasannya, lalu tekan **Simpan dan cocokkan**.
+
+- Ulangi sedikitnya sebulan sekali. Ambil rentang yang bersambung atau sedikit
+  bertumpuk dengan unggahan sebelumnya; postingan yang sama tidak tercatat dua kali.
+- Acara di luar rentang yang sudah diunggah tidak dianggap terlambat; dipakai jam
+  terbit yang dicatat manual atau jam persetujuan caption.
+- Jam di berkas Meta memakai waktu Pasifik. Aplikasi mengubahnya ke WITA sendiri.
+- Bila tampil *Tabel Instagram belum dibuat*, jalankan Langkah 6 di bawah sekali.
+
+Langkah-langkah berikut hanya diperlukan bila kelak ingin sambungan otomatis.
+
+---
+
 - **Aplikasi hanya membaca** profil dan daftar postingan. Tidak ada bagian
   aplikasi yang mengunggah, menghapus, membalas komentar, atau membaca pesan.
 - **Cukup sekali.** Pilih token tanpa batas waktu bila Meta menanyakannya.

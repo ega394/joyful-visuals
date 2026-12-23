@@ -26,7 +26,13 @@
 //
 // Tabel: supabase-migrations/2026-10-22_instagram.sql. Hanya kunci layanan.
 
+// TANPA TOKEN: postingan juga dapat diisi dari berkas ekspor Meta Business Suite
+// (simpanUnggahan). Rentang yang tercakup setiap unggahan dicatat sebagai baris
+// "cakupan:…" di tabel yang sama, supaya acara di luar rentang itu tidak
+// dianggap belum diberitakan.
+
 import basis from "./_basis.js";
+import { kodePostingan, gabungCakupan } from "../src/lib/eksporInstagram.js";
 const { fetchDB } = basis;
 
 const AKUN_RESMI = "humas_tarakan";
@@ -196,8 +202,8 @@ export async function sinkronPostingan({ sejak, paksa = false, f = fetch, sekara
     }
     // Cukup ambil yang belum tersimpan: berhenti begitu bertemu postingan
     // lama (kecuali `sejak` lebih awal dari isi tabel — pengisian awal).
-    const terakhir = (await sb("instagram_postingan?select=terbit_at&order=terbit_at.desc&limit=1"))?.[0]?.terbit_at;
-    const tertua = (await sb("instagram_postingan?select=terbit_at&order=terbit_at.asc&limit=1"))?.[0]?.terbit_at;
+    const terakhir = (await sb("instagram_postingan?select=terbit_at&id=not.like.cakupan:*&order=terbit_at.desc&limit=1"))?.[0]?.terbit_at;
+    const tertua = (await sb("instagram_postingan?select=terbit_at&id=not.like.cakupan:*&order=terbit_at.asc&limit=1"))?.[0]?.terbit_at;
     const batasSejak = sejak ? Date.parse(sejak + "T00:00:00+08:00") : 0;
     const isiAwal = !tertua || (batasSejak && Date.parse(tertua) > batasSejak + 86400000);
 
@@ -238,25 +244,68 @@ export async function sinkronPostingan({ sejak, paksa = false, f = fetch, sekara
  */
 const HALAMAN_BACA = 1000;
 export async function bacaPostingan({ sejak, sampai }) {
-  if (!instagramDisiapkan()) return { status: { tersambung: false, alasan: "IG_TOKEN belum diisi di Vercel." }, postingan: [] };
-  const akun = await bacaAkun().catch(() => null);
+  if (!SUPA_KEY()) return { status: { tersambung: false, alasan: "Kunci layanan basis data belum diisi di Vercel." }, postingan: [] };
+  const akun = instagramDisiapkan() ? await bacaAkun().catch(() => null) : null;
+  const lewatToken = !!akun?.sinkron_ok_at && !akun.galat;
+  const unggahan = lewatToken ? [] : await sb("instagram_postingan?select=caption,terbit_at,diambil_at&id=like.cakupan:*&order=diambil_at.desc&limit=500") || [];
+  if (!lewatToken && !unggahan.length && !instagramDisiapkan())
+    return { status: { tersambung: false, alasan: "Belum ada berkas ekspor Instagram yang diunggah." }, postingan: [] };
   const batas = sejak ? new Date(sejak + "T00:00:00+08:00").toISOString() : new Date(Date.now() - 400 * 86400000).toISOString();
   const akhir = sampai ? `&terbit_at=lt.${encodeURIComponent(new Date(Date.parse(sampai + "T00:00:00+08:00") + 86400000).toISOString())}` : "";
   const postingan = [];
   for (let offset = 0; offset < 20 * HALAMAN_BACA; offset += HALAMAN_BACA) {
-    const rows = await sb(`instagram_postingan?select=id,caption,permalink,terbit_at,media_type&terbit_at=gte.${encodeURIComponent(batas)}${akhir}`
+    const rows = await sb(`instagram_postingan?select=id,caption,permalink,terbit_at,media_type&id=not.like.cakupan:*&terbit_at=gte.${encodeURIComponent(batas)}${akhir}`
       + `&order=terbit_at.desc,id.desc&limit=${HALAMAN_BACA}&offset=${offset}`) || [];
     postingan.push(...rows);
     if (rows.length < HALAMAN_BACA) break;
   }
+  // Postingan yang sama dapat masuk lewat token dan lewat berkas.
+  const terlihat = new Set();
+  const unik = postingan.filter((p) => { const k = kodePostingan(p.permalink) || p.id; return !terlihat.has(k) && terlihat.add(k); });
+  if (unggahan.length) {
+    const c = unggahan.map((u) => ({ ...JSON.parse(u.caption || "{}"), sampai: Date.parse(u.terbit_at), pada: u.diambil_at }));
+    return {
+      status: { tersambung: true, sumber: "unggahan", username: AKUN_RESMI, sinkron_at: c[0].pada, oleh: c[0].oleh || null, cakupan: gabungCakupan(c), galat: null },
+      postingan: unik,
+    };
+  }
   return {
     status: {
-      tersambung: !!akun?.sinkron_ok_at && !akun.galat,
+      tersambung: lewatToken,
       username: akun?.username || null,
       sinkron_at: akun?.sinkron_ok_at || null,
       token_kedaluwarsa: akun?.token_kedaluwarsa || null,
       galat: akun?.galat || akun?.galat_perpanjang || null,
     },
-    postingan,
+    postingan: unik,
   };
+}
+
+/**
+ * Simpan postingan dari berkas ekspor. Peramban mengirimnya bertahap; `cakupan`
+ * ({dari, sampai} epoch ms) hanya disertakan pada kiriman terakhir, sehingga
+ * unggahan yang terputus tidak pernah dianggap lengkap.
+ */
+export async function simpanUnggahan({ postingan, cakupan, oleh, sekarang = Date.now() }) {
+  const tolak = (pesan) => { throw Object.assign(new Error(pesan), { salahIsi: true }); };
+  if (!Array.isArray(postingan) || postingan.length > 500) tolak("Isi unggahan tidak sah.");
+  const pada = new Date(sekarang).toISOString();
+  const rows = new Map(postingan.map((p) => {
+    const kode = kodePostingan(p?.permalink), t = Date.parse(p?.terbit_at || "");
+    if (!kode || !(t > Date.UTC(2010, 9, 1)) || t > sekarang + 10 * 60000) tolak("Ada postingan tanpa tautan atau jam terbit yang sah.");
+    return ["kode:" + kode, {
+      id: "kode:" + kode, caption: String(p.caption || "").slice(0, 5000), permalink: `https://www.instagram.com/p/${kode}/`,
+      terbit_at: new Date(t).toISOString(), media_type: p.media_type ? String(p.media_type).slice(0, 40) : null, diambil_at: pada,
+    }];
+  }));
+  if (cakupan) {
+    const { dari, sampai } = cakupan;
+    if (!(dari > 0) || !(sampai > dari) || sampai > sekarang + 10 * 60000 || sampai - dari > 370 * 86400000) tolak("Rentang tanggal unggahan tidak sah.");
+    const id = `cakupan:${dari}-${sampai}`;
+    rows.set(id, { id, caption: JSON.stringify({ dari, oleh }), permalink: null, terbit_at: new Date(sampai).toISOString(), media_type: "CAKUPAN", diambil_at: pada });
+  }
+  if (rows.size) await sb("instagram_postingan?on_conflict=id", {
+    method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: JSON.stringify([...rows.values()]),
+  });
+  return { ok: true, disimpan: postingan.length };
 }

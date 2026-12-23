@@ -141,11 +141,15 @@ function nilaiStatus(selesai, tenggat, sekarang) {
 }
 
 /** Satuan layanan komunikasi pimpinan dari satu agenda (0, 1, atau 2 butir). */
-export function layananKomunikasi(ev, sekarang = Date.now(), terbit = null) {
+export function layananKomunikasi(ev, sekarang = Date.now(), terbitSemua = null, cakupan = null) {
   if (!ev || ev.alur !== "disetujui") return [];
   const mulai = epochMulai(ev);
   if (Number.isNaN(mulai)) return [];
   const out = [];
+  // Data dari berkas unggahan hanya mencakup rentang tertentu. Acara di luar
+  // rentang itu tidak boleh dianggap "belum terbit": dipakai cara biasa.
+  const tercakup = !cakupan || cakupan.some((c) => c.dari <= mulai && epochSelesai(ev) + BATAS_BERITA_JAM * JAM <= c.sampai);
+  const terbit = terbitSemua && (tercakup || terbitSemua.get(ev.id)?.post) ? terbitSemua : null;
 
   if (perluSambutan(ev)) {
     const tenggat = mulai - BATAS_SAMBUTAN_JAM * JAM;
@@ -197,7 +201,7 @@ export function layananKomunikasi(ev, sekarang = Date.now(), terbit = null) {
         status: hadir === "belum" ? "tanpa_kehadiran"
           : selesai === null && tanpaWaktu ? "tak_terukur"
           : nilaiStatus(selesai, tenggat, sekarang),
-        pj,
+        pj, ...(terbitSemua ? { belumTercakup: true, kandidat: terbitSemua.get(ev.id)?.kandidat || [] } : {}),
       });
     }
   }
@@ -219,13 +223,14 @@ function hitung(butir) {
  * Rekap IKU 3 untuk agenda bertanggal [dari, sampai] (YYYY-MM-DD, inklusif).
  * Mengembalikan seluruh butir (untuk dirinci) dan hitungan per jenis.
  * `postingan`: daftar postingan akun resmi bila tersambung, selain itu null.
+ * `cakupan`: [{dari, sampai}] (epoch ms) bila postingannya dari berkas unggahan.
  */
-export function rekapKomunikasi(events, { dari, sampai, sekarang = Date.now(), postingan = null } = {}) {
+export function rekapKomunikasi(events, { dari, sampai, sekarang = Date.now(), postingan = null, cakupan = null } = {}) {
   const dipilih = (events || []).filter((ev) => ev && ev.tanggal && !(dari && ev.tanggal < dari) && !(sampai && ev.tanggal > sampai));
   // `postingan` diisi (walau kosong) = akun Instagram tersambung → mode terbit.
   const terbit = Array.isArray(postingan) ? cocokkanBerita(dipilih.filter((ev) => ev.alur === "disetujui"), postingan) : null;
   const butir = [];
-  for (const ev of dipilih) butir.push(...layananKomunikasi(ev, sekarang, terbit));
+  for (const ev of dipilih) butir.push(...layananKomunikasi(ev, sekarang, terbit, cakupan));
   butir.sort((a, b) => a.tenggat - b.tenggat);
   const naskah = butir.filter((b) => b.status === "mendadak");
   const tayang = dipilih.filter((ev) => ev.alur === "disetujui");
