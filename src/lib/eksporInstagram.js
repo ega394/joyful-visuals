@@ -118,8 +118,9 @@ function rentangNama(nama) {
 
 /**
  * Teks CSV → { galat } atau { postingan, dari, sampai, zona, dilewati }.
- * `dari`/`sampai` adalah usulan rentang ekspor; pengguna mengesahkannya. Tanggalnya
- * menurut zona waktu berkas (Meta: Pasifik), dan `awalHari` mengubahnya ke epoch ms.
+ * `dari`/`sampai` adalah rentang ekspor: dari nama berkas Meta, atau dari postingan
+ * pertama sampai terakhir bila namanya sudah diganti. Tanggalnya menurut zona
+ * waktu berkas (Meta: Pasifik), dan `awalHari` mengubahnya ke epoch ms.
  */
 export function bacaEkspor(teks, { nama = "", sekarang = Date.now() } = {}) {
   if (/^PK\u0003/.test(teks)) return { galat: "Berkas ini berformat Excel atau ZIP. Unggah berkas CSV asli dari Meta Business Suite." };
@@ -166,7 +167,7 @@ export function bacaEkspor(teks, { nama = "", sekarang = Date.now() } = {}) {
     postingan, zona: w.zona, dilewati: isi.length - postingan.length,
     dari: rn && rn.dari < awal ? rn.dari : awal,
     sampai: rn && rn.sampai > akhir ? [rn.sampai, tglBerkas(sekarang)].sort()[0] : akhir,
-    awal, akhir, awalHari,
+    awalHari,
   };
 }
 
