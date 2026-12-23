@@ -61,16 +61,28 @@ const pimpinanHadir = ev => ev.statusWK === "hadir" || ev.statusWWK === "hadir";
 function DaftarSupervisi({ events, user, bulan, upd, isMobile, kartu, label, masukan, tombol }) {
   const NAVY_ = "#0A1628";
   const [hanyaHadir, setHanyaHadir] = React.useState(true);
-  const [buka, setBuka] = React.useState(false);
+  // Status buka/tutup disimpan di sessionStorage supaya daftar tidak tertutup
+  // sendiri ketika halaman digambar ulang sesudah agenda tersimpan.
+  const KUNCI_BUKA = "hibot_supervisi_buka";
+  const [buka, setBukaS] = React.useState(() => { try { return sessionStorage.getItem(KUNCI_BUKA) === "1"; } catch { return false; } });
+  const setBuka = v => { setBukaS(v); try { sessionStorage.setItem(KUNCI_BUKA, v ? "1" : "0"); } catch { /* abaikan */ } };
+  const [ubahJam, setUbahJam] = React.useState("");
   const today = hariIni();
   const semua = React.useMemo(() => (events || [])
     .filter(e => e && e.alur === "disetujui" && String(e.tanggal || "").slice(0, 7) === bulan && e.tanggal <= today
       && !(e.personil || []).includes(user.username))
     .sort((a, b) => (a.tanggal + (a.jam || "")).localeCompare(b.tanggal + (b.jam || ""))), [events, bulan, today, user.username]);
-  const tertanda = semua.filter(e => supervisiMilik(e, user.username));
-  const tampil = semua.filter(e => !hanyaHadir || pimpinanHadir(e) || supervisiMilik(e, user.username));
+  const tersimpan = React.useMemo(() => new Set(semua.filter(e => supervisiMilik(e, user.username)).map(e => e.id)), [semua, user.username]);
+  // Centang dikumpulkan dulu di layar, lalu disimpan sekaligus dengan satu tombol.
+  const [pilih, setPilih] = React.useState(null);
+  React.useEffect(() => { setPilih(null); }, [bulan]);
+  const terpilih = pilih || tersimpan;
+  const tampil = semua.filter(e => !hanyaHadir || pimpinanHadir(e) || terpilih.has(e.id));
+  const tambah = semua.filter(e => terpilih.has(e.id) && !tersimpan.has(e.id));
+  const hapus = semua.filter(e => !terpilih.has(e.id) && tersimpan.has(e.id));
+  const ubah = tambah.length + hapus.length;
 
-  const simpan = (ev, entri) => {
+  const tulis = (ev, entri) => {
     let d = ev.supervisi || {};
     if (typeof d === "string") { try { d = JSON.parse(d); } catch { d = {}; } }
     const baru = { ...d };
@@ -78,6 +90,10 @@ function DaftarSupervisi({ events, user, bulan, upd, isMobile, kartu, label, mas
     else delete baru[user.username];
     upd(ev.id, { supervisi: baru });
   };
+  const centang = (id, ya) => { const s = new Set(terpilih); if (ya) s.add(id); else s.delete(id); setPilih(s); };
+  const centangSemua = ya => { const s = new Set(terpilih); tampil.forEach(e => ya ? s.add(e.id) : s.delete(e.id)); setPilih(s); };
+  // Jam tiba dan selesai dibiarkan kosong: daftar kinerja memakai jam agenda.
+  const simpanSemua = () => { tambah.forEach(ev => tulis(ev, { jamTiba: "", jamSelesai: "", catatan: "" })); hapus.forEach(ev => tulis(ev, null)); setPilih(null); };
 
   return (
     <div style={kartu}>
@@ -85,7 +101,7 @@ function DaftarSupervisi({ events, user, bulan, upd, isMobile, kartu, label, mas
         <div>
           <div style={{ fontSize: 14, fontWeight: 800, color: NAVY_ }}>Supervisi lapangan saya · {labelBulan(bulan)}</div>
           <div style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
-            {tertanda.length} agenda ditandai. Tandai agenda yang Anda datangi untuk mengawasi pelaksanaannya, walau tidak tercantum sebagai personel.
+            {tersimpan.size} agenda ditandai. Centang semua agenda yang Anda datangi, lalu tekan Simpan. Jamnya otomatis memakai jam agenda.
           </div>
         </div>
         <button style={tombol(!buka)} onClick={() => setBuka(!buka)}>{buka ? "Tutup daftar" : "Tandai agenda"}</button>
@@ -95,35 +111,48 @@ function DaftarSupervisi({ events, user, bulan, upd, isMobile, kartu, label, mas
           <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontSize: 13, color: NAVY_, marginBottom: 8 }}>
             <input type="checkbox" checked={hanyaHadir} onChange={e => setHanyaHadir(e.target.checked)} /> Tampilkan hanya agenda yang dihadiri Wali Kota atau Wakil Wali Kota
           </label>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", position: "sticky", top: 0, background: "white", padding: "6px 0", zIndex: 1 }}>
+            <button style={tombol(false)} onClick={() => centangSemua(true)} disabled={!tampil.length}>Centang semua yang tampil</button>
+            <button style={tombol(false)} onClick={() => centangSemua(false)} disabled={!tampil.length}>Kosongkan yang tampil</button>
+            <button style={tombol(ubah > 0)} onClick={simpanSemua} disabled={!ubah}>{ubah ? "Simpan (" + tambah.length + " ditambah" + (hapus.length ? ", " + hapus.length + " dibatalkan" : "") + ")" : "Tersimpan"}</button>
+          </div>
           {!tampil.length && <div style={{ fontSize: 13, color: "#64748B" }}>Tidak ada agenda yang sudah lewat pada bulan ini.</div>}
           {tampil.map(ev => {
             const sup = supervisiMilik(ev, user.username);
+            const cek = terpilih.has(ev.id);
             return (
               <div key={ev.id} style={{ padding: "10px 0", borderTop: "1px solid #F1F5F9", display: "flex", gap: 10, alignItems: "flex-start" }}>
-                <input type="checkbox" checked={!!sup} aria-label="Saya turun ke lapangan"
-                  onChange={e => simpan(ev, e.target.checked ? { jamTiba: "", jamSelesai: "", catatan: "" } : null)}
-                  style={{ width: 22, height: 22, marginTop: 2, flexShrink: 0 }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
+                <input type="checkbox" checked={cek} aria-label="Saya turun ke lapangan"
+                  onChange={e => centang(ev.id, e.target.checked)}
+                  style={{ width: 22, height: 22, marginTop: 2, flexShrink: 0, cursor: "pointer" }} />
+                <div style={{ flex: 1, minWidth: 0, cursor: "pointer" }} onClick={() => centang(ev.id, !cek)}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: NAVY_ }}>{rapikanAcara(ev.namaAcara)}</div>
                   <div style={{ fontSize: 12, color: "#64748B" }}>
-                    {namaHari(ev.tanggal)}, {tanggalPanjang(ev.tanggal)} · {ev.jam || "-"}{ev.jamSelesai ? "–" + ev.jamSelesai : ""}{ev.lokasi ? " · " + ev.lokasi : ""}{ringkasPimpinan(ev) ? " · " + ringkasPimpinan(ev) : ""}
+                    {namaHari(ev.tanggal)}, {tanggalPanjang(ev.tanggal)} · {(sup && sup.jamTiba) || ev.jam || "-"}{((sup && sup.jamSelesai) || ev.jamSelesai) ? "–" + ((sup && sup.jamSelesai) || ev.jamSelesai) : ""}{ev.lokasi ? " · " + ev.lokasi : ""}{ringkasPimpinan(ev) ? " · " + ringkasPimpinan(ev) : ""}
+                    {cek && !sup && <span style={{ color: "#B45309", fontWeight: 700 }}> · belum disimpan</span>}
                   </div>
-                  {sup && (
-                    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "110px 110px 1fr", gap: 8, marginTop: 8 }}>
-                      <div><span style={label}>Jam tiba</span>
-                        <input type="time" defaultValue={sup.jamTiba || ""} onBlur={e => e.target.value !== (sup.jamTiba || "") && simpan(ev, { jamTiba: e.target.value })} style={masukan} /></div>
-                      <div><span style={label}>Jam selesai</span>
-                        <input type="time" defaultValue={sup.jamSelesai || ""} onBlur={e => e.target.value !== (sup.jamSelesai || "") && simpan(ev, { jamSelesai: e.target.value })} style={masukan} /></div>
-                      <div style={{ gridColumn: isMobile ? "1 / -1" : undefined }}><span style={label}>Catatan (opsional)</span>
-                        <input type="text" defaultValue={sup.catatan || ""} placeholder="Mis. mengarahkan tata letak kursi" maxLength={200}
-                          onBlur={e => e.target.value !== (sup.catatan || "") && simpan(ev, { catatan: e.target.value })} style={masukan} /></div>
-                    </div>
-                  )}
                 </div>
+                {sup && cek && (
+                  <button style={{ ...tombol(false), minHeight: 30, padding: "4px 10px", fontSize: 12 }} onClick={() => setUbahJam(ubahJam === ev.id ? "" : ev.id)}>{ubahJam === ev.id ? "Selesai" : "Ubah jam"}</button>
+                )}
               </div>
             );
+          }).flatMap((baris, k) => {
+            const ev = tampil[k]; const sup = supervisiMilik(ev, user.username);
+            if (!(sup && ubahJam === ev.id)) return [baris];
+            return [baris, (
+              <div key={ev.id + "-jam"} style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "110px 110px 1fr", gap: 8, margin: "0 0 10px 32px" }}>
+                <div><span style={label}>Jam tiba</span>
+                  <input type="time" defaultValue={sup.jamTiba || ev.jam || ""} onBlur={e => e.target.value !== (sup.jamTiba || ev.jam || "") && tulis(ev, { jamTiba: e.target.value })} style={masukan} /></div>
+                <div><span style={label}>Jam selesai</span>
+                  <input type="time" defaultValue={sup.jamSelesai || ev.jamSelesai || ""} onBlur={e => e.target.value !== (sup.jamSelesai || ev.jamSelesai || "") && tulis(ev, { jamSelesai: e.target.value })} style={masukan} /></div>
+                <div style={{ gridColumn: isMobile ? "1 / -1" : undefined }}><span style={label}>Catatan (opsional)</span>
+                  <input type="text" defaultValue={sup.catatan || ""} placeholder="Mis. mengarahkan tata letak kursi" maxLength={200}
+                    onBlur={e => e.target.value !== (sup.catatan || "") && tulis(ev, { catatan: e.target.value })} style={masukan} /></div>
+              </div>
+            )];
           })}
-          <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 8 }}>Jam kosong memakai jam acara. Tanda ini tersimpan di agenda dan tercatat di riwayatnya, lalu masuk ke daftar kinerja harian di bawah.</div>
+          <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 8 }}>Tanda tersimpan di agenda dan tercatat di riwayatnya, lalu masuk ke daftar kinerja harian di bawah. Jam memakai jam agenda kecuali Anda ubah.</div>
         </div>
       )}
     </div>
