@@ -208,6 +208,47 @@ describe("api/_instagram.mjs", () => {
     expect(await sinkronPostingan({})).toEqual({ ok: false, galat: "Token belum diberi akses ke akun @humas_tarakan." });
   });
 
+  // Facebook login: token pengelola Halaman yang tertaut ke akun Instagram.
+  function pasangHalaman({ habis = 0, tokenHalaman = false } = {}) {
+    const { db } = pasangTiruan();
+    vi.stubEnv("IG_TOKEN", tokenHalaman ? "EAAhalaman" : "EAApengelola");
+    const supabase = globalThis.fetch, media: string[] = [];
+    const taut = { instagram_business_account: { id: "1784", username: "humas_tarakan" } };
+    vi.stubGlobal("fetch", async (alamat: string, init: RequestInit) => {
+      const u = new URL(alamat), json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+      if (u.host === "sb.contoh") return supabase(alamat, init);
+      if (u.pathname === "/me/accounts" && !tokenHalaman) return json({ data: [{ id: "4", access_token: "EAAlain" }, { id: "5", access_token: "EAAhalaman", ...taut }] });
+      if (u.pathname === "/me" && tokenHalaman) return json({ id: "5", ...taut });
+      if (u.pathname === "/debug_token") return json({ data: { expires_at: habis } });
+      if (u.pathname === "/1784/media") { media.push(u.searchParams.get("access_token")!); return json({ data: [{ id: "31", caption: "Apel", timestamp: "2026-12-20T05:00:00+0000" }] }); }
+      return json({ error: { message: "tak dikenal " + u.pathname } }, 400);
+    });
+    return { db, media };
+  }
+
+  it("Halaman Facebook: token Halaman disimpan dan dipakai, bukan token pengelola", async () => {
+    const { db, media } = pasangHalaman();
+    expect(await sinkronPostingan({ sejak: "2026-10-01" })).toMatchObject({ ok: true, diambil: 1 });
+    expect(db.akun).toMatchObject({ username: "humas_tarakan", ig_user_id: "1784", token: "EAAhalaman", token_kedaluwarsa: null, galat: null });
+    await sinkronPostingan({ paksa: true });
+    expect(media).toEqual(["EAAhalaman", "EAAhalaman"]);
+  });
+
+  it("Halaman Facebook: token Halaman yang dipasang langsung juga dikenali", async () => {
+    const { db } = pasangHalaman({ tokenHalaman: true });
+    expect(await sinkronPostingan({ sejak: "2026-10-01" })).toMatchObject({ ok: true });
+    expect(db.akun).toMatchObject({ ig_user_id: "1784", token: "EAAhalaman" });
+  });
+
+  it("Halaman Facebook: token yang belum diperpanjang ditolak dengan petunjuk", async () => {
+    const { db, media } = pasangHalaman({ habis: Math.floor(Date.now() / 1000) + 3600 });
+    const r = await sinkronPostingan({ sejak: "2026-10-01" });
+    expect(r).toMatchObject({ ok: false });
+    expect(r.galat).toContain("Extend Access Token");
+    expect(media).toEqual([]);
+    expect(db.akun).toMatchObject({ token: "EAApengelola", ig_user_id: null });
+  });
+
   it("membaca lebih dari 1.000 postingan tanpa terpotong, dalam rentang yang diminta", async () => {
     pasangTiruan();
     const lama = globalThis.fetch, diminta: URLSearchParams[] = [];

@@ -104,6 +104,44 @@ sekali per 15 menit saat menu dibuka, ditambah pemeriksaan terjadwal harian.
 
 ---
 
+## Jalur Facebook (bila Langkah 1–4 gagal)
+
+Postingan Instagram dibaca lewat **Halaman Facebook** Humas yang tertaut ke
+@humas_tarakan. Dikerjakan memakai akun Facebook pribadi **admin Humas**, karena
+token harus dibuat oleh pengelola Halaman. Nama menu Meta dapat berbeda sedikit.
+
+**F1. Periksa syaratnya**
+- Facebook Humas harus berupa **Halaman**, bukan profil pribadi. Halaman tampil
+  di facebook.com/pages milik admin.
+- @humas_tarakan akun **Profesional** dan tertaut ke Halaman itu: buka Halaman →
+  *Pengaturan* → *Akun tertaut* → *Instagram*.
+
+**F2. Buat aplikasi Meta** di developers.facebook.com/apps dengan akun admin
+Humas. Pilih kasus penggunaan yang menyebut **mengelola Halaman**. Biarkan dalam
+mode Pengembangan.
+
+**F3. Buat token** di developers.facebook.com/tools/explorer
+1. *Meta App*: aplikasi tadi. *User or Page*: **User Token**.
+2. Tambahkan izin `instagram_basic`, `pages_show_list`, `pages_read_engagement`.
+   Bila Halaman berada di portofolio bisnis, tambahkan `business_management`.
+3. **Generate Access Token**, lalu centang Halaman Humas **dan** @humas_tarakan.
+4. Uji: isi kolom alamat dengan
+   `me/accounts?fields=name,instagram_business_account{username}` → **Submit**.
+   Hasilnya harus memuat `humas_tarakan`. Bila tidak, berhenti dan ulangi F1.
+
+**F4. Perpanjang token** di developers.facebook.com/tools/debug/accesstoken:
+tempel token → *Debug* → **Extend Access Token** → salin token barunya. Tanpa
+langkah ini token habis dalam hitungan jam, dan aplikasi akan menolaknya.
+
+**F5.** Lanjutkan ke Langkah 5 dengan token baru itu. Aplikasi mengambil dan
+menyimpan token Halamannya sendiri.
+
+> Token ini berhenti berlaku bila admin mengganti kata sandi Facebook, tidak lagi
+> mengelola Halaman, atau mencabut aplikasinya. Menu Indikator Kinerja akan
+> memberi peringatan; ulangi F3–F5.
+
+---
+
 ## Bila ada masalah
 
 | Yang tampil | Artinya | Yang dilakukan |

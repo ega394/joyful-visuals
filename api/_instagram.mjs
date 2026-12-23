@@ -9,6 +9,9 @@
 // Dua jalur resmi Meta, dikenali dari awalan tokennya:
 //   - "EAA…" Unified login (aplikasi Meta yang dibuat sejak akhir 2026):
 //     graph.facebook.com, dibaca lewat nomor akun, token tidak perlu diperpanjang.
+//   - "EAA…" dari Facebook login: token pengelola Halaman Facebook yang tertaut
+//     ke akun Instagram. Yang disimpan token Halamannya, karena tidak punya
+//     tanggal habis bila berasal dari token pengelola yang sudah diperpanjang.
 //   - lainnya: Instagram login (aplikasi lama): graph.instagram.com, 60 hari.
 // Modul ini hanya membaca; tidak ada panggilan yang mengunggah atau menghapus.
 //
@@ -92,6 +95,28 @@ async function ig(path, token, f = fetch) {
 }
 
 /**
+ * Jalur Halaman Facebook: akun Instagram resmi yang tertaut ke salah satu
+ * Halaman milik pemegang token, berikut token Halamannya. Null bila tidak ada.
+ */
+async function lewatHalaman(token, f) {
+  const tertaut = encodeURIComponent("instagram_business_account{id,username}");
+  const milik = (x) => x?.instagram_business_account?.username === AKUN_RESMI;
+  const daftar = (await ig(`me/accounts?fields=access_token,${tertaut}&limit=100`, token, f).catch(() => ({}))).data || [];
+  let hal = daftar.find(milik);
+  if (!hal) {   // yang dipasang mungkin sudah token Halaman
+    const me = await ig(`me?fields=${tertaut}`, token, f).catch(() => null);
+    if (!milik(me)) return null;
+    hal = { ...me, access_token: token };
+  }
+  const t = hal.access_token || token;
+  const habis = (await ig("debug_token?input_token=" + encodeURIComponent(t), token, f).catch(() => ({}))).data?.expires_at || 0;
+  if (habis && habis * 1000 - Date.now() < 2 * 86400000)
+    throw new Error("Token ini hanya berlaku sebentar. Perpanjang dulu di Access Token Debugger (Extend Access Token), lalu ganti IG_TOKEN.");
+  const a = hal.instagram_business_account;
+  return { id: String(a.id), username: a.username, token: t, kedaluwarsa: habis ? new Date(habis * 1000).toISOString() : null };
+}
+
+/**
  * Akun Instagram milik token. Pada Unified login "me" adalah pengguna sistem,
  * bukan akun Instagram, jadi akunnya dicari dari aset yang diberikan ke token.
  * Daftar itu bisa kosong bila aplikasi dan akun berada di portofolio yang sama;
@@ -105,6 +130,10 @@ async function kenaliAkun(token, f) {
   let galat = null;
   const coba = (jalur) => ig(jalur, token, f).catch((e) => { galat = galat || e; return {}; });
   let akun = (await coba("me/assigned_instagram_accounts?fields=id,username&limit=100")).data || [];
+  if (!akun.length) {
+    const hal = await lewatHalaman(token, f);
+    if (hal) return hal;
+  }
   if (!akun.length) {
     const izin = (await coba("debug_token?input_token=" + encodeURIComponent(token))).data?.granular_scopes || [];
     const id = [...new Set(izin.filter((s) => /^instagram_/.test(s.scope)).flatMap((s) => s.target_ids || []))].slice(0, 10);
@@ -162,7 +191,8 @@ export async function sinkronPostingan({ sejak, paksa = false, f = fetch, sekara
     if (!akun.username || !akun.ig_user_id) {
       const a = await kenaliAkun(token, f);
       akun = { ...akun, username: a.username, ig_user_id: a.id };
-      await simpanAkun({ username: a.username, ig_user_id: a.id });
+      await simpanAkun({ username: a.username, ig_user_id: a.id, ...(a.token ? { token: a.token, token_kedaluwarsa: a.kedaluwarsa } : {}) });
+      if (a.token) token = a.token;
     }
     // Cukup ambil yang belum tersimpan: berhenti begitu bertemu postingan
     // lama (kecuali `sejak` lebih awal dari isi tabel — pengisian awal).
