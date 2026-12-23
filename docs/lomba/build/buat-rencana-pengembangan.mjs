@@ -239,7 +239,7 @@ function isi() {
     ["Alur dua tingkat (telaah Kasubbag, pengesahan Kepala Bagian) dengan satu pemegang kewenangan per tahap", "Tanggung jawab setiap tahap jelas", "Des"],
     ["Pratinjau Word dan editor naskah format baku di aplikasi", "Naskah seragam bentuknya dan dapat disunting langsung", "Des"],
     ["Tab Naskah, penanda tenggat (hari ini, besok, H-2/H-3), dan pengingat WhatsApp", "Naskah yang mendesak terlihat dan tidak terlewat", "Des"],
-    ["Penyusunan naskah sambutan dimulai seketika begitu jadwal disetujui Kepala Bagian, tanpa menunggu disposisi kehadiran, dengan tenggat bertahap (penyusunan, telaah Kasubbag, pengesahan Kepala Bagian) dalam SOP Terpadu", "Naskah final siap paling lambat 24 jam sebelum acara", "2027"],
+    ["Penyusunan naskah sambutan dimulai seketika begitu jadwal disetujui Kepala Bagian, tanpa menunggu disposisi kehadiran, dengan tenggat bertahap (penyusunan, telaah Kasubbag, pengesahan Kepala Bagian) dalam SOP Terpadu", "Naskah selesai paling lambat 12 jam kerja sebelum acara", "2027"],
   ]));
   t(H2("D. Layanan Publik"));
   t(rincian("Perbaikan layanan publik", [
@@ -251,10 +251,10 @@ function isi() {
   ]));
   t(H2("E. Kinerja dan Beban Kerja"));
   t(rincian("Perbaikan pengukuran kinerja dan beban kerja", [
-    ["Menu Indikator Kinerja dan IKU 3 (komunikasi pimpinan tepat waktu): naskah paling lambat 24 jam sebelum acara, berita paling lambat 24 jam sesudah acara dihitung dari jam terbit di akun Instagram resmi", "Kinerja dapat dipantau dari data, bukan laporan manual", "Okt"],
+    ["Menu Indikator Kinerja dan IKU 3 (komunikasi pimpinan tepat waktu): naskah paling lambat 12 jam kerja sebelum acara, publikasi paling lambat 24 jam sesudah acara dihitung dari persetujuan bahan atau jam terbit di akun Instagram resmi", "Kinerja dapat dipantau dari data, bukan laporan manual", "Okt"],
     ["Menu Jam Kerja Tim: jam penugasan, jam di luar jam dinas, dan jam kerja nyata per orang, dengan penanda terhadap 37,5 jam per minggu", "Beban kerja petugas terlihat adil dan dapat diatur ulang", "Des"],
     ["Laporan bulanan Jam Kerja Tim berkop dan bertanda tangan Kepala Bagian", "Siap dilampirkan pada laporan kepegawaian", "Des"],
-    ["Penetapan standar ketepatan waktu layanan komunikasi pimpinan: 24 jam sebelum acara (naskah sambutan) dan 24 jam sesudah acara (publikasi)", "Ukuran kinerja yang baku dan dapat diperiksa", "2027"],
+    ["Penetapan standar ketepatan waktu layanan komunikasi pimpinan: 12 jam kerja sebelum acara (naskah sambutan) dan 24 jam sesudah acara (publikasi)", "Ukuran kinerja yang baku dan dapat diperiksa", "2027"],
     ["Laporan dampak triwulanan (waktu tayang agenda, konfirmasi kehadiran pejabat, IKM ruang rapat, IKU 3)", "Hasil uji coba dan kinerja terpantau berkala", "2027"],
   ]));
   t(H2("F. Kesiapan Kelembagaan"));

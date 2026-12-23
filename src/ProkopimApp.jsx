@@ -22,6 +22,7 @@ import { hitungLencana, pasangLencana } from "./lib/lencana.js";
 import { imporSegar } from "./lib/imporSegar.js";
 import RekapPenugasanBulanan from "./RekapPenugasanBulanan.jsx"
 import KinerjaHarianGenerator from "./KinerjaHarianGenerator.jsx"
+import { useDrafJadwal, bacaDraf, tulisDraf, hapusDraf, hapusSemuaDraf, waktuDraf, kunciDrafJadwal, kunciDrafEvaluasi } from "./lib/drafIsian.js"
 import IndikatorKinerja from "./components/IndikatorKinerja.jsx";
 import WaliKotaAudiensiDashboard from "./WaliKotaAudiensiDashboard.jsx"
 import NewsroomDashboard from "./NewsroomDashboard.jsx";
@@ -3375,7 +3376,7 @@ function DraftProgressView({events,user,upd,showT,askConfirm,setTab,isMobile,set
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
         <div style={{fontSize:15,fontWeight:800,color:NAVY}}>✏️ Input & Pantau Jadwal</div>
         <button onClick={onAddNew} style={{padding:"8px 14px",borderRadius:10,border:"none",background:NAVY,color:"white",cursor:"pointer",fontSize:12,fontWeight:700,boxShadow:"0 4px 12px rgba(10,22,40,0.2)"}}>
-          + Input Baru
+          {bacaDraf(kunciDrafJadwal(user.username))?"↩ Lanjutkan isian":"+ Input Baru"}
         </button>
       </div>
 
@@ -4558,6 +4559,18 @@ const EVAL_KOMDOK=[
   "Kelayakan hasil dokumentasi untuk publikasi pimpinan",
 ];
 
+/** Pemberitahuan bahwa isian yang belum dikirim dipulihkan. */
+function PitaDraf({at,teks,onKosong}){
+  return(
+    <div role="status" style={{display:"flex",alignItems:"center",gap:10,background:"#EFF6FF",border:"1px solid #BFDBFE",borderRadius:10,padding:"9px 12px",marginBottom:14}}>
+      <div style={{flex:1,minWidth:0,fontSize:13,color:"#1E3A8A",lineHeight:1.45}}>
+        <b>{teks}</b><div style={{fontSize:12,color:"#475569"}}>Tersimpan {waktuDraf(at)} WITA di perangkat ini</div>
+      </div>
+      <button type="button" onClick={onKosong} style={{flexShrink:0,minHeight:40,padding:"0 12px",borderRadius:9,border:"1.5px solid #93C5FD",background:"white",color:"#1D4ED8",cursor:"pointer",fontSize:12.5,fontWeight:700}}>Mulai ulang</button>
+    </div>
+  );
+}
+
 function EvaluasiModal({ev, onClose, onSave, currentUser}){
   const NAVY="#0A1628",GOLD="#C9A84C",GREEN="#0D6B4F";
   // Kasubbag gabungan (Bagian Umum) mengisi butir protokol, dasar IKU 2.
@@ -4567,14 +4580,30 @@ function EvaluasiModal({ev, onClose, onSave, currentUser}){
 
   // Load existing eval jika ada
   const existing=(ev.evaluasi||{})[currentUser.username]||{};
-  const[scores,setScores]=React.useState(
-    Object.fromEntries(pertanyaan.map((_,i)=>[i, existing["s"+i]!==undefined?existing["s"+i]:60]))
-  );
+  // Jawaban yang belum dikirim disimpan di perangkat, jadi menutup formulir tidak menghapusnya.
+  const kunciDraf=kunciDrafEvaluasi(currentUser.username,ev.id);
+  const awalDraf=String(existing.savedAt||"");
+  const[draf,setDraf]=React.useState(()=>bacaDraf(kunciDraf,awalDraf));
+  const skorAwal=()=>Object.fromEntries(pertanyaan.map((_,i)=>[i, existing["s"+i]!==undefined?existing["s"+i]:60]));
+  const[scores,setScores]=React.useState(()=>draf?.isi.scores||skorAwal());
   // Petugas protokol menjawab fakta, bukan angka, dan tanpa jawaban bawaan.
-  const[fakta,setFakta]=React.useState(existing.submitted?faktaEvaluasi(existing):{});
+  const faktaAwal=()=>existing.submitted?faktaEvaluasi(existing):{};
+  const[fakta,setFakta]=React.useState(()=>draf?.isi.fakta||faktaAwal());
   const[galat,setGalat]=React.useState("");
-  const[catatan,setCatatan]=React.useState(existing.catatan||"");
+  const[catatan,setCatatan]=React.useState(draf?draf.isi.catatan||"":existing.catatan||"");
   const[submitted,setSubmitted]=React.useState(!!existing.submitted);
+  const jawabanTersimpan=React.useRef(JSON.stringify([scores,fakta,catatan]));
+  React.useEffect(()=>{
+    const kini=JSON.stringify([scores,fakta,catatan]);
+    if(kini===jawabanTersimpan.current)return;
+    jawabanTersimpan.current=kini;
+    tulisDraf(kunciDraf,{scores,fakta,catatan},awalDraf);
+  },[scores,fakta,catatan]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mulaiUlang=()=>{
+    const s=skorAwal(),f=faktaAwal(),c=existing.catatan||"";
+    jawabanTersimpan.current=JSON.stringify([s,f,c]);
+    setScores(s);setFakta(f);setCatatan(c);setGalat("");setDraf(null);hapusDraf(kunciDraf);
+  };
 
   const scoreLabel=(v)=>{
     if(v<=20)return{text:"Sangat Kurang",color:"#dc2626"};
@@ -4593,6 +4622,7 @@ function EvaluasiModal({ev, onClose, onSave, currentUser}){
     if(g)return;
     const entry={...(isKominfo?Object.fromEntries(Object.entries(scores).map(([i,v])=>["s"+i,v])):{fakta}),catatan,submitted:true,tipe:tipeTugas,savedAt:new Date().toISOString()};
     onSave(entry);
+    hapusDraf(kunciDraf);setDraf(null);
     setSubmitted(true);
   };
 
@@ -4625,6 +4655,7 @@ function EvaluasiModal({ev, onClose, onSave, currentUser}){
             <span>✅</span> Evaluasi sudah dikirim. Anda masih bisa mengedit dan mengirim ulang.
           </div>}
 
+          {draf&&<PitaDraf at={draf.at} teks="Jawaban Anda sebelumnya dipulihkan. Belum dikirim." onKosong={mulaiUlang}/>}
           {!isKominfo&&<FaktaKegiatan jawab={fakta} onJawab={(k,v)=>{setFakta(p=>({...p,[k]:v}));setGalat("");}}/>}
           {/* Pertanyaan slider */}
           {isKominfo&&<div style={{display:"flex",flexDirection:"column",gap:18}}>
@@ -4849,7 +4880,7 @@ function PenugasanModal({ev, onClose, onSave, currentUser, allUsers, allEvents})
   );
 }
 
-function FormView({form,setForm,editId,usulanMode=false,isMobile,onSubmit,onCancel,onOpenAI,onUndanganUpload,showT,canUploadUndangan=false}){
+function FormView({form,setForm,editId,usulanMode=false,isMobile,onSubmit,onCancel,onOpenAI,onUndanganUpload,showT,canUploadUndangan=false,drafPulih=null,onKosongkanDraf}){
   const todayMin=new Date().toISOString().split("T")[0];
   // Batas 180 hari ke depan agar jadwal pimpinan tidak bisa diinput untuk jangka terlalu jauh
   const maxMax=new Date(Date.now()+180*86400000).toISOString().split("T")[0];
@@ -4957,6 +4988,8 @@ const fld=(k,l,type="text",full=false)=>(
           <span style={{fontSize:15}}>&#x1F916;</span>{isMobile?"AI":"AI Auto-Isi"}
         </button>}
       </div>
+      {drafPulih&&<PitaDraf at={drafPulih.at} onKosong={()=>{onKosongkanDraf();if(!editId)setWizStep(1);}}
+        teks={"Isian Anda sebelumnya dipulihkan."+(drafPulih.berkas?" Berkas undangan perlu dipilih lagi.":"")}/>}
 
       {/* Wizard steps indicator */}
       {!editId&&<div style={{display:"flex",alignItems:"center",marginBottom:20,gap:0}}>
@@ -8317,7 +8350,7 @@ export default function App(){
   // Ada sesi tersimpan yang sedang dipulihkan: tampilkan layar memuat, bukan
   // layar login sekejap (yang ikut meminta tantangan Google ke basis data).
   const[memulihkan,setMemulihkan]=useState(()=>{try{return SUPA_OK&&!!localStorage.getItem("jp_session");}catch{return false;}});
-  const[tab,setTab]=useState("jadwal");const[agendaFilter,setAgendaFilter]=useState("semua");const[form,setForm]=useState(emptyForm);const[editId,setEditId]=useState(null);
+  const[tab,setTab]=useState("jadwal");const[agendaFilter,setAgendaFilter]=useState("semua");const[form,setForm]=useState(emptyForm);const[putaranForm,setPutaranForm]=useState(0);const[editId,setEditId]=useState(null);
   // Aktif saat Admin RK mengajukan perubahan jadwal yang SUDAH TERBIT. Form
   // memakai tata letak edit biasa, tetapi hasilnya masuk ke `usulanEdit`
   // (menunggu persetujuan) alih-alih langsung menimpa jadwal.
@@ -8419,7 +8452,7 @@ export default function App(){
     catch(e){setBioErr("Verifikasi biometrik gagal. Silakan coba lagi atau gunakan password.");}
     setBioLoading(false);
   };
-  const doLogout=(reason)=>{setUser(null);setSessionWarn(false);pemuatJadwal.kosongkan();try{localStorage.removeItem("jp_session");}catch{}clearAdminToken();if(reason==="timeout")setLE("Sesi Anda berakhir karena tidak aktif selama 12 jam. Silakan login kembali.");};
+  const doLogout=(reason)=>{setUser(null);setSessionWarn(false);pemuatJadwal.kosongkan();try{localStorage.removeItem("jp_session");}catch{}clearAdminToken();if(reason!=="timeout")hapusSemuaDraf();if(reason==="timeout")setLE("Sesi Anda berakhir karena tidak aktif selama 12 jam. Silakan login kembali.");};
 
   useEffect(()=>{
     // Load users DAN events bersamaan dari Supabase
@@ -9116,7 +9149,7 @@ const submit = async () => {
         body:evLama.namaAcara+" — "+diff.length+" field diubah",url:"/",tag:"usulan-"+editId});
 
       showT("Usulan perubahan dikirim ke "+sebutKasubbagProtokol(),"ok");
-      setForm(emptyForm);setEditId(null);setUsulanMode(false);setTab("pantau");
+      hapusDraf(kunciDrafForm);setForm(emptyForm);setEditId(null);setUsulanMode(false);setTab("pantau");
       setGlobalLoading(false);
       return;
     }
@@ -9135,7 +9168,8 @@ const submit = async () => {
       } else {
         showT("Jadwal diperbarui");
       }
-      setEditId(null);
+      // Kembali ke daftar: form yang tetap terisi mudah tersimpan dua kali.
+      hapusDraf(kunciDrafForm);setForm(emptyForm);setEditId(null);setTab("pantau");
       if(evSebelum?.alur==="disetujui"){
         const _baru={...evSebelum,...formDataToSave};
         kabarLapangan(_baru,"diubah",{lama:evSebelum,material:perubahanMaterial(evSebelum,formDataToSave),
@@ -9150,6 +9184,7 @@ const submit = async () => {
       await dbUpsert(n).catch(e=>{console.error(e);tersimpan=false;});
       if(!tersimpan)showT("⚠ Draft gagal disimpan ke server. Periksa koneksi, lalu simpan lagi.","error");
       else if(conflict)showT("Potensi tabrakan jadwal!","warn");else showT("Draft disimpan. Kirim ke Kasubbag.");
+      if(tersimpan){hapusDraf(kunciDrafForm);setForm(emptyForm);setTab("pantau");}
     }
 
     setGlobalLoading(false);
@@ -9192,7 +9227,12 @@ const TH={
   // mengampu Kasubbag tetap harus dapat memasukkan jadwal, sebab kalau tidak,
   // menunjuknya sebagai PLH justru menghentikan pemasukan jadwal.
   const bolehInputJadwal=punyaPeran(user,"admin_rk");
-  const showForm=tab==="form"&&bolehInputJadwal;  const isPantau=tab==="pantau"&&bolehInputJadwal;
+  const showForm=tab==="form"&&bolehInputJadwal;
+  const kunciDrafForm=user?kunciDrafJadwal(user.username,editId,usulanMode):null;
+  const drafJadwal=useDrafJadwal({aktif:showForm,kunci:kunciDrafForm,putaran:putaranForm,form,setForm});
+  // Satu pintu untuk membuka input jadwal baru; isian yang belum disimpan dipulihkan di sana.
+  const bukaInputBaru=()=>{setForm(emptyForm);setEditId(null);setUsulanMode(false);setPutaranForm(n=>n+1);setTab("form");};
+  const isPantau=tab==="pantau"&&bolehInputJadwal;
   const showPenugasan=tab==="penugasan";
 
   const CSS=`
@@ -9703,6 +9743,7 @@ const TH={
   const bolehTautan=!["walikota","wakilwalikota","mitra_kerja",...PERAN_SESPRI].includes(role);
   // Tab Naskah: Kabag dan Kasubbag Komdokpim (di mode Bagian Umum: Kasubbag gabungan)
   const bolehTabNaskah=punyaTabNaskah(role,user);
+  const bolehEKinerja=!["walikota","wakilwalikota","ajudan_walikota","ajudan_wakilwalikota","admin_undangan","mitra_kerja",...PERAN_SESPRI].includes(role);
   const navGroups=[
   {label:"MENU UTAMA",items:menuGabungan([
     ...(bolehTabNaskah?[{key:"naskah",icon:"🎤",label:"Naskah Sambutan"}]:[]),
@@ -9726,7 +9767,7 @@ const TH={
     // punyaPeran, bukan role: pengarsipan berkas adalah pekerjaan Admin RK
     // sendiri, jadi tidak boleh hilang ketika ia sedang mengampu Kasubbag.
     ...(bolehInputJadwal||role==="kabag"?[{key:"action:arsip",icon:"🏛️",label:BAITUL_ARSIP.judul}]:[]),
-    ...(!["walikota","wakilwalikota","ajudan_walikota","ajudan_wakilwalikota","admin_undangan","mitra_kerja",...PERAN_SESPRI].includes(role)?[{key:"ekinerja",icon:"📊",label:"E-Kinerja"}]:[]),
+    ...(bolehEKinerja?[{key:"ekinerja",icon:"📊",label:"E-Kinerja"}]:[]),
     ...(["kabag","kasubbag_protokol",...PERAN_PETUGAS,"admin_rk"].includes(role)?[{key:"action:undangan",icon:"📋",label:"Generator Undangan"}]:[]),
     ...(bolehTautan?[{key:"action:tautan",icon:"🔗",label:"Tautan Audiensi & Ruangan"}]:[]),
     {key:"action:panduan",icon:"📘",label:"Buku Petunjuk"},
@@ -9748,7 +9789,7 @@ const TH={
     if(key==="action:tautan"){setShowTautan(true);return;}
     if(key==="action:panduan"){bukaPanduan("aplikasi");return;}
     if(key==="action:summary"){setShowSummary(true);return;}if(key==="action:report"){setShowReport(true);return;}if(key==="action:report_tamu"){setShowReportTamu(true);return;}if(key==="action:laporan"){setShowLaporan(true);return;}if(key==="action:admin"){setShowAdmin(true);return;}if(key==="action:pengesah"){setShowAdmin("naskah");return;}if(key==="action:broadcast"){setShowBroadcast(true);return;}if(key==="action:profile"){setShowProfile(true);return;}if(key==="action:arsip"){setShowArsip(true);return;}if(key==="action:undangan"){setShowUndanganTool(true);return;}
-    setTab(key);if(key==="form"){setForm(emptyForm);setEditId(null);}
+    if(key==="form"){bukaInputBaru();return;}setTab(key);
   };
 
   const sidebarJSX=(<aside style={{width:260,minHeight:"100vh",background:th.g,display:"flex",flexDirection:"column",flexShrink:0,position:"sticky",top:0,height:"100vh",overflowY:"auto",boxShadow:"4px 0 20px rgba(0,0,0,0.18)"}}>
@@ -9905,7 +9946,7 @@ const TH={
         const handleTab=()=>{
           if(t.key==="action:more"){setMobMenu(v=>!v);return;}
           setMobMenu(false);
-          if(t.key==="form"){setForm(emptyForm);setEditId(null);}
+          if(t.key==="form"){bukaInputBaru();return;}
           setTab(t.key);
         };
         return <button key={t.key} className={"ios-tab-btn"+(isActive?" active":"")} onClick={handleTab} style={{color:isActive?NAVY:"#94A3B8"}}>
@@ -9946,6 +9987,7 @@ const TH={
               ...(bolehRekapTim?[{icon:"📈",label:"Rekap Evaluasi",action:()=>{setTab("penugasan");setMobMenu(false);}}]:[]),
               ...(bolehRekapTim?[{icon:"🏆",label:"Rekap Penugasan",action:()=>{setTab("rekap_penugasan");setMobMenu(false);}}]:[]),
               ...(REKAP_SAYA_ROLES.includes(role)?[{icon:"🏅",label:"Rekap Kinerja Saya",action:()=>{setTab("rekap_saya");setMobMenu(false);}}]:[]),
+              ...(bolehEKinerja?[{icon:"📋",label:"E-Kinerja",action:()=>{setTab("ekinerja");setMobMenu(false);}}]:[]),
               ...(bolehKalenderRuangan?[{icon:"🏛️",label:"Kalender Ruangan",action:()=>{setTab("kalender_ruangan");setMobMenu(false);}}]:[]),
               ...(DAFTAR_HADIR_ROLES.includes(role)?[{icon:"✍️",label:"Daftar Hadir",action:()=>{setTab("daftar_hadir");setMobMenu(false);}}]:[]),
               ...(bolehMonitorWA?[{icon:"📊",label:"Monitor WA",action:()=>{setTab("monitor_wa");setMobMenu(false);}}]:[]),
@@ -11099,7 +11141,7 @@ function KabagDashboard({events, user, upd, showT, askConfirm, batalkanJadwal, p
           <div style={{flex:1,minWidth:0}}>
             <div style={{fontSize:13,fontWeight:800,color:"#0F172A",marginBottom:3}}>{ev.namaAcara}</div>
             <div style={{fontSize:13,color:"#64748B"}}>🕐 {fmtJam(ev)} · {ev.penyelenggara||ev.lokasi||"—"}</div>
-            <div style={{marginTop:3,marginBottom:4}}><TujuanBadge ev={ev}/></div>
+            <div style={{marginTop:5,marginBottom:4,display:"flex",flexWrap:"wrap",gap:6,alignItems:"center"}}><StatusChip alur={ev.alur}/><TujuanBadge ev={ev}/></div>
             <TandaUrgensi ev={ev}/>
           {/* Progress bar status workflow */}
           <div style={{display:"flex",alignItems:"center",marginTop:6,marginBottom:2}}>
@@ -11110,7 +11152,7 @@ function KabagDashboard({events, user, upd, showT, askConfirm, batalkanJadwal, p
                   <div style={{width:active?9:6,height:active?9:6,borderRadius:"50%",
                     background:done?s.color:"#E2E8F0",
                     boxShadow:active?"0 0 0 2px "+s.color+"55":"none",transition:"all 0.2s"}}/>
-                  <span style={{fontSize:8,color:done?s.color:"#CBD5E1",fontWeight:active?800:500,whiteSpace:"nowrap"}}>{s.label}</span>
+                  <span style={{fontSize:10,color:done?s.color:"#64748B",fontWeight:active?800:500,whiteSpace:"nowrap"}}>{s.label}</span>
                 </div>
                 {i<ALUR_STEPS.length-1&&<div style={{flex:1,height:1.5,background:i<alurIdx?"#10B981":"#E2E8F0",margin:"0 2px 10px",minWidth:6,transition:"background 0.3s"}}/>}
               </React.Fragment>;
@@ -11118,10 +11160,7 @@ function KabagDashboard({events, user, upd, showT, askConfirm, batalkanJadwal, p
           </div>
             <div style={{fontSize:13,color:"#94A3B8",marginTop:2}}>Diajukan oleh: {getNamaByUsername(ev.submittedBy)}</div>
           </div>
-          <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:4}}>
-            <StatusChip alur={ev.alur}/>
-            <span style={{fontSize:14,color:"#94A3B8"}}>{exp?"▲":"▼"}</span>
-          </div>
+          <span style={{fontSize:14,color:"#94A3B8",flexShrink:0}}>{exp?"▲":"▼"}</span>
         </div>
         {exp&&<div style={{borderTop:"1px solid #EFF6FF",padding:"12px 16px",background:"#FAFBFF"}}>
           {/* Detail event */}
@@ -13062,7 +13101,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         🔔
         {(notifPenugasan.length+notifSambutan.length+notifSahkan.length)>0&&<span style={{position:"absolute",top:-4,right:-4,background:"#EF4444",color:"white",borderRadius:"50%",width:16,height:16,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:900}}>{notifPenugasan.length+notifSambutan.length+notifSahkan.length}</span>}
       </button>
-      {role==="admin_rk"&&tab==="jadwal"&&<button onClick={()=>{setTab("form");setForm(emptyForm);setEditId(null);}} className="btn-ios" style={{padding:"9px 18px",borderRadius:10,border:"none",background:"linear-gradient(135deg,"+NAVY+",#1E3254)",color:"white",cursor:"pointer",fontSize:13,fontWeight:700,boxShadow:"0 4px 14px rgba(10,22,40,0.3)"}}>+ Input Jadwal Baru</button>}
+      {role==="admin_rk"&&tab==="jadwal"&&<button onClick={bukaInputBaru} className="btn-ios" style={{padding:"9px 18px",borderRadius:10,border:"none",background:"linear-gradient(135deg,"+NAVY+",#1E3254)",color:"white",cursor:"pointer",fontSize:13,fontWeight:700,boxShadow:"0 4px 14px rgba(10,22,40,0.3)"}}>+ Input Jadwal Baru</button>}
     </div>}
 
     {/* ── Filters — hanya tampil di tab yang menampilkan list event ── */}
@@ -13338,11 +13377,11 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         ?<AuditPage events={events} user={user} role={role} isMobile={isMobile}/>
 
       :(bolehInputJadwal&&tab==="pantau")
-        ?<DraftProgressView events={events} user={user} upd={upd} showT={showT} askConfirm={askConfirm} setTab={setTab} isMobile={isMobile} setForm={setForm} setEditId={(id)=>{setUsulanMode(false);setEditId(id);}} deleteAndSync={deleteAndSync} onAddNew={()=>{setForm(emptyForm);setEditId(null);setTab("form");}}/>
+        ?<DraftProgressView events={events} user={user} upd={upd} showT={showT} askConfirm={askConfirm} setTab={setTab} isMobile={isMobile} setForm={setForm} setEditId={(id)=>{setUsulanMode(false);setEditId(id);}} deleteAndSync={deleteAndSync} onAddNew={bukaInputBaru}/>
 
       /* 6. Admin RK: Form input jadwal */
       :showForm
-        ?<FormView form={form} setForm={setForm} editId={editId} usulanMode={usulanMode} setEditId={setEditId} setTab={setTab} isMobile={isMobile} onSubmit={submit} onCancel={()=>{setForm(emptyForm);setEditId(null);setUsulanMode(false);setTab(bolehInputJadwal?"pantau":"jadwal");}} onOpenAI={()=>setShowAI(true)} onUndanganUpload={handleUndanganUpload} showT={showT} canUploadUndangan={bolehInputJadwal}/>
+        ?<FormView form={form} setForm={setForm} editId={editId} usulanMode={usulanMode} setEditId={setEditId} setTab={setTab} isMobile={isMobile} onSubmit={submit} onCancel={()=>{hapusDraf(kunciDrafForm);setForm(emptyForm);setEditId(null);setUsulanMode(false);setTab(bolehInputJadwal?"pantau":"jadwal");}} onOpenAI={()=>setShowAI(true)} onUndanganUpload={handleUndanganUpload} showT={showT} canUploadUndangan={bolehInputJadwal} drafPulih={drafJadwal.pulih} onKosongkanDraf={drafJadwal.kosongkan}/>
 
       /* 7. Admin RK: Rencana Kegiatan ──> SUDAH DIHAPUS SEPENUHNYA DARI SINI */
 
@@ -13472,7 +13511,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
     {showScrollTop&&isMobile&&<button className="scroll-top-btn" onClick={()=>window.scrollTo({top:0,behavior:"smooth"})} aria-label="Kembali ke atas">↑</button>}
 
     {/* ── FAB: Quick Add for admin_rk ── */}
-    {isMobile&&role==="admin_rk"&&tab==="jadwal"&&!showForm&&<button onClick={()=>{setTab("form");setForm(emptyForm);setEditId(null);haptic(60);}} aria-label="Input jadwal baru" style={{position:"fixed",bottom:76,right:isMobile&&showScrollTop?60:16,zIndex:260,width:52,height:52,borderRadius:16,border:"none",background:"linear-gradient(135deg,#0A1628,#1E3254)",color:"#C9A84C",cursor:"pointer",fontSize:24,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 6px 24px rgba(10,22,40,0.4),0 0 0 3px rgba(201,168,76,0.15)",transition:"all 0.2s cubic-bezier(0.34,1.56,0.64,1)"}}>+</button>}
+    {isMobile&&role==="admin_rk"&&tab==="jadwal"&&!showForm&&<button onClick={()=>{bukaInputBaru();haptic(60);}} aria-label="Input jadwal baru" style={{position:"fixed",bottom:76,right:isMobile&&showScrollTop?60:16,zIndex:260,width:52,height:52,borderRadius:16,border:"none",background:"linear-gradient(135deg,#0A1628,#1E3254)",color:"#C9A84C",cursor:"pointer",fontSize:24,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 6px 24px rgba(10,22,40,0.4),0 0 0 3px rgba(201,168,76,0.15)",transition:"all 0.2s cubic-bezier(0.34,1.56,0.64,1)"}}>+</button>}
 
     {showOnboarding&&user&&<OnboardingModal role={user.role} onClose={()=>{
       setShowOnboarding(false);
