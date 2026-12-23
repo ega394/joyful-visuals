@@ -29,7 +29,7 @@ export async function pasang(ctx, st) {
       if (m === "GET") {
         if (url.search.includes("updated_at=gt")) return json(route, []);
         const off = +(url.searchParams.get("offset") || 0);
-        const rows = off ? [] : [...st.jadwal.values()].map((d) => ({ data: d, updated_at: "2026-10-06T00:00:00+00:00" }));
+        const rows = off ? [] : [...st.jadwal.values()].map((d) => ({ id: d.id, data: d, updated_at: "2026-10-06T00:00:00+00:00" }));
         return json(route, rows);
       }
       if (m === "POST") { for (const r of [].concat(body)) st.jadwal.set(String(r.id), r.data); return json(route, [], 201); }
