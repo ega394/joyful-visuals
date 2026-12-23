@@ -103,15 +103,15 @@ describe("IKU 3 dengan berkas unggahan", () => {
 });
 
 describe("periode dideteksi dari berkas", () => {
-  it("dirinci per bulan; September tercakup tetapi belum dihitung", () => {
+  it("dirinci per bulan; bulan sebelum Oktober ikut dihitung", () => {
     const acara = (id: number, tanggal: string, namaAcara: string) => ({ id, tanggal, namaAcara, alur: "disetujui", jam: "09:00", jamSelesai: "11:00", zona: "WITA", untukPimpinan: ["walikota"], statusWK: "hadir", timeline: [] });
     const pos = (id: string, caption: string, t: string) => ({ id, caption, permalink: id, terbit_at: new Date(w(t)).toISOString() });
-    const r = rincianPerBulan([acara(1, "2026-09-25", "Panen Raya Juata"), acara(2, "2026-10-31", "Peresmian Jembatan Gunung Lingkas"), acara(3, "2026-12-03", "Pelantikan Pengurus Karang Taruna")], {
+    const r = rincianPerBulan([acara(1, "2026-09-25", "Panen Raya Juata"), acara(2, "2026-10-31", "Peresmian Jembatan Gunung Lingkas"), acara(3, "2026-12-03", "Pelantikan Pengurus Karang Taruna"), { ...acara(4, "2026-12-05", "Rapat Kerja"), statusWK: null }], {
       sekarang, cakupan: [{ dari: w("2026-09-23T15:00:00"), sampai: w("2026-12-22T16:00:00") }],
       postingan: [pos("A", "Panen Raya Juata", "2026-09-25T13:00:00"), pos("B", "Peresmian Jembatan Gunung Lingkas", "2026-11-01T07:00:00")],
     });
-    expect(r.map((b) => [b.bulan, b.postingan, b.ketemu, b.acara, b.dihitung])).toEqual([
-      ["2026-09", 1, 0, 0, false], ["2026-10", 0, 1, 1, true], ["2026-11", 1, 0, 0, true], ["2026-12", 0, 0, 1, true]]);
+    expect(r.map((b) => [b.bulan, b.postingan, b.ketemu, b.acara, b.belumHadir])).toEqual([
+      ["2026-09", 1, 1, 1, 0], ["2026-10", 0, 1, 1, 0], ["2026-11", 1, 0, 0, 0], ["2026-12", 0, 0, 1, 1]]);
   });
   it("halaman dibuka di periode terkecil yang memuat semua bulannya", () => {
     expect(periodePemuat(["2026-11"])).toEqual({ jenis: "bulan", acuan: "2026-11-01" });

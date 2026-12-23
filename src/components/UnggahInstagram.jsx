@@ -60,7 +60,7 @@ export default function UnggahInstagram({ events, ambil, onTutup, onTersimpan })
           setMaju(terkirim += potongan.length);
         }
       }
-      onTersimpan(periodePemuat(h.bulan.filter((b) => b.dihitung).map((b) => b.bulan)));
+      onTersimpan(periodePemuat(h.bulan.map((b) => b.bulan)));
     } catch (e) { setGalat(e.message + " Belum tersimpan lengkap; tekan Simpan lagi."); setMaju(null); }
   };
 
@@ -109,14 +109,15 @@ export default function UnggahInstagram({ events, ambil, onTutup, onTersimpan })
                   <tr key={b.bulan}>
                     <td style={{ ...sel, textAlign: "left", paddingLeft: 0, fontWeight: 700 }}>{namaBulan(b.bulan)}</td>
                     <td style={sel}>{b.postingan}</td>
-                    <td style={sel}>{!b.dihitung ? <span style={{ color: ABU }}>belum dihitung</span>
-                      : <><b style={{ color: b.acara && b.ketemu === b.acara ? HIJAU : NAVY }}>{b.ketemu} dari {b.acara}</b>
-                        {b.kandidat > 0 && <div style={{ fontSize: 11.5, color: ABU }}>{b.kandidat} perlu dipilih manual</div>}</>}</td>
+                    <td style={sel}>{b.acara > 0 ? <b style={{ color: b.ketemu === b.acara ? HIJAU : NAVY }}>{b.ketemu} dari {b.acara}</b>
+                      : !b.belumHadir && <span style={{ color: ABU }}>tidak ada acara</span>}
+                      {b.kandidat > 0 && <div style={{ fontSize: 11.5, color: ABU }}>{b.kandidat} perlu dipilih manual</div>}
+                      {b.belumHadir > 0 && <div style={{ fontSize: 11.5, color: ABU }}>{b.belumHadir} belum dikonfirmasi hadir</div>}</td>
                   </tr>))}</tbody>
               </table>
             </div>
             <div style={{ fontSize: 11.5, color: ABU, lineHeight: 1.55, marginTop: 8 }}>
-              {h.bulan.some((b) => !b.dihitung) && "IKU 3 menghitung berita sejak 1 Oktober 2026. "}Acara dalam periode ini yang beritanya tidak ditemukan dihitung belum terbit sampai dipilih manual. Contoh jam terbit: <a href={contoh.permalink} target="_blank" rel="noopener" style={{ color: "#1E3A6E", fontWeight: 700 }}>postingan terakhir ↗</a>, {fmt(contoh.terbit_at)}.
+              Yang dihitung hanya acara yang kehadiran pimpinannya sudah dikonfirmasi. Acara dalam periode ini yang beritanya tidak ditemukan dihitung belum terbit sampai dipilih manual. Contoh jam terbit: <a href={contoh.permalink} target="_blank" rel="noopener" style={{ color: "#1E3A6E", fontWeight: 700 }}>postingan terakhir ↗</a>, {fmt(contoh.terbit_at)}.
             </div>
           </>
         )}

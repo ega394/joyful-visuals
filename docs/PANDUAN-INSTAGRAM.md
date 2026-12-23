@@ -20,6 +20,8 @@ lambat 24 jam sesudah acara.
 
 - Ulangi sedikitnya sebulan sekali. Ambil rentang yang bersambung atau sedikit
   bertumpuk dengan unggahan sebelumnya; postingan yang sama tidak tercatat dua kali.
+- Semua bulan di dalam berkas ikut dihitung, termasuk sebelum Oktober 2026,
+  selama agendanya ada di aplikasi dan kehadiran pimpinannya sudah dikonfirmasi.
 - Acara di luar rentang yang sudah diunggah tidak dianggap terlambat; dipakai jam
   terbit yang dicatat manual atau jam persetujuan caption.
 - Jam di berkas Meta memakai waktu Pasifik. Aplikasi mengubahnya ke WITA sendiri.

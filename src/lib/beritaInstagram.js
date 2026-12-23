@@ -55,7 +55,18 @@ export function akarKata(k) {
   if (a && s.length - a[0].length >= 4) s = (/ny$/.test(a[0]) ? "s" : "") + s.slice(a[0].length);
   return s.length > 4 ? s.replace(/k$/, "") : s;   // "melantik" = "pelanti(kan)"
 }
-const akar = (teks) => new Set([...kataKunci(teks)].map(akarKata));
+// Teks yang sama dibandingkan berkali-kali (satu tahun = ribuan pasangan), jadi
+// hasilnya diingat.
+const ingatan = new Map();
+function akar(teks) {
+  const t = String(teks || "");
+  let s = ingatan.get(t);
+  if (!s) {
+    if (ingatan.size > 5000) ingatan.clear();
+    ingatan.set(t, s = new Set([...kataKunci(t)].map(akarKata)));
+  }
+  return s;
+}
 
 // Berapa kata `a` yang muncul di `b`, dan bagiannya (0–1).
 const jumlahSama = (a, b) => { let n = 0; for (const k of a) if (b.has(k)) n++; return n; };

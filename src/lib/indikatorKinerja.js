@@ -53,7 +53,8 @@ export const BATAS_BERITA_JAM = 24;
 export const BERITA_DICATAT_SEJAK = "2026-10-23";
 
 // Bila akun Instagram resmi tersambung, berita diukur dari JAM TERBIT
-// postingan — yang bisa dibaca mundur. Dihitung mulai Triwulan IV 2026.
+// postingan — yang bisa dibaca mundur. Dihitung mulai Triwulan IV 2026, kecuali
+// untuk periode yang tercakup berkas ekspor: seluruh isi berkas dihitung.
 export const BERITA_TERBIT_SEJAK = "2026-10-01";
 
 export const MENDADAK_SEJAK = "2027-01-01";
@@ -163,7 +164,8 @@ export function layananKomunikasi(ev, sekarang = Date.now(), terbitSemua = null,
     });
   }
 
-  if (ev.tanggal >= (terbit ? BERITA_TERBIT_SEJAK : BERITA_DICATAT_SEJAK)) {
+  const dariBerkas = !!cakupan && tercakup && !!terbit;
+  if (dariBerkas || ev.tanggal >= (terbit ? BERITA_TERBIT_SEJAK : BERITA_DICATAT_SEJAK)) {
     const hadir = kehadiranPimpinan(ev);
     const tenggat = epochSelesai(ev) + BATAS_BERITA_JAM * JAM;
     if (hadir === "hadir" || (hadir === "belum" && sekarang > mulai)) {
@@ -255,23 +257,25 @@ export function rekapKomunikasi(events, { dari, sampai, sekarang = Date.now(), p
 /**
  * Isi berkas ekspor Instagram dirinci per bulan (WITA), untuk setiap bulan yang
  * tercakup: jumlah postingan, acara pimpinan yang dihitung, yang sudah
- * tertaut, dan yang baru punya kandidat.
+ * tertaut, yang baru punya kandidat, dan yang kehadirannya belum
+ * dikonfirmasi (tidak dihitung).
  */
 export function rincianPerBulan(events, { postingan, cakupan, sekarang = Date.now() }) {
   const bulan = (t) => new Date(t + 8 * JAM).toISOString().slice(0, 7);
   const out = new Map();
   for (const c of cakupan) {
     for (let b = bulan(c.dari); b <= bulan(c.sampai - 1);) {
-      out.set(b, { bulan: b, postingan: 0, acara: 0, ketemu: 0, kandidat: 0, dihitung: b >= BERITA_TERBIT_SEJAK.slice(0, 7) });
+      out.set(b, { bulan: b, postingan: 0, acara: 0, ketemu: 0, kandidat: 0, belumHadir: 0 });
       const [y, m] = b.split("-").map(Number);
       b = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7);
     }
   }
   for (const p of postingan) { const r = out.get(bulan(Date.parse(p.terbit_at))); if (r) r.postingan++; }
   for (const x of rekapKomunikasi(events, { sekarang, postingan, cakupan }).butir) {
-    if (x.jenis !== "berita" || x.belumTercakup || x.status === "tanpa_kehadiran") continue;
+    if (x.jenis !== "berita" || x.belumTercakup) continue;
     const r = out.get(x.ev.tanggal.slice(0, 7));
     if (!r) continue;
+    if (x.status === "tanpa_kehadiran") { r.belumHadir++; continue; }
     r.acara++;
     if (x.postingan) r.ketemu++; else if (x.kandidat?.length) r.kandidat++;
   }
