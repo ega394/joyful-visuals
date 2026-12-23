@@ -6,7 +6,7 @@
  *  IKU 1  Nilai kepuasan pimpinan atas layanan keprotokolan & komunikasi
  *         pimpinan — survei triwulanan WK/WWK (tahap berikutnya).
  *  IKU 2  Persentase kegiatan pimpinan yang dilayani sesuai standar
- *         keprotokolan — Kasubbag Protokol (tahap berikutnya).
+ *         keprotokolan — Kasubbag Protokol. Dihitung di standarProtokol.js.
  *  IKU 3  Persentase layanan komunikasi pimpinan yang diselesaikan tepat
  *         waktu — Kasubbag Komdokpim. Dihitung di berkas ini.
  *
@@ -116,7 +116,7 @@ function pelakuTerakhir(ev, aksi) {
   return null;
 }
 
-function bacaEvaluasi(ev) {
+export function bacaEvaluasi(ev) {
   let d = ev && ev.evaluasi;
   if (typeof d === "string") { try { d = JSON.parse(d); } catch { d = {}; } }
   return d || {};

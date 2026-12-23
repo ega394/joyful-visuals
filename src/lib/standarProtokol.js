@@ -1,0 +1,154 @@
+/**
+ * src/lib/standarProtokol.js — IKU 2: kegiatan pimpinan yang dilayani sesuai
+ * standar keprotokolan. Penanggung jawab: Kasubbag Protokol.
+ *
+ * Keputusan Kabag (23 Desember 2026): satu kegiatan "sesuai standar" bila
+ * KELIMA syarat terpenuhi. Semuanya dibaca dari data yang sudah ada; tidak ada
+ * formulir baru.
+ *
+ *  1 Petugas   petugas protokol ditugaskan paling lambat 12 jam sebelum acara
+ *              (kegiatan mendadak: sebelum acara dimulai)
+ *  2 Undangan  berkas undangan ada di aplikasi sebelum acara dimulai
+ *  3 Tempat    tata tempat: butir 2 evaluasi petugas protokol ≥ 80
+ *  4 Upacara   tata upacara dan penghormatan: butir 4 evaluasi ≥ 80
+ *  5 Evaluasi  evaluasi diisi paling lambat akhir hari kerja berikutnya
+ *
+ * Yang dihitung: agenda tayang yang dihadiri sendiri oleh WK atau WWK dan sudah
+ * selesai. Kasubbag Protokol dan Kabag dapat menandai (`standarProtokol`):
+ *  - "tanpa_pendamping"  kegiatan memang tidak didampingi protokol → tidak dihitung;
+ *  - "penyimpangan"      nilai petugas tidak sesuai kenyataan → tidak sesuai standar.
+ * Keduanya wajib beralasan dan tercatat di riwayat agenda.
+ *
+ * Persentase = sesuai ÷ (sesuai + tidak sesuai). Tahun 2026 adalah data awal;
+ * targetnya berlaku mulai TARGET_BERLAKU_SEJAK.
+ */
+import { epochMulai, epochSelesai } from "./zona.js";
+import { JAM_DINAS } from "./jamKerja.js";
+import { hariLibur } from "./hariLibur.js";
+import { kehadiranPimpinan, kegiatanMendadak, bacaEvaluasi, persen } from "./indikatorKinerja.js";
+
+export const BATAS_PENUGASAN_JAM = 12;
+export const NILAI_MINIMAL = 80;
+export const TARGET_BERLAKU_SEJAK = "2027-01-01";
+export const SYARAT = [
+  { key: "petugas",  label: "Petugas ditugaskan ≤ 12 jam sebelum acara", singkat: "Petugas" },
+  { key: "undangan", label: "Berkas undangan tersedia sebelum acara",    singkat: "Undangan" },
+  { key: "tempat",   label: "Tata tempat bernilai minimal 80",           singkat: "Tata tempat" },
+  { key: "upacara",  label: "Tata upacara dan penghormatan minimal 80",  singkat: "Tata upacara" },
+  { key: "evaluasi", label: "Evaluasi diisi ≤ 1 hari kerja",             singkat: "Evaluasi" },
+];
+
+const JAM = 3600000, HARI = 24 * JAM, WITA = 8 * JAM;
+// Pramu Tamu dan Timkom ikut bertugas, tetapi bukan petugas protokol.
+const BUKAN_PROTOKOL = ["pramu_tamu", "timkom", "kasubbag_komdokpim"];
+
+/** Akhir (24.00 WITA) hari kerja pertama sesudah hari yang memuat `t`. */
+export function akhirHariKerjaBerikut(t) {
+  let hari = Math.floor((t + WITA) / HARI) * HARI;
+  for (let i = 0; i < 30; i++) {
+    hari += HARI;
+    const d = new Date(hari);
+    if (JAM_DINAS[d.getUTCDay()] && !hariLibur(d.toISOString().slice(0, 10))) break;
+  }
+  return hari + HARI - WITA;
+}
+
+const riwayat = (ev, aksi) => (Array.isArray(ev.timeline) ? ev.timeline : [])
+  .filter((e) => e && e.action === aksi).map((e) => ({ ...e, t: Date.parse(e.at) }))
+  .filter((e) => !Number.isNaN(e.t)).sort((a, b) => a.t - b.t);
+
+/** Saat petugas protokol pertama kali ditugaskan: ms, null (tidak ada), undefined (tak tercatat). */
+function saatDitugaskan(ev, protokol) {
+  if (!(ev.personil || []).some(protokol)) return null;
+  // Entri lama hanya mencatat jumlah personil, tanpa nama.
+  const e = riwayat(ev, "penugasan_personil")
+    .find((x) => (Array.isArray(x.personil) ? x.personil.some(protokol) : !/^0 /.test(x.note || "")));
+  return e ? e.t : undefined;
+}
+
+/** Saat berkas undangan pertama kali ada. Tanpa entri unggah = ikut sejak agenda dibuat. */
+function saatUndangan(ev) {
+  if (!ev.undanganFile) return null;
+  const e = riwayat(ev, "upload_undangan")[0];
+  return !e || e.mengganti ? -Infinity : e.t;
+}
+
+/** Evaluasi yang dikirim petugas protokol, dengan saat pengiriman pertamanya. */
+function evaluasiProtokol(ev, protokol) {
+  const isi = riwayat(ev, "evaluasi_diisi");
+  return Object.entries(bacaEvaluasi(ev))
+    .filter(([u, v]) => v && typeof v === "object" && v.submitted && v.tipe !== "Komdok" && protokol(u))
+    .map(([u, v]) => {
+      const saat = [Date.parse(v.savedAt || ""), ...isi.filter((e) => e.actor === u).map((e) => e.t)].filter((t) => !Number.isNaN(t));
+      return { oleh: u, tempat: Number(v.s1), upacara: Number(v.s3), t: saat.length ? Math.min(...saat) : undefined };
+    });
+}
+
+/**
+ * Penilaian satu agenda, atau null bila belum waktunya dinilai.
+ * syarat[key] = true | false | null (menunggu) | undefined (tak tercatat).
+ */
+export function nilaiStandar(ev, { sekarang = Date.now(), peran = () => undefined, hadirMenurutBerita = null } = {}) {
+  if (!ev || ev.alur !== "disetujui") return null;
+  const mulai = epochMulai(ev), selesai = epochSelesai(ev);
+  if (Number.isNaN(mulai) || sekarang < selesai) return null;
+  const hadir = kehadiranPimpinan(ev);
+  if (hadir === "tidak") return null;
+
+  const protokol = (u) => !BUKAN_PROTOKOL.includes(peran(u));
+  const mendadak = kegiatanMendadak(ev);
+  const batasTugas = mendadak ? mulai : mulai - BATAS_PENUGASAN_JAM * JAM;
+  const tenggat = akhirHariKerjaBerikut(selesai);
+  const tugas = saatDitugaskan(ev, protokol);
+  const undangan = saatUndangan(ev);
+  const evals = evaluasiProtokol(ev, protokol);
+  const lewat = sekarang > tenggat;
+  const rata = (k) => {
+    const n = evals.map((e) => e[k]).filter(Number.isFinite);
+    return n.length ? Math.round(n.reduce((a, b) => a + b, 0) / n.length) : null;
+  };
+  const nilai = { tempat: rata("tempat"), upacara: rata("upacara") };
+  const cukup = (n) => (n === null ? (lewat ? false : null) : n >= NILAI_MINIMAL);
+  const tDiisi = evals.map((e) => e.t).filter((t) => t !== undefined);
+
+  const syarat = {
+    petugas: tugas === undefined ? undefined : tugas !== null && tugas <= batasTugas,
+    undangan: undangan !== null && undangan <= mulai,
+    tempat: cukup(nilai.tempat),
+    upacara: cukup(nilai.upacara),
+    evaluasi: !evals.length ? (lewat ? false : null) : tDiisi.length ? Math.min(...tDiisi) <= tenggat : undefined,
+  };
+  const semua = Object.values(syarat);
+  const tanda = ev.standarProtokol || null;
+  const hadirDariBerita = hadir === "belum" && !!hadirMenurutBerita?.has(ev.id);
+  const status = tanda?.jenis === "tanpa_pendamping" ? "dikecualikan"
+    : hadir === "belum" && !hadirDariBerita ? "tanpa_kehadiran"
+    : tanda?.jenis === "penyimpangan" || semua.includes(false) ? "tidak"
+    : semua.includes(null) ? "berjalan"
+    : semua.includes(undefined) ? "tak_terukur"
+    : "sesuai";
+  return { ev, status, syarat, nilai, tenggat, mendadak, tanda, hadirDariBerita, adaPetugas: tugas !== null };
+}
+
+/** Rekap IKU 2 untuk agenda bertanggal [dari, sampai] (YYYY-MM-DD, inklusif). */
+export function rekapStandar(events, { dari, sampai, sekarang = Date.now(), users = [], hadirMenurutBerita = null } = {}) {
+  const daftarPeran = new Map((users || []).map((u) => [u.username, u.role]));
+  const opsi = { sekarang, peran: (u) => daftarPeran.get(u), hadirMenurutBerita };
+  const butir = (events || [])
+    .filter((ev) => ev && ev.tanggal && !(dari && ev.tanggal < dari) && !(sampai && ev.tanggal > sampai))
+    .map((ev) => nilaiStandar(ev, opsi)).filter(Boolean)
+    .sort((a, b) => epochMulai(b.ev) - epochMulai(a.ev));
+  const c = { sesuai: 0, tidak: 0, berjalan: 0, tak_terukur: 0, tanpa_kehadiran: 0, dikecualikan: 0 };
+  for (const b of butir) c[b.status]++;
+  // Pemenuhan per syarat, supaya terlihat syarat mana yang paling lemah.
+  const dinilai = butir.filter((b) => b.status !== "tanpa_kehadiran" && b.status !== "dikecualikan");
+  const perSyarat = SYARAT.map((s) => {
+    const ya = dinilai.filter((b) => b.syarat[s.key] === true).length;
+    const tidak = dinilai.filter((b) => b.syarat[s.key] === false).length;
+    return { ...s, ya, tidak, persen: persen(ya, tidak) };
+  });
+  return {
+    butir, ...c, persen: persen(c.sesuai, c.tidak), perSyarat,
+    penyimpangan: butir.filter((b) => b.status === "tidak" && b.tanda?.jenis === "penyimpangan").length,
+  };
+}
