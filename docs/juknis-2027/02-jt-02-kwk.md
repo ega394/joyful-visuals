@@ -35,7 +35,8 @@ diperlakukan sebagai mendesak.
 | Segera | Boleh dilewati | ≤ 1 jam, boleh langsung memutus | Tetap wajib ditangani |
 
 1. **Jam kerja** mengikuti hari dan jam kerja yang berlaku di lingkungan Pemerintah Kota
-   Tarakan. Hari libur nasional dan cuti bersama dihitung sebagai di luar jam kerja.
+   Tarakan. Hari libur nasional dan cuti bersama menurut keputusan bersama tiga menteri dihitung
+   di luar jam kerja; daftarnya di aplikasi diperbarui setiap tahun.
 2. Waktu tingkat biasa dihitung dalam jam kerja. Waktu tingkat mendesak dan segera dihitung
    dalam jam kalender.
 3. Jadwal biasa tidak wajib ditangani di luar jam kerja, tetapi boleh diputus bila pejabat
@@ -53,10 +54,7 @@ diperlakukan sebagai mendesak.
 5. Usulan perubahan jadwal yang sudah disetujui (**✏️ Ajukan Perubahan Jadwal**) dan pembatalan
    (**Ajukan Pembatalan Jadwal**) diputus menurut batas waktu yang sama. Tingkat urgensinya
    dihitung ulang dari saat usulan diajukan.
-
 6. Aplikasi menghitung tingkat urgensi dan menampilkannya pada setiap kartu di menu **Antrian**,
    **Usulan Ubah**, dan **Batal Tayang**, beserta batas waktu keputusannya. Bila Kasubbag PKDP
    melewati batas 1 jam pada tingkat mendesak, layar Kabag Umum menandai bahwa telaahnya sudah
    boleh diambil alih. Jadwal tanpa jam mulai tidak diberi tanda.
-7. Hari libur nasional dan cuti bersama mengikuti keputusan bersama tiga menteri. Daftarnya di
-   aplikasi diperbarui setiap tahun.

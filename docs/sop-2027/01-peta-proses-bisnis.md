@@ -10,7 +10,7 @@ Pasal 17 dan Pasal 19 Peraturan Wali Kota Tarakan Nomor 20 Tahun 2026.
 
 ```peta
 masukan: Surat undangan dan permohonan kegiatan | Permohonan audiensi masyarakat | Permohonan peminjaman ruangan | Arahan Wali Kota dan Wakil Wali Kota
-keluaran: Kegiatan Pimpinan terlaksana tertib dan tepat waktu | Pejabat yang mewakili hadir dengan berkas lengkap | Naskah sambutan sah 24 jam sebelum acara | Publikasi terbit 24 jam sesudah acara | Pengguna layanan puas (IKM)
+keluaran: Kegiatan Pimpinan terlaksana tertib dan tepat waktu | Pejabat yang mewakili hadir dengan berkas lengkap | Naskah sambutan sah 12 jam kerja sebelum acara | Publikasi terbit 24 jam sesudah acara | Pengguna layanan puas (IKM)
 ## Proses Manajemen
 PM.01 | Perencanaan kinerja dan anggaran
 PM.02 | Penetapan dan evaluasi standar (PPB, SP, Maklumat, SOP, Juknis, IK)
@@ -53,7 +53,7 @@ dipanggil dari rantai utama bila kegiatan memerlukan ruangan, daftar hadir, atau
 | PU.01 | Penetapan jadwal kegiatan Pimpinan | Pasal 19 ayat (3) huruf d, f | Kasubbag PKDP | Jadwal **Disetujui** dan tayang | SOP 1.1–1.11; JT-02; IK-01, IK-02, IK-03 |
 | PU.02 | Disposisi kehadiran Pimpinan | Pasal 19 ayat (3) huruf f | Kasubbag PKDP | Kehadiran pasti; pejabat yang mewakili terkonfirmasi | SOP 1.18–1.23; JT-04; IK-04, IK-05, IK-06 |
 | PU.03 | Penyiapan keprotokolan | Pasal 19 ayat (3) huruf a, b | Kasubbag PKDP | Petugas ditugaskan; tata tempat dan tata upacara siap; evaluasi petugas tercatat | SOP 1.24–1.26, 1.32–1.33, 1.38; SOP 5; IK-07, IK-17 |
-| PU.04 | Naskah sambutan dan pidato | Pasal 19 ayat (3) huruf m | Kasubbag PKDP | Naskah sah paling lambat 24 jam sebelum acara | SOP 1.12–1.17, 1.32, 1.44–1.47; JT-03; JT-09; IK-08, IK-09 |
+| PU.04 | Naskah sambutan dan pidato | Pasal 19 ayat (3) huruf m | Kasubbag PKDP | Naskah sah paling lambat 12 jam kerja sebelum acara | SOP 1.12–1.17, 1.32, 1.44–1.47; JT-03; JT-09; IK-08, IK-09 |
 | PU.05 | Undangan kedinasan Pimpinan | Pasal 19 ayat (3) huruf f; Pasal 20 | Kasubbag PKDP | Undangan ber-TTE terdistribusi | SOP 1.27–1.31; IK-10 |
 | PU.06 | Dokumentasi, peliputan, dan publikasi | Pasal 19 ayat (3) huruf e, n, p | Kasubbag PKDP | Berita terbit ≤ 24 jam sesudah acara | SOP 1.34–1.37; JT-03; JT-10; IK-11 |
 | PU.07 | Permohonan audiensi | Pasal 19 ayat (3) huruf a, b | Kasubbag PKDP | Permohonan tersampaikan kepada Pimpinan; keputusannya diteruskan kepada pemohon; pemohon diterima pada hari audiensi | **SP-1**; SOP 2; SOP 5; IK-01 |
@@ -104,7 +104,7 @@ unit ada pada SOP yang disebut di kolom Keterangan.
 | PU.01 Penetapan jadwal | — | SOP 1 Tahap A | JT-01, JT-02 | IK-01, IK-02, IK-03 | Kepatuhan KWK |
 | PU.02 Disposisi kehadiran | — | SOP 1 Jalur 2 (langkah 18–23) | JT-04, JT-05 | IK-04, IK-05, IK-06, IK-16 | Konfirmasi pejabat paling lambat H-1 pukul 16.00 |
 | PU.03 Keprotokolan | — | SOP 1 Jalur 3 dan 6; SOP 5 | JT-05 | IK-07, IK-17 | Penugasan H-3; evaluasi petugas ≤ 1 hari kerja |
-| PU.04 Naskah sambutan | — | SOP 1 Jalur 1; langkah 44–47 | JT-03, JT-09 | IK-08, IK-09 | **IKU 3**: sah paling lambat 24 jam sebelum |
+| PU.04 Naskah sambutan | — | SOP 1 Jalur 1; langkah 44–47 | JT-03, JT-09 | IK-08, IK-09 | **IKU 3**: sah paling lambat 12 jam kerja sebelum |
 | PU.05 Undangan kedinasan | — | SOP 1 Jalur 4 (langkah 27–31) | — | IK-10 | Undangan terkirim paling lambat H-3 |
 | PU.06 Publikasi | — | SOP 1 langkah 34; Jalur 5 | JT-03, JT-10 | IK-11 | **IKU 3**: terbit ≤ 24 jam sesudah |
 | PU.07 Audiensi | **SP-1** | SOP 2; SOP 5 | JT-05, JT-08 | IK-01 | Permohonan lengkap tersampaikan kepada Pimpinan |

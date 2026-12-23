@@ -481,6 +481,7 @@ table.alirtabel tbody tr.pita-jalur { height: 0; background: #DBEAFE; page-break
 table.alirtabel tr.pita-jalur td { padding: 3pt 5pt; border-color: #1E40AF; font-size: 7.2pt; line-height: 1.3; }
 
 /* Peta waktu jalur yang berjalan bersamaan. */
+p:has(+ .jalur) { page-break-after: avoid; }
 .jalur { border: .8pt solid #0A1628; margin: 6pt 0 10pt; page-break-inside: avoid; }
 .jalur-baris { display: flex; border-top: .5pt solid #CBD5E1; }
 .jalur-baris.kepala { border-top: 0; background: #0A1628; color: #fff; font-weight: 700; font-size: 7.4pt; }

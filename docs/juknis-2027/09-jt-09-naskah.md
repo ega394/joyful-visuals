@@ -39,7 +39,8 @@
 | Penutup | Ajakan, pernyataan membuka/menutup bila diperlukan, dan salam penutup |
 
 1. Penghormatan disusun menurut tata urutan dalam Undang-Undang Nomor 9 Tahun 2010 dan
-   Peraturan Pemerintah Nomor 39 Tahun 2018. Nama dan jabatan diperiksa ulang pada **H-1**.
+   Peraturan Pemerintah Nomor 39 Tahun 2018. Nama dan jabatan diperiksa ulang
+   pada **H-1**. Bila berubah sesudah naskah sah, naskah dibuka kembali (huruf E).
 2. Panjang naskah disesuaikan dengan alokasi waktu sambutan pada susunan acara.
 3. Naskah memakai bahasa Indonesia yang baik dan benar, kalimat pendek, dan mudah dibacakan.
 4. Format mengikuti templat pada menu **Naskah Sambutan**. Bentuk berkas: unggah Word lalu **📝 Word → format baku**, unggah **📄 PDF Langsung**,
@@ -47,14 +48,14 @@
 
 ## D. Telaah dan Pengesahan
 
-1. Penyusun menyimpan naskah dengan **Simpan Naskah** paling lambat **72 jam** sebelum acara, atau
-   menurut JT-03 huruf C bila jadwal disetujui 48 sampai 96 jam sebelum acara.
+1. Penyusun menyimpan naskah dengan **Simpan Naskah** paling lambat **24 jam kerja** sebelum
+   acara, atau menurut JT-03 huruf C bila jadwal disetujui kurang dari 36 jam kerja sebelum acara.
 2. Kasubbag PKDP menelaah. Bila perlu diperbaiki, ia mengisi **Poin yang harus diperbaiki**
    dan boleh melampirkan **Lampiran catatan** (PDF, Word, atau gambar, ≤ 1 MB).
 3. Kasubbag PKDP meneruskan naskah dengan **➡ Teruskan ke Kabag**. Telaah selesai paling
-   lambat **1 hari kerja** sejak draf masuk.
+   lambat **8 jam kerja** sejak rancangan masuk.
 4. Kabag Umum, atau pengesah yang ditunjuk (JT-06), mengesahkan dengan **✅ Sahkan naskah
-   final** paling lambat **24 jam** sebelum acara.
+   final** paling lambat **12 jam kerja** sebelum acara.
 5. Bila Kasubbag PKDP tidak menelaah tepat waktu, Kabag Umum dapat **Ambil alih telaah…**.
 6. Perbaikan kecil (salah ketik, nama) boleh dilakukan pengesah dengan **✏️ Sunting langsung**.
 7. Untuk kegiatan mendadak, tahapan dipadatkan: rancangan diajukan secepatnya dan pengesahan

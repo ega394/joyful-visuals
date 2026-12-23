@@ -141,31 +141,30 @@ dan jam mulai kegiatan. Rinciannya dijabarkan dalam Petunjuk Teknis JT-02.
 
 ## E. Standar Ketepatan Waktu Layanan Komunikasi Pimpinan
 
-Ketepatan waktu diukur dalam **24 jam kalender**. Ukuran ini menjadi dasar Indikator Kinerja
-Utama (IKU) 3 dengan target **90 persen**. Cara menghitungnya dijabarkan dalam Petunjuk Teknis JT-03.
+Naskah sambutan diukur dalam **jam kerja**, sedangkan publikasi diukur dalam **jam kalender**.
+Ukuran ini menjadi dasar Indikator Kinerja Utama (IKU) 3 dengan target **90 persen**. Cara menghitungnya dijabarkan dalam Petunjuk Teknis JT-03.
 
 | Layanan | Tenggat | Dianggap selesai saat |
 |---|---|---|
-| Naskah sambutan | Paling lambat **24 jam sebelum** jam mulai kegiatan | Naskah **disahkan** Kabag Umum |
+| Naskah sambutan | Paling lambat **12 jam kerja sebelum** jam mulai kegiatan | Naskah **disahkan** Kabag Umum |
 | Publikasi kegiatan | Paling lambat **24 jam sesudah** kegiatan selesai | Berita **terbit** di akun Instagram resmi Pemerintah Kota Tarakan. Bila akun belum tersambung dengan aplikasi: saat terbit yang dicatat beserta tautannya, atau saat bahan disetujui Kasubbag PKDP bila belum dicatat |
 
-Penyusunan naskah sambutan **dimulai seketika** begitu jadwal disetujui Kabag Umum (SOP 1 langkah 10), tanpa menunggu disposisi kehadiran Pimpinan. Tenggat bertahapnya, agar pengesahan umumnya selesai dalam jam kerja:
+Penyusunan naskah sambutan **dimulai seketika** begitu jadwal disetujui Kabag Umum (SOP 1 langkah 10), tanpa menunggu disposisi kehadiran Pimpinan. Tenggat bertahapnya:
 
 | Tahap | Pelaksana | Tenggat |
 |---|---|---|
 | Penunjukan penyusun | Kasubbag PKDP | Seketika; paling lambat 1 jam kerja sejak jadwal disetujui |
-| Unggah dan pengajuan rancangan | Penyusun (Staf Komunikasi dan Dokumentasi) | Paling lambat 72 jam sebelum kegiatan |
-| Telaah | Kasubbag PKDP | ≤ 1 hari kerja sejak diajukan |
-| Pengesahan | Kabag Umum atau pengesah yang ditunjuk (JT-06) | Paling lambat 24 jam sebelum kegiatan |
+| Unggah dan pengajuan rancangan | Penyusun (Staf Komunikasi dan Dokumentasi) | Paling lambat 24 jam kerja sebelum kegiatan |
+| Telaah | Kasubbag PKDP | ≤ 8 jam kerja sejak diajukan |
+| Pengesahan | Kabag Umum atau pengesah yang ditunjuk (JT-06) | Paling lambat 12 jam kerja sebelum kegiatan |
 
-1. Untuk kegiatan hari Senin atau sesudah hari libur, unggah dan telaah diselesaikan pada hari
-   kerja terakhir sebelumnya.
-2. Bila jadwal disetujui **48 sampai 96 jam** sebelum kegiatan, waktu yang tersisa sampai tenggat
-   pengesahan dibagi dua: separuh pertama untuk menyusun, separuh kedua untuk telaah dan
-   pengesahan (JT-03 huruf C). Naskahnya tetap dihitung.
-3. Kegiatan yang jadwalnya **disetujui kurang dari 48 jam** sebelum dimulai dicatat sebagai
-   **mendadak**. Naskah sambutannya tidak dihitung terlambat, tetapi dilaporkan terpisah.
-   Publikasinya tetap dihitung.
+1. Jam kerja pada bagian ini adalah **Senin–Kamis pukul 07.30–17.00** dan **Jumat pukul
+   07.30–11.00 WITA**; akhir pekan dan hari libur dilewati. Contoh: naskah untuk kegiatan Senin
+   pukul 09.00 sah paling lambat Kamis pukul 10.00.
+2. Bila jadwal disetujui **kurang dari 36 jam kerja** sebelum kegiatan, sisa jam kerja sampai tenggat
+   pengesahan dibagi dua: untuk menyusun, lalu untuk telaah dan pengesahan (JT-03 huruf C).
+3. Kegiatan yang jadwalnya **pertama kali diinput kurang dari 24 jam kerja** sebelum dimulai dicatat
+   sebagai **mendadak**. Naskahnya tidak dihitung, tetapi dilaporkan terpisah. Publikasinya tetap dihitung.
 4. Yang dihitung adalah **pengesahan pertama**. Perubahan sesudah disahkan atas permintaan
    Pimpinan tidak mengubah catatan ketepatan waktu.
 5. Naskah tetap dihitung walaupun Pimpinan akhirnya diwakilkan. Naskah final juga disampaikan
