@@ -412,6 +412,16 @@ export function hariKerja(bulan) {
   return out;
 }
 
+// Berkas CSV untuk diimpor ke Bot Progres Harian (satu berkas, bisa berisi
+// beberapa bulan). Rencana aksi ditulis dengan NAMANYA, bukan nomornya, karena
+// nomor rencana aksi berbeda dari bulan ke bulan.
+export const KOLOM_CSV_BOT = ["tanggal", "jam_mulai", "jam_selesai", "rencana_aksi", "kegiatan", "kuantitas", "satuan", "link_bukti"];
+export function csvBot(baris) {
+  const sel = v => { const s = String(v ?? "").replace(/\s+/g, " ").trim(); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const isi = baris.map(b => [b.tanggal, b.mulai, b.selesai, b.raNama, b.aktivitas, b.kuantitas, b.satuan, b.bukti || ""].map(sel).join(";"));
+  return "\ufeff" + [KOLOM_CSV_BOT.join(";"), ...isi].join("\r\n") + "\r\n";
+}
+
 // Satu baris teks per aktivitas, untuk ditempel ke bot pengisi:
 // YYYY-MM-DD | HH:MM-HH:MM | no rencana aksi | nama kegiatan harian | kuantitas | link bukti (bila ada)
 export function teksBot(baris) {

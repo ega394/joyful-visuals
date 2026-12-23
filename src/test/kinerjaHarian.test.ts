@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  susunKinerjaHarian, teksBot, rapikanAcara, hariKerja,
+  susunKinerjaHarian, teksBot, rapikanAcara, hariKerja, csvBot,
   // @ts-expect-error — modul JS tanpa berkas tipe
 } from "../lib/kinerjaHarian.js";
 
@@ -133,5 +133,16 @@ describe("batas 255 karakter nama kegiatan e-Kinerja", () => {
     expect(b[0].aktivitas).toMatch(/kegiatan lainnya$/);
     const satu = susun([agenda({ namaAcara: "X".repeat(400) })], "rina", "staf").baris[0];
     expect(satu.aktivitas.length).toBeLessThanOrEqual(255);
+  });
+});
+
+describe("CSV untuk bot", () => {
+  it("berisi nama rencana aksi, kegiatan, kuantitas, dan link, dengan tanda kutip bila perlu", () => {
+    const u = "https://supa.test/storage/u.pdf";
+    const ev = agenda({ namaAcara: 'Rapat "Inflasi"; Sesi 1', undanganFile: u });
+    const { baris } = susun([ev], "kabag", "kabag", { arsip: { [u]: { d: "https://drive.google.com/file/d/Z/view", j: "undangan" } } });
+    const csv = csvBot(baris).replace(/^\ufeff/, "").trim().split("\r\n");
+    expect(csv[0]).toBe("tanggal;jam_mulai;jam_selesai;rencana_aksi;kegiatan;kuantitas;satuan;link_bukti");
+    expect(csv[1]).toMatch(/^2026-12-01;10:15;10:45;Menelaah dan menyetujui jadwal kegiatan pimpinan;"[^"]*""Inflasi""; Sesi 1";1;Agenda;https:\/\/drive\.google\.com\/file\/d\/Z\/view$/);
   });
 });
