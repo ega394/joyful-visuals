@@ -256,7 +256,7 @@ WhatsApp dan notifikasi aplikasi. Waktu yang dipakai adalah **WITA**.
 | 05.00–07.30 (dipilih) | Agenda Pimpinan hari ini ke grup WhatsApp |
 | 06.30 | Rekap agenda hari ini kepada Pimpinan |
 | 07.30 | Rekap agenda hari ini kepada Ajudan, Kabag Umum, dan Kasubbag PKDP |
-| 07.30 dan 16.00 | Pengingat naskah yang belum selesai (acara sampai H-2) kepada pemegang tahapnya |
+| 07.30 dan 16.00 | Pengingat naskah yang belum selesai (acara sampai H-2) kepada pemegang tahapnya; pengingat evaluasi yang belum diisi kepada petugas protokol |
 | 16.00 | Agenda besok kepada Ajudan; tunggakan keputusan dan agenda tanpa petugas kepada Kabag Umum dan Kasubbag PKDP |
 | Seketika | Penugasan, perubahan, dan pembatalan kepada petugas yang ditugaskan |
 | 17.00 | Tautan survei kepuasan kepada peminjam ruangan yang selesai hari itu |
