@@ -67,7 +67,7 @@ function arsipkanBerkas() {
     // Pengiriman tautan tidak boleh menggagalkan arsip: berkas tetap tersalin
     // walau aplikasi belum bisa menerima tautan (mis. belum diperbarui).
     var tautanGagal = null;
-    if (!tertunda) { try { kirimTautan_(indeks); } catch (e) { tautanGagal = e.message; Logger.log('Tautan belum terkirim: ' + e.message); } }
+    if (!tertunda) { try { kirimTautan_(indeks, mulai); } catch (e) { tautanGagal = e.message; Logger.log('Tautan belum terkirim: ' + e.message); } }
     if (tertunda) ScriptApp.newTrigger('lanjutkanArsip').timeBased().after(60 * 1000).create();
     else if (!gagal) prop.setProperty('PUTARAN_PENUH', tanggal_(new Date()));
     return { jumlah: jumlah, total: Object.keys(sudah).length, gagal: gagal, tertunda: tertunda, tautanGagal: tautanGagal };
@@ -78,15 +78,20 @@ function arsipkanBerkas() {
 function kirimTautanSekarang() {
   var kunci = LockService.getScriptLock();
   if (!kunci.tryLock(5000)) { Logger.log('Proses lain masih berjalan.'); return; }
-  try { kirimTautan_(lembarIndeks_()); } finally { kunci.releaseLock(); }
+  try { kirimTautan_(lembarIndeks_(), Date.now()); } finally { kunci.releaseLock(); }
 }
 
 /**
  * Mengirim tautan Drive semua berkas di Indeks Arsip ke aplikasi (menu E-Kinerja).
  * Bila BAGIKAN_BUKTI = "ya", berkas yang belum dibagikan dibuka lebih dulu
  * untuk siapa saja yang memiliki link (hanya melihat), dan dicatat di kolom 7.
+ * Pembukaan berhenti sebelum batas waktu Google; tautan tetap dikirim, dan
+ * sisanya dilanjutkan pada jalan berikutnya (malam berikutnya, atau jalankan
+ * kirimTautanSekarang lagi).
  */
-function kirimTautan_(indeks) {
+function kirimTautan_(indeks, mulai) {
+  mulai = mulai || Date.now();
+  var sisa = 0;
   var n = indeks.getLastRow() - 1;
   if (n < 1) return;
   if (indeks.getLastColumn() < 7) indeks.getRange(1, 7).setValue(KEPALA[6]);
@@ -95,7 +100,8 @@ function kirimTautan_(indeks) {
   for (var i = 0; i < baris.length; i++) {
     var jenis = baris[i][3], drive = String(baris[i][4] || ''), sumber = String(baris[i][5] || ''), bagi = baris[i][6] === 'ya';
     if (!drive || !sumber) continue;
-    if (bagikan && !bagi) {
+    if (bagikan && !bagi && Date.now() - mulai > BATAS_KERJA_MS) sisa++;
+    else if (bagikan && !bagi) {
       try {
         var id = (/\/d\/([A-Za-z0-9_-]+)/.exec(drive) || [])[1];
         if (id) { DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); indeks.getRange(i + 2, 7).setValue('ya'); bagi = true; }
@@ -104,7 +110,8 @@ function kirimTautan_(indeks) {
     daftar.push({ s: sumber, d: drive, j: jenis === 'sambutan' ? 'sambutan' : 'undangan', bagi: bagi });
   }
   var hasil = panggil_('?action=tautan', { tautan: daftar });
-  Logger.log('Tautan terkirim: ' + hasil.jumlah + (hasil.ditolak ? ', ditolak ' + hasil.ditolak : ''));
+  Logger.log('Tautan terkirim: ' + hasil.jumlah + (hasil.ditolak ? ', ditolak ' + hasil.ditolak : '')
+    + (bagikan ? (sisa ? '. Belum dibuka: ' + sisa + ' berkas, jalankan kirimTautanSekarang lagi.' : '. Semua berkas sudah dibuka untuk pemegang link.') : ''));
 }
 
 /** Dipanggil otomatis bila arsip pertama tidak selesai dalam sekali jalan. */

@@ -55,6 +55,9 @@ dukung, bukan berkas di penyimpanan aplikasi. Tautannya dikirim skrip setiap mal
    Tanpa properti ini, tautan tetap dikirim, tetapi hanya bisa dibuka oleh pemilik Drive.
 3. Pilih fungsi **kirimTautanSekarang**, lalu **Jalankan**, untuk mengirim tautan berkas yang sudah ada.
    Sesudah itu tautan baru terkirim sendiri setiap malam.
+4. Bila `BAGIKAN_BUKTI` baru diisi, membuka ratusan berkas tidak muat dalam satu jalan (batas Google
+   6 menit). Lihat **Log eksekusi**: selama tertulis "Belum dibuka: … berkas", jalankan
+   **kirimTautanSekarang** lagi sampai tertulis "Semua berkas sudah dibuka untuk pemegang link".
 
 ## Bila ada masalah
 

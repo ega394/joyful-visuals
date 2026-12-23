@@ -163,6 +163,19 @@ describe("tautan Drive untuk bukti dukung e-Kinerja", () => {
     await google("kirimTautanSekarang", g);
     expect(g.data.dibagi).toHaveLength(3);
   });
+  it("membuka berkas berhenti sebelum batas waktu, tautan tetap terkirim, sisanya dilanjutkan", async () => {
+    const g = await google("arsipkanBerkas", {});
+    g.data.props.BAGIKAN_BUKTI = "ya";
+    const asliNow = Date.now;
+    let t = 0;
+    Date.now = () => (t += 100000);   // setiap panggilan seolah 100 detik berlalu
+    try { await google("kirimTautanSekarang", g); } finally { Date.now = asliNow; }
+    expect(g.galat).toBeNull();
+    expect((g.data.dibagi || []).length).toBeLessThan(3);
+    expect(Object.keys(nilai("arsip_drive_tautan").tautan)).toHaveLength(3);
+    await google("kirimTautanSekarang", g);
+    expect(g.data.dibagi).toHaveLength(3);
+  });
   it("peladen menolak tautan yang bukan Drive atau sumber di luar penyimpanan aplikasi", async () => {
     const r = await panggil("POST", { action: "tautan" }, undefined, { tautan: [
       { s: SUPA + "/storage/v1/object/public/undangan/9.pdf", d: "https://drive.google.com/file/d/A/view", j: "undangan" },
