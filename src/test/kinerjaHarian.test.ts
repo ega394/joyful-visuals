@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  susunKinerjaHarian, teksBot, rapikanAcara, hariKerja, csvBot,
+  susunKinerjaHarian, teksBot, rapikanAcara, hariKerja, csvBot, sudahTerlaksana,
   // @ts-expect-error — modul JS tanpa berkas tipe
 } from "../lib/kinerjaHarian.js";
 
@@ -144,5 +144,21 @@ describe("CSV untuk bot", () => {
     const csv = csvBot(baris).replace(/^\ufeff/, "").trim().split("\r\n");
     expect(csv[0]).toBe("tanggal;jam_mulai;jam_selesai;rencana_aksi;kegiatan;kuantitas;satuan;link_bukti");
     expect(csv[1]).toMatch(/^2026-12-01;10:15;10:45;Menelaah dan menyetujui jadwal kegiatan pimpinan;"[^"]*""Inflasi""; Sesi 1";1;Agenda;https:\/\/drive\.google\.com\/file\/d\/Z\/view$/);
+  });
+});
+
+describe("kegiatan yang sudah terlaksana", () => {
+  const kini = Date.parse("2026-12-23T04:00:00Z"); // 12.00 Wita
+  const b = (ra: string, tanggal: string, mulai: string, selesai: string) => sudahTerlaksana({ ra, tanggal, mulai, selesai }, kini);
+  it("lapangan dihitung sesudah selesai, aksi aplikasi sejak tombol ditekan", () => {
+    expect(b("lapangan", "2026-12-23", "10:00", "12:00")).toBe(true);
+    expect(b("lapangan", "2026-12-23", "11:00", "13:00")).toBe(false);
+    expect(b("persetujuan", "2026-12-23", "11:55", "12:25")).toBe(true);
+    expect(b("lapangan", "2026-12-24", "08:00", "09:00")).toBe(false);
+    expect(b("lapangan", "2026-12-22", "22:00", "23:59")).toBe(true);
+  });
+  it("hari kerja melewati libur nasional dan cuti bersama", () => {
+    expect(hariKerja("2026-12")).not.toContain("2026-12-24");
+    expect(hariKerja("2026-05").slice(-3)).toEqual(["2026-05-25", "2026-05-26", "2026-05-29"]);
   });
 });

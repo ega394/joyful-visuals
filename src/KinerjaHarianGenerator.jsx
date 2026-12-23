@@ -1,5 +1,5 @@
 import React from "react";
-import { susunKinerjaHarian, teksBot, csvBot, ROLE_LABEL, labelBulan, tanggalPanjang, namaHari, supervisiMilik, rapikanAcara } from "./lib/kinerjaHarian.js";
+import { susunKinerjaHarian, teksBot, csvBot, ROLE_LABEL, labelBulan, tanggalPanjang, namaHari, supervisiMilik, rapikanAcara, sudahTerlaksana } from "./lib/kinerjaHarian.js";
 import { samaPeran } from "./lib/plh.js";
 import { sesiFetch } from "./roomAuth";
 
@@ -184,14 +184,15 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
     if (!pegawai || !/^\d{4}-\d{2}$/.test(bulan)) return null;
     return susunKinerjaHarian({ jadwal: events || [], pegawai, bulan, opsi: { ringkas, laporanBulanan: laporan, arsip: arsip || {} } });
   }, [events, pegawai, bulan, ringkas, laporan, arsip]);
-  const tanpaBukti = hasil ? hasil.baris.filter(x => !x.bukti).length : 0;
+  const tanpaBukti = hasil ? hasil.baris.filter(x => !x.bukti && sudahTerlaksana(x)).length : 0;
 
   const today = hariIni();
-  // Teks bot hanya memuat kegiatan yang sudah terlaksana, sama dengan CSV bot.
-  const barisBot = hasil ? hasil.baris.filter(x => x.tanggal <= today) : [];
-  const belumTerlaksana = hasil ? hasil.baris.length - barisBot.length : 0;
+  // Semua yang disalin atau diunduh sebagai realisasi hanya memuat kegiatan yang
+  // sudah terlaksana. Yang belum tetap tampil di layar dengan tanda.
+  const terlaksana = hasil ? hasil.baris.filter(x => sudahTerlaksana(x)) : [];
+  const belumTerlaksana = hasil ? hasil.baris.length - terlaksana.length : 0;
   const tabelHarian = () => [["No", "Nama Aktivitas", "Tanggal", "Waktu", "Capaian Kuantitas", "Satuan", "Rencana Aksi (Aktivitas Bulanan)", "Jenis", "Link Bukti Dukung"],
-    ...hasil.baris.map(x => [x.no, x.aktivitas, tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.kuantitas, x.satuan, x.noRA + ". " + x.raNama, x.jenis, x.bukti || ""])];
+    ...terlaksana.map(x => [x.no, x.aktivitas, tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.kuantitas, x.satuan, x.noRA + ". " + x.raNama, x.jenis, x.bukti || ""])];
   const tabelRA = () => [["No", "Rencana Aksi", "Jenis Rencana Aksi", "Target Kuantitas", "Satuan Kuantitas", "Target Waktu", "Satuan Waktu"],
     ...hasil.rencanaAksi.map(r => [r.no, r.nama, r.jenis, r.target, r.satuan, r.targetWaktu, r.satuanWaktu])];
   // Satu berkas CSV untuk Bot Progres Harian: seluruh triwulan dari bulan yang
@@ -201,7 +202,7 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
     const awal = Math.floor((m - 1) / 3) * 3 + 1;
     const bulanTW = hanyaBulanIni ? [bulan] : [0, 1, 2].map(i => y + "-" + String(awal + i).padStart(2, "0")).filter(b => b <= today.slice(0, 7));
     const semua = bulanTW.flatMap(b => susunKinerjaHarian({ jadwal: events || [], pegawai, bulan: b, opsi: { ringkas, laporanBulanan: laporan, arsip: arsip || {} } }).baris)
-      .filter(x => x.tanggal <= today);
+      .filter(x => sudahTerlaksana(x));
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csvBot(semua)], { type: "text/csv;charset=utf-8" }));
     a.download = "bot-progres-harian-" + (hanyaBulanIni ? bulan : "TW" + ((awal + 2) / 3) + "-" + y) + "-" + String(pegawai.nama).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + ".csv";
@@ -292,21 +293,21 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
               <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>2. Daftar pelaksanaan kinerja harian</div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <button style={tombol(true)} onClick={() => salin(tsv(tabelHarian()), setTanda, "harian")} disabled={!hasil.baris.length}>{tanda === "harian" ? "Tersalin" : "Salin untuk Excel"}</button>
-                <button style={tombol(false)} onClick={unduhCSV} disabled={!hasil.baris.length}>Unduh CSV</button>
+                <button style={tombol(true)} onClick={() => salin(tsv(tabelHarian()), setTanda, "harian")} disabled={!terlaksana.length}>{tanda === "harian" ? "Tersalin" : "Salin untuk Excel"}</button>
+                <button style={tombol(false)} onClick={unduhCSV} disabled={!terlaksana.length}>Unduh CSV</button>
               </div>
             </div>
-            <div style={{ fontSize: 12, color: "#64748B", marginBottom: 8 }}>Satu baris satu progres harian. Realisasi trajectory diisi kuantitasnya setelah kegiatan terlaksana, lalu lampirkan tautan bukti dukung.</div>
+            <div style={{ fontSize: 12, color: "#64748B", marginBottom: 8 }}>Satu baris satu progres harian. Realisasi trajectory diisi kuantitasnya setelah kegiatan terlaksana, lalu lampirkan tautan bukti dukung.{belumTerlaksana > 0 && " " + belumTerlaksana + " baris yang belum terlaksana tampil di sini, tetapi tidak ikut disalin atau diunduh."}</div>
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: isMobile ? 640 : 0 }}>
                 <thead><tr><th style={th}>No</th><th style={th}>Tanggal</th><th style={th}>Waktu</th><th style={th}>Nama kegiatan harian</th><th style={th}>Kuantitas</th><th style={th}>RA</th></tr></thead>
                 <tbody>
                   {hasil.baris.map(x => (
-                    <tr key={x.no} style={{ background: x.tanggal > today ? "#FFFBEB" : undefined }}>
+                    <tr key={x.no} style={{ background: !sudahTerlaksana(x) ? "#FFFBEB" : undefined }}>
                       <td style={td}>{x.no}</td>
                       <td style={{ ...td, whiteSpace: "nowrap" }}>{namaHari(x.tanggal)}, {tanggalPanjang(x.tanggal)}</td>
                       <td style={{ ...td, whiteSpace: "nowrap" }}>{x.mulai}–{x.selesai}</td>
-                      <td style={td}>{x.aktivitas}{x.tanggal > today && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: "#92400E" }}>belum terlaksana</span>}</td>
+                      <td style={td}>{x.aktivitas}{!sudahTerlaksana(x) && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: "#92400E" }}>belum terlaksana</span>}</td>
                       <td style={{ ...td, whiteSpace: "nowrap" }}>{x.jenis === "Trajectory" ? x.kuantitas + " " + x.satuan : "tahap"}</td>
                       <td style={td}>{x.noRA}</td>
                     </tr>
@@ -319,7 +320,7 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
           <div style={kartu}>
             <div style={{ fontSize: 14, fontWeight: 800, color: NAVY, marginBottom: 8 }}>3. Bukti dukung per rencana aksi</div>
             {hasil.rencanaAksi.map(r => {
-              const rows = hasil.baris.filter(x => x.ra === r.kunci);
+              const rows = terlaksana.filter(x => x.ra === r.kunci);
               const teks = tsv([["Periode Kinerja", labelBulan(bulan)], ["Nama Rencana Aksi", r.no + ". " + r.nama], [], ["Tanggal", "Waktu", "Uraian", "Realisasi", "Link Bukti Dukung"],
                 ...rows.map(x => [tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.aktivitas, x.jenis === "Trajectory" ? x.kuantitas + " " + x.satuan : (x.kuantitas ? "1 Laporan" : ""), x.bukti || ""])]);
               // Daftar link saja (tanpa ganda), satu per baris, untuk ditempel di kolom bukti e-Kinerja.
@@ -329,7 +330,7 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
                   <div style={{ fontSize: 13, color: NAVY }}>{r.no}. {r.nama} <span style={{ color: "#64748B" }}>· {rows.length} baris</span></div>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     <button style={tombol(true)} onClick={() => salin(link.join("\n"), setTanda, "l" + r.kunci)} disabled={!link.length}>{tanda === "l" + r.kunci ? "Tersalin" : "Salin link bukti (" + link.length + ")"}</button>
-                    <button style={tombol(false)} onClick={() => salin(teks, setTanda, "b" + r.kunci)}>{tanda === "b" + r.kunci ? "Tersalin" : "Salin tabel bukti"}</button>
+                    <button style={tombol(false)} onClick={() => salin(teks, setTanda, "b" + r.kunci)} disabled={!rows.length}>{tanda === "b" + r.kunci ? "Tersalin" : "Salin tabel bukti"}</button>
                   </div>
                 </div>
               );
@@ -348,9 +349,9 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
               <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>4. Bahan untuk bot pengisi</div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <button style={tombol(true)} onClick={() => unduhCSVBot(true)} disabled={!hasil || !hasil.baris.length}>Unduh CSV bulan ini</button>
+                <button style={tombol(true)} onClick={() => unduhCSVBot(true)} disabled={!terlaksana.length}>Unduh CSV bulan ini</button>
                 <button style={tombol(true)} onClick={() => unduhCSVBot(false)} disabled={!pegawai}>Unduh CSV satu triwulan</button>
-                <button style={tombol(false)} onClick={() => salin(teksBot(barisBot), setTanda, "bot")} disabled={!barisBot.length}>{tanda === "bot" ? "Tersalin" : "Salin teks bulan ini"}</button>
+                <button style={tombol(false)} onClick={() => salin(teksBot(terlaksana), setTanda, "bot")} disabled={!terlaksana.length}>{tanda === "bot" ? "Tersalin" : "Salin teks bulan ini"}</button>
               </div>
             </div>
             <div style={{ fontSize: 12, color: "#64748B", marginBottom: 6, lineHeight: 1.5 }}>
@@ -360,7 +361,7 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
               Format teks: <code style={{ background: "#E2E8F0", padding: "1px 5px", borderRadius: 3 }}>tanggal | jam mulai-selesai | nomor rencana aksi | nama kegiatan | kuantitas | link bukti Drive</code>
               {belumTerlaksana > 0 && <span> {belumTerlaksana} baris yang belum terlaksana tidak dimasukkan.</span>}
             </div>
-            <textarea readOnly value={teksBot(barisBot)} rows={Math.min(barisBot.length + 1, 10)}
+            <textarea readOnly value={teksBot(terlaksana)} rows={Math.min(terlaksana.length + 1, 10)}
               style={{ width: "100%", padding: 12, borderRadius: 8, border: "1.5px solid #E2E8F0", fontSize: 12, fontFamily: "'Courier New', monospace", lineHeight: 1.6, boxSizing: "border-box", color: NAVY }} />
           </div>
         </>

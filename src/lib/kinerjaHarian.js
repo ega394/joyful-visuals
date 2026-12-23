@@ -26,6 +26,8 @@
 //               ra, raNama, jenis, acara, sumber, bukti }
 // ============================================================
 
+import { hariLibur } from "./hariLibur.js";
+
 export const ROLE_LABEL = {
   kabag: "Kepala Bagian",
   kasubbag_protokol: "Kasubbag Protokol",
@@ -400,6 +402,17 @@ export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
   return { baris, rencanaAksi };
 }
 
+/**
+ * Apakah baris sudah terlaksana pada saat `kini` (ms). Kegiatan lapangan dan tahap
+ * laporan dihitung sesudah jam selesainya; aksi di aplikasi sejak tombolnya ditekan.
+ */
+export function sudahTerlaksana(b, kini = Date.now()) {
+  const w = waktuWita(kini);
+  if (b.tanggal !== w.tanggal) return b.tanggal < w.tanggal;
+  return keMenit(b.ra === "lapangan" || b.ra === "laporan" ? b.selesai : b.mulai) <= w.menit;
+}
+
+/** Hari kerja dalam sebulan: tanpa akhir pekan, libur nasional, dan cuti bersama. */
 export function hariKerja(bulan) {
   const [y, m] = bulan.split("-").map(Number);
   const out = [];
@@ -407,7 +420,8 @@ export function hariKerja(bulan) {
     const dt = new Date(Date.UTC(y, m - 1, d));
     if (dt.getUTCMonth() !== m - 1) break;
     const h = dt.getUTCDay();
-    if (h !== 0 && h !== 6) out.push(dt.toISOString().slice(0, 10));
+    const tgl = dt.toISOString().slice(0, 10);
+    if (h !== 0 && h !== 6 && !hariLibur(tgl)) out.push(tgl);
   }
   return out;
 }
