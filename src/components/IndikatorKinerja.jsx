@@ -221,6 +221,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
             ket={(iku2.sesuai + iku2.tidak === 0
               ? "Belum ada kegiatan yang dapat dinilai pada periode ini."
               : `${iku2.sesuai} dari ${iku2.sesuai + iku2.tidak} kegiatan memenuhi kelima syarat.`)
+              + (iku2.mendadak.sesuai + iku2.mendadak.tidak ? ` Termasuk ${iku2.mendadak.sesuai + iku2.mendadak.tidak} kegiatan mendadak, ${iku2.mendadak.sesuai} di antaranya sesuai standar.` : "")
               + (iku2.berjalan ? ` ${iku2.berjalan} menunggu evaluasi petugas.` : "")
               + (iku2.dikecualikan ? ` ${iku2.dikecualikan} tanpa pendampingan, tidak dihitung.` : "")
               + (rentang.sampai < TARGET_BERLAKU_SEJAK ? " Target berlaku mulai 1 Januari 2027; sebelum itu nilainya menjadi data awal." : "")}>

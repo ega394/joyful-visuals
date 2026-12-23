@@ -7,7 +7,7 @@ const iso = (t: number) => new Date(t).toISOString();
 // Rabu 11 November 2026, 09.00–11.00 WITA.
 const MULAI = w("2026-11-11T09:00"), SELESAI = w("2026-11-11T11:00"), KINI = w("2026-11-20T08:00");
 const users = [
-  { username: "sari", role: "staf" }, { username: "budi", role: "staf" }, { username: "tama", role: "pramu_tamu" }, { username: "tika", role: "timkom" },
+  { username: "sari", role: "staf" }, { username: "budi", role: "staf" }, { username: "tama", role: "pramu_tamu" }, { username: "tika", role: "timkom" }, { username: "ria", role: "admin_rk" },
 ];
 const tl = (action: string, t: number, o: Record<string, unknown> = {}) => ({ action, at: iso(t), actor: "kasubbag", ...o });
 const nilai = (s1: number, s3: number, t: number, o = {}) => ({ s0: 60, s1, s2: 60, s3, s4: 60, submitted: true, tipe: "Protokol", savedAt: iso(t), ...o });
@@ -41,11 +41,19 @@ describe("IKU 2: standar keprotokolan", () => {
   });
 
   it("hanya petugas protokol yang dihitung", () => {
-    expect(n({ personil: ["tama", "tika"] })).toMatchObject({ adaPetugas: false, syarat: { petugas: false } });
+    expect(n({ personil: ["tika"] })).toMatchObject({ adaPetugas: false, syarat: { petugas: false } });
     // Timkom lebih dulu, petugas protokol baru menyusul 5 jam sebelum acara.
     const susul = [DASAR[0], tl("penugasan_personil", MULAI - 40 * J, { personil: ["tika"] }), tl("penugasan_personil", MULAI - 5 * J, { personil: ["tika", "sari"] })];
     expect(n({ personil: ["tika", "sari"], timeline: susul }).syarat.petugas).toBe(false);
-    expect(n({ evaluasi: { tika: nilai(100, 100, SELESAI + J, { tipe: "Komdok" }), tama: nilai(100, 100, SELESAI + J) } }).syarat.evaluasi).toBe(false);
+    expect(n({ evaluasi: { tika: nilai(100, 100, SELESAI + J, { tipe: "Komdok" }) } }).syarat.evaluasi).toBe(false);
+  });
+
+  it("Admin RK dan Pramu Tamu dihitung sebagai petugas protokol", () => {
+    for (const u of ["ria", "tama"]) {
+      const o = { personil: [u], timeline: [DASAR[0], DASAR[1], tl("penugasan_personil", MULAI - 30 * J, { personil: [u] })], evaluasi: { [u]: nilai(80, 80, SELESAI + J) } };
+      expect(n(o).status).toBe("sesuai");
+      expect(pengisiEvaluasi(acara({ personil: ["sari", u], evaluasi: o.evaluasi }), "sari", users)).toBe(u);
+    }
   });
 
   it("dua petugas: cukup satu yang mengisi, dan yang dipakai yang pertama masuk", () => {
@@ -56,10 +64,9 @@ describe("IKU 2: standar keprotokolan", () => {
     expect(n(dua({ sari: nilai(60, 80, SELESAI + J), budi: nilai(100, 100, SELESAI + 2 * J) })).status).toBe("tidak");
   });
 
-  it("rekan yang belum mengisi tidak lagi ditagih; Pramu Tamu dan Timkom tetap mengisi", () => {
+  it("rekan yang belum mengisi tidak lagi ditagih; Timkom tetap mengisi", () => {
     const ev = acara({ personil: ["sari", "budi", "tama", "tika"], evaluasi: { sari: nilai(80, 80, SELESAI + J) } });
-    expect(["sari", "budi", "tama", "tika"].map((u) => pengisiEvaluasi(ev, u, users))).toEqual(["sari", "sari", null, null]);
-    expect(pengisiEvaluasi(acara({ evaluasi: { tama: nilai(80, 80, SELESAI + J) } }), "sari", users)).toBeNull();
+    expect(["sari", "budi", "tama", "tika"].map((u) => pengisiEvaluasi(ev, u, users))).toEqual(["sari", "sari", "sari", null]);
   });
 
   it("riwayat lama tanpa nama personil tetap terbaca; tanpa riwayat = tak terukur", () => {
@@ -79,8 +86,8 @@ describe("IKU 2: standar keprotokolan", () => {
       daftarPengingatEvaluasi([acara({ evaluasi: {}, personil: ["sari", "budi", "tama", "tika", "hilang"], ...o })], users, w(s))
         .map((x: { user: { username: string }; butir: { terakhir: boolean }[] }) => [x.user.username, x.butir[0].terakhir]);
     expect(ingat({}, "2026-11-11T10:00")).toEqual([]);   // belum selesai
-    expect(ingat({}, "2026-11-11T16:00")).toEqual([["sari", false], ["budi", false]]);
-    expect(ingat({}, "2026-11-12T07:30")).toEqual([["sari", true], ["budi", true]]);
+    expect(ingat({}, "2026-11-11T16:00")).toEqual([["sari", false], ["budi", false], ["tama", false]]);
+    expect(ingat({}, "2026-11-12T07:30")).toEqual([["sari", true], ["budi", true], ["tama", true]]);
     expect(ingat({}, "2026-11-13T07:30")).toEqual([]);   // batas lewat
     expect(ingat({ evaluasi: { sari: nilai(80, 80, SELESAI + J) } }, "2026-11-12T07:30")).toEqual([]);
     expect(ingat({ statusWK: "diwakilkan" }, "2026-11-12T07:30")).toEqual([]);
@@ -119,9 +126,12 @@ describe("IKU 2: standar keprotokolan", () => {
       acara({ id: 6, statusWK: null }), acara({ id: 7, tanggal: "2026-10-01" }),
     ];
     const r = rekapStandar(evs, { dari: "2026-11-01", sampai: "2026-11-30", sekarang: KINI, users });
-    expect(r).toMatchObject({ sesuai: 3, tidak: 1, dikecualikan: 1, tanpa_kehadiran: 1, persen: 75 });
+    expect(r).toMatchObject({ sesuai: 3, tidak: 1, dikecualikan: 1, tanpa_kehadiran: 1, persen: 75, mendadak: { sesuai: 0, tidak: 0 } });
     expect(r.perSyarat.map((s: { persen: number }) => s.persen)).toEqual([100, 75, 100, 100, 100]);
     expect(rekapStandar([], {}).persen).toBeNull();
+    // Kegiatan mendadak ikut dihitung dan disebutkan tersendiri.
+    const dadak = acara({ timeline: [tl("create", MULAI - 5 * J), tl("penugasan_personil", MULAI - 2 * J, { personil: ["sari"] })] });
+    expect(rekapStandar([dadak], { sekarang: KINI, users })).toMatchObject({ sesuai: 1, persen: 100, mendadak: { sesuai: 1, tidak: 0 } });
     // Catatan evaluasi tidak mengubah hasil, baik yang sesuai maupun yang belum.
     const catatan = { standarProtokol: { jenis: "penyimpangan", alasan: "Cek kursi tamu" } };
     expect(n(catatan).status).toBe("sesuai");

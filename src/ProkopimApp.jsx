@@ -7180,7 +7180,7 @@ function ExpandedDetail({ev,hariEv}){
     {/* KONFIRMASI KEHADIRAN — Admin RK bisa isi untuk WK dan WWK */}
     {role==="admin_rk"&&ev.alur==="disetujui"&&<AdminRKKehadiran ev={ev} upd={upd} showT={showT} setDelegTarget={setDelegTarget}/>}
     {/* REKAN KERJA — tampilkan untuk staf & timkom yang ditugaskan */}
-    {[...PERAN_PETUGAS,"timkom"].includes(role)&&(ev.personil||[]).includes(user.username)&&ev.alur==="disetujui"&&<div style={{marginBottom:12,padding:"11px 14px",borderRadius:11,background:"linear-gradient(90deg,#ECFDF5,#F0FDF4)",border:"1.5px solid #6EE7B7"}}>
+    {STAF_ROLES.includes(role)&&(ev.personil||[]).includes(user.username)&&ev.alur==="disetujui"&&<div style={{marginBottom:12,padding:"11px 14px",borderRadius:11,background:"linear-gradient(90deg,#ECFDF5,#F0FDF4)",border:"1.5px solid #6EE7B7"}}>
       <div style={{fontSize:12,fontWeight:800,color:"#065F46",letterSpacing:1,textTransform:"uppercase",marginBottom:8,display:"flex",alignItems:"center",gap:5}}>
         🎯 Tim Bertugas di Acara Ini
       </div>
@@ -9599,6 +9599,7 @@ const TH={
     ...(r==="admin_rk"?[
       {key:"pantau",  icon:"✏️", label:"Input & Pantau"},
       {key:"tayang",  icon:"📅", label:"Agenda"},
+      {key:"penugasan",icon:"🎯",label:"Penugasan"},
       {key:"tamu",    icon:"👥", label:"Manajemen Tamu"},
       {key:"audit",   icon:"🕓", label:"Riwayat Alur"},
     ]:[]),
@@ -9768,6 +9769,7 @@ const TH={
   ...(r==="admin_rk"?[
     {key:"pantau", label:"Input & Pantau", icon:"✏️"},
     {key:"tayang", label:"Agenda",          icon:"📅"},
+    {key:"penugasan",label:"Penugasan",     icon:"🎯"},
     {key:"tamu",   label:"Tamu",            icon:"👥"},
     {key:"audit",  label:"Riwayat",         icon:"🕓"},
   ]:[]),

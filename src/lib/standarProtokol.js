@@ -45,8 +45,9 @@ export const SYARAT = [
 ];
 
 const JAM = 3600000, HARI = 24 * JAM, WITA = 8 * JAM;
-// Pramu Tamu dan Timkom ikut bertugas, tetapi bukan petugas protokol.
-const BUKAN_PROTOKOL = ["pramu_tamu", "timkom", "kasubbag_komdokpim"];
+// Admin RK dan Pramu Tamu yang ditugaskan dihitung sebagai petugas protokol
+// (keputusan Kabag, 23 Desember 2026). Petugas komunikasi mengisi formulir lain.
+const BUKAN_PROTOKOL = ["timkom", "kasubbag_komdokpim"];
 
 /** Akhir (24.00 WITA) hari kerja pertama sesudah hari yang memuat `t`. */
 export function akhirHariKerjaBerikut(t) {
@@ -94,7 +95,7 @@ function evaluasiProtokol(ev, protokol) {
 /**
  * Siapa yang sudah mengevaluasi untuk petugas `username`: dirinya sendiri, atau
  * rekan petugas protokol yang lebih dulu mengisi. null = masih perlu diisi.
- * Pramu Tamu dan Timkom tetap mengisi formulirnya sendiri.
+ * Timkom tetap mengisi formulirnya sendiri.
  */
 export function pengisiEvaluasi(ev, username, users = []) {
   if (bacaEvaluasi(ev)[username]?.submitted) return username;
@@ -203,5 +204,7 @@ export function rekapStandar(events, { dari, sampai, sekarang = Date.now(), user
     const tidak = dinilai.filter((b) => b.syarat[s.key] === false).length;
     return { ...s, ya, tidak, persen: persen(ya, tidak) };
   });
-  return { butir, ...c, persen: persen(c.sesuai, c.tidak), perSyarat };
+  // Kegiatan mendadak ikut dihitung; hasilnya juga disebutkan tersendiri.
+  const jumlah = (status) => butir.filter((b) => b.mendadak && b.status === status).length;
+  return { butir, ...c, persen: persen(c.sesuai, c.tidak), perSyarat, mendadak: { sesuai: jumlah("sesuai"), tidak: jumlah("tidak") } };
 }
