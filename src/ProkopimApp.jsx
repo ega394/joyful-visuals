@@ -1282,7 +1282,8 @@ function appendTimelineEntries(prevEv, patch, actor) {
 
   // 3. Upload berkas
   if (patch.undanganFile && patch.undanganFile !== prevEv.undanganFile) {
-    out.push({ ...base, action: "upload_undangan", note: patch.undanganNama || "" });
+    // `mengganti`: berkasnya sudah ada sebelumnya (dibaca IKU 2).
+    out.push({ ...base, action: "upload_undangan", note: patch.undanganNama || "", ...(prevEv.undanganFile ? { mengganti: true } : {}) });
   }
   if (patch.sambutanFile && patch.sambutanFile !== prevEv.sambutanFile) {
     out.push({ ...base, action: "upload_sambutan", note: patch.sambutanNama || "" });
@@ -1309,7 +1310,8 @@ function appendTimelineEntries(prevEv, patch, actor) {
     if (patch._alasanAkhirPekan) {
       _catatanTugas += " · Pramu Tamu di akhir pekan: " + patch._alasanAkhirPekan;
     }
-    out.push({ ...base, action: "penugasan_personil", note: _catatanTugas });
+    // Nama dicatat supaya IKU 2 tahu sejak kapan petugas protokol ditugaskan.
+    out.push({ ...base, action: "penugasan_personil", note: _catatanTugas, personil: patch.personil || [] });
   }
 
   // 7. Naskah sambutan disahkan, dibatalkan, atau dihapus
@@ -1375,6 +1377,11 @@ function appendTimelineEntries(prevEv, patch, actor) {
   }
   if (patch.beritaTolak !== undefined && (patch.beritaTolak || []).length > (prevEv.beritaTolak || []).length) {
     out.push({ ...base, action: "berita_ditolak", note: (patch.beritaTolak || []).slice(-1)[0] || null });
+  }
+  // Tanda Kasubbag Protokol/Kabag yang mengubah angka IKU 2 (lib/standarProtokol.js).
+  if (patch.standarProtokol !== undefined && JSON.stringify(patch.standarProtokol) !== JSON.stringify(prevEv.standarProtokol || null)) {
+    const t = patch.standarProtokol;
+    out.push({ ...base, action: !t ? "standar_tanda_dibatalkan" : t.jenis === "penyimpangan" ? "standar_penyimpangan" : "standar_tanpa_pendamping", note: t ? t.alasan : null });
   }
   const LANGKAH_RILIS = { review: "rilis_diajukan", approved: "rilis_disetujui", revisi: "rilis_revisi" };
   const rilisBaru = patch.evaluasi !== undefined ? bacaObj(patch.evaluasi).news_status : undefined;
@@ -1469,6 +1476,9 @@ const TIMELINE_LABEL = {
   berita_dipilih:     { label: "Postingan berita dipilih manual",   color: "#047857", icon: "📸" },
   berita_dicatat:     { label: "Berita terbit dicatat manual",        color: "#1E40AF", icon: "🔗" },
   berita_pilihan_dibatalkan: { label: "Pilihan postingan berita dibatalkan", color: "#B45309", icon: "↩" },
+  standar_penyimpangan: { label: "Penyimpangan standar keprotokolan dicatat", color: "#B91C1C", icon: "⚠️" },
+  standar_tanpa_pendamping: { label: "Ditandai tanpa pendampingan protokol", color: "#475569", icon: "🚫" },
+  standar_tanda_dibatalkan: { label: "Tanda standar keprotokolan dibatalkan", color: "#475569", icon: "↩" },
   berita_ditolak:     { label: "Tautan postingan otomatis ditolak", color: "#B45309", icon: "🚫" },
 };
 
@@ -1482,6 +1492,7 @@ const TIMELINE_PELAKSANAAN = {
   arahan_pimpinan:1, arahan_dihapus:1,
   caption_diajukan:1, caption_disetujui:1, caption_revisi:1, rilis_diajukan:1, rilis_disetujui:1, rilis_revisi:1,
   berita_dicatat:1, berita_dipilih:1, berita_pilihan_dibatalkan:1, berita_ditolak:1,
+  standar_penyimpangan:1, standar_tanpa_pendamping:1, standar_tanda_dibatalkan:1,
 };
 
 function fmtTimelineAt(iso) {
@@ -4511,7 +4522,8 @@ const EVAL_KOMDOK=[
 
 function EvaluasiModal({ev, onClose, onSave, currentUser}){
   const NAVY="#0A1628",GOLD="#C9A84C",GREEN="#0D6B4F";
-  const isKominfo=currentUser.role==="timkom"||samaPeran(currentUser.role,"kasubbag_komdokpim");
+  // Kasubbag gabungan (Bagian Umum) mengisi butir protokol, dasar IKU 2.
+  const isKominfo=["timkom","kasubbag_komdokpim"].includes(currentUser.role);
   const pertanyaan=isKominfo?EVAL_KOMDOK:EVAL_PROTOKOL;
   const tipeTugas=isKominfo?"Komdok":"Protokol";
 

@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { rekapKomunikasi, rentangPeriode, periksaCatatanTerbit, TARGET, BERITA_DICATAT_SEJAK, BERITA_TERBIT_SEJAK } from "../lib/indikatorKinerja.js";
+import { rekapStandar, TARGET_BERLAKU_SEJAK } from "../lib/standarProtokol.js";
+import RincianStandar, { RincianSyarat } from "./StandarProtokol.jsx";
 import { epochMulai } from "../lib/zona.js";
 import { samaPeran, kasubbagGabungan } from "../lib/plh.js";
 import UnggahInstagram from "./UnggahInstagram.jsx";
@@ -65,21 +67,22 @@ const fmtTanggal = (s) => {
   return d ? `${d} ${BULAN[m - 1].slice(0, 3)} ${y}` : "";
 };
 
-function Meteran({ nilai }) {
+function Meteran({ nilai, dataAwal }) {
   const n = nilai == null ? 0 : Math.max(0, Math.min(100, nilai));
   const capai = nilai != null && nilai >= TARGET;
   return (
     <div style={{ position: "relative", height: 10, borderRadius: 6, background: "#EEF2F7", overflow: "hidden" }}>
-      <div style={{ width: n + "%", height: "100%", borderRadius: 6, background: nilai == null ? "transparent" : capai ? HIJAU : n >= 75 ? "#D97706" : MERAH, transition: "width .3s" }} />
+      <div style={{ width: n + "%", height: "100%", borderRadius: 6, background: nilai == null ? "transparent" : capai ? HIJAU : dataAwal ? "#64748B" : n >= 75 ? "#D97706" : MERAH, transition: "width .3s" }} />
       <div title={"Target " + TARGET} style={{ position: "absolute", left: TARGET + "%", top: -2, bottom: -2, width: 2, background: NAVY, opacity: 0.55 }} />
     </div>
   );
 }
 
-function KartuIndikator({ no, judul, pj, nilai, satuan, ket, children, nonaktif }) {
+function KartuIndikator({ no, judul, pj, nilai, satuan, ket, children, dataAwal }) {
   const capai = nilai != null && nilai >= TARGET;
+  const warna = nilai == null ? "#94A3B8" : capai ? HIJAU : dataAwal ? NAVY : MERAH;
   return (
-    <div style={{ background: "white", border: "1px solid " + GARIS, borderRadius: 14, padding: "14px 16px", boxShadow: "0 1px 6px rgba(10,22,40,0.05)", opacity: nonaktif ? 0.85 : 1 }}>
+    <div style={{ background: "white", border: "1px solid " + GARIS, borderRadius: 14, padding: "14px 16px", boxShadow: "0 1px 6px rgba(10,22,40,0.05)" }}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
         <div style={{ flexShrink: 0, width: 30, height: 30, borderRadius: 8, background: NAVY, color: GOLD, fontWeight: 800, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center" }}>{no}</div>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -88,17 +91,17 @@ function KartuIndikator({ no, judul, pj, nilai, satuan, ket, children, nonaktif 
         </div>
       </div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, margin: "12px 0 8px" }}>
-        <div style={{ fontSize: 30, fontWeight: 800, color: nonaktif ? "#94A3B8" : nilai == null ? "#94A3B8" : capai ? HIJAU : MERAH, lineHeight: 1 }}>
-          {nonaktif ? "—" : nilai == null ? "—" : String(nilai).replace(".", ",") + satuan}
+        <div style={{ fontSize: 30, fontWeight: 800, color: warna, lineHeight: 1 }}>
+          {nilai == null ? "—" : String(nilai).replace(".", ",") + satuan}
         </div>
         <div style={{ fontSize: 12, color: ABU }}>target {TARGET}{satuan}</div>
-        {!nonaktif && nilai != null && (
-          <div style={{ marginLeft: "auto", fontSize: 11.5, fontWeight: 800, color: capai ? HIJAU : MERAH, background: capai ? "#ECFDF5" : "#FEF2F2", borderRadius: 20, padding: "3px 9px" }}>
-            {capai ? "Tercapai" : "Di bawah target"}
+        {nilai != null && (
+          <div style={{ marginLeft: "auto", fontSize: 11.5, fontWeight: 800, color: dataAwal ? ABU : warna, background: dataAwal ? "#F1F5F9" : capai ? "#ECFDF5" : "#FEF2F2", borderRadius: 20, padding: "3px 9px" }}>
+            {dataAwal ? "Data awal" : capai ? "Tercapai" : "Di bawah target"}
           </div>
         )}
       </div>
-      {!nonaktif && <Meteran nilai={nilai} />}
+      <Meteran nilai={nilai} dataAwal={dataAwal} />
       {ket && <div style={{ fontSize: 12, color: ABU, lineHeight: 1.55, marginTop: 10 }}>{ket}</div>}
       {children}
     </div>
@@ -168,6 +171,12 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
     () => rekapKomunikasi(events, { ...rentang, postingan: igAktif ? ig.postingan : null, cakupan: ig?.status?.cakupan || null }),
     [events, rentang.dari, rentang.sampai, igAktif, ig]
   );
+  // Kehadiran yang terbaca dari berita dipakai juga di sini, supaya IKU 2 dan
+  // IKU 3 menghitung kegiatan yang sama.
+  const iku2 = useMemo(
+    () => rekapStandar(events, { dari: rentang.dari, sampai: rentang.sampai, users: allUsers, hadirMenurutBerita: new Set(iku3.butir.filter((b) => b.hadirDariBerita).map((b) => b.ev.id)) }),
+    [events, rentang.dari, rentang.sampai, allUsers, iku3]
+  );
   const nama = (u) => (allUsers || []).find((x) => x.username === u)?.nama || u || "—";
 
   const lihat1 = true;
@@ -208,8 +217,15 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
         )}
         {lihat2 && (
           <KartuIndikator no="2" judul="Persentase kegiatan pimpinan yang dilayani sesuai standar keprotokolan"
-            pj={sebutKasubbagProtokol()} satuan="%" nonaktif
-            ket="Ceklis standar layanan per kegiatan yang dihadiri pimpinan — sebagian otomatis dari riwayat agenda, sebagian dicentang petugas. Disiapkan pada tahap berikutnya." />
+            pj={sebutKasubbagProtokol()} satuan="%" nilai={iku2.persen} dataAwal={rentang.sampai < TARGET_BERLAKU_SEJAK}
+            ket={(iku2.sesuai + iku2.tidak === 0
+              ? "Belum ada kegiatan yang dapat dinilai pada periode ini."
+              : `${iku2.sesuai} dari ${iku2.sesuai + iku2.tidak} kegiatan memenuhi kelima syarat.`)
+              + (iku2.berjalan ? ` ${iku2.berjalan} menunggu evaluasi petugas.` : "")
+              + (iku2.dikecualikan ? ` ${iku2.dikecualikan} tanpa pendampingan, tidak dihitung.` : "")
+              + (rentang.sampai < TARGET_BERLAKU_SEJAK ? " Target berlaku mulai 1 Januari 2027; sebelum itu nilainya menjadi data awal." : "")}>
+            <RincianSyarat rekap={iku2} dataAwal={rentang.sampai < TARGET_BERLAKU_SEJAK} />
+          </KartuIndikator>
         )}
         {lihat3 && (
           <KartuIndikator no="3" judul="Persentase layanan komunikasi pimpinan yang diselesaikan tepat waktu"
@@ -226,6 +242,11 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
           </KartuIndikator>
         )}
       </div>
+
+      {lihat2 && (
+        <RincianStandar rekap={iku2} isMobile={isMobile} bolehAtur={!!upd && ["kabag", "kasubbag_protokol"].includes(role)}
+          onTandai={(ev, t) => upd(ev.id, { standarProtokol: t && { ...t, oleh: user?.username, pada: new Date().toISOString() } })} />
+      )}
 
       {lihat3 && (
         <div style={{ background: "white", border: "1px solid " + GARIS, borderRadius: 14, padding: isMobile ? "12px" : "14px 16px" }}>
