@@ -37,19 +37,19 @@
 | 9 | Hadir di lokasi dan melapor kesiapan kepada koordinator lapangan | Staf Protokol, Staf Komdok, Pramu Tamu | Kesiapan tugas | Paling lambat 60 menit sebelum acara dimulai | Petugas siap di lokasi | Koordinator lapangan adalah Staf Protokol yang ditugaskan, atau Kasubbag PKDP bila ikut hadir |
 | 10 | Melaksanakan tugas sesuai peran dan melaporkan kendala di lapangan seketika | Staf Protokol, Staf Komdok, Pramu Tamu | Penugasan dan kesiapan | Sesuai jadwal | Kegiatan terlaksana; foto, video, dan catatan | Staf Protokol: SOP 1 langkah 33. Staf Komdok: SOP 1 langkah 34. Pramu Tamu: SOP 2 langkah 14. Kendala dilaporkan kepada koordinator lapangan, lalu kepada Kasubbag PKDP |
 | | **PASCAKEGIATAN** — evaluasi petugas berjalan bersamaan dengan publikasi (SOP 1 langkah 35–37) | | | | | |
-| 11 | Mengisi evaluasi pascakegiatan: lima butir penilaian sesuai peran serta catatan kendala dan saran | Staf Protokol, Staf Komdok, Pramu Tamu | Menu **Penugasan** → **📝 Isi Evaluasi**; IK-17 | ≤ 1 hari kerja sesudah kegiatan | Evaluasi tercatat | Tombol muncul hanya bagi petugas yang ditugaskan, sesudah kegiatan berakhir. Bila petugas protokol lebih dari satu, termasuk Admin RK dan Pramu Tamu yang ditugaskan, cukup satu yang mengisi. Staf Komdok **mendahulukan bahan publikasi** (SOP 1 langkah 35), lalu mengisi evaluasi |
-| 12 | Menelaah evaluasi petugas, mengingatkan yang belum mengisi, dan menindaklanjuti kendala | Kasubbag PKDP | Rekap Evaluasi Kinerja; IK-07 | ≤ 2 hari kerja sesudah kegiatan | Telaah evaluasi; tindak lanjut | Sama dengan SOP 1 langkah 38. Kendala yang berulang dibahas dalam rekap bulanan (SOP 1 langkah 39). Selesai |
+| 11 | Mengisi evaluasi pascakegiatan sesuai peran serta catatan kendala dan saran | Staf Protokol, Staf Komdok, Pramu Tamu | Menu **Penugasan** → **📝 Isi Evaluasi**; IK-17 | ≤ 2 hari kerja sesudah kegiatan | Evaluasi tercatat | Tombol muncul hanya bagi petugas yang ditugaskan, sesudah kegiatan berakhir. Bila petugas protokol lebih dari satu, termasuk Admin RK dan Pramu Tamu yang ditugaskan, cukup satu yang mengisi. Staf Komdok **mendahulukan bahan publikasi** (SOP 1 langkah 35), lalu mengisi evaluasi |
+| 12 | Menelaah evaluasi petugas, mengingatkan yang belum mengisi, dan menindaklanjuti kendala | Kasubbag PKDP | Rekap Evaluasi Kinerja; IK-07 | ≤ 3 hari kerja sesudah kegiatan | Telaah evaluasi; tindak lanjut | Sama dengan SOP 1 langkah 38. Kendala yang berulang dibahas dalam rekap bulanan (SOP 1 langkah 39). Selesai |
 
 ---
 
 ## Lampiran SOP — Butir Evaluasi Pascakegiatan
 
-Butir mengikuti formulir pada aplikasi. Setiap butir dinilai 0–100. Pedoman nilainya, dan pemakaian butir 2 dan 4 untuk IKU 2, diatur dalam JT-11.
+Petugas protokol menjawab tiga pertanyaan fakta (dasar IKU 2, JT-11). Petugas Komdok menilai lima butir dengan angka 0–100.
 
 | No | Petugas Protokol dan Pramu Tamu | Petugas Komunikasi dan Dokumentasi |
 |---|---|---|
-| 1 | Persiapan tata acara dan koordinasi dengan panitia | Pengambilan foto dan video menangkap momen penting |
-| 2 | Pengaturan posisi Pimpinan, tamu, dan alur acara | Koordinasi dengan petugas protokol tentang momen penting |
-| 3 | Koordinasi antarpetugas protokol di lapangan | Kesiapan peralatan dokumentasi dan komunikasi |
-| 4 | Pelaksanaan acara sesuai susunan acara, termasuk tata penghormatan | Kecepatan penyiapan bahan publikasi sesudah kegiatan |
-| 5 | Penanganan kendala di lapangan secara cepat dan tepat | Kelayakan hasil dokumentasi untuk publikasi Pimpinan |
+| 1 | Apakah petugas hadir di lokasi sebelum acara dimulai? | Pengambilan foto dan video menangkap momen penting |
+| 2 | Apakah posisi Pimpinan dan tamu utama sesuai saat acara dimulai? | Koordinasi dengan petugas protokol tentang momen penting |
+| 3 | Apakah susunan acara dan penghormatan berjalan sesuai rencana? | Kesiapan peralatan dokumentasi dan komunikasi |
+| 4 | — | Kecepatan penyiapan bahan publikasi sesudah kegiatan |
+| 5 | — | Kelayakan hasil dokumentasi untuk publikasi Pimpinan |

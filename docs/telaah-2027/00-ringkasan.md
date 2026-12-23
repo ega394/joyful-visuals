@@ -15,7 +15,7 @@
 | No | Dokumen | Isi | Hlm | Ditetapkan atau disahkan oleh |
 |---|---|---|---|---|
 | 1 | Tata Kelola Layanan Bagian Umum 2027 | Rancangan Keputusan Sekda, Pengantar, Peta Proses Bisnis, Standar Pelayanan SP-1 dan SP-2, Maklumat Pelayanan, SOP 1–5 | 47 | Sekretaris Daerah |
-| 2 | Petunjuk Teknis Layanan Bagian Umum 2027 | JT-01 sampai dengan JT-11 | 22 | Kepala Bagian Umum |
+| 2 | Petunjuk Teknis Layanan Bagian Umum 2027 | JT-01 sampai dengan JT-11 | 25 | Kepala Bagian Umum |
 | 3 | Instruksi Kerja Layanan Bagian Umum 2027 | IK-01 sampai dengan IK-17 | 24 | Kepala Bagian Umum |
 | 4 | Rencana Pengembangan Inovasi Prokopim Hibot 2027 | Latar belakang, capaian, kegiatan, tahapan, dan arahan | 10 | Pengampu inovasi |
 
