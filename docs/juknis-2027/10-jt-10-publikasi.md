@@ -13,10 +13,9 @@
 
 1. Kasubbag PKDP menugaskan Staf Komdok melalui **Penugasan Personil** untuk setiap kegiatan
    yang dihadiri Pimpinan.
-2. Peliput mengambil foto Pimpinan saat sambutan, suasana, dan momen pokok acara.
-3. Peliput mencatat pokok sambutan dan arahan untuk bahan berita.
-4. Foto yang diunggah tidak boleh memuat data pribadi yang tidak relevan, seperti dokumen
-   atau layar yang terbuka.
+2. Peliput mengambil foto Pimpinan, suasana, dan momen pokok, serta mencatat pokok sambutan dan arahan.
+3. Foto tidak boleh memuat data pribadi yang tidak relevan, seperti dokumen yang terbuka.
+4. Bila kegiatan tidak diberitakan, tautan foto atau videonya dicatat (JT-03 huruf E).
 
 ## B. Menyusun Caption dan Rilis
 
@@ -26,8 +25,8 @@ acara, sehingga tersisa waktu untuk telaah dan penerbitan.
 
 Alat penyusunnya bebas. **AI Newsroom** pada aplikasi adalah alat bantu dan tidak wajib dipakai.
 
-Isi memuat waktu, tempat, kegiatan, pernyataan pokok Pimpinan, dan pihak yang terlibat.
-Pernyataan Pimpinan dikutip sesuai yang disampaikan.
+Isi memuat waktu, tempat, kegiatan, pihak yang terlibat, dan pernyataan Pimpinan sesuai yang
+disampaikan.
 
 1. **Caption berita**: sudut pandang orang ketiga, untuk akun resmi.
 2. **Caption Pimpinan**: sudut pandang orang pertama, untuk akun pribadi Pimpinan. Disusun bila
@@ -40,9 +39,8 @@ Pernyataan Pimpinan dikutip sesuai yang disampaikan.
 ## C. Persetujuan
 
 1. Kasubbag PKDP menyetujui atau mengembalikan bahan dalam 1 jam pada jam kerja, melalui aplikasi
-   atau pesan tertulis. Di luar jam kerja dan pada hari libur, telaah tetap dikerjakan sebelum batas 24 jam,
-   karena tenggatnya memakai jam kalender.
-2. Persetujuan diberikan secepatnya agar publikasi tetap dalam tenggat.
+   atau pesan tertulis. Di luar jam kerja dan pada hari libur, telaah tetap dikerjakan sebelum batas
+   24 jam, karena tenggatnya memakai jam kalender.
 
 ## D. Mode Darurat
 
@@ -55,9 +53,6 @@ Pernyataan Pimpinan dikutip sesuai yang disampaikan.
 
 1. Konten yang disetujui ditayangkan pada akun Instagram resmi dan laman resmi Pemerintah
    Kota Tarakan.
-2. Batas terbit: **24 jam sesudah jam selesai** acara. Waktu terbit Instagram dipakai untuk
-   IKU 3 (JT-03).
-3. Postingan dicocokkan dengan agenda secara otomatis atau manual menurut JT-03 huruf E.
-4. Berita yang terbit di laman resmi, atau saat akun Instagram belum tersambung, dicatat dengan
-   **Catat berita terbit** beserta tautan dan jam terbitnya.
+2. Batas terbit: **24 jam sesudah jam selesai** acara. Postingan dicocokkan dengan agenda, atau
+   dicatat dengan **Catat berita terbit** (JT-03 huruf F).
 

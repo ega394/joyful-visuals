@@ -89,10 +89,10 @@ describe("kegiatan mendadak: agenda masuk kurang dari 24 jam kerja", () => {
     const lambatDisetujui = ev(1, "2027-01-05T10:00", null); lambatDisetujui.timeline.push({ action: "publish", at: iso("2027-01-12T10:00") });
     expect(kegiatanMendadak(lambatDisetujui)).toBe(false);
   });
-  it("naskahnya di luar rumus, dan nilai dengan pengecualian maupun tanpa dilaporkan", () => {
+  it("naskahnya ikut dihitung: tepat bila selesai sebelum acara dimulai", () => {
     const r = rekapKomunikasi([ev(1, "2027-01-04T10:00", "2027-01-12T07:30"), ev(2, "2027-01-12T10:00", null), ev(3, "2027-01-11T12:00", "2027-01-11T15:00")],
       { dari: "2027-01-01", sampai: "2027-01-31", sekarang: w("2027-01-20T10:00") });
-    expect(r.sambutan).toMatchObject({ tepat: 1, terlambat: 0, mendadak: 2, persen: 100 });
-    expect(r.mendadak).toMatchObject({ kegiatan: 2, dari: 3, porsi: 66.7, naskah: 2, tepat: 1, terlambat: 1, persenTermasuk: 66.7 });
+    expect(r.sambutan).toMatchObject({ tepat: 2, terlambat: 0, belum: 1, persen: 66.7 });
+    expect(r.mendadak).toMatchObject({ kegiatan: 2, dari: 3, porsi: 66.7, naskah: 2, tepat: 1 });
   });
 });

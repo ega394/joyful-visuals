@@ -104,9 +104,9 @@ unit ada pada SOP yang disebut di kolom Keterangan.
 | PU.01 Penetapan jadwal | — | SOP 1 Tahap A | JT-01, JT-02 | IK-01, IK-02, IK-03 | Kepatuhan KWK |
 | PU.02 Disposisi kehadiran | — | SOP 1 Jalur 2 (langkah 18–23) | JT-04, JT-05 | IK-04, IK-05, IK-06, IK-16 | Konfirmasi pejabat paling lambat H-1 pukul 16.00 |
 | PU.03 Keprotokolan | — | SOP 1 Jalur 3 dan 6; SOP 5 | JT-05, JT-11 | IK-07, IK-17 | **IKU 2**: lima syarat standar keprotokolan terpenuhi |
-| PU.04 Naskah sambutan | — | SOP 1 Jalur 1; langkah 44–47 | JT-03, JT-09 | IK-08, IK-09 | **IKU 3**: sah paling lambat 12 jam kerja sebelum |
+| PU.04 Naskah sambutan | — | SOP 1 Jalur 1; langkah 44–47 | JT-03, JT-09 | IK-08, IK-09 | **IKU 3**: selesai paling lambat 12 jam kerja sebelum |
 | PU.05 Undangan kedinasan | — | SOP 1 Jalur 4 (langkah 27–31) | — | IK-10 | Undangan terkirim paling lambat H-3 |
-| PU.06 Publikasi | — | SOP 1 langkah 34; Jalur 5 | JT-03, JT-10 | IK-11 | **IKU 3**: terbit ≤ 24 jam sesudah |
+| PU.06 Publikasi | — | SOP 1 langkah 34; Jalur 5 | JT-03, JT-10 | IK-11 | **IKU 3**: disetujui atau terbit ≤ 24 jam sesudah |
 | PU.07 Audiensi | **SP-1** | SOP 2; SOP 5 | JT-05, JT-08 | IK-01 | Permohonan lengkap tersampaikan kepada Pimpinan |
 | PD.01 Ruangan dan SKM | **SP-2** | SOP 3 | JT-05, JT-07, JT-08 | IK-12 | IKM ≥ 88,31 (mutu A) |
 | PD.02 Daftar hadir | — | SOP 4 | JT-05 | IK-13 | Rekap diserahkan ≤ 1 hari kerja |

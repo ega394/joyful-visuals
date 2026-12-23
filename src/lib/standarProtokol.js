@@ -38,10 +38,8 @@
  * targetnya berlaku mulai TARGET_BERLAKU_SEJAK.
  */
 import { epochMulai, epochSelesai } from "./zona.js";
-import { JAM_DINAS } from "./jamKerja.js";
-import { hariLibur } from "./hariLibur.js";
-import { jamKerjaAntara } from "./urgensi.js";
-import { kehadiranPimpinan, kegiatanMendadak, bacaEvaluasi, persen, BATAS_MENDADAK_JAM_KERJA } from "./indikatorKinerja.js";
+import { akhirHariKerjaKe } from "./urgensi.js";
+import { kehadiranPimpinan, kegiatanMendadak, bacaEvaluasi, persen, disetujuiMenjelang } from "./indikatorKinerja.js";
 
 export const BATAS_PENUGASAN_JAM = 12;
 export const NILAI_MINIMAL = 80;
@@ -87,15 +85,7 @@ const JAM = 3600000, HARI = 24 * JAM, WITA = 8 * JAM;
 const BUKAN_PROTOKOL = ["timkom", "kasubbag_komdokpim"];
 
 /** Batas evaluasi: akhir (24.00 WITA) hari kerja kedua sesudah hari yang memuat `t`. */
-export function batasEvaluasi(t) {
-  let hari = Math.floor((t + WITA) / HARI) * HARI;
-  for (let i = 0, n = 0; i < 40 && n < BATAS_EVALUASI_HARI_KERJA; i++) {
-    hari += HARI;
-    const d = new Date(hari);
-    if (JAM_DINAS[d.getUTCDay()] && !hariLibur(d.toISOString().slice(0, 10))) n++;
-  }
-  return hari + HARI - WITA;
-}
+export const batasEvaluasi = (t) => akhirHariKerjaKe(t, BATAS_EVALUASI_HARI_KERJA);
 
 const riwayat = (ev, aksi) => (Array.isArray(ev.timeline) ? ev.timeline : [])
   .filter((e) => e && e.action === aksi).map((e) => ({ ...e, t: Date.parse(e.at) }))
@@ -196,8 +186,7 @@ export function nilaiStandar(ev, { sekarang = Date.now(), peran = () => undefine
 
   const protokol = (u) => !BUKAN_PROTOKOL.includes(peran(u));
   const mendadak = kegiatanMendadak(ev);
-  const setuju = riwayat(ev, "publish")[0]?.t;
-  const disetujuiMepet = !mendadak && setuju !== undefined && jamKerjaAntara(setuju, mulai) < BATAS_MENDADAK_JAM_KERJA;
+  const disetujuiMepet = !mendadak && disetujuiMenjelang(ev);
   const batasTugas = mendadak || disetujuiMepet ? mulai : mulai - BATAS_PENUGASAN_JAM * JAM;
   const tenggat = batasEvaluasi(selesai);
   const tugas = saatDitugaskan(ev, protokol);

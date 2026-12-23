@@ -98,6 +98,15 @@ describe("pencocokan postingan @humas_tarakan dengan agenda", () => {
     expect(m.get(1)!.post?.id).toBe("P");
     expect(m.get(2)!.post).toBeNull();
   });
+  it("satu berita untuk dua acara pada hari yang sama", () => {
+    const a = acara({ id: 1 }), b = acara({ id: 2, namaAcara: "Panen Raya Juata", lokasi: "Juata", jam: "13:00", jamSelesai: "14:00" });
+    const p = [post("P", "Wali Kota pada Peresmian Jembatan Gunung Lingkas, lalu Panen Raya di Juata", SELESAI + 5 * J)];
+    const m = cocokkanBerita([a, b], p);
+    expect([m.get(1)!.post?.id, m.get(2)!.post?.id]).toEqual(["P", "P"]);
+    expect([!!m.get(1)!.bersama, !!m.get(2)!.bersama].sort()).toEqual([false, true]);
+    // Hari lain tidak ikut memakainya.
+    expect(cocokkanBerita([a, { ...b, tanggal: "2026-11-01" }], p).get(2)!.post).toBeNull();
+  });
 });
 
 describe("IKU 3 mode Instagram: berita dihitung dari jam terbit", () => {
@@ -108,9 +117,9 @@ describe("IKU 3 mode Instagram: berita dihitung dari jam terbit", () => {
     expect(r.berita).toMatchObject({ tepat: 1, terlambat: 0 });
     expect(r.butir[0].postingan.permalink).toContain("/p/B/");
   });
-  it("tidak ada postingan sesudah tenggat = terlambat (belum terbit)", () => {
-    const r = rekapKomunikasi([acara()], { sekarang, postingan: [] });
-    expect(r.berita).toMatchObject({ tepat: 0, terlambat: 1 });
+  it("tidak ada postingan: menunggu catatan, lalu belum selesai", () => {
+    expect(rekapKomunikasi([acara()], { sekarang, postingan: [] }).berita).toMatchObject({ menunggu_catatan: 1, dihitung: 0 });
+    expect(rekapKomunikasi([acara()], { sekarang: SELESAI + 200 * J, postingan: [] }).berita).toMatchObject({ belum: 1, persen: 0 });
   });
   it("tanpa sambungan Instagram tetap memakai jam persetujuan", () => {
     const ev = acara({ captionStatus: "disetujui", timeline: [{ action: "caption_disetujui", at: iso(SELESAI + 2 * J) }] });

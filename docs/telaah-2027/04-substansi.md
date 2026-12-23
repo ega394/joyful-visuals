@@ -5,25 +5,23 @@ keputusan Kepala Bagian Umum.
 
 ## S-1. Pengecualian Kegiatan Mendadak
 
-**Kritik.** Kegiatan yang jadwalnya masuk kurang dari 24 jam kerja sebelum dimulai tidak masuk rumus
-naskah sambutan. Bila porsinya besar, nilai IKU 3 tampak baik padahal banyak naskah
-terlambat. Pengecualian ini juga bergantung pada saat input: jadwal yang terlambat diinput ikut
-dikecualikan walaupun suratnya sudah lama diterima.
+**Kritik.** Naskah kegiatan mendadak semula tidak masuk rumus IKU 3, sehingga nilai tampak baik
+bila porsinya besar.
 
-**Usulan.** Laporan bulanan memuat IKU 3 **dengan dan tanpa** pengecualian, serta porsi
-kegiatan mendadak. Angkanya sudah tersedia di menu Indikator Kinerja. Bila porsinya lebih dari seperlima kegiatan, sebabnya ditelaah bersama
+**Tindak lanjut.** Naskahnya kini **ikut dihitung** dan tepat waktu bila selesai sebelum acara dimulai
+(P-52). Porsinya tetap dilaporkan. Bila porsinya lebih dari seperlima kegiatan, sebabnya ditelaah bersama
 penyelenggara kegiatan. Jadwal diinput pada hari surat diterima (SOP 1 langkah 3).
 
-**Status:** Keputusan Kabag.
+**Status:** Selesai; keputusan Kabag, 23 Desember 2026.
 
 ## S-2. Saat Selesai Publikasi
 
-**Kritik.** Bila akun Instagram belum tersambung, saat selesai publikasi diukur dari waktu
-persetujuan, bukan waktu terbit (JT-10 huruf C). Ukuran ini mudah dipenuhi tetapi tidak
-menggambarkan layanan kepada masyarakat.
+**Kritik.** Saat selesai publikasi adalah persetujuan bahan atau terbitnya berita, mana yang lebih
+dulu. Ukuran ini adil bagi Tim Komunikasi karena akun resmi dikelola pihak lain, tetapi belum
+menggambarkan kapan masyarakat menerimanya.
 
-**Usulan.** Ketentuan ini dinyatakan **sementara** dengan batas waktu, misalnya sampai 31
-Maret 2027. Sesudah itu saat selesai adalah waktu terbit.
+**Usulan.** Ketepatan jam terbit tetap dilaporkan mendampingi nilai IKU 3, dan batas waktu
+penayangan disepakati secara tertulis dengan pengelola akun resmi.
 
 **Status:** Keputusan Kabag.
 

@@ -68,6 +68,18 @@ export function kurangiJamKerja(b, jam) {
   return b - jam * JAM;
 }
 
+/** Akhir (24.00 WITA) hari kerja ke-`n` sesudah hari yang memuat `t`. */
+export function akhirHariKerjaKe(t, n) {
+  let akhir = t;
+  for (let i = 0, ke = -1; i < 60 && ke < n; i++) {
+    const w = jendela(akhir);
+    // Hari acaranya sendiri tidak dihitung, hari kerja maupun libur.
+    if (ke < 0) ke = 0; else if (w.buka) ke++;
+    akhir = w.awalHari + HARI;
+  }
+  return akhir;
+}
+
 export function tingkatUrgensi(diajukan, mulai) {
   const jarak = (mulai - diajukan) / JAM;
   if (jarak < 12) return "segera";
