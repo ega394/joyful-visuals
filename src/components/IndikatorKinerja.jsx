@@ -257,7 +257,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
                       {b.postingan ? (
                         <>
                           <a href={b.postingan.permalink} target="_blank" rel="noopener" style={{ fontSize: 12, fontWeight: 700, color: "#1E3A6E" }}>Lihat berita ↗</a>
-                          <span style={{ fontSize: 11, color: ABU }}>{b.postingan.dicatat ? "dicatat manual" : b.cara === "manual" ? "dipilih manual" : b.mirip ? "otomatis karena mirip" : "terdeteksi otomatis"}{b.hadirDariBerita ? " · hadir menurut berita" : ""}</span>
+                          <span style={{ fontSize: 11, color: ABU }}>{b.postingan.dicatat ? "dicatat manual" : b.cara === "manual" ? "dipilih manual" : b.mirip ? `otomatis karena mirip ${Math.round(b.mirip * 100)}%` : "terdeteksi otomatis"}{b.hadirDariBerita ? " · hadir menurut berita" : ""}</span>
                           {bolehAtur && (b.cara === "manual"
                             ? <button onClick={() => upd(b.ev.id, { beritaTerbit: null })} style={tombolKecil}>{b.postingan.dicatat ? "Batalkan catatan" : "Batalkan pilihan"}</button>
                             : <button onClick={() => upd(b.ev.id, { beritaTolak: [...(b.ev.beritaTolak || []), b.postingan.id] })} style={tombolKecil}>Bukan postingan ini</button>)}
@@ -279,7 +279,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
           })}
           <div style={{ fontSize: 11, color: "#94A3B8", lineHeight: 1.6, marginTop: 10, borderTop: "1px solid #F1F5F9", paddingTop: 8 }}>
             {igAktif
-              ? <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {ig.status.cakupan ? rentangCakupan(ig.status.cakupan[0]).split(" – ")[0] : fmtTanggal(BERITA_TERBIT_SEJAK)}, dari jam terbit postingan di akun resmi. {ig.status.cakupan && "Acara di luar rentang berkas yang diunggah dihitung dari jam terbit yang dicatat, atau jam persetujuan caption/rilis. "}Postingan yang mirip ditautkan otomatis. Acara yang kehadirannya belum dikonfirmasi dianggap dihadiri bila beritanya menyebut Wali Kota atau Wakil Wali Kota.{" "}</>
+              ? <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {ig.status.cakupan ? rentangCakupan(ig.status.cakupan[0]).split(" – ")[0] : fmtTanggal(BERITA_TERBIT_SEJAK)}, dari jam terbit postingan di akun resmi. {ig.status.cakupan && "Acara di luar rentang berkas yang diunggah dihitung dari jam terbit yang dicatat, atau jam persetujuan caption/rilis. "}Postingan yang mirip ditautkan otomatis, mulai dari kemiripan 10%. Acara yang kehadirannya belum dikonfirmasi dianggap dihadiri bila beritanya menyebut Wali Kota atau Wakil Wali Kota.{" "}</>
               : <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {fmtTanggal(BERITA_DICATAT_SEJAK)}, dari jam terbit yang dicatat, atau jam persetujuan caption/rilis bila belum dicatat (Instagram belum tersambung).{" "}</>}
             Naskah sambutan dihitung untuk setiap agenda berjenis Sambutan, dengan tenggat 12 jam kerja sebelum acara, kecuali kegiatan mendadak (agenda masuk kurang dari 24 jam kerja sebelum acara). Jam kerja: Senin–Kamis 07.30–17.00 dan Jumat 07.30–11.00 WITA, tanpa hari libur. Layanan yang tenggatnya belum lewat belum masuk hitungan.
           </div>

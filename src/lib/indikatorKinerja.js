@@ -198,7 +198,7 @@ export function layananKomunikasi(ev, sekarang = Date.now(), terbitSemua = null,
         out.push({
           jenis: "berita", ev, tenggat, selesai, disetujui, pj,
           status: hadir === "belum" && !hadirDariBerita ? "tanpa_kehadiran" : nilaiStatus(selesai, tenggat, sekarang),
-          hadirDariBerita, mirip: h.cara === "otomatis" && h.skor < KUAT,
+          hadirDariBerita, mirip: h.cara === "otomatis" && h.skor < KUAT ? h.skor : 0,
           postingan: h.post, cara: h.cara || null, kandidat: h.kandidat || [],
         });
         return out;
