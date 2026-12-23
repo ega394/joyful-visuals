@@ -53,6 +53,21 @@ export function tambahJamKerja(a, jam) {
   return a + jam * JAM;
 }
 
+/** Saat paling lambat yang masih menyisakan `jam` jam kerja sebelum `b`. */
+export function kurangiJamKerja(b, jam) {
+  let sisa = jam * JAM;
+  for (let t = b, i = 0; i < 60; i++) {
+    const w = jendela(t);
+    if (w.buka) {
+      const akhir = Math.min(t, w.tutup);
+      if (akhir - w.buka >= sisa) return akhir - sisa;
+      sisa -= Math.max(0, akhir - w.buka);
+    }
+    t = w.awalHari - 1;
+  }
+  return b - jam * JAM;
+}
+
 export function tingkatUrgensi(diajukan, mulai) {
   const jarak = (mulai - diajukan) / JAM;
   if (jarak < 12) return "segera";

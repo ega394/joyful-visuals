@@ -10,15 +10,18 @@
  *  IKU 3  Persentase layanan komunikasi pimpinan yang diselesaikan tepat
  *         waktu — Kasubbag Komdokpim. Dihitung di berkas ini.
  *
- * Keputusan Kabag (22 Oktober 2026): target ketiganya 90; naskah sambutan
- * paling lambat 24 jam sebelum acara; berita paling lambat 24 jam sesudah
- * acara; kegiatan yang diwakilkan ke pejabat lain tidak dihitung.
+ * Keputusan Kabag (22 Oktober 2026): target ketiganya 90; berita paling lambat
+ * 24 jam sesudah acara; kegiatan yang diwakilkan ke pejabat lain tidak dihitung.
+ * Keputusan Kabag (23 Desember 2026): naskah sambutan paling lambat 12 JAM KERJA
+ * sebelum acara, dan naskah untuk agenda yang masuk kurang dari 24 jam kerja
+ * sebelum acara tidak dihitung. Berlaku untuk semua periode.
  *
  * IKU 3 — dua satuan layanan:
  *
  *  Naskah sambutan  setiap agenda tayang berjenis Sambutan. Selesai = saat
- *                   Kabag mengesahkan (`sambutanSelesaiAt`). Tenggat = 24 jam
- *                   sebelum acara dimulai. Naskah tetap dihitung bila pimpinan
+ *                   Kabag mengesahkan (`sambutanSelesaiAt`). Tenggat = 12 jam
+ *                   kerja sebelum acara dimulai (jam dinas jamKerja.js; akhir
+ *                   pekan dan hari libur dilewati). Naskah tetap dihitung bila pimpinan
  *                   akhirnya diwakilkan: naskahnya tetap harus siap.
  *  Berita kegiatan  setiap agenda tayang yang DIHADIRI WK atau WWK. Tenggat =
  *                   24 jam sesudah acara selesai. Selesai =
@@ -34,20 +37,20 @@
  *                   AI Newsroom hanya alat bantu: berita yang disusun di luar
  *                   aplikasi tetap terhitung lewat catatan terbitnya.
  *
- * Kegiatan mendadak (JT-03 huruf D): kegiatan mulai 1 Januari 2027 yang
- * disetujui Kabag kurang dari 48 jam sebelum dimulai. Naskahnya tidak masuk
- * rumus, tetapi jumlah dan hasilnya dilaporkan tersendiri; beritanya tetap
- * dihitung.
+ * Kegiatan mendadak: agenda yang pertama kali diinput kurang dari 24 jam kerja
+ * sebelum dimulai. Naskahnya tidak masuk rumus, tetapi jumlah dan hasilnya
+ * dilaporkan tersendiri; beritanya tetap dihitung.
  *
  * Persentase = tepat waktu ÷ (tepat waktu + terlambat). Layanan yang
  * tenggatnya belum lewat ("berjalan") belum dihitung; yang selesai tanpa
  * catatan waktu ("tak terukur") disisihkan dan ditampilkan apa adanya.
  */
 import { epochMulai, epochSelesai } from "./zona.js";
+import { jamKerjaAntara, kurangiJamKerja } from "./urgensi.js";
 import { cocokkanBerita, menyebutPimpinan, KUAT } from "./beritaInstagram.js";
 
 export const TARGET = 90;
-export const BATAS_SAMBUTAN_JAM = 24;
+export const BATAS_SAMBUTAN_JAM_KERJA = 12;
 export const BATAS_BERITA_JAM = 24;
 
 // Waktu persetujuan caption/rilis baru dicatat sejak fitur ini dipasang.
@@ -60,8 +63,7 @@ export const BERITA_DICATAT_SEJAK = "2026-10-23";
 // untuk periode yang tercakup berkas ekspor: seluruh isi berkas dihitung.
 export const BERITA_TERBIT_SEJAK = "2026-10-01";
 
-export const MENDADAK_SEJAK = "2027-01-01";
-export const BATAS_MENDADAK_JAM = 48;
+export const BATAS_MENDADAK_JAM_KERJA = 24;
 
 const JAM = 3600000;
 const SAMBUTAN_JENIS = ["Sambutan", "Sambutan membuka acara"];
@@ -94,15 +96,18 @@ export function waktuTerakhir(ev, aksi) {
 }
 
 /**
- * Kegiatan mendadak menurut persetujuan PERTAMA Kabag. Jadwal yang ditarik
- * lalu ditayangkan ulang tidak menjadi mendadak karenanya. Tanpa catatan waktu
- * persetujuan, kegiatan dianggap biasa dan tetap dihitung.
+ * Kegiatan mendadak menurut saat agenda PERTAMA KALI masuk ke aplikasi (dibuat
+ * atau diajukan). Jadwal yang ditarik lalu ditayangkan ulang tidak menjadi
+ * mendadak karenanya. Tanpa catatan waktu masuk, kegiatan dianggap biasa dan
+ * tetap dihitung.
  */
+const AKSI_MASUK = ["create", "submit", "forward_to_kabag", "publish"];
 export function kegiatanMendadak(ev) {
-  if (!ev || !(ev.tanggal >= MENDADAK_SEJAK)) return false;
-  const terbit = (Array.isArray(ev.timeline) ? ev.timeline : []).find((e) => e && (e.action === "publish" || e.to === "disetujui"));
-  const sisa = epochMulai(ev) - Date.parse(terbit?.at || "");
-  return sisa < BATAS_MENDADAK_JAM * JAM;
+  const mulai = epochMulai(ev || {});
+  const masuk = Math.min(...(Array.isArray(ev?.timeline) ? ev.timeline : [])
+    .filter((e) => e && AKSI_MASUK.includes(e.action)).map((e) => Date.parse(e.at)).filter((t) => !Number.isNaN(t)));
+  if (Number.isNaN(mulai) || !Number.isFinite(masuk)) return false;
+  return jamKerjaAntara(masuk, mulai) < BATAS_MENDADAK_JAM_KERJA;
 }
 
 function pelakuTerakhir(ev, aksi) {
@@ -156,7 +161,7 @@ export function layananKomunikasi(ev, sekarang = Date.now(), terbitSemua = null,
   const terbit = terbitSemua && (tercakup || terbitSemua.get(ev.id)?.post) ? terbitSemua : null;
 
   if (perluSambutan(ev)) {
-    const tenggat = mulai - BATAS_SAMBUTAN_JAM * JAM;
+    const tenggat = kurangiJamKerja(mulai, BATAS_SAMBUTAN_JAM_KERJA);
     const t = Date.parse(ev.sambutanSelesaiAt || "");
     const selesai = ev.sambutanSah ? (Number.isNaN(t) ? undefined : t) : null;
     const hasil = selesai === undefined ? "tak_terukur" : nilaiStatus(selesai, tenggat, sekarang);

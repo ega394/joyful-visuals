@@ -14,20 +14,23 @@ const acara = (o: Record<string, unknown> = {}) => ({
   namaAcara: "Rapat", untukPimpinan: ["walikota"], statusWK: "hadir", timeline: [], ...o,
 });
 
-describe("IKU 3 — naskah sambutan paling lambat 24 jam sebelum acara", () => {
+describe("IKU 3 — naskah sambutan paling lambat 12 jam kerja sebelum acara", () => {
   const sambutan = (o = {}) => acara({ jenisKegiatan: "Sambutan", sambutanPenyusun: "tika", ...o });
 
-  it("disahkan tepat 24 jam sebelum acara = tepat waktu", () => {
-    const [b] = layananKomunikasi(sambutan({ sambutanSah: true, sambutanSelesaiAt: iso(MULAI - 24 * J) }), MULAI + 10 * J);
-    expect(b).toMatchObject({ jenis: "sambutan", status: "tepat", pj: "tika" });
+  // Senin 2 Nov 09.00: 1,5 jam (Senin) + 3,5 jam (Jumat) + 7 jam (Kamis) → Kamis 29 Okt 10.00.
+  const TENGGAT = Date.parse("2026-10-29T10:00:00+08:00");
+
+  it("disahkan tepat 12 jam kerja sebelum acara = tepat waktu", () => {
+    const [b] = layananKomunikasi(sambutan({ sambutanSah: true, sambutanSelesaiAt: iso(TENGGAT) }), MULAI + 10 * J);
+    expect(b).toMatchObject({ jenis: "sambutan", status: "tepat", pj: "tika", tenggat: TENGGAT });
   });
-  it("disahkan 23 jam sebelum acara = terlambat", () => {
-    const [b] = layananKomunikasi(sambutan({ sambutanSah: true, sambutanSelesaiAt: iso(MULAI - 23 * J) }), MULAI + 10 * J);
+  it("disahkan sesudahnya = terlambat, walau masih lebih dari 24 jam kalender", () => {
+    const [b] = layananKomunikasi(sambutan({ sambutanSah: true, sambutanSelesaiAt: iso(MULAI - 48 * J) }), MULAI + 10 * J);
     expect(b.status).toBe("terlambat");
   });
   it("belum disahkan: berjalan sebelum tenggat, terlambat sesudahnya", () => {
-    expect(layananKomunikasi(sambutan(), MULAI - 30 * J)[0].status).toBe("berjalan");
-    expect(layananKomunikasi(sambutan(), MULAI - 20 * J)[0].status).toBe("terlambat");
+    expect(layananKomunikasi(sambutan(), TENGGAT - J)[0].status).toBe("berjalan");
+    expect(layananKomunikasi(sambutan(), TENGGAT + J)[0].status).toBe("terlambat");
   });
   it("tetap dihitung walau pimpinan diwakilkan — naskahnya tetap harus siap", () => {
     const ev = sambutan({ statusWK: "diwakilkan", sambutanSah: true, sambutanSelesaiAt: iso(MULAI - 48 * J) });
@@ -37,7 +40,7 @@ describe("IKU 3 — naskah sambutan paling lambat 24 jam sebelum acara", () => {
     expect(layananKomunikasi(sambutan({ sambutanSah: true }), MULAI + J)[0].status).toBe("tak_terukur");
   });
   it("acara berzona WIB memakai jam WIB-nya", () => {
-    const ev = sambutan({ zona: "WIB", sambutanSah: true, sambutanSelesaiAt: iso(MULAI + J - 24 * J) });
+    const ev = sambutan({ zona: "WIB", sambutanSah: true, sambutanSelesaiAt: iso(TENGGAT + J) });
     // 09.00 WIB = 10.00 WITA, jadi tenggatnya satu jam lebih lambat.
     expect(layananKomunikasi(ev, MULAI + 48 * J)[0].status).toBe("tepat");
   });
@@ -95,7 +98,7 @@ describe("rekap & periode", () => {
   it("rekap menyaring tanggal acara dan memisahkan jenis", () => {
     const evs = [
       acara({ id: 1, captionStatus: "disetujui", timeline: [{ action: "caption_disetujui", at: iso(SELESAI + J) }] }),
-      acara({ id: 2, tanggal: "2026-11-03", jenisKegiatan: "Sambutan", sambutanSah: true, sambutanSelesaiAt: iso(MULAI) }),
+      acara({ id: 2, tanggal: "2026-11-03", jenisKegiatan: "Sambutan", sambutanSah: true, sambutanSelesaiAt: iso(MULAI - 4 * 24 * J) }),
       acara({ id: 3, tanggal: "2026-12-01" }),
     ];
     const r = rekapKomunikasi(evs, { dari: "2026-11-01", sampai: "2026-11-30", sekarang: Date.parse("2026-11-10T00:00:00+08:00") });

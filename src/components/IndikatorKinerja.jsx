@@ -115,12 +115,12 @@ function Rincian({ jenis, label, data }) {
   );
 }
 
-/** Kegiatan mendadak dilaporkan tersendiri (JT-03 huruf D). */
+/** Kegiatan mendadak (masuk kurang dari 24 jam kerja) dilaporkan tersendiri. */
 function Mendadak({ m, nilai }) {
   const p = (n) => (n == null ? "—" : String(n).replace(".", ",") + "%");
   return (
     <div style={{ marginTop: 10, padding: "9px 11px", borderRadius: 10, background: "#FFFBEB", border: "1px solid #FDE68A", color: "#78350F", fontSize: 12, lineHeight: 1.6 }}>
-      <b>Kegiatan mendadak: {m.kegiatan} dari {m.dari} kegiatan ({p(m.porsi)})</b>
+      <b>Kegiatan mendadak: {m.kegiatan} dari {m.dari} kegiatan ({p(m.porsi)})</b><br />Agendanya masuk kurang dari 24 jam kerja sebelum acara.
       {m.naskah > 0
         ? <><br />{m.naskah} naskahnya di luar rumus: {m.tepat} tepat waktu, {m.terlambat} terlambat. Bila ikut dihitung, nilai IKU 3 menjadi {p(m.persenTermasuk)} (sekarang {p(nilai)}).</>
         : <><br />Tidak ada yang memerlukan naskah sambutan.</>}
@@ -218,7 +218,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
               ? "Belum ada layanan yang jatuh tempo pada periode ini."
               : `${iku3.semua.tepat} dari ${iku3.semua.tepat + iku3.semua.terlambat} layanan yang jatuh tempo selesai tepat waktu.`}>
             <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-              <Rincian label="Naskah sambutan · ≤ 24 jam sebelum acara" data={iku3.sambutan} />
+              <Rincian label="Naskah sambutan · ≤ 12 jam kerja sebelum acara" data={iku3.sambutan} />
               <Rincian label={igAktif ? "Berita terbit di Instagram · ≤ 24 jam sesudah acara" : "Berita kegiatan · ≤ 24 jam sesudah acara"} data={iku3.berita} />
             </div>
             {iku3.mendadak.kegiatan > 0 && <Mendadak m={iku3.mendadak} nilai={iku3.semua.persen} />}
@@ -281,7 +281,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
             {igAktif
               ? <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {ig.status.cakupan ? rentangCakupan(ig.status.cakupan[0]).split(" – ")[0] : fmtTanggal(BERITA_TERBIT_SEJAK)}, dari jam terbit postingan di akun resmi. {ig.status.cakupan && "Acara di luar rentang berkas yang diunggah dihitung dari jam terbit yang dicatat, atau jam persetujuan caption/rilis. "}Postingan yang mirip ditautkan otomatis. Acara yang kehadirannya belum dikonfirmasi dianggap dihadiri bila beritanya menyebut Wali Kota atau Wakil Wali Kota.{" "}</>
               : <>Berita dihitung untuk acara yang dihadiri sendiri oleh Wali Kota atau Wakil Wali Kota, mulai acara tanggal {fmtTanggal(BERITA_DICATAT_SEJAK)}, dari jam terbit yang dicatat, atau jam persetujuan caption/rilis bila belum dicatat (Instagram belum tersambung).{" "}</>}
-            Naskah sambutan dihitung untuk setiap agenda berjenis Sambutan, kecuali kegiatan mendadak (disetujui kurang dari 48 jam sebelum dimulai) mulai 1 Januari 2027. Layanan yang tenggatnya belum lewat belum masuk hitungan.
+            Naskah sambutan dihitung untuk setiap agenda berjenis Sambutan, dengan tenggat 12 jam kerja sebelum acara, kecuali kegiatan mendadak (agenda masuk kurang dari 24 jam kerja sebelum acara). Jam kerja: Senin–Kamis 07.30–17.00 dan Jumat 07.30–11.00 WITA, tanpa hari libur. Layanan yang tenggatnya belum lewat belum masuk hitungan.
           </div>
         </div>
       )}
