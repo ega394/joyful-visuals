@@ -1,5 +1,5 @@
 import React from "react";
-import { susunKinerjaHarian, teksBot, ROLE_LABEL, labelBulan, tanggalPanjang, namaHari, supervisiMilik, rapikanAcara } from "./lib/kinerjaHarian.js";
+import { susunKinerjaHarian, teksBot, csvBot, ROLE_LABEL, labelBulan, tanggalPanjang, namaHari, supervisiMilik, rapikanAcara } from "./lib/kinerjaHarian.js";
 import { samaPeran } from "./lib/plh.js";
 import { sesiFetch } from "./roomAuth";
 
@@ -61,16 +61,28 @@ const pimpinanHadir = ev => ev.statusWK === "hadir" || ev.statusWWK === "hadir";
 function DaftarSupervisi({ events, user, bulan, upd, isMobile, kartu, label, masukan, tombol }) {
   const NAVY_ = "#0A1628";
   const [hanyaHadir, setHanyaHadir] = React.useState(true);
-  const [buka, setBuka] = React.useState(false);
+  // Status buka/tutup disimpan di sessionStorage supaya daftar tidak tertutup
+  // sendiri ketika halaman digambar ulang sesudah agenda tersimpan.
+  const KUNCI_BUKA = "hibot_supervisi_buka";
+  const [buka, setBukaS] = React.useState(() => { try { return sessionStorage.getItem(KUNCI_BUKA) === "1"; } catch { return false; } });
+  const setBuka = v => { setBukaS(v); try { sessionStorage.setItem(KUNCI_BUKA, v ? "1" : "0"); } catch { /* abaikan */ } };
+  const [ubahJam, setUbahJam] = React.useState("");
   const today = hariIni();
   const semua = React.useMemo(() => (events || [])
     .filter(e => e && e.alur === "disetujui" && String(e.tanggal || "").slice(0, 7) === bulan && e.tanggal <= today
       && !(e.personil || []).includes(user.username))
     .sort((a, b) => (a.tanggal + (a.jam || "")).localeCompare(b.tanggal + (b.jam || ""))), [events, bulan, today, user.username]);
-  const tertanda = semua.filter(e => supervisiMilik(e, user.username));
-  const tampil = semua.filter(e => !hanyaHadir || pimpinanHadir(e) || supervisiMilik(e, user.username));
+  const tersimpan = React.useMemo(() => new Set(semua.filter(e => supervisiMilik(e, user.username)).map(e => e.id)), [semua, user.username]);
+  // Centang dikumpulkan dulu di layar, lalu disimpan sekaligus dengan satu tombol.
+  const [pilih, setPilih] = React.useState(null);
+  React.useEffect(() => { setPilih(null); }, [bulan]);
+  const terpilih = pilih || tersimpan;
+  const tampil = semua.filter(e => !hanyaHadir || pimpinanHadir(e) || terpilih.has(e.id));
+  const tambah = semua.filter(e => terpilih.has(e.id) && !tersimpan.has(e.id));
+  const hapus = semua.filter(e => !terpilih.has(e.id) && tersimpan.has(e.id));
+  const ubah = tambah.length + hapus.length;
 
-  const simpan = (ev, entri) => {
+  const tulis = (ev, entri) => {
     let d = ev.supervisi || {};
     if (typeof d === "string") { try { d = JSON.parse(d); } catch { d = {}; } }
     const baru = { ...d };
@@ -78,6 +90,10 @@ function DaftarSupervisi({ events, user, bulan, upd, isMobile, kartu, label, mas
     else delete baru[user.username];
     upd(ev.id, { supervisi: baru });
   };
+  const centang = (id, ya) => { const s = new Set(terpilih); if (ya) s.add(id); else s.delete(id); setPilih(s); };
+  const centangSemua = ya => { const s = new Set(terpilih); tampil.forEach(e => ya ? s.add(e.id) : s.delete(e.id)); setPilih(s); };
+  // Jam tiba dan selesai dibiarkan kosong: daftar kinerja memakai jam agenda.
+  const simpanSemua = () => { tambah.forEach(ev => tulis(ev, { jamTiba: "", jamSelesai: "", catatan: "" })); hapus.forEach(ev => tulis(ev, null)); setPilih(null); };
 
   return (
     <div style={kartu}>
@@ -85,7 +101,7 @@ function DaftarSupervisi({ events, user, bulan, upd, isMobile, kartu, label, mas
         <div>
           <div style={{ fontSize: 14, fontWeight: 800, color: NAVY_ }}>Supervisi lapangan saya · {labelBulan(bulan)}</div>
           <div style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
-            {tertanda.length} agenda ditandai. Tandai agenda yang Anda datangi untuk mengawasi pelaksanaannya, walau tidak tercantum sebagai personel.
+            {tersimpan.size} agenda ditandai. Centang semua agenda yang Anda datangi, lalu tekan Simpan. Jamnya otomatis memakai jam agenda.
           </div>
         </div>
         <button style={tombol(!buka)} onClick={() => setBuka(!buka)}>{buka ? "Tutup daftar" : "Tandai agenda"}</button>
@@ -95,35 +111,48 @@ function DaftarSupervisi({ events, user, bulan, upd, isMobile, kartu, label, mas
           <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontSize: 13, color: NAVY_, marginBottom: 8 }}>
             <input type="checkbox" checked={hanyaHadir} onChange={e => setHanyaHadir(e.target.checked)} /> Tampilkan hanya agenda yang dihadiri Wali Kota atau Wakil Wali Kota
           </label>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", position: "sticky", top: 0, background: "white", padding: "6px 0", zIndex: 1 }}>
+            <button style={tombol(false)} onClick={() => centangSemua(true)} disabled={!tampil.length}>Centang semua yang tampil</button>
+            <button style={tombol(false)} onClick={() => centangSemua(false)} disabled={!tampil.length}>Kosongkan yang tampil</button>
+            <button style={tombol(ubah > 0)} onClick={simpanSemua} disabled={!ubah}>{ubah ? "Simpan (" + tambah.length + " ditambah" + (hapus.length ? ", " + hapus.length + " dibatalkan" : "") + ")" : "Tersimpan"}</button>
+          </div>
           {!tampil.length && <div style={{ fontSize: 13, color: "#64748B" }}>Tidak ada agenda yang sudah lewat pada bulan ini.</div>}
           {tampil.map(ev => {
             const sup = supervisiMilik(ev, user.username);
+            const cek = terpilih.has(ev.id);
             return (
               <div key={ev.id} style={{ padding: "10px 0", borderTop: "1px solid #F1F5F9", display: "flex", gap: 10, alignItems: "flex-start" }}>
-                <input type="checkbox" checked={!!sup} aria-label="Saya turun ke lapangan"
-                  onChange={e => simpan(ev, e.target.checked ? { jamTiba: "", jamSelesai: "", catatan: "" } : null)}
-                  style={{ width: 22, height: 22, marginTop: 2, flexShrink: 0 }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
+                <input type="checkbox" checked={cek} aria-label="Saya turun ke lapangan"
+                  onChange={e => centang(ev.id, e.target.checked)}
+                  style={{ width: 22, height: 22, marginTop: 2, flexShrink: 0, cursor: "pointer" }} />
+                <div style={{ flex: 1, minWidth: 0, cursor: "pointer" }} onClick={() => centang(ev.id, !cek)}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: NAVY_ }}>{rapikanAcara(ev.namaAcara)}</div>
                   <div style={{ fontSize: 12, color: "#64748B" }}>
-                    {namaHari(ev.tanggal)}, {tanggalPanjang(ev.tanggal)} · {ev.jam || "-"}{ev.jamSelesai ? "–" + ev.jamSelesai : ""}{ev.lokasi ? " · " + ev.lokasi : ""}{ringkasPimpinan(ev) ? " · " + ringkasPimpinan(ev) : ""}
+                    {namaHari(ev.tanggal)}, {tanggalPanjang(ev.tanggal)} · {(sup && sup.jamTiba) || ev.jam || "-"}{((sup && sup.jamSelesai) || ev.jamSelesai) ? "–" + ((sup && sup.jamSelesai) || ev.jamSelesai) : ""}{ev.lokasi ? " · " + ev.lokasi : ""}{ringkasPimpinan(ev) ? " · " + ringkasPimpinan(ev) : ""}
+                    {cek && !sup && <span style={{ color: "#B45309", fontWeight: 700 }}> · belum disimpan</span>}
                   </div>
-                  {sup && (
-                    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "110px 110px 1fr", gap: 8, marginTop: 8 }}>
-                      <div><span style={label}>Jam tiba</span>
-                        <input type="time" defaultValue={sup.jamTiba || ""} onBlur={e => e.target.value !== (sup.jamTiba || "") && simpan(ev, { jamTiba: e.target.value })} style={masukan} /></div>
-                      <div><span style={label}>Jam selesai</span>
-                        <input type="time" defaultValue={sup.jamSelesai || ""} onBlur={e => e.target.value !== (sup.jamSelesai || "") && simpan(ev, { jamSelesai: e.target.value })} style={masukan} /></div>
-                      <div style={{ gridColumn: isMobile ? "1 / -1" : undefined }}><span style={label}>Catatan (opsional)</span>
-                        <input type="text" defaultValue={sup.catatan || ""} placeholder="Mis. mengarahkan tata letak kursi" maxLength={200}
-                          onBlur={e => e.target.value !== (sup.catatan || "") && simpan(ev, { catatan: e.target.value })} style={masukan} /></div>
-                    </div>
-                  )}
                 </div>
+                {sup && cek && (
+                  <button style={{ ...tombol(false), minHeight: 30, padding: "4px 10px", fontSize: 12 }} onClick={() => setUbahJam(ubahJam === ev.id ? "" : ev.id)}>{ubahJam === ev.id ? "Selesai" : "Ubah jam"}</button>
+                )}
               </div>
             );
+          }).flatMap((baris, k) => {
+            const ev = tampil[k]; const sup = supervisiMilik(ev, user.username);
+            if (!(sup && ubahJam === ev.id)) return [baris];
+            return [baris, (
+              <div key={ev.id + "-jam"} style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "110px 110px 1fr", gap: 8, margin: "0 0 10px 32px" }}>
+                <div><span style={label}>Jam tiba</span>
+                  <input type="time" defaultValue={sup.jamTiba || ev.jam || ""} onBlur={e => e.target.value !== (sup.jamTiba || ev.jam || "") && tulis(ev, { jamTiba: e.target.value })} style={masukan} /></div>
+                <div><span style={label}>Jam selesai</span>
+                  <input type="time" defaultValue={sup.jamSelesai || ev.jamSelesai || ""} onBlur={e => e.target.value !== (sup.jamSelesai || ev.jamSelesai || "") && tulis(ev, { jamSelesai: e.target.value })} style={masukan} /></div>
+                <div style={{ gridColumn: isMobile ? "1 / -1" : undefined }}><span style={label}>Catatan (opsional)</span>
+                  <input type="text" defaultValue={sup.catatan || ""} placeholder="Mis. mengarahkan tata letak kursi" maxLength={200}
+                    onBlur={e => e.target.value !== (sup.catatan || "") && tulis(ev, { catatan: e.target.value })} style={masukan} /></div>
+              </div>
+            )];
           })}
-          <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 8 }}>Jam kosong memakai jam acara. Tanda ini tersimpan di agenda dan tercatat di riwayatnya, lalu masuk ke daftar kinerja harian di bawah.</div>
+          <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 8 }}>Tanda tersimpan di agenda dan tercatat di riwayatnya, lalu masuk ke daftar kinerja harian di bawah. Jam memakai jam agenda kecuali Anda ubah.</div>
         </div>
       )}
     </div>
@@ -158,10 +187,24 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
   const tanpaBukti = hasil ? hasil.baris.filter(x => !x.bukti).length : 0;
 
   const today = hariIni();
-  const tabelHarian = () => [["No", "Nama Aktivitas", "Tanggal", "Waktu", "Capaian Kuantitas", "Satuan", "Rencana Aksi (Aktivitas Bulanan)", "Jenis"],
-    ...hasil.baris.map(x => [x.no, x.aktivitas, tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.kuantitas, x.satuan, x.noRA + ". " + x.raNama, x.jenis])];
+  const tabelHarian = () => [["No", "Nama Aktivitas", "Tanggal", "Waktu", "Capaian Kuantitas", "Satuan", "Rencana Aksi (Aktivitas Bulanan)", "Jenis", "Link Bukti Dukung"],
+    ...hasil.baris.map(x => [x.no, x.aktivitas, tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.kuantitas, x.satuan, x.noRA + ". " + x.raNama, x.jenis, x.bukti || ""])];
   const tabelRA = () => [["No", "Rencana Aksi", "Jenis Rencana Aksi", "Target Kuantitas", "Satuan Kuantitas", "Target Waktu", "Satuan Waktu"],
     ...hasil.rencanaAksi.map(r => [r.no, r.nama, r.jenis, r.target, r.satuan, r.targetWaktu, r.satuanWaktu])];
+  // Satu berkas CSV untuk Bot Progres Harian: seluruh triwulan dari bulan yang
+  // dipilih, sampai hari ini. Kegiatan yang belum terlaksana tidak ikut.
+  const unduhCSVBot = () => {
+    const [y, m] = bulan.split("-").map(Number);
+    const awal = Math.floor((m - 1) / 3) * 3 + 1;
+    const bulanTW = [0, 1, 2].map(i => y + "-" + String(awal + i).padStart(2, "0")).filter(b => b <= today.slice(0, 7));
+    const semua = bulanTW.flatMap(b => susunKinerjaHarian({ jadwal: events || [], pegawai, bulan: b, opsi: { ringkas, laporanBulanan: laporan, arsip: arsip || {} } }).baris)
+      .filter(x => x.tanggal <= today);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csvBot(semua)], { type: "text/csv;charset=utf-8" }));
+    a.download = "bot-progres-harian-TW" + ((awal + 2) / 3) + "-" + y + "-" + String(pegawai.nama).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
   const unduhCSV = () => {
     const csv = "\ufeff" + tabelHarian().map(r => r.map(c => { const s = String(c ?? ""); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(";")).join("\r\n");
     const a = document.createElement("a");
@@ -274,12 +317,17 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
             <div style={{ fontSize: 14, fontWeight: 800, color: NAVY, marginBottom: 8 }}>3. Bukti dukung per rencana aksi</div>
             {hasil.rencanaAksi.map(r => {
               const rows = hasil.baris.filter(x => x.ra === r.kunci);
-              const teks = tsv([["Periode Kinerja", labelBulan(bulan)], ["Nama Rencana Aksi", r.no + ". " + r.nama], [], ["Tanggal", "Waktu", "Uraian", "Realisasi"],
-                ...rows.map(x => [tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.aktivitas, x.jenis === "Trajectory" ? x.kuantitas + " " + x.satuan : (x.kuantitas ? "1 Laporan" : "")])]);
+              const teks = tsv([["Periode Kinerja", labelBulan(bulan)], ["Nama Rencana Aksi", r.no + ". " + r.nama], [], ["Tanggal", "Waktu", "Uraian", "Realisasi", "Link Bukti Dukung"],
+                ...rows.map(x => [tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.aktivitas, x.jenis === "Trajectory" ? x.kuantitas + " " + x.satuan : (x.kuantitas ? "1 Laporan" : ""), x.bukti || ""])]);
+              // Daftar link saja (tanpa ganda), satu per baris, untuk ditempel di kolom bukti e-Kinerja.
+              const link = [...new Set(rows.map(x => x.bukti).filter(Boolean))];
               return (
                 <div key={r.kunci} style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", padding: "8px 0", borderBottom: "1px solid #F1F5F9", flexWrap: "wrap" }}>
                   <div style={{ fontSize: 13, color: NAVY }}>{r.no}. {r.nama} <span style={{ color: "#64748B" }}>· {rows.length} baris</span></div>
-                  <button style={tombol(false)} onClick={() => salin(teks, setTanda, "b" + r.kunci)}>{tanda === "b" + r.kunci ? "Tersalin" : "Salin bukti dukung"}</button>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <button style={tombol(true)} onClick={() => salin(link.join("\n"), setTanda, "l" + r.kunci)} disabled={!link.length}>{tanda === "l" + r.kunci ? "Tersalin" : "Salin link bukti (" + link.length + ")"}</button>
+                    <button style={tombol(false)} onClick={() => salin(teks, setTanda, "b" + r.kunci)}>{tanda === "b" + r.kunci ? "Tersalin" : "Salin tabel bukti"}</button>
+                  </div>
                 </div>
               );
             })}
@@ -295,11 +343,17 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
 
           <div style={kartu}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-              <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>4. Teks untuk bot pengisi</div>
-              <button style={tombol(false)} onClick={() => salin(teksBot(hasil.baris), setTanda, "bot")} disabled={!hasil.baris.length}>{tanda === "bot" ? "Tersalin" : "Salin teks"}</button>
+              <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>4. Bahan untuk bot pengisi</div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button style={tombol(true)} onClick={unduhCSVBot} disabled={!pegawai}>Unduh CSV satu triwulan</button>
+                <button style={tombol(false)} onClick={() => salin(teksBot(hasil.baris), setTanda, "bot")} disabled={!hasil.baris.length}>{tanda === "bot" ? "Tersalin" : "Salin teks bulan ini"}</button>
+              </div>
+            </div>
+            <div style={{ fontSize: 12, color: "#64748B", marginBottom: 6, lineHeight: 1.5 }}>
+              CSV berisi semua bulan dalam triwulan dari bulan yang dipilih, sampai hari ini, lengkap dengan rencana aksi, jam, realisasi, dan link bukti. Impor berkasnya di Bot Progres Harian (bagian 1, Impor CSV).
             </div>
             <div style={{ fontSize: 12, color: "#64748B", marginBottom: 8 }}>
-              Format: <code style={{ background: "#E2E8F0", padding: "1px 5px", borderRadius: 3 }}>tanggal | jam mulai-selesai | nomor rencana aksi | nama kegiatan | kuantitas | link bukti Drive</code>
+              Format teks: <code style={{ background: "#E2E8F0", padding: "1px 5px", borderRadius: 3 }}>tanggal | jam mulai-selesai | nomor rencana aksi | nama kegiatan | kuantitas | link bukti Drive</code>
             </div>
             <textarea readOnly value={teksBot(hasil.baris)} rows={Math.min(hasil.baris.length + 1, 10)}
               style={{ width: "100%", padding: 12, borderRadius: 8, border: "1.5px solid #E2E8F0", fontSize: 12, fontFamily: "'Courier New', monospace", lineHeight: 1.6, boxSizing: "border-box", color: NAVY }} />

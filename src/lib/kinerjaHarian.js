@@ -199,6 +199,31 @@ const RINGKAS = {
   konfirmasi:  n => `Mengoordinasikan konfirmasi kehadiran pimpinan pada ${n} agenda`,
 };
 
+// e-Kinerja menolak nama kegiatan harian lebih dari 255 karakter
+// ("Kegiatan maksimal 255 karakter"). Semua kalimat dijaga di bawah batas ini.
+export const MAKS_KEGIATAN = 255;
+
+/** Memendekkan teks pada batas kata, diakhiri "…", paling panjang `maks` karakter. */
+export function pendekkan(s, maks = MAKS_KEGIATAN) {
+  s = String(s || "").replace(/\s+/g, " ").trim();
+  if (s.length <= maks) return s;
+  let t = s.slice(0, maks - 1);
+  const spasi = t.lastIndexOf(" ");
+  if (spasi > maks * 0.6) t = t.slice(0, spasi);
+  return t.replace(/[\s,;:.\-–]+$/, "") + "…";
+}
+
+/** Kalimat gabungan: sebanyak mungkin nama acara, sisanya "dan N kegiatan lainnya". */
+function kalimatGabungan(awal, daftar, maks = MAKS_KEGIATAN) {
+  const nama = daftar.map(a => pendekkan(a, 70));
+  for (let k = nama.length; k > 0; k--) {
+    const sisa = nama.length - k;
+    const t = awal + ": " + nama.slice(0, k).join("; ") + (sisa ? "; dan " + sisa + " kegiatan lainnya" : "");
+    if (t.length <= maks) return t;
+  }
+  return pendekkan(awal, maks);
+}
+
 const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 const HARI = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
 
@@ -320,14 +345,14 @@ export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
   let iLap = 0, iSup = 0;
   const kunciUrut = k => k.tanggal + String(k.mulaiM).padStart(4, "0");
   isi.sort((a, b) => kunciUrut(a).localeCompare(kunciUrut(b)) || String(a.ra).localeCompare(b.ra));
-  const potong = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
   for (const k of isi) {
     const mulaiM = k.lapangan ? k.mulaiM : Math.floor(k.mulaiM / 5) * 5;
     // Aksi di aplikasi: tiap agenda dihitung durA menit, dimulai dari aksi pertama hari itu.
     const akhirM = k.lapangan ? k.akhirM : Math.min(Math.max(k.akhirM, mulaiM) + durA, mulaiM + durA * k.jumlah);
     let aktivitas = k.supervisi ? tplSup[iSup++ % tplSup.length](k.acara)
       : k.lapangan ? tpl[iLap++ % tpl.length](k.acara) : k.aktivitas;
-    if (k.jumlah > 1) aktivitas = RINGKAS[k.ra](k.jumlah) + ": " + k.daftar.map(a => potong(a, 70)).join("; ");
+    if (k.jumlah > 1) aktivitas = kalimatGabungan(RINGKAS[k.ra](k.jumlah), k.daftar);
+    aktivitas = pendekkan(aktivitas);
     baris.push({
       tanggal: k.tanggal, mulai: keJam(mulaiM), selesai: keJam(akhirM), aktivitas,
       kuantitas: k.jumlah, satuan: RA[k.ra].satuan, ra: k.ra, raNama: namaRA(k.ra), jenis: RA[k.ra].jenis,
@@ -385,6 +410,16 @@ export function hariKerja(bulan) {
     if (h !== 0 && h !== 6) out.push(dt.toISOString().slice(0, 10));
   }
   return out;
+}
+
+// Berkas CSV untuk diimpor ke Bot Progres Harian (satu berkas, bisa berisi
+// beberapa bulan). Rencana aksi ditulis dengan NAMANYA, bukan nomornya, karena
+// nomor rencana aksi berbeda dari bulan ke bulan.
+export const KOLOM_CSV_BOT = ["tanggal", "jam_mulai", "jam_selesai", "rencana_aksi", "kegiatan", "kuantitas", "satuan", "link_bukti"];
+export function csvBot(baris) {
+  const sel = v => { const s = String(v ?? "").replace(/\s+/g, " ").trim(); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const isi = baris.map(b => [b.tanggal, b.mulai, b.selesai, b.raNama, b.aktivitas, b.kuantitas, b.satuan, b.bukti || ""].map(sel).join(";"));
+  return "\ufeff" + [KOLOM_CSV_BOT.join(";"), ...isi].join("\r\n") + "\r\n";
 }
 
 // Satu baris teks per aktivitas, untuk ditempel ke bot pengisi:

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  susunKinerjaHarian, teksBot, rapikanAcara, hariKerja,
+  susunKinerjaHarian, teksBot, rapikanAcara, hariKerja, csvBot,
   // @ts-expect-error — modul JS tanpa berkas tipe
 } from "../lib/kinerjaHarian.js";
 
@@ -120,5 +120,29 @@ describe("supervisi lapangan yang dicatat sendiri", () => {
     const arsip = { "https://s/u": { d: "https://drive.google.com/file/d/U/view", j: "undangan" }, "https://s/n": { d: "https://drive.google.com/file/d/N/view", j: "sambutan" } };
     const b = susun([ev], "kabag", "kabag", { arsip }).baris.find((x: { ra: string }) => x.ra === "naskahSah");
     expect(b.bukti).toBe("https://drive.google.com/file/d/N/view");
+  });
+});
+
+describe("batas 255 karakter nama kegiatan e-Kinerja", () => {
+  it("baris gabungan dan baris tunggal tidak pernah melewati 255 karakter", () => {
+    const panjang = "Rapat Koordinasi Lintas Sektor Penanganan dan Pengendalian Inflasi Daerah serta Ketahanan Pangan Tahun 2026";
+    const jadwal = Array.from({ length: 8 }, (_, i) => agenda({ id: i + 1, namaAcara: panjang + " Sesi " + (i + 1) }));
+    const b = susun(jadwal, "kabag", "kabag").baris;
+    expect(b.length).toBeGreaterThan(0);
+    for (const x of b) expect(x.aktivitas.length).toBeLessThanOrEqual(255);
+    expect(b[0].aktivitas).toMatch(/kegiatan lainnya$/);
+    const satu = susun([agenda({ namaAcara: "X".repeat(400) })], "rina", "staf").baris[0];
+    expect(satu.aktivitas.length).toBeLessThanOrEqual(255);
+  });
+});
+
+describe("CSV untuk bot", () => {
+  it("berisi nama rencana aksi, kegiatan, kuantitas, dan link, dengan tanda kutip bila perlu", () => {
+    const u = "https://supa.test/storage/u.pdf";
+    const ev = agenda({ namaAcara: 'Rapat "Inflasi"; Sesi 1', undanganFile: u });
+    const { baris } = susun([ev], "kabag", "kabag", { arsip: { [u]: { d: "https://drive.google.com/file/d/Z/view", j: "undangan" } } });
+    const csv = csvBot(baris).replace(/^\ufeff/, "").trim().split("\r\n");
+    expect(csv[0]).toBe("tanggal;jam_mulai;jam_selesai;rencana_aksi;kegiatan;kuantitas;satuan;link_bukti");
+    expect(csv[1]).toMatch(/^2026-12-01;10:15;10:45;Menelaah dan menyetujui jadwal kegiatan pimpinan;"[^"]*""Inflasi""; Sesi 1";1;Agenda;https:\/\/drive\.google\.com\/file\/d\/Z\/view$/);
   });
 });
