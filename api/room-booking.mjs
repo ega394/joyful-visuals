@@ -41,6 +41,8 @@
  *   DELETE ?id=X&code=X         → cancel oleh peminjam
  *   GET/POST ?op=survei&t=TOKEN → survei kepuasan peminjam (publik, _survei.mjs)
  *   GET  ?op=survei_hasil       → hasil survei (Kabag, Kasubbag Protokol, pengelola)
+ *   GET/POST ?op=survei_pimpinan → survei kepuasan pimpinan / IKU 1 (_surveiPimpinan.mjs)
+ *   GET  ?op=survei_pimpinan_hasil → rekap survei pimpinan (Kabag, Kasubbag)
  */
 
 // Aturan PLH sengaja tidak disalin ulang di sini: peramban dan peladen harus
@@ -52,6 +54,7 @@ import { MODE_BARU, MODE_LAMA, LABEL_MODE, KUNCI_PENGATURAN as KUNCI_STRUKTUR, m
 import { sinkronSatu } from "./_kalender.mjs";
 import { tanganiMasuk } from "./_masuk.mjs";
 import { tanganiSurvei } from "./_survei.mjs";
+import { tanganiSurveiPimpinan } from "./_surveiPimpinan.mjs";
 // CommonJS (lihat kepala _walog.js) — impor bawaan, lalu ambil fungsinya.
 import walog from "./_walog.js";
 import persetujuan from "./_persetujuan.js";
@@ -513,6 +516,11 @@ export default async function handler(req, res) {
   // ?op=survei (publik, tautan pribadi) dan ?op=survei_hasil → _survei.mjs.
   if (query.op === "survei" || query.op === "survei_hasil") {
     return tanganiSurvei(req, res, { verifySession });
+  }
+
+  // ?op=survei_pimpinan / survei_pimpinan_hasil → _surveiPimpinan.mjs (IKU 1).
+  if (query.op === "survei_pimpinan" || query.op === "survei_pimpinan_hasil") {
+    return tanganiSurveiPimpinan(req, res, { verifySession });
   }
 
   try {

@@ -54,6 +54,8 @@ import { fmtJamDuaZona, urutAcara } from "../src/lib/zona.js";
 import { kalenderAktif, rekonsiliasi } from "./_kalender.mjs";
 import { proyekResmi } from "./_proyek.mjs";
 import { kirimSurveiRuangan } from "./_survei.mjs";
+import { sudahMengisi } from "./_surveiPimpinan.mjs";
+import { periodeTerbuka, HARI_PENGINGAT, fmtTanggal as fmtTanggalSurvei } from "../src/lib/surveiPimpinan.js";
 import { instagramDisiapkan, perpanjangToken, sinkronPostingan } from "./_instagram.mjs";
 import { BERITA_TERBIT_SEJAK } from "../src/lib/indikatorKinerja.js";
 // CommonJS (lihat kepala _walog.js) — impor bawaan, lalu ambil fungsinya.
@@ -679,6 +681,11 @@ async function notifPimpinan(jadwal, users, tamu = []) {
       statusF: "statusWWK", wakilF: "perwakilanWWK" },
   ];
 
+  // Survei kepuasan pimpinan (IKU 1): satu baris pengingat di briefing pada
+  // tanggal HARI_PENGINGAT selama formulir terbuka, hanya bagi yang belum mengisi.
+  const survei = periodeTerbuka(today);
+  const terisi = survei && HARI_PENGINGAT.includes(Number(today.slice(8, 10))) ? await sudahMengisi(survei.kode) : null;
+
   for (const p of pimpinanList) {
     const orang = unikNomor(users.filter(u => u.role === p.role && u.noWA));
     if (orang.length === 0) continue;
@@ -712,13 +719,16 @@ async function notifPimpinan(jadwal, users, tamu = []) {
     const barisAudiensi = nAudiensi
       ? `\n\n📨 Terdapat *${nAudiensi} permohonan audiensi* menunggu keputusan Bapak. Rinciannya dapat disampaikan oleh ajudan.`
       : "";
+    const barisSurvei = terisi && !terisi.has(p.role)
+      ? `\n\n📝 Mohon kesediaan Bapak mengisi *Survei Kepuasan Layanan ${survei.label}* (17 butir, ±5 menit) di aplikasi *#ProkopimHibot*, menu *Survei Layanan*, paling lambat ${fmtTanggalSurvei(survei.tutup)}.`
+      : "";
 
     let msg;
     if (myEvs.length === 0) {
       msg =
         `🌅 *Selamat Pagi, ${p.sapaan}*\n\n` +
         `Tidak ada agenda resmi terjadwal hari ini.` +
-        barisAudiensi +
+        barisAudiensi + barisSurvei +
         FOOTER_KOSONG;
     } else {
       let body = `🌅 *Selamat Pagi, ${p.sapaan}*\n\nAgenda ${p.label} hari ini — ${fmtTgl(today)}:\n`;
@@ -735,7 +745,7 @@ async function notifPimpinan(jadwal, users, tamu = []) {
       if (!hadir.length && !wakil.length && !nunggu.length) {
         body += `\nTidak ada agenda yang memerlukan perhatian Bapak hari ini.`;
       }
-      msg = body + barisAudiensi + FOOTER_ADA;
+      msg = body + barisAudiensi + barisSurvei + FOOTER_ADA;
     }
 
     for (const u of orang) {

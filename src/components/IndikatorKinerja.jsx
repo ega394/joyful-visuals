@@ -7,6 +7,8 @@ import { samaPeran, kasubbagGabungan } from "../lib/plh.js";
 import UnggahInstagram from "./UnggahInstagram.jsx";
 import { CatatNaskah, Kecualikan } from "./CatatKomunikasi.jsx";
 import { sebutKasubbagProtokol, sebutKasubbagKomdokpim } from "../lib/sebutan.js";
+import { periodeUntuk, rekapPeriode, rataNilai, masaIsi, labelPeriode, LABEL_RESPONDEN } from "../lib/surveiPimpinan.js";
+import { FormulirSurvei, RincianSurveiPimpinan } from "./SurveiPimpinan.jsx";
 
 /**
  * Menu "Indikator Kinerja" — Kabag dan kedua Kasubbag.
@@ -200,6 +202,29 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
     return () => { batal = true; };
   }, [ambil, sejak, sampai, muatIg]);
   const igAktif = !!(ig && ig.status && ig.status.tersambung);
+
+  // IKU 1 — survei kepuasan pimpinan per triwulan (api/_surveiPimpinan.mjs).
+  const tahunAcuan = acuan.slice(0, 4);
+  const [sp, setSp] = useState(null);          // { baris, bolehInput } atau { galat }
+  const [muatSp, setMuatSp] = useState(0);
+  const [inputCetak, setInputCetak] = useState(null); // { periode, responden }
+  useEffect(() => {
+    if (!ambil) return;
+    let batal = false;
+    ambil("/api/room-booking?op=survei_pimpinan_hasil&tahun=" + tahunAcuan)
+      .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "Gagal memuat survei pimpinan."); return d; })
+      .then((d) => { if (!batal) setSp(d); })
+      .catch((e) => { if (!batal) setSp({ galat: e.message }); });
+    return () => { batal = true; };
+  }, [ambil, tahunAcuan, muatSp]);
+  const iku1 = useMemo(() => {
+    const hari = hariIniWita();
+    const periode = periodeUntuk(jenis, acuan).map((kode) => {
+      const masa = masaIsi(kode);
+      return { kode, masa, dibuka: masa.buka <= hari, r: rekapPeriode((sp?.baris || []).filter((b) => b.periode === kode)) };
+    });
+    return { periode, nilai: rataNilai(periode.map((p) => p.r.nilai)) };
+  }, [jenis, acuan, sp]);
   const bolehAtur = !!upd && (role === "kabag" || samaPeran(role, "kasubbag_komdokpim"));
 
   const kabag = !!upd && role === "kabag";
@@ -230,6 +255,20 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
 
   return (
     <div style={{ maxWidth: 980, margin: "0 auto", padding: isMobile ? "4px 0 24px" : "8px 0 32px" }}>
+      {inputCetak && (
+        <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(10,22,40,0.55)", zIndex: 1000, overflowY: "auto", padding: isMobile ? 8 : 24 }}>
+          <div style={{ background: "#F1F5F9", borderRadius: 16, maxWidth: 800, margin: "0 auto", padding: isMobile ? 10 : 18 }}>
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+              <button type="button" onClick={() => setInputCetak(null)} style={{ border: "none", background: "white", borderRadius: 9, padding: "6px 12px", fontWeight: 800, color: NAVY, cursor: "pointer" }}>✕ Tutup</button>
+            </div>
+            <FormulirSurvei ambil={ambil} isMobile={isMobile}
+              judul={`Masukkan kuesioner cetak — ${LABEL_RESPONDEN[inputCetak.responden]}, ${labelPeriode(inputCetak.periode)}`}
+              sub="Salin jawaban persis seperti pada lembar kuesioner yang ditandai Pimpinan. Lembar aslinya diarsipkan sebagai bukti dukung."
+              ekstra={inputCetak} tombol="Simpan jawaban"
+              onTerkirim={() => { setInputCetak(null); setMuatSp((n) => n + 1); }} />
+          </div>
+        </div>
+      )}
       <div style={{ background: `linear-gradient(135deg,${NAVY} 0%,#1E3A6E 100%)`, color: "white", borderRadius: 16, padding: isMobile ? "16px" : "18px 22px", marginBottom: 14 }}>
         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: GOLD, textTransform: "uppercase" }}>Indikator Kinerja · {kasubbagGabungan() ? "Bagian Umum" : "Bagian Prokopim"}</div>
         <div style={{ fontSize: isMobile ? 16 : 18, fontWeight: 800, marginTop: 4, lineHeight: 1.35 }}>Meningkatnya kualitas pelayanan keprotokolan dan komunikasi pimpinan</div>
@@ -250,8 +289,13 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
         {lihat1 && (
           <KartuIndikator no="1" judul="Nilai kepuasan pimpinan atas layanan keprotokolan dan komunikasi pimpinan"
             pj={samaPeran(role, "kasubbag_komdokpim") && role === "kasubbag_protokol" ? "Kabag" : role === "kasubbag_protokol" ? "Kabag · aspek keprotokolan" : role === "kasubbag_komdokpim" ? "Kabag · aspek komunikasi" : "Kabag"}
-            satuan="" nonaktif
-            ket="Survei triwulanan yang diisi langsung oleh Wali Kota dan Wakil Wali Kota (skala 1–4, dikonversi ke 0–100). Disiapkan pada tahap berikutnya." />
+            satuan="" nilai={iku1.nilai}
+            ket={sp?.galat ? sp.galat
+              : (jenis === "bulan" ? "Diukur per triwulan; yang tampil adalah nilai triwulan yang memuat bulan ini. " : jenis === "tahun" ? "Rata-rata triwulan yang sudah dinilai. " : "")
+                + "Survei 17 butir yang diisi Wali Kota dan Wakil Wali Kota (skala 1–4 × 25), terbuka tanggal 1–15 bulan pertama triwulan berikutnya."}>
+            {!sp?.galat && <RincianSurveiPimpinan periode={iku1.periode} bolehInput={!!sp?.bolehInput}
+              onInput={(periode, responden) => setInputCetak({ periode, responden })} />}
+          </KartuIndikator>
         )}
         {lihat2 && (
           <KartuIndikator no="2" judul="Persentase kegiatan pimpinan yang dilayani sesuai standar keprotokolan"
