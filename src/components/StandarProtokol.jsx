@@ -26,7 +26,7 @@ const SARINGAN = [
 ];
 const TANDA = {
   tanpa_pendamping: { judul: "Tanpa pendampingan protokol", ket: "Kegiatan ini tidak dihitung dalam IKU 2.", contoh: "Contoh: rapat daring dari ruang kerja Pimpinan" },
-  penyimpangan: { judul: "Catat penyimpangan", ket: "Kegiatan ini dihitung belum sesuai standar, berapa pun nilai evaluasi petugas.", contoh: "Contoh: susunan tempat duduk tamu utama keliru" },
+  penyimpangan: { judul: "Beri catatan evaluasi", ket: "Bahan perbaikan untuk kegiatan berikutnya, bukan penilaian terhadap petugas. Kegiatan ini dihitung belum sesuai standar.", contoh: "Contoh: tempat duduk tamu utama perlu dicek ulang sebelum acara", isian: "Catatan", galat: "Tuliskan catatannya dengan jelas." },
 };
 const tombolKecil = {
   padding: "4px 10px", borderRadius: 8, border: "1.5px solid " + GARIS, background: "white", color: NAVY,
@@ -96,7 +96,7 @@ export default function RincianStandar({ rekap, isMobile, bolehAtur, onTandai })
             <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
               {SYARAT.map((s) => <Tanda key={s.key} s={s} hasil={b.syarat[s.key]} nilai={b.nilai[s.key]} adaPetugas={b.adaPetugas} />)}
             </div>
-            {b.tanda && <div style={{ fontSize: 11.5, color: "#78350F", marginTop: 6, lineHeight: 1.5 }}><b>{b.tanda.jenis === "penyimpangan" ? "Penyimpangan" : "Tanpa pendampingan"}:</b> {b.tanda.alasan}</div>}
+            {b.tanda && <div style={{ fontSize: 11.5, color: "#78350F", marginTop: 6, lineHeight: 1.5 }}><b>{b.tanda.jenis === "penyimpangan" ? "Catatan evaluasi" : "Tanpa pendampingan"}:</b> {b.tanda.alasan}</div>}
             {bolehAtur && b.status !== "tanpa_kehadiran" && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 7 }}>
                 {b.tanda ? <button onClick={() => onTandai(b.ev, null)} style={tombolKecil}>Batalkan tanda</button>
@@ -133,12 +133,12 @@ function IsiAlasan({ b, jenis, onSimpan, onTutup }) {
           </div>
           <button type="button" onClick={onTutup} aria-label="Tutup" style={{ ...tombolKecil, fontSize: 14 }}>✕</button>
         </div>
-        <label htmlFor="alasan-standar" style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: NAVY, margin: "12px 0 5px" }}>Alasan</label>
+        <label htmlFor="alasan-standar" style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: NAVY, margin: "12px 0 5px" }}>{t.isian || "Alasan"}</label>
         <textarea id="alasan-standar" rows={3} maxLength={300} placeholder={t.contoh} value={alasan} onChange={(e) => { setAlasan(e.target.value); setGalat(false); }}
           style={{ width: "100%", boxSizing: "border-box", padding: "11px 12px", borderRadius: 10, border: "1.5px solid #CBD5E1", fontSize: 16, fontFamily: "inherit", color: NAVY, background: "white", resize: "vertical" }} />
-        {galat && <div role="alert" style={{ marginTop: 8, fontSize: 12.5, fontWeight: 700, color: MERAH }}>Tuliskan alasannya dengan jelas.</div>}
+        {galat && <div role="alert" style={{ marginTop: 8, fontSize: 12.5, fontWeight: 700, color: MERAH }}>{t.galat || "Tuliskan alasannya dengan jelas."}</div>}
         <button type="submit" style={{ width: "100%", marginTop: 14, padding: "13px", borderRadius: 11, border: "none", background: NAVY, color: "white", fontWeight: 800, fontSize: 14, fontFamily: "inherit", cursor: "pointer" }}>Simpan</button>
-        <div style={{ fontSize: 11.5, color: ABU, lineHeight: 1.5, marginTop: 8 }}>Alasan, nama Anda, dan waktunya masuk ke Riwayat Alur agenda.</div>
+        <div style={{ fontSize: 11.5, color: ABU, lineHeight: 1.5, marginTop: 8 }}>{t.isian || "Alasan"}, nama Anda, dan waktunya masuk ke Riwayat Alur agenda.</div>
       </form>
     </div>
   );

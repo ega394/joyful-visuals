@@ -19,7 +19,8 @@
  * Yang dihitung: agenda tayang yang dihadiri sendiri oleh WK atau WWK dan sudah
  * selesai. Kasubbag Protokol dan Kabag dapat menandai (`standarProtokol`):
  *  - "tanpa_pendamping"  kegiatan memang tidak didampingi protokol → tidak dihitung;
- *  - "penyimpangan"      nilai petugas tidak sesuai kenyataan → tidak sesuai standar.
+ *  - "penyimpangan"      di layar "Catatan evaluasi": kenyataan berbeda dari nilai petugas
+ *                        → belum sesuai standar. Kuncinya tetap demi data lama.
  * Keduanya wajib beralasan dan tercatat di riwayat agenda.
  *
  * Persentase = sesuai ÷ (sesuai + tidak sesuai). Tahun 2026 adalah data awal;
