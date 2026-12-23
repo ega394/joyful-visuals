@@ -252,6 +252,41 @@ export function rekapKomunikasi(events, { dari, sampai, sekarang = Date.now(), p
   };
 }
 
+/**
+ * Isi berkas ekspor Instagram dirinci per bulan (WITA), untuk setiap bulan yang
+ * tercakup: jumlah postingan, acara pimpinan yang dihitung, yang sudah
+ * tertaut, dan yang baru punya kandidat.
+ */
+export function rincianPerBulan(events, { postingan, cakupan, sekarang = Date.now() }) {
+  const bulan = (t) => new Date(t + 8 * JAM).toISOString().slice(0, 7);
+  const out = new Map();
+  for (const c of cakupan) {
+    for (let b = bulan(c.dari); b <= bulan(c.sampai - 1);) {
+      out.set(b, { bulan: b, postingan: 0, acara: 0, ketemu: 0, kandidat: 0, dihitung: b >= BERITA_TERBIT_SEJAK.slice(0, 7) });
+      const [y, m] = b.split("-").map(Number);
+      b = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7);
+    }
+  }
+  for (const p of postingan) { const r = out.get(bulan(Date.parse(p.terbit_at))); if (r) r.postingan++; }
+  for (const x of rekapKomunikasi(events, { sekarang, postingan, cakupan }).butir) {
+    if (x.jenis !== "berita" || x.belumTercakup || x.status === "tanpa_kehadiran") continue;
+    const r = out.get(x.ev.tanggal.slice(0, 7));
+    if (!r) continue;
+    r.acara++;
+    if (x.postingan) r.ketemu++; else if (x.kandidat?.length) r.kandidat++;
+  }
+  return [...out.values()].sort((a, b) => a.bulan.localeCompare(b.bulan));
+}
+
+/** Pilihan periode terkecil yang memuat semua bulan itu: { jenis, acuan } atau null. */
+export function periodePemuat(daftarBulan) {
+  const b = [...daftarBulan].sort();
+  if (!b.length) return null;
+  const awal = b[0], acuan = b[b.length - 1] + "-01";
+  const jenis = ["bulan", "triwulan"].find((j) => rentangPeriode(j, acuan).dari <= awal + "-01") || "tahun";
+  return { jenis, acuan };
+}
+
 /** Rentang tanggal untuk pilihan periode. `acuan` = tanggal hari ini (YYYY-MM-DD). */
 export function rentangPeriode(jenis, acuan) {
   const [y, m] = acuan.split("-").map(Number);

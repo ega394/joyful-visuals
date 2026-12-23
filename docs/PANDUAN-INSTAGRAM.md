@@ -13,7 +13,10 @@ lambat 24 jam sesudah acara.
 2. Kabag atau Kasubbag Komdokpim membuka **Indikator Kinerja** → kartu IKU 3 →
    **Unggah berkas ekspor Instagram**, dan memilih berkas itu. Jangan dibuka atau
    disimpan ulang di Excel lebih dulu.
-3. Periksa ringkasannya, lalu tekan **Simpan dan cocokkan**.
+3. Periode dikenali sendiri dari berkas dan dirinci per bulan. Periksa
+   ringkasannya, lalu tekan **Simpan dan cocokkan**. Beberapa berkas boleh dipilih
+   sekaligus. Jangan ganti nama berkasnya: rentang ekspornya dibaca dari sana
+   (bila sudah diganti, dipakai tanggal postingan pertama sampai terakhir).
 
 - Ulangi sedikitnya sebulan sekali. Ambil rentang yang bersambung atau sedikit
   bertumpuk dengan unggahan sebelumnya; postingan yang sama tidak tercatat dua kali.

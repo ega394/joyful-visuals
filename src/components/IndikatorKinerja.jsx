@@ -293,7 +293,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
           }} />
       )}
       {unggah && <UnggahInstagram events={events} ambil={ambil} onTutup={() => setUnggah(false)}
-        onTersimpan={() => { setUnggah(false); setMuatIg((n) => n + 1); }} />}
+        onTersimpan={(p) => { setUnggah(false); setMuatIg((n) => n + 1); if (p) { setJenis(p.jenis); setAcuan(p.acuan); } }} />}
       {catat && (
         <CatatTerbit ev={catat.ev} onTutup={() => setCatat(null)}
           onSimpan={(c) => {
