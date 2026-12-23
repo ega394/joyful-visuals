@@ -21,7 +21,8 @@ lambat 24 jam sesudah acara.
 - Ulangi sedikitnya sebulan sekali. Ambil rentang yang bersambung atau sedikit
   bertumpuk dengan unggahan sebelumnya; postingan yang sama tidak tercatat dua kali.
 - Semua bulan di dalam berkas ikut dihitung, termasuk sebelum Oktober 2026,
-  selama agendanya ada di aplikasi dan kehadiran pimpinannya sudah dikonfirmasi.
+  selama agendanya ada di aplikasi. Kehadiran yang belum dikonfirmasi dianggap
+  hadir bila berita yang tertaut menyebut Wali Kota atau Wakil Wali Kota.
 - Acara di luar rentang yang sudah diunggah tidak dianggap terlambat; dipakai jam
   terbit yang dicatat manual atau jam persetujuan caption.
 - Jam di berkas Meta memakai waktu Pasifik. Aplikasi mengubahnya ke WITA sendiri.
@@ -184,8 +185,9 @@ menyimpan token Halamannya sendiri.
   postingan @humas_tarakan yang terbit sejak 2 jam sebelum acara sampai 7 hari
   sesudahnya.
 - **Otomatis** bila teks postingan memuat caption yang disetujui di Newsroom,
-  atau memuat nama acara. Kecocokan yang meragukan **tidak dihitung** sampai
-  dipilih manual.
+  atau **mirip** dengan nama acaranya (ditandai *otomatis karena mirip*). Yang
+  tetap menunggu dipilih manual: postingan yang menyebut tanggal acara lain, yang
+  hanya menyebut pimpinan lain, atau yang kesamaannya cuma satu kata.
 - Kabag dan Kasubbag Komdokpim dapat **Pilih postingan** atau menandai
   **Bukan postingan ini** di rincian IKU 3. Setiap pilihan tercatat di riwayat
   agenda (siapa dan kapan).

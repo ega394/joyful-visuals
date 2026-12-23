@@ -117,7 +117,7 @@ export default function UnggahInstagram({ events, ambil, onTutup, onTersimpan })
               </table>
             </div>
             <div style={{ fontSize: 11.5, color: ABU, lineHeight: 1.55, marginTop: 8 }}>
-              Yang dihitung hanya acara yang kehadiran pimpinannya sudah dikonfirmasi. Acara dalam periode ini yang beritanya tidak ditemukan dihitung belum terbit sampai dipilih manual. Contoh jam terbit: <a href={contoh.permalink} target="_blank" rel="noopener" style={{ color: "#1E3A6E", fontWeight: 700 }}>postingan terakhir ↗</a>, {fmt(contoh.terbit_at)}.
+              Acara yang belum dikonfirmasi hadir baru dihitung bila beritanya ditemukan dan menyebut Pimpinan. Acara dalam periode ini yang beritanya tidak ditemukan dihitung belum terbit sampai dipilih manual. Contoh jam terbit: <a href={contoh.permalink} target="_blank" rel="noopener" style={{ color: "#1E3A6E", fontWeight: 700 }}>postingan terakhir ↗</a>, {fmt(contoh.terbit_at)}.
             </div>
           </>
         )}

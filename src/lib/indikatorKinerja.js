@@ -28,6 +28,9 @@
  *                     itu yang dipakai, baik akun tersambung maupun belum;
  *                   - selain itu: saat caption berita atau rilis disetujui
  *                     Kasubbag Komdokpim (mana yang lebih dulu), dari `timeline`.
+ *                   Kehadiran yang belum dikonfirmasi dianggap hadir bila berita
+ *                   yang tertaut menyebut WK atau WWK (keputusan Kabag, 23
+ *                   Desember 2026). Catatan kehadiran di agenda tidak diubah.
  *                   AI Newsroom hanya alat bantu: berita yang disusun di luar
  *                   aplikasi tetap terhitung lewat catatan terbitnya.
  *
@@ -41,7 +44,7 @@
  * catatan waktu ("tak terukur") disisihkan dan ditampilkan apa adanya.
  */
 import { epochMulai, epochSelesai } from "./zona.js";
-import { cocokkanBerita } from "./beritaInstagram.js";
+import { cocokkanBerita, menyebutPimpinan, KUAT } from "./beritaInstagram.js";
 
 export const TARGET = 90;
 export const BATAS_SAMBUTAN_JAM = 24;
@@ -186,9 +189,11 @@ export function layananKomunikasi(ev, sekarang = Date.now(), terbitSemua = null,
         // Mode Instagram: yang dihitung jam terbit, bukan jam persetujuan.
         const h = terbit.get(ev.id) || { post: null, kandidat: [] };
         const selesai = h.post ? Date.parse(h.post.terbit_at) : null;
+        const hadirDariBerita = hadir === "belum" && !!h.post && menyebutPimpinan(h.post.caption);
         out.push({
           jenis: "berita", ev, tenggat, selesai, disetujui, pj,
-          status: hadir === "belum" ? "tanpa_kehadiran" : nilaiStatus(selesai, tenggat, sekarang),
+          status: hadir === "belum" && !hadirDariBerita ? "tanpa_kehadiran" : nilaiStatus(selesai, tenggat, sekarang),
+          hadirDariBerita, mirip: h.cara === "otomatis" && h.skor < KUAT,
           postingan: h.post, cara: h.cara || null, kandidat: h.kandidat || [],
         });
         return out;
