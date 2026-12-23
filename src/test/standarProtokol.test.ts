@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { nilaiStandar, rekapStandar, akhirHariKerjaBerikut, pengisiEvaluasi } from "../lib/standarProtokol.js";
+import { nilaiStandar, rekapStandar, akhirHariKerjaBerikut, pengisiEvaluasi, daftarPengingatEvaluasi, awalPeriksaEvaluasi } from "../lib/standarProtokol.js";
 
 const J = 3600000;
 const w = (s: string) => Date.parse(s + ":00+08:00");
@@ -72,6 +72,25 @@ describe("IKU 2: standar keprotokolan", () => {
     const t = (jam: number) => [tl("create", MULAI - 5 * J), tl("penugasan_personil", MULAI - jam * J, { personil: ["sari"] })];
     expect(n({ timeline: t(1) })).toMatchObject({ mendadak: true, status: "sesuai" });
     expect(n({ timeline: t(-1) }).syarat.petugas).toBe(false);
+  });
+
+  it("pengingat evaluasi: hari acara dan hari batas, berhenti begitu satu petugas mengisi", () => {
+    const ingat = (o: Record<string, unknown>, s: string) =>
+      daftarPengingatEvaluasi([acara({ evaluasi: {}, personil: ["sari", "budi", "tama", "tika", "hilang"], ...o })], users, w(s))
+        .map((x: { user: { username: string }; butir: { terakhir: boolean }[] }) => [x.user.username, x.butir[0].terakhir]);
+    expect(ingat({}, "2026-11-11T10:00")).toEqual([]);   // belum selesai
+    expect(ingat({}, "2026-11-11T16:00")).toEqual([["sari", false], ["budi", false]]);
+    expect(ingat({}, "2026-11-12T07:30")).toEqual([["sari", true], ["budi", true]]);
+    expect(ingat({}, "2026-11-13T07:30")).toEqual([]);   // batas lewat
+    expect(ingat({ evaluasi: { sari: nilai(80, 80, SELESAI + J) } }, "2026-11-12T07:30")).toEqual([]);
+    expect(ingat({ statusWK: "diwakilkan" }, "2026-11-12T07:30")).toEqual([]);
+    expect(ingat({ standarProtokol: { jenis: "tanpa_pendamping", alasan: "Rapat daring" } }, "2026-11-12T07:30")).toEqual([]);
+    // Jumat: diingatkan Jumat dan Senin, akhir pekan tidak.
+    const jumat = { tanggal: "2026-11-13", personil: ["sari"] };
+    expect(["2026-11-13T16:00", "2026-11-14T16:00", "2026-11-15T16:00", "2026-11-16T07:30"].map((s) => ingat(jumat, s).length)).toEqual([1, 0, 0, 1]);
+    // Rentang yang dibaca selalu mencakup hari kerja sebelumnya.
+    expect(awalPeriksaEvaluasi(w("2026-11-16T07:30")) <= "2026-11-13").toBe(true);
+    expect(awalPeriksaEvaluasi(w("2026-11-12T07:30")) <= "2026-11-11").toBe(true);
   });
 
   it("evaluasi ditunggu sampai akhir hari kerja berikutnya", () => {

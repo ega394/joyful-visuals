@@ -234,7 +234,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
               ? "Belum ada layanan yang jatuh tempo pada periode ini."
               : `${iku3.semua.tepat} dari ${iku3.semua.tepat + iku3.semua.terlambat} layanan yang jatuh tempo selesai tepat waktu.`}>
             <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-              <Rincian label="Naskah sambutan · ≤ 12 jam kerja sebelum acara" data={iku3.sambutan} />
+              <Rincian label="Naskah sambutan · paling lambat 12 jam kerja sebelum acara" data={iku3.sambutan} />
               <Rincian label={igAktif ? "Berita terbit di Instagram · ≤ 24 jam sesudah acara" : "Berita kegiatan · ≤ 24 jam sesudah acara"} data={iku3.berita} />
             </div>
             {iku3.mendadak.kegiatan > 0 && <Mendadak m={iku3.mendadak} nilai={iku3.semua.persen} />}

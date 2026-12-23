@@ -8259,6 +8259,9 @@ export default function App(){
   // Notifikasi peringatan Monitor WA membuka /?tab=monitor_wa.
   useEffect(()=>{try{const q=new URLSearchParams(window.location.search);if(q.get("tab")==="monitor_wa"&&bolehMonitorWA){setTab("monitor_wa");window.history.replaceState(null,"",window.location.pathname);}}catch{}},[bolehMonitorWA]);
 
+  // Pengingat evaluasi membuka /?tab=penugasan.
+  useEffect(()=>{try{if(user&&new URLSearchParams(window.location.search).get("tab")==="penugasan"){setTab("penugasan");window.history.replaceState(null,"",window.location.pathname);}}catch{}},[user]);
+
   // Eskalasi ke atas: Kabag berwenang atas kewenangan bawahannya, jadi boleh
   // memutus di tahap Kasubbag. Dimatikan secara bawaan supaya antrian harian
   // Kabag tidak membengkak — dinyalakan hanya saat Kasubbag berhalangan.

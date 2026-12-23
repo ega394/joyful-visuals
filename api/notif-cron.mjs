@@ -26,6 +26,7 @@
  *   type=pending   → "0 8 * * *"    = 16:00 WITA  ringkasan sore: SATU WA per pejabat
  *   type=survei_ruangan → "0 9 * * *" = 17:00 WITA  survei kepuasan bagi peminjam ruang rapat
  *                                                yang peminjamannya selesai hari ini (WA, _survei.mjs)
+ *   07:30 dan 16:00 juga membawa pengingat evaluasi pascakegiatan ke petugas protokol (push)
  *   type=grup&jam=HHMM → 05.00 s.d. 07.30 WITA tiap 30 menit  Rekap WA hari ini ke satu grup;
  *                    dikirim slot pertama yang berhasil sejak jam pilihan di Monitor WA (_grupPagi.js)
  *   type=susulan   → 08.30, 09.30, 18.00 WITA  mengirim kabar di atas yang gagal terkirim pada
@@ -64,6 +65,7 @@ import disposisi from "./_disposisi.js";
 import basis from "./_basis.js";
 import { daftarPengingatNaskah, LABEL_TUGAS_PENGINGAT } from "../src/lib/naskah.js";
 import { aturKasubbagGabungan } from "../src/lib/plh.js";
+import { awalPeriksaEvaluasi, daftarPengingatEvaluasi } from "../src/lib/standarProtokol.js";
 import { perluSusulan, jamWita } from "../src/lib/susulanCron.js";
 const { catatWA, hasilFonnte } = walog;
 const { fetchDB, adalahGangguan, galatGangguan, PESAN_GANGGUAN } = basis;
@@ -516,6 +518,47 @@ async function pengingatNaskah(jadwal, users, waktu) {
   }
 }
 
+/** Agenda yang mungkin masih menunggu evaluasi petugas: sejak hari kerja terakhir sampai hari ini. */
+async function loadJadwalEvaluasi() {
+  const rows = await sbWajib(
+    `jadwal?select=data&data->>alur=eq.disetujui&data->>tanggal=gte.${awalPeriksaEvaluasi()}&data->>tanggal=lte.${localDateWITA(0)}&order=id`
+  );
+  return (rows || []).map(r => r.data).filter(Boolean);
+}
+
+/**
+ * Pengingat evaluasi pascakegiatan untuk petugas protokol (dasar IKU 2):
+ * 07.30 dan 16.00, menumpang cron yang sudah ada. Berhenti begitu satu
+ * petugas mengisi. Lewat notifikasi aplikasi; WA hanya pada sore terakhir
+ * bagi petugas yang belum mengaktifkan notifikasi di perangkat mana pun.
+ */
+async function pengingatEvaluasi(jadwal, users, waktu) {
+  for (const { user: u, butir } of daftarPengingatEvaluasi(jadwal, users)) {
+    const mendesak = butir.filter(b => b.terakhir);
+    const batas = mendesak.length === butir.length ? "Batasnya malam ini pukul 24.00."
+      : mendesak.length ? `${mendesak.length} di antaranya berakhir malam ini.`
+      : `Batasnya ${fmtTgl(new Date(butir[0].tenggat - 1 + 8 * 3600000).toISOString().slice(0, 10))}.`;
+    const berdua = butir.some(b => b.berdua) ? " Cukup satu petugas yang mengisi." : "";
+    if (await punyaPush(u.username)) {
+      const n = await sendPushUser(u.username, {
+        title: butir.length > 1 ? `📝 ${butir.length} kegiatan belum dievaluasi` : "📝 Evaluasi kegiatan belum diisi",
+        body: butir[0].ev.namaAcara + (butir.length > 1 ? ` dan ${butir.length - 1} lainnya` : "") + ". " + batas + berdua,
+        url: "/?tab=penugasan", tag: "pengingat-evaluasi",
+      });
+      console.log(`[EVALUASI] ${waktu} push ${n} perangkat → ${u.nama} (${butir.length})`);
+      if (n) continue;
+    }
+    if (waktu !== "pending" || !mendesak.length || !u.noWA) continue;
+    const msg =
+      `📝 *Evaluasi Kegiatan Belum Diisi*\n` +
+      `Batas pengisian: malam ini pukul 24.00 WITA\n\n` +
+      mendesak.map(({ ev }) => `• *${ev.namaAcara}*\n  ${fmtTgl(ev.tanggal)} ${fmtRentangJam(ev)}`).join("\n\n") +
+      `\n\nBuka Prokopim Hibot → *Penugasan* → *Isi Evaluasi*.${berdua}\n_Prokopim Kota Tarakan_`;
+    const ok = await sendWA(u.noWA, msg, "pengingat_evaluasi", u.role, { nama: u.nama, username: u.username });
+    console.log(`[EVALUASI] ${waktu} WA ${ok ? "terkirim" : "GAGAL"} → ${u.nama} (${mendesak.length})`);
+  }
+}
+
 /** Push "N permohonan tamu menunggu Anda" ke pemegang setiap tahap. */
 async function pushAntreanTamu(tamu) {
   const kelompok = new Map();
@@ -945,8 +988,9 @@ async function kirimHarian(type, { force = false } = {}) {
   }
 
   try {
-    const [jadwal, users, tamu, pendings] = await Promise.all([
+    const [jadwal, users, tamu, pendings, dievaluasi] = await Promise.all([
       loadJadwal(), loadUsers(), loadTamuAntre(), type === "pending" ? loadJadwalPending() : [],
+      type === "pagi" || type === "pending" ? loadJadwalEvaluasi() : [],
     ]);
     console.log(`[CRON] Data: ${jadwal.length} jadwal, ${users.length} users, ${tamu.length} permohonan tamu berjalan`);
     if (!force && !(await ambilKunciHarian(type))) return duplikat;
@@ -955,6 +999,8 @@ async function kirimHarian(type, { force = false } = {}) {
     if (type === "pagi" || type === "pending") {
       try { await pengingatNaskah(jadwal, users, type); }
       catch (e) { console.error("[NASKAH] Pengingat gagal:", e?.message || e); }
+      try { await pengingatEvaluasi(dievaluasi, users, type); }
+      catch (e) { console.error("[EVALUASI] Pengingat gagal:", e?.message || e); }
     }
     if      (type === "pagi")     await notifPagi(jadwal, users, tamu);
     else if (type === "pimpinan") await notifPimpinan(jadwal, users, tamu);

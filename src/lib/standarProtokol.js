@@ -35,7 +35,7 @@ export const NILAI_MINIMAL = 80;
 export const NILAI_AWAL = 80;
 export const TARGET_BERLAKU_SEJAK = "2027-01-01";
 export const SYARAT = [
-  { key: "petugas",  label: "Petugas ditugaskan ≤ 12 jam sebelum acara", singkat: "Petugas" },
+  { key: "petugas",  label: "Petugas ditugaskan paling lambat 12 jam sebelum acara", singkat: "Petugas" },
   { key: "undangan", label: "Berkas undangan tersedia sebelum acara",    singkat: "Undangan" },
   { key: "tempat",   label: "Tata tempat bernilai minimal 80",           singkat: "Tata tempat" },
   { key: "upacara",  label: "Tata upacara dan penghormatan minimal 80",  singkat: "Tata upacara" },
@@ -99,6 +99,47 @@ export function pengisiEvaluasi(ev, username, users = []) {
   const daftar = new Map((users || []).map((u) => [u.username, u.role]));
   const protokol = (u) => !BUKAN_PROTOKOL.includes(daftar.get(u));
   return protokol(username) ? evaluasiProtokol(ev, protokol)[0]?.oleh || null : null;
+}
+
+const tglWita = (t) => new Date(t + WITA).toISOString().slice(0, 10);
+
+/** Tanggal acara paling lama yang batas evaluasinya mungkin belum lewat pada `sekarang`. */
+export function awalPeriksaEvaluasi(sekarang = Date.now()) {
+  let t = sekarang;
+  for (let i = 0; i < 30; i++) {
+    t -= HARI;
+    if (akhirHariKerjaBerikut(t) <= sekarang) break;
+  }
+  return tglWita(t);
+}
+
+/**
+ * Pengingat evaluasi untuk petugas protokol: kegiatan yang sudah selesai, belum
+ * dievaluasi siapa pun, dan batasnya belum lewat. Hanya diingatkan pada hari
+ * acaranya dan pada hari batasnya, supaya akhir pekan di antaranya tenang.
+ * Kegiatan yang tidak dihitung dalam IKU 2 tidak ditagih.
+ * Hasil: [{ user, butir: [{ ev, tenggat, terakhir, berdua }] }].
+ */
+export function daftarPengingatEvaluasi(events, users, sekarang = Date.now()) {
+  const akun = new Map((users || []).map((u) => [u.username, u]));
+  const hariIni = tglWita(sekarang);
+  const per = new Map();
+  for (const ev of events || []) {
+    if (!ev || ev.alur !== "disetujui" || ev.standarProtokol?.jenis === "tanpa_pendamping" || kehadiranPimpinan(ev) === "tidak") continue;
+    const selesai = epochSelesai(ev);
+    if (Number.isNaN(epochMulai(ev)) || sekarang < selesai) continue;
+    const tenggat = akhirHariKerjaBerikut(selesai);
+    const terakhir = tglWita(tenggat - 1) === hariIni;
+    if (sekarang >= tenggat || !(terakhir || tglWita(selesai) === hariIni)) continue;
+    const petugas = [...new Set(ev.personil || [])].filter((u) => akun.has(u) && !BUKAN_PROTOKOL.includes(akun.get(u).role));
+    for (const u of petugas) {
+      if (pengisiEvaluasi(ev, u, users)) continue;
+      if (!per.has(u)) per.set(u, { user: akun.get(u), butir: [] });
+      per.get(u).butir.push({ ev, tenggat, terakhir, berdua: petugas.length > 1 });
+    }
+  }
+  for (const x of per.values()) x.butir.sort((a, b) => a.tenggat - b.tenggat || epochMulai(a.ev) - epochMulai(b.ev));
+  return [...per.values()];
 }
 
 /**
