@@ -185,9 +185,11 @@ menyimpan token Halamannya sendiri.
   postingan @humas_tarakan yang terbit sejak 2 jam sebelum acara sampai 7 hari
   sesudahnya.
 - **Otomatis** bila teks postingan memuat caption yang disetujui di Newsroom,
-  atau **mirip** dengan nama acaranya (ditandai *otomatis karena mirip*). Yang
-  tetap menunggu dipilih manual: postingan yang menyebut tanggal acara lain, yang
-  hanya menyebut pimpinan lain, atau yang kesamaannya cuma satu kata.
+  atau **mirip** dengan nama acaranya mulai dari 10 persen (ditandai *otomatis
+  karena mirip* beserta persentasenya). Makin kecil persentasenya, makin perlu
+  diperiksa. Yang tetap menunggu dipilih manual: postingan yang menyebut tanggal
+  acara lain, yang hanya menyebut pimpinan lain, atau yang tidak memuat satu pun
+  kata dari nama acaranya.
 - Kabag dan Kasubbag Komdokpim dapat **Pilih postingan** atau menandai
   **Bukan postingan ini** di rincian IKU 3. Setiap pilihan tercatat di riwayat
   agenda (siapa dan kapan).

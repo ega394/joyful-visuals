@@ -41,14 +41,17 @@ describe("pencocokan postingan @humas_tarakan dengan agenda", () => {
     expect(h.post).toBeNull();
   });
 
-  it("yang mirip langsung ditautkan; satu kata yang sama tanpa tanggal hanya kandidat", () => {
+  it("yang mirip langsung ditautkan mulai 10 persen; yang hanya sama tempatnya tidak", () => {
     const mirip = cocokkanBerita([acara()], [post("E", "Peresmian jembatan baru di Tarakan", SELESAI + J)]).get(1);
     expect(mirip.post?.id).toBe("E");
     expect(mirip.skor).toBeLessThan(KUAT);
     const rapat = acara({ namaAcara: "Rapat Koordinasi Inflasi", lokasi: "", penyelenggara: "" });
-    const h = cocokkanBerita([rapat], [post("F", "Rapat persiapan Porprov di Balai Kota", SELESAI + J)]).get(1);
-    expect(h.post).toBeNull();
-    expect(h.kandidat.map((k: { post: { id: string } }) => k.post.id)).toEqual(["F"]);
+    expect(cocokkanBerita([rapat], [post("F", "Rapat persiapan Porprov di Balai Kota", SELESAI + J)]).get(1).post?.id).toBe("F");
+    const panjang = acara({ namaAcara: "Rapat satu dua tiga empat lima enam tujuh delapan", lokasi: "", penyelenggara: "" });
+    expect(cocokkanBerita([panjang], [post("G", "Rapat persiapan Porprov", SELESAI + J)]).get(1)).toMatchObject({ cara: "otomatis", skor: expect.closeTo(0.1) });
+    const tempat = cocokkanBerita([acara({ lokasi: "Gedung Serbaguna", penyelenggara: "" })], [post("H", "Vaksinasi massal di Gedung Serbaguna", SELESAI + J)]).get(1);
+    expect(tempat.post).toBeNull();
+    expect(tempat.kandidat.map((k: { post: { id: string } }) => k.post.id)).toEqual(["H"]);
   });
 
   it("kehadiran yang belum dikonfirmasi dianggap hadir bila berita menyebut Pimpinan", () => {

@@ -15,17 +15,19 @@
  * sesudahnya yang dipertimbangkan. Postingan yang pernah ditandai "bukan
  * ini" (`ev.beritaTolak`) dilewati.
  *
- * Keputusan Kabag (23 Desember 2026): postingan yang mirip langsung ditautkan,
- * tanpa menunggu dipilih. Skor ≥ YAKIN → ditautkan otomatis; di bawah KUAT
- * ditandai "mirip" supaya mudah diperiksa. Yang tetap hanya menjadi kandidat:
- * postingan yang menyebut tanggal lain atau hanya menyebut pimpinan lain, dan
- * yang kesamaannya cuma satu kata tanpa tanggal acara.
+ * Keputusan Kabag (23 Desember 2026): postingan yang mirip langsung ditautkan
+ * tanpa menunggu dipilih, sekalipun kemiripannya hanya 10 persen. Skor ≥ YAKIN
+ * → ditautkan otomatis; di bawah KUAT ditandai beserta persentasenya supaya
+ * mudah diperiksa. Yang tetap hanya menjadi kandidat (skor TAHAN): postingan
+ * yang menyebut tanggal lain, yang hanya menyebut pimpinan lain, dan yang tidak
+ * memuat satu pun kata dari nama acaranya.
  */
 import { epochMulai } from "./zona.js";
 
 export const KUAT = 0.6;
-export const YAKIN = 0.35;
-export const KANDIDAT = 0.2;
+export const YAKIN = 0.095;   // 10 persen sesudah dibulatkan, seperti yang ditampilkan
+export const KANDIDAT = 0.05;
+const TAHAN = 0.09;
 const SEBELUM_MS = 2 * 3600000;
 const SESUDAH_MS = 7 * 86400000;
 
@@ -115,11 +117,12 @@ export function skorKecocokan(ev, post) {
     return k.size && cakupan(k, isi) >= 0.5;
   }) ? 0.1 : 0;
   let skor = Math.min(1, Math.max(cap, nama * 0.9) + tambahan);
-  if (cap < 0.9 && pimpinanBerbeda(ev, post.caption)) skor = Math.min(skor, YAKIN - 0.01);
+  if (cap < 0.9 && pimpinanBerbeda(ev, post.caption)) skor = Math.min(skor, TAHAN);
+  if (!sama && cap < YAKIN) skor = Math.min(skor, TAHAN);   // hanya tempatnya yang sama
   const tgl = tanggalDiCaption(post.caption, String(ev.tanggal || "").slice(0, 4));
   if (cap >= 0.9) return skor;
-  if (!tgl.size) return sama >= 2 || skor >= KUAT ? skor : Math.min(skor, YAKIN - 0.01);
-  if (!tgl.has(ev.tanggal)) return Math.min(skor, YAKIN - 0.01);
+  if (!tgl.size) return skor;
+  if (!tgl.has(ev.tanggal)) return Math.min(skor, TAHAN);
   // Tanggal sama saja tidak cukup: perlu separuh nama acara, paling sedikit dua kata.
   return nama >= 0.5 && sama >= 2 && !pimpinanBerbeda(ev, post.caption) ? Math.min(1, skor + 0.15) : skor;
 }
