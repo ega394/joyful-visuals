@@ -43,6 +43,19 @@ Kunci ini tidak perlu dihafal dan **tidak boleh dikirim lewat pesan**.
 Bila berkas lama banyak, arsip pertama dikerjakan bertahap dan berlanjut sendiri setiap beberapa
 menit sampai selesai.
 
+## Langkah 5. Bukti dukung e-Kinerja dari Drive
+
+Menu E-Kinerja di aplikasi memakai berkas di folder **Arsip Prokopim Hibot** sebagai link bukti
+dukung, bukan berkas di penyimpanan aplikasi. Tautannya dikirim skrip setiap malam sesudah arsip.
+
+1. Perbarui skrip: tempel ulang seluruh isi `ArsipProkopim.gs` di script.google.com, lalu simpan.
+2. Supaya penilai e-Kinerja bisa membuka bukti, berkas perlu dibuka untuk "siapa saja yang memiliki
+   link, hanya melihat". Bila setuju, tambahkan Properti Skrip `BAGIKAN_BUKTI` dengan nilai `ya`.
+   Yang dibuka hanya berkas undangan dan sambutan. Folder dan Cadangan Data tetap tertutup.
+   Tanpa properti ini, tautan tetap dikirim, tetapi hanya bisa dibuka oleh pemilik Drive.
+3. Pilih fungsi **kirimTautanSekarang**, lalu **Jalankan**, untuk mengirim tautan berkas yang sudah ada.
+   Sesudah itu tautan baru terkirim sendiri setiap malam.
+
 ## Bila ada masalah
 
 | Yang tampak | Penyebab | Yang dilakukan |

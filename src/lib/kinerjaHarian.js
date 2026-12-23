@@ -14,7 +14,11 @@
 //    pegawai : { username, nama, jabatan, role }
 //    bulan   : "YYYY-MM"
 //    opsi    : { durasiLapangan:120, durasiAdmin:30, laporanBulanan:false, ringkas:true,
-//                namaRA:{kunci:"nama"}, rhk:{kunci:"nomor RHK"} }
+//                namaRA:{kunci:"nama"}, rhk:{kunci:"nomor RHK"},
+//                arsip:{ [alamat berkas sumber]: { d: tautan Drive, j } } }
+//              `arsip` = tautan berkas di folder Arsip Prokopim Hibot (Google Drive
+//              kantor), dari /api/drive?action=daftar_tautan. Bukti dukung HANYA
+//              diambil dari sini; alamat penyimpanan aplikasi tidak pernah dipakai.
 //
 //  Keluaran:
 //    { baris:[...], rencanaAksi:[...] }
@@ -135,12 +139,17 @@ export function supervisiMilik(j, username) {
   return x && typeof x === "object" ? x : null;
 }
 
-/** Link bukti dukung sebuah agenda: unggahan berita, lalu undangan. */
-export function buktiAgenda(j) {
-  const ig = j && j.beritaTerbit && j.beritaTerbit.permalink;
-  const und = j && j.undanganFile;
-  const ok = u => typeof u === "string" && /^https?:\/\//i.test(u);
-  return ok(ig) ? ig : ok(und) ? und : "";
+/**
+ * Link bukti dukung sebuah agenda dari arsip Google Drive kantor.
+ * Rencana aksi naskah memakai salinan naskah sambutan; yang lain salinan undangan.
+ * Bila berkas itu belum diarsipkan, dicoba berkas yang lain. Tidak ada di arsip: "".
+ */
+export function buktiAgenda(j, arsip, ra) {
+  if (!j || !arsip) return "";
+  const ambil = u => (typeof u === "string" && arsip[u] && arsip[u].d) || "";
+  const naskah = ra === "naskahSusun" || ra === "naskahSah";
+  const utama = naskah ? ambil(j.sambutanFile) : ambil(j.undanganFile);
+  return utama || (naskah ? ambil(j.undanganFile) : ambil(j.sambutanFile));
 }
 
 // Peta riwayat alur Hibot (timeline.action) -> rencana aksi + kalimat.
@@ -241,6 +250,7 @@ export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
   const durA = opsi.durasiAdmin ?? 30;
   const namaRA = k => (opsi.namaRA && opsi.namaRA[k]) || (k === "lapangan" && RA_LAPANGAN[role]) || RA[k].nama;
   const peta = role === "kabag" ? { ...AKSI, ...AKSI_KABAG } : AKSI;
+  const arsip = opsi.arsip || null;
   const kelompok = new Map(); // kunci: ra|idAgenda|tanggal
   const baris = [];
 
@@ -262,7 +272,7 @@ export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
         continue;
       }
       kelompok.set(kunci, { ra: def.ra, p: def.p, tanggal: w.tanggal, mulaiM: w.menit, akhirM: w.menit,
-        aktivitas: def.t(acara), acara, idAgenda: j.id, sumber: "Riwayat alur Hibot" });
+        aktivitas: def.t(acara), acara, idAgenda: j.id, bukti: buktiAgenda(j, arsip, def.ra), sumber: "Riwayat alur Hibot" });
     }
 
     // 2) Penugasan lapangan: pegawai tercantum sebagai personel agenda yang disetujui,
@@ -285,7 +295,7 @@ export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
       }
       kelompok.set("lapangan|" + j.id + "|" + j.tanggal, { ra: "lapangan", p: 9, tanggal: j.tanggal,
         mulaiM: mulai, akhirM: akhir, lapangan: true, supervisi: !personel, acara, idAgenda: j.id,
-        bukti: buktiAgenda(j), sumber: personel ? "Penugasan personel Hibot" : "Catatan supervisi lapangan" });
+        bukti: buktiAgenda(j, arsip, "lapangan"), sumber: personel ? "Penugasan personel Hibot" : "Catatan supervisi lapangan" });
     }
   }
 
@@ -301,6 +311,7 @@ export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
       lama.mulaiM = Math.min(lama.mulaiM, k.mulaiM);
       lama.akhirM = Math.max(lama.akhirM, k.mulaiM);
       lama.jumlah++; lama.daftar.push(k.acara);
+      if (!lama.bukti && k.bukti) lama.bukti = k.bukti;
     }
     isi = [...g.values()];
   }

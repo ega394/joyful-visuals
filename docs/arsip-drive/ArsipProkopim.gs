@@ -7,18 +7,23 @@
  * Setiap malam : menyalin undangan dan naskah sambutan sah dari kegiatan yang
  *                sudah lewat ke folder tahun/bulan, dan mencatatnya di
  *                lembar "Indeks Arsip".
+ *                Sesudahnya tautan Drive tiap berkas dikirim ke aplikasi, supaya
+ *                menu E-Kinerja memakai berkas Drive ini sebagai bukti dukung.
  * Setiap Minggu: membuat satu berkas cadangan data (ZIP). Yang disimpan 26
  *                berkas terakhir, sekitar enam bulan.
  *
- * Skrip ini hanya MENYALIN. Berkas di aplikasi tidak diubah atau dihapus, dan
- * berkas di Drive tidak dibagikan kepada siapa pun.
+ * Skrip ini hanya MENYALIN. Berkas di aplikasi tidak diubah atau dihapus.
+ * Berkas di Drive tidak dibagikan, KECUALI Properti Skrip BAGIKAN_BUKTI diisi
+ * "ya": maka berkas undangan dan sambutan (bukan folder, bukan cadangan data)
+ * dibuka untuk "siapa saja yang memiliki link, hanya melihat", supaya penilai
+ * e-Kinerja dapat membuka bukti dukung.
  */
 var ALAMAT = 'https://prokopim.tarakankota.go.id/api/drive';
 var ZONA = 'Asia/Makassar';
 var SIMPAN_CADANGAN = 26;
 var BATAS_KERJA_MS = 4.5 * 60 * 1000;   // Google menghentikan skrip pada menit ke-6
 var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-var KEPALA = ['Diarsipkan', 'Tanggal acara', 'Nama acara', 'Jenis', 'Tautan Drive', 'Sumber'];
+var KEPALA = ['Diarsipkan', 'Tanggal acara', 'Nama acara', 'Jenis', 'Tautan Drive', 'Sumber', 'Dibagikan'];
 
 /** Jalankan SEKALI saat pemasangan. Aman dijalankan ulang. */
 function pasang() {
@@ -59,10 +64,44 @@ function arsipkanBerkas() {
       }
     });
     hapusPemicuLanjutan_();
+    if (!tertunda) kirimTautan_(indeks);
     if (tertunda) ScriptApp.newTrigger('lanjutkanArsip').timeBased().after(60 * 1000).create();
     else if (!gagal) prop.setProperty('PUTARAN_PENUH', tanggal_(new Date()));
     return { jumlah: jumlah, total: Object.keys(sudah).length, gagal: gagal, tertunda: tertunda };
   });
+}
+
+/** Jalankan sekali dengan tangan untuk mengirim tautan berkas yang sudah ada. */
+function kirimTautanSekarang() {
+  var kunci = LockService.getScriptLock();
+  if (!kunci.tryLock(5000)) { Logger.log('Proses lain masih berjalan.'); return; }
+  try { kirimTautan_(lembarIndeks_()); } finally { kunci.releaseLock(); }
+}
+
+/**
+ * Mengirim tautan Drive semua berkas di Indeks Arsip ke aplikasi (menu E-Kinerja).
+ * Bila BAGIKAN_BUKTI = "ya", berkas yang belum dibagikan dibuka lebih dulu
+ * untuk siapa saja yang memiliki link (hanya melihat), dan dicatat di kolom 7.
+ */
+function kirimTautan_(indeks) {
+  var n = indeks.getLastRow() - 1;
+  if (n < 1) return;
+  if (indeks.getLastColumn() < 7) indeks.getRange(1, 7).setValue(KEPALA[6]);
+  var bagikan = String(PropertiesService.getScriptProperties().getProperty('BAGIKAN_BUKTI') || '').toLowerCase() === 'ya';
+  var baris = indeks.getRange(2, 1, n, 7).getValues(), daftar = [];
+  for (var i = 0; i < baris.length; i++) {
+    var jenis = baris[i][3], drive = String(baris[i][4] || ''), sumber = String(baris[i][5] || ''), bagi = baris[i][6] === 'ya';
+    if (!drive || !sumber) continue;
+    if (bagikan && !bagi) {
+      try {
+        var id = (/\/d\/([A-Za-z0-9_-]+)/.exec(drive) || [])[1];
+        if (id) { DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); indeks.getRange(i + 2, 7).setValue('ya'); bagi = true; }
+      } catch (e) { Logger.log('Gagal membagikan: ' + drive + ' (' + e.message + ')'); }
+    }
+    daftar.push({ s: sumber, d: drive, j: jenis === 'sambutan' ? 'sambutan' : 'undangan', bagi: bagi });
+  }
+  var hasil = panggil_('?action=tautan', { tautan: daftar });
+  Logger.log('Tautan terkirim: ' + hasil.jumlah + (hasil.ditolak ? ', ditolak ' + hasil.ditolak : ''));
 }
 
 /** Dipanggil otomatis bila arsip pertama tidak selesai dalam sekali jalan. */

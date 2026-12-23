@@ -1,6 +1,7 @@
 import React from "react";
 import { susunKinerjaHarian, teksBot, ROLE_LABEL, labelBulan, tanggalPanjang, namaHari, supervisiMilik, rapikanAcara } from "./lib/kinerjaHarian.js";
 import { samaPeran } from "./lib/plh.js";
+import { sesiFetch } from "./roomAuth";
 
 // ══════════════════════════════════════════════════════════════════
 // GENERATOR KINERJA HARIAN — sesuai juknis e-Kinerja harian BKPSDM
@@ -136,12 +137,25 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
   const [ringkas, setRingkas] = React.useState(true);
   const [laporan, setLaporan] = React.useState(false);
   const [tanda, setTanda] = React.useState("");
+  // Tautan bukti dukung dari arsip Google Drive kantor (docs/arsip-drive).
+  // null = sedang dimuat; {} = belum ada / gagal dimuat.
+  const [arsip, setArsip] = React.useState(null);
+  const [arsipInfo, setArsipInfo] = React.useState("");
+  React.useEffect(() => {
+    let batal = false;
+    sesiFetch("/api/drive?action=daftar_tautan")
+      .then(async r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(x => { if (batal) return; setArsip((x && x.tautan) || {}); setArsipInfo(x && x.diperbarui ? x.diperbarui : ""); })
+      .catch(() => { if (!batal) { setArsip({}); setArsipInfo("gagal"); } });
+    return () => { batal = true; };
+  }, []);
 
   const pegawai = daftar.find(p => p.username === siapa) || daftar[0];
   const hasil = React.useMemo(() => {
     if (!pegawai || !/^\d{4}-\d{2}$/.test(bulan)) return null;
-    return susunKinerjaHarian({ jadwal: events || [], pegawai, bulan, opsi: { ringkas, laporanBulanan: laporan } });
-  }, [events, pegawai, bulan, ringkas, laporan]);
+    return susunKinerjaHarian({ jadwal: events || [], pegawai, bulan, opsi: { ringkas, laporanBulanan: laporan, arsip: arsip || {} } });
+  }, [events, pegawai, bulan, ringkas, laporan, arsip]);
+  const tanpaBukti = hasil ? hasil.baris.filter(x => !x.bukti).length : 0;
 
   const today = hariIni();
   const tabelHarian = () => [["No", "Nama Aktivitas", "Tanggal", "Waktu", "Capaian Kuantitas", "Satuan", "Rencana Aksi (Aktivitas Bulanan)", "Jenis"],
@@ -269,7 +283,14 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
                 </div>
               );
             })}
-            <div style={{ fontSize: 12, color: "#64748B", marginTop: 8 }}>Tempel ke dokumen, tambahkan foto undangan dan foto kegiatan, unggah ke Google Drive, lalu isikan tautannya di e-Kinerja.</div>
+            <div style={{ fontSize: 12, color: "#64748B", marginTop: 8, lineHeight: 1.5 }}>
+              Link bukti tiap baris diambil dari folder Arsip Prokopim Hibot di Google Drive kantor (salinan undangan dan naskah sambutan sah), tidak dari penyimpanan aplikasi.{" "}
+              {arsip === null ? "Memuat daftar arsip…"
+                : arsipInfo === "gagal" ? "Daftar arsip Drive belum dapat dimuat, jadi link bukti dikosongkan."
+                : !Object.keys(arsip).length ? "Tautan arsip Drive belum dikirim skrip arsip, jadi link bukti dikosongkan."
+                : tanpaBukti ? tanpaBukti + " baris belum punya link Drive: berkasnya belum diarsipkan (arsip berjalan tiap malam untuk kegiatan yang sudah lewat) atau agendanya tidak punya undangan."
+                : "Semua baris sudah punya link Drive."}
+            </div>
           </div>
 
           <div style={kartu}>
@@ -278,7 +299,7 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
               <button style={tombol(false)} onClick={() => salin(teksBot(hasil.baris), setTanda, "bot")} disabled={!hasil.baris.length}>{tanda === "bot" ? "Tersalin" : "Salin teks"}</button>
             </div>
             <div style={{ fontSize: 12, color: "#64748B", marginBottom: 8 }}>
-              Format: <code style={{ background: "#E2E8F0", padding: "1px 5px", borderRadius: 3 }}>tanggal | jam mulai-selesai | nomor rencana aksi | nama kegiatan | kuantitas | link bukti</code>
+              Format: <code style={{ background: "#E2E8F0", padding: "1px 5px", borderRadius: 3 }}>tanggal | jam mulai-selesai | nomor rencana aksi | nama kegiatan | kuantitas | link bukti Drive</code>
             </div>
             <textarea readOnly value={teksBot(hasil.baris)} rows={Math.min(hasil.baris.length + 1, 10)}
               style={{ width: "100%", padding: 12, borderRadius: 8, border: "1.5px solid #E2E8F0", fontSize: 12, fontFamily: "'Courier New', monospace", lineHeight: 1.6, boxSizing: "border-box", color: NAVY }} />
