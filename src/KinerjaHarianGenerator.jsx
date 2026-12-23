@@ -187,6 +187,9 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
   const tanpaBukti = hasil ? hasil.baris.filter(x => !x.bukti).length : 0;
 
   const today = hariIni();
+  // Teks bot hanya memuat kegiatan yang sudah terlaksana, sama dengan CSV bot.
+  const barisBot = hasil ? hasil.baris.filter(x => x.tanggal <= today) : [];
+  const belumTerlaksana = hasil ? hasil.baris.length - barisBot.length : 0;
   const tabelHarian = () => [["No", "Nama Aktivitas", "Tanggal", "Waktu", "Capaian Kuantitas", "Satuan", "Rencana Aksi (Aktivitas Bulanan)", "Jenis", "Link Bukti Dukung"],
     ...hasil.baris.map(x => [x.no, x.aktivitas, tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.kuantitas, x.satuan, x.noRA + ". " + x.raNama, x.jenis, x.bukti || ""])];
   const tabelRA = () => [["No", "Rencana Aksi", "Jenis Rencana Aksi", "Target Kuantitas", "Satuan Kuantitas", "Target Waktu", "Satuan Waktu"],
@@ -347,7 +350,7 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 <button style={tombol(true)} onClick={() => unduhCSVBot(true)} disabled={!hasil || !hasil.baris.length}>Unduh CSV bulan ini</button>
                 <button style={tombol(true)} onClick={() => unduhCSVBot(false)} disabled={!pegawai}>Unduh CSV satu triwulan</button>
-                <button style={tombol(false)} onClick={() => salin(teksBot(hasil.baris), setTanda, "bot")} disabled={!hasil.baris.length}>{tanda === "bot" ? "Tersalin" : "Salin teks bulan ini"}</button>
+                <button style={tombol(false)} onClick={() => salin(teksBot(barisBot), setTanda, "bot")} disabled={!barisBot.length}>{tanda === "bot" ? "Tersalin" : "Salin teks bulan ini"}</button>
               </div>
             </div>
             <div style={{ fontSize: 12, color: "#64748B", marginBottom: 6, lineHeight: 1.5 }}>
@@ -355,8 +358,9 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
             </div>
             <div style={{ fontSize: 12, color: "#64748B", marginBottom: 8 }}>
               Format teks: <code style={{ background: "#E2E8F0", padding: "1px 5px", borderRadius: 3 }}>tanggal | jam mulai-selesai | nomor rencana aksi | nama kegiatan | kuantitas | link bukti Drive</code>
+              {belumTerlaksana > 0 && <span> {belumTerlaksana} baris yang belum terlaksana tidak dimasukkan.</span>}
             </div>
-            <textarea readOnly value={teksBot(hasil.baris)} rows={Math.min(hasil.baris.length + 1, 10)}
+            <textarea readOnly value={teksBot(barisBot)} rows={Math.min(barisBot.length + 1, 10)}
               style={{ width: "100%", padding: 12, borderRadius: 8, border: "1.5px solid #E2E8F0", fontSize: 12, fontFamily: "'Courier New', monospace", lineHeight: 1.6, boxSizing: "border-box", color: NAVY }} />
           </div>
         </>

@@ -46,3 +46,18 @@ describe("Supervisi lapangan: centang banyak agenda sekaligus", () => {
     expect(upd).toHaveBeenCalledTimes(3);
   });
 });
+
+describe("Teks untuk bot pengisi", () => {
+  beforeEach(() => { sessionStorage.clear(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-23T04:00:00Z")); });
+
+  it("hanya memuat kegiatan sampai hari ini (Wita)", async () => {
+    const events = [ag(1, "2026-12-22", "Rapat Kemarin"), ag(2, "2026-12-23", "Rapat Hari Ini"), ag(3, "2026-12-24", "Rapat Besok")];
+    const { container } = render(<KinerjaHarianGenerator events={events} user={{ username: "rina", role: "staf", nama: "Rina" }} role="staf" allUsers={[]} isMobile={false} upd={() => {}} />);
+    await act(async () => {});
+    const teks = (container.querySelector("textarea[readonly]") as HTMLTextAreaElement).value;
+    expect(teks).toContain("Rapat Kemarin");
+    expect(teks).toContain("Rapat Hari Ini");
+    expect(teks).not.toContain("Rapat Besok");
+    expect(screen.getByText(/1 baris yang belum terlaksana tidak dimasukkan/)).toBeTruthy();
+  });
+});
