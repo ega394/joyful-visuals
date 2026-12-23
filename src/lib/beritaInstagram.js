@@ -15,14 +15,17 @@
  * sesudahnya yang dipertimbangkan. Postingan yang pernah ditandai "bukan
  * ini" (`ev.beritaTolak`) dilewati.
  *
- * Skor ≥ YAKIN → ditautkan otomatis. Di bawahnya hanya menjadi "kandidat"
- * untuk dipilih manusia — tidak pernah dihitung sebagai terbit, supaya
- * kecocokan yang meragukan tidak menaikkan angka kinerja.
+ * Keputusan Kabag (23 Desember 2026): postingan yang mirip langsung ditautkan,
+ * tanpa menunggu dipilih. Skor ≥ YAKIN → ditautkan otomatis; di bawah KUAT
+ * ditandai "mirip" supaya mudah diperiksa. Yang tetap hanya menjadi kandidat:
+ * postingan yang menyebut tanggal lain atau hanya menyebut pimpinan lain, dan
+ * yang kesamaannya cuma satu kata tanpa tanggal acara.
  */
 import { epochMulai } from "./zona.js";
 
-export const YAKIN = 0.6;
-export const KANDIDAT = 0.3;
+export const KUAT = 0.6;
+export const YAKIN = 0.35;
+export const KANDIDAT = 0.2;
 const SEBELUM_MS = 2 * 3600000;
 const SESUDAH_MS = 7 * 86400000;
 
@@ -81,6 +84,18 @@ export function tanggalDiCaption(teks, tahun) {
   return out;
 }
 
+/**
+ * Caption menyebut Wali Kota atau Wakil Wali Kota sebagai pelaku. Sebutan pada
+ * "mewakili Wali Kota", "Wali Kota … diwakili", dan "sambutan Wali Kota …
+ * dibacakan" tidak dianggap bukti kehadiran.
+ */
+export function menyebutPimpinan(teks) {
+  const s = String(teks || "").toLowerCase()
+    .replace(/(mewakili|atas nama|a\.n\.)\s+((bapak|plt\.?|pj\.?)\s+)?(wakil\s+)?wali\s?kota/g, " ")
+    .replace(/(wakil\s+)?wali\s?kota(?:(?!wali\s?kota|gubernur|menteri)[^\n]){0,80}?(diwakili|dibacakan)/g, " ");
+  return /wali\s?kota|wawali/.test(s);
+}
+
 /** Caption hanya menyebut pimpinan yang tidak menghadiri acara ini. */
 function pimpinanBerbeda(ev, teks) {
   const s = String(teks || "").toLowerCase(), wakil = /wakil\s+wali\s?kota|wawali/g;
@@ -102,7 +117,8 @@ export function skorKecocokan(ev, post) {
   let skor = Math.min(1, Math.max(cap, nama * 0.9) + tambahan);
   if (cap < 0.9 && pimpinanBerbeda(ev, post.caption)) skor = Math.min(skor, YAKIN - 0.01);
   const tgl = tanggalDiCaption(post.caption, String(ev.tanggal || "").slice(0, 4));
-  if (!tgl.size || cap >= 0.9) return skor;
+  if (cap >= 0.9) return skor;
+  if (!tgl.size) return sama >= 2 || skor >= KUAT ? skor : Math.min(skor, YAKIN - 0.01);
   if (!tgl.has(ev.tanggal)) return Math.min(skor, YAKIN - 0.01);
   // Tanggal sama saja tidak cukup: perlu separuh nama acara, paling sedikit dua kata.
   return nama >= 0.5 && sama >= 2 && !pimpinanBerbeda(ev, post.caption) ? Math.min(1, skor + 0.15) : skor;

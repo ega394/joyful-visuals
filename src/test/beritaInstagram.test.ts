@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { kataKunci, akarKata, tanggalDiCaption, skorKecocokan, cocokkanBerita, YAKIN } from "../lib/beritaInstagram.js";
+import { kataKunci, akarKata, tanggalDiCaption, skorKecocokan, cocokkanBerita, menyebutPimpinan, YAKIN, KUAT } from "../lib/beritaInstagram.js";
 import { rekapKomunikasi } from "../lib/indikatorKinerja.js";
 import { jalurBerikut, sinkronPostingan, perpanjangToken, bacaPostingan } from "../../api/_instagram.mjs";
 
@@ -41,11 +41,27 @@ describe("pencocokan postingan @humas_tarakan dengan agenda", () => {
     expect(h.post).toBeNull();
   });
 
-  it("kecocokan lemah hanya menjadi kandidat, tidak dihitung terbit", () => {
-    const h = cocokkanBerita([acara()], [post("E", "Pembangunan jembatan Gunung di Tarakan terus berlanjut.", SELESAI + J)]).get(1)!;
+  it("yang mirip langsung ditautkan; satu kata yang sama tanpa tanggal hanya kandidat", () => {
+    const mirip = cocokkanBerita([acara()], [post("E", "Peresmian jembatan baru di Tarakan", SELESAI + J)]).get(1);
+    expect(mirip.post?.id).toBe("E");
+    expect(mirip.skor).toBeLessThan(KUAT);
+    const rapat = acara({ namaAcara: "Rapat Koordinasi Inflasi", lokasi: "", penyelenggara: "" });
+    const h = cocokkanBerita([rapat], [post("F", "Rapat persiapan Porprov di Balai Kota", SELESAI + J)]).get(1);
     expect(h.post).toBeNull();
-    expect(h.kandidat.map((k: { post: { id: string } }) => k.post.id)).toEqual(["E"]);
+    expect(h.kandidat.map((k: { post: { id: string } }) => k.post.id)).toEqual(["F"]);
   });
+
+  it("kehadiran yang belum dikonfirmasi dianggap hadir bila berita menyebut Pimpinan", () => {
+    const ev = acara({ statusWK: null });
+    const hitung = (teks: string) => rekapKomunikasi([ev], { sekarang: SELESAI + 48 * J, postingan: [post("A", teks, SELESAI + J)] });
+    expect(hitung("Wali Kota Tarakan menghadiri Peresmian Jembatan Gunung Lingkas").butir[0]).toMatchObject({ status: "tepat", hadirDariBerita: true });
+    for (const teks of ["Peresmian Jembatan Gunung Lingkas berlangsung meriah", "Peresmian Jembatan Gunung Lingkas, Wali Kota Tarakan diwakili Sekretaris Daerah", "Sekda mewakili Wali Kota pada Peresmian Jembatan Gunung Lingkas"])
+      expect(hitung(teks).berita).toMatchObject({ tepat: 0, tanpa_kehadiran: 1 });
+    expect(menyebutPimpinan("Wakil Wali Kota mewakili Wali Kota menerima penghargaan")).toBe(true);
+    // Pimpinan yang tercatat tidak hadir tetap tidak dihitung.
+    expect(rekapKomunikasi([acara({ statusWK: "tidak_hadir" })], { sekarang: SELESAI + 48 * J, postingan: [post("A", "Wali Kota pada Peresmian Jembatan Gunung Lingkas", SELESAI)] }).berita.jumlah).toBe(0);
+  });
+
 
   it("kata berimbuhan dan tanggal acara di caption dikenali", () => {
     expect(["peresmian", "meresmikan", "diresmikan"].map(akarKata)).toEqual(["resmi", "resmi", "resmi"]);
@@ -57,7 +73,7 @@ describe("pencocokan postingan @humas_tarakan dengan agenda", () => {
     const ev = acara({ statusWK: null, statusWWK: "hadir", namaAcara: "Pelantikan Pengurus Pemaaf dan Pembukaan MTQ Mualaf", lokasi: "", penyelenggara: "" });
     const teks = (tgl: string) => `Wakil Wali Kota melantik pengurus Persaudaraan Mualaf, Senin (${tgl}).`;
     expect(skorKecocokan(ev, post("A", teks("2/11/2026"), SELESAI))).toBeGreaterThanOrEqual(YAKIN);
-    expect(skorKecocokan(ev, post("B", teks("2/11/2026").replace(/\(.*\)/, ""), SELESAI))).toBeLessThan(YAKIN);
+    expect(skorKecocokan(ev, post("B", teks("2/11/2026").replace(/\(.*\)/, ""), SELESAI))).toBeLessThan(KUAT);
     expect(skorKecocokan(acara(), post("C", "Peresmian Jembatan Gunung Lingkas, Selasa (3/11/2026)", SELESAI))).toBeLessThan(YAKIN);
     // Caption hanya menyebut pimpinan lain → tidak ditautkan otomatis.
     expect(skorKecocokan(ev, post("E", teks("2/11/2026").replace("Wakil ", ""), SELESAI))).toBeLessThan(YAKIN);
