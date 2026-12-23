@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { nilaiStandar, rekapStandar, akhirHariKerjaBerikut } from "../lib/standarProtokol.js";
+import { nilaiStandar, rekapStandar, akhirHariKerjaBerikut, pengisiEvaluasi } from "../lib/standarProtokol.js";
 
 const J = 3600000;
 const w = (s: string) => Date.parse(s + ":00+08:00");
@@ -46,7 +46,20 @@ describe("IKU 2: standar keprotokolan", () => {
     const susul = [DASAR[0], tl("penugasan_personil", MULAI - 40 * J, { personil: ["tika"] }), tl("penugasan_personil", MULAI - 5 * J, { personil: ["tika", "sari"] })];
     expect(n({ personil: ["tika", "sari"], timeline: susul }).syarat.petugas).toBe(false);
     expect(n({ evaluasi: { tika: nilai(100, 100, SELESAI + J, { tipe: "Komdok" }), tama: nilai(100, 100, SELESAI + J) } }).syarat.evaluasi).toBe(false);
-    expect(n({ personil: ["sari", "budi"], evaluasi: { sari: nilai(100, 80, SELESAI + J), budi: nilai(60, 60, SELESAI + 2 * J), news_status: "approved" } }).nilai).toEqual({ tempat: 80, upacara: 70 });
+  });
+
+  it("dua petugas: cukup satu yang mengisi, dan yang dipakai yang pertama masuk", () => {
+    const dua = (o: Record<string, unknown>) => ({ personil: ["sari", "budi"], evaluasi: { news_status: "approved", ...o } });
+    expect(n(dua({ budi: nilai(80, 80, SELESAI + J) })).status).toBe("sesuai");
+    // Urutan kunci tidak menentukan; waktunya yang menentukan.
+    expect(n(dua({ sari: nilai(60, 60, SELESAI + 2 * J), budi: nilai(100, 80, SELESAI + J) }))).toMatchObject({ status: "sesuai", nilai: { tempat: 100, upacara: 80 } });
+    expect(n(dua({ sari: nilai(60, 80, SELESAI + J), budi: nilai(100, 100, SELESAI + 2 * J) })).status).toBe("tidak");
+  });
+
+  it("rekan yang belum mengisi tidak lagi ditagih; Pramu Tamu dan Timkom tetap mengisi", () => {
+    const ev = acara({ personil: ["sari", "budi", "tama", "tika"], evaluasi: { sari: nilai(80, 80, SELESAI + J) } });
+    expect(["sari", "budi", "tama", "tika"].map((u) => pengisiEvaluasi(ev, u, users))).toEqual(["sari", "sari", null, null]);
+    expect(pengisiEvaluasi(acara({ evaluasi: { tama: nilai(80, 80, SELESAI + J) } }), "sari", users)).toBeNull();
   });
 
   it("riwayat lama tanpa nama personil tetap terbaca; tanpa riwayat = tak terukur", () => {

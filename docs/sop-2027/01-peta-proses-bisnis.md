@@ -48,7 +48,7 @@ dipanggil dari rantai utama bila kegiatan memerlukan ruangan, daftar hadir, atau
 |---|---|---|---|---|---|
 | PM.01 | Perencanaan kinerja dan anggaran Bagian | Pasal 17 ayat (3) huruf a | Kabag Umum | Rencana kerja, perjanjian kinerja | Di luar dokumen ini |
 | PM.02 | Penetapan dan evaluasi standar | Pasal 17 ayat (3) huruf c; Pasal 292 | Kabag Umum | PPB, SP, Maklumat, SOP, Juknis, IK yang berlaku | Pengantar Bagian B; evaluasi tahunan |
-| PM.03 | Pengukuran dan pelaporan kinerja | Pasal 17 ayat (3) huruf c; Pasal 292 ayat (1) huruf d | Kasubbag PKDP | Laporan bulanan IKU 3, Jam Kerja Tim, IKM | SOP 1 Tahap E; JT-03; JT-07; IK-15 |
+| PM.03 | Pengukuran dan pelaporan kinerja | Pasal 17 ayat (3) huruf c; Pasal 292 ayat (1) huruf d | Kasubbag PKDP | Laporan bulanan IKU 2 dan IKU 3, Jam Kerja Tim, IKM | SOP 1 Tahap E; JT-03; JT-07; JT-11; IK-15 |
 | PM.04 | Pengendalian, PLH, dan pelindungan data | Pasal 292 ayat (1) huruf c; Pasal 293 | Kabag Umum | Jejak audit, PLH terdaftar, data terlindungi | JT-05; JT-06; IK-14 |
 | PU.01 | Penetapan jadwal kegiatan Pimpinan | Pasal 19 ayat (3) huruf d, f | Kasubbag PKDP | Jadwal **Disetujui** dan tayang | SOP 1.1–1.11; JT-02; IK-01, IK-02, IK-03 |
 | PU.02 | Disposisi kehadiran Pimpinan | Pasal 19 ayat (3) huruf f | Kasubbag PKDP | Kehadiran pasti; pejabat yang mewakili terkonfirmasi | SOP 1.18–1.23; JT-04; IK-04, IK-05, IK-06 |
@@ -103,12 +103,12 @@ unit ada pada SOP yang disebut di kolom Keterangan.
 |---|---|---|---|---|---|
 | PU.01 Penetapan jadwal | — | SOP 1 Tahap A | JT-01, JT-02 | IK-01, IK-02, IK-03 | Kepatuhan KWK |
 | PU.02 Disposisi kehadiran | — | SOP 1 Jalur 2 (langkah 18–23) | JT-04, JT-05 | IK-04, IK-05, IK-06, IK-16 | Konfirmasi pejabat paling lambat H-1 pukul 16.00 |
-| PU.03 Keprotokolan | — | SOP 1 Jalur 3 dan 6; SOP 5 | JT-05 | IK-07, IK-17 | Penugasan H-3; evaluasi petugas ≤ 1 hari kerja |
+| PU.03 Keprotokolan | — | SOP 1 Jalur 3 dan 6; SOP 5 | JT-05, JT-11 | IK-07, IK-17 | **IKU 2**: lima syarat standar keprotokolan terpenuhi |
 | PU.04 Naskah sambutan | — | SOP 1 Jalur 1; langkah 44–47 | JT-03, JT-09 | IK-08, IK-09 | **IKU 3**: sah paling lambat 12 jam kerja sebelum |
 | PU.05 Undangan kedinasan | — | SOP 1 Jalur 4 (langkah 27–31) | — | IK-10 | Undangan terkirim paling lambat H-3 |
 | PU.06 Publikasi | — | SOP 1 langkah 34; Jalur 5 | JT-03, JT-10 | IK-11 | **IKU 3**: terbit ≤ 24 jam sesudah |
 | PU.07 Audiensi | **SP-1** | SOP 2; SOP 5 | JT-05, JT-08 | IK-01 | Permohonan lengkap tersampaikan kepada Pimpinan |
 | PD.01 Ruangan dan SKM | **SP-2** | SOP 3 | JT-05, JT-07, JT-08 | IK-12 | IKM ≥ 88,31 (mutu A) |
 | PD.02 Daftar hadir | — | SOP 4 | JT-05 | IK-13 | Rekap diserahkan ≤ 1 hari kerja |
-| PM.03 Kinerja | — | SOP 1 Tahap E | JT-03, JT-07 | IK-15 | Laporan tepat waktu |
+| PM.03 Kinerja | — | SOP 1 Tahap E | JT-03, JT-07, JT-11 | IK-15 | Laporan tepat waktu |
 | PM.04 PLH dan data | — | Semua SOP | JT-05, JT-06 | IK-14 | Tanpa insiden data |
