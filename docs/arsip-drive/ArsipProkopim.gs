@@ -64,10 +64,13 @@ function arsipkanBerkas() {
       }
     });
     hapusPemicuLanjutan_();
-    if (!tertunda) kirimTautan_(indeks);
+    // Pengiriman tautan tidak boleh menggagalkan arsip: berkas tetap tersalin
+    // walau aplikasi belum bisa menerima tautan (mis. belum diperbarui).
+    var tautanGagal = null;
+    if (!tertunda) { try { kirimTautan_(indeks); } catch (e) { tautanGagal = e.message; Logger.log('Tautan belum terkirim: ' + e.message); } }
     if (tertunda) ScriptApp.newTrigger('lanjutkanArsip').timeBased().after(60 * 1000).create();
     else if (!gagal) prop.setProperty('PUTARAN_PENUH', tanggal_(new Date()));
-    return { jumlah: jumlah, total: Object.keys(sudah).length, gagal: gagal, tertunda: tertunda };
+    return { jumlah: jumlah, total: Object.keys(sudah).length, gagal: gagal, tertunda: tertunda, tautanGagal: tautanGagal };
   });
 }
 
