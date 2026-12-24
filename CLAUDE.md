@@ -49,5 +49,6 @@ celah keamanan di kode, dokumen, commit, maupun PR.
 - Beberapa sesi dapat bekerja bersamaan: ambil `origin/main` terbaru sebelum mulai dan periksa PR yang terbuka.
 - Perbaikan tampilan dan kemudahan pakai: layar Wali Kota dan Wakil Wali Kota **tidak diubah dulu** (keputusan pemilik, 24 Desember 2026). Bandingkan tangkapan layarnya sebelum dan sesudah.
 - Isian formulir yang belum dikirim disimpan otomatis di perangkat lewat `src/lib/drafIsian.js`; pakai modul itu untuk formulir baru.
+- Layar Agenda selain pimpinan (`agendaStaf`, `src/lib/agendaStaf.js`) terbuka di hari ini dan besok, satu baris saringan, dengan pilihan "Lihat timeline". Tombol baru di menu Lainnya diberi `kelompok`.
 - Periksa tampilan pada lebar 375 px; sebagian besar pengguna memakai ponsel.
 - Bahasa dokumen dan layar singkat dan lugas. Jangan menambah kewajiban yang tidak diminta ke SOP atau juknis.
