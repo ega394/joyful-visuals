@@ -47,8 +47,8 @@ describe("Agenda terdekat", () => {
 describe("Menu dan pilihan tampilan", () => {
   beforeEach(() => localStorage.clear());
   it("dikelompokkan tanpa ada tombol yang hilang", () => {
-    const k = kelompokkanMenu([{ label: "a", kelompok: "Kinerja" }, { label: "b" }, { label: "c", kelompok: "Laporan" }, { label: "d", kelompok: "Lain" }]);
-    expect(k.map((x: { judul: string; isi: { label: string }[] }) => x.judul + ":" + x.isi.map((i) => i.label).join())).toEqual(["Laporan:c", "Kinerja:a", "Alat:b,d"]);
+    const k = kelompokkanMenu([{ label: "a", kelompok: "Kinerja" }, { label: "b" }, { label: "c", kelompok: "Laporan" }, { label: "d", kelompok: "Lain" }, { label: "e", kelompok: "Pekerjaan" }]);
+    expect(k.map((x: { judul: string; isi: { label: string }[] }) => x.judul + ":" + x.isi.map((i) => i.label).join())).toEqual(["Pekerjaan:e", "Laporan:c", "Kinerja:a", "Alat:b,d"]);
   });
   it("pilihan timeline diingat, bawaannya kartu", () => {
     expect(bacaTampilan()).toBe("cards");

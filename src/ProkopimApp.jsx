@@ -9954,8 +9954,7 @@ const TH={
     {key:"dashboard",    label:"Antrian", icon:"📋"},
     {key:"tayang",       label:"Agenda",  icon:"📅"},
     {key:"tamu",         label:"Tamu",    icon:"👥"},
-    {key:"newsroom",     label:"Komdok",  icon:"📰"},
-    {key:"ruangan",      label:"Ruangan", icon:"🏛️"},
+    // Komdok dan Ruangan ada di menu Lainnya (kelompok Pekerjaan), supaya bilah cukup lima tombol.
   ]:[]),
   // ── Kasubbag Protokol ──
   ...(r==="kasubbag_protokol"?[
@@ -10099,6 +10098,9 @@ const TH={
         <div style={{flex:1,overflowY:"auto",padding:"0 16px 16px",WebkitOverflowScrolling:"touch"}}>
           {(()=>{
             const tombol=[
+              ...(role==="kabag"?[{key:"newsroom",icon:"📰",label:"Komdok"},{key:"ruangan",icon:"🏛️",label:"Ruangan"}]
+                .filter(t=>!mobTabs.some(m=>m.key===t.key))
+                .map(t=>({icon:t.icon,label:t.label,kelompok:"Pekerjaan",action:()=>{setTab(t.key);setMobMenu(false);}})):[]),
               {icon:"💬",label:"Rekap WA",kelompok:"Laporan",action:()=>{setShowSummary(true);setMobMenu(false);}},
               {icon:"📄",label:"Cetak PDF",kelompok:"Laporan",action:()=>{setShowReport(true);setMobMenu(false);}},
               {icon:"📇",label:"Cetak Tamu",kelompok:"Laporan",action:()=>{setShowReportTamu(true);setMobMenu(false);}},

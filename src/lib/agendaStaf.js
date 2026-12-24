@@ -66,7 +66,7 @@ export function simpanTampilan(v) {
   try { localStorage.setItem(KUNCI_TAMPILAN, v); } catch { /* penyimpanan terkunci */ }
 }
 
-export const KELOMPOK_MENU = ["Laporan", "Kinerja", "Alat", "Pengaturan"];
+export const KELOMPOK_MENU = ["Pekerjaan", "Laporan", "Kinerja", "Alat", "Pengaturan"];
 /** Menu Lainnya: [{ judul, isi }] menurut `kelompok` tiap tombol; yang tanpa kelompok masuk Alat. */
 export function kelompokkanMenu(tombol) {
   return KELOMPOK_MENU
