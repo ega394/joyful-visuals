@@ -56,7 +56,8 @@ import { buatPemuatJadwal, gudangPerangkat } from "./lib/simpananJadwal.js";
 import { segarkanStatus, segarkanBilaBasi, kirimOtomatis, kabarAcaraBatal, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus, ambilTautanKonfirmasi } from "./lib/statusDisposisi.js";
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
 import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
-import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
+import { KonfirmasiKehadiran, LembarPerwakilan } from "./components/PilihPerwakilan.jsx";
+import DaftarPejabat from "./components/DaftarPejabat.jsx";
 import { teksPimpinanKartu } from "./lib/disposisi.js";
 import { createPortal } from "react-dom";
 import { AlurNaskah, HalamanNaskah, hitungAksiNaskah } from "./components/PemeriksaanNaskah.jsx";
@@ -1704,24 +1705,7 @@ function IsianWakil({nilai,onSimpan,...rest}){
     <PeringatanLuarBuku nama={nilai}/></>;
 }
 function DelegateModal({label,onConfirm,onCancel}){
-  const[sel,setSel]=useState("");const[cust,setCust]=useState("");const fin=sel==="__c__"?cust:sel;
-  return <div style={{position:"fixed",inset:0,zIndex:8200,background:"rgba(0,0,0,0.5)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
-    <div style={{background:"white",borderRadius:16,padding:20,width:"100%",maxWidth:400}} onClick={e=>e.stopPropagation()}>
-      <div style={{fontSize:15,fontWeight:700,color:NAVY,marginBottom:4}}>Wakilkan Tugas</div>
-      <div style={{fontSize:13,color:"#64748b",marginBottom:12}}>Pilih pejabat mewakili <strong>{label}</strong>:</div>
-      <div style={{display:"flex",flexDirection:"column",gap:6,marginBottom:12}}>
-        {daftarPejabat().map(p=><button key={p} onClick={()=>setSel(p===sel?"":p)} style={{padding:"10px 13px",borderRadius:9,border:"1.5px solid "+(sel===p?NAVY:"#e2e8f0"),background:sel===p?"#EBF0FA":"white",color:sel===p?NAVY:"#334155",cursor:"pointer",fontSize:13,textAlign:"left",fontWeight:sel===p?700:400}}>{p}</button>)}
-        <button onClick={()=>setSel("__c__")} style={{padding:"10px 13px",borderRadius:9,border:"1.5px solid "+(sel==="__c__"?NAVY:"#e2e8f0"),background:sel==="__c__"?"#EBF0FA":"white",color:sel==="__c__"?NAVY:"#334155",cursor:"pointer",fontSize:13,textAlign:"left"}}>Pejabat lainnya...</button>
-      </div>
-      {sel==="__c__"&&<input placeholder="Nama pejabat..." value={cust} onChange={e=>setCust(e.target.value)} style={{width:"100%",padding:"10px 12px",borderRadius:9,border:"1.5px solid #e2e8f0",fontSize:14,marginBottom:8}}/>}
-      {sel==="__c__"&&cust.trim()&&<div style={{marginBottom:12}}><PeringatanLuarBuku nama={cust}/></div>}
-      {fin&&<div style={{background:"#f0f9ff",borderRadius:8,padding:"8px 11px",marginBottom:12,border:"1px solid #bae6fd",fontSize:13,color:"#0284c7"}}><strong>{fin}</strong> akan mewakili.</div>}
-      <div style={{display:"flex",gap:8}}>
-        <button onClick={onCancel} style={{flex:1,padding:"11px",borderRadius:9,border:"1.5px solid #e2e8f0",background:"white",color:"#64748b",cursor:"pointer",fontSize:13,fontWeight:600}}>Batal</button>
-        <button onClick={()=>fin.trim()&&onConfirm(fin)} disabled={!fin.trim()} style={{flex:2,padding:"11px",borderRadius:9,border:"none",background:fin.trim()?NAVY:"#e2e8f0",color:fin.trim()?"white":"#94a3b8",cursor:fin.trim()?"pointer":"default",fontSize:13,fontWeight:700}}>Konfirmasi</button>
-      </div>
-    </div>
-  </div>;
+  return <LembarPerwakilan subjudul={"Mewakili "+label} onPilih={onConfirm} onTutup={onCancel} peringatan={n=><PeringatanLuarBuku nama={n}/>}/>;
 }
 
 // ==================== PDF/IMAGE VIEWER MODAL ====================
@@ -5853,8 +5837,8 @@ function AdminRKKehadiran({ev,upd,showT,setDelegTarget}){
         {ev.statusWK==="diwakilkan"&&!ev.delegasiKeWWK&&<div style={{marginTop:8}}>
           <div style={{fontSize:13,color:"#64748B",marginBottom:5,fontWeight:600}}>Pilih pejabat yang mewakili:</div>
           <div style={{display:"flex",flexDirection:"column",gap:5,marginBottom:7}}>
-            {daftarPejabat().map(p=><button key={p} onClick={e=>{e.stopPropagation();upd(ev.id,{perwakilanWK:p});showT("Diwakilkan ke "+p);}}
-              style={{padding:"8px 11px",borderRadius:8,border:"1.5px solid "+(ev.perwakilanWK===p?"#0284C7":"#E2E8F0"),background:ev.perwakilanWK===p?"#EFF6FF":"white",color:ev.perwakilanWK===p?"#0284C7":"#334155",cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:ev.perwakilanWK===p?700:400}}>{p}</button>)}
+            <DaftarPejabat daftar={daftarPejabat()} nilai={ev.perwakilanWK||""} jarak={5} tombol={p=><button key={p} onClick={e=>{e.stopPropagation();upd(ev.id,{perwakilanWK:p});showT("Diwakilkan ke "+p);}}
+              style={{padding:"8px 11px",borderRadius:8,border:"1.5px solid "+(ev.perwakilanWK===p?"#0284C7":"#E2E8F0"),background:ev.perwakilanWK===p?"#EFF6FF":"white",color:ev.perwakilanWK===p?"#0284C7":"#334155",cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:ev.perwakilanWK===p?700:400}}>{p}</button>}/>
             <IsianWakil nilai={ev.perwakilanWK&&!daftarPejabat().includes(ev.perwakilanWK)?ev.perwakilanWK:""} onSimpan={v=>upd(ev.id,{perwakilanWK:v})}
               placeholder="Pejabat lainnya (ketik nama)..." style={{padding:"8px 10px",borderRadius:8,border:"1.5px solid #E2E8F0",fontSize:12}}/>
           </div>
@@ -5887,8 +5871,8 @@ function AdminRKKehadiran({ev,upd,showT,setDelegTarget}){
         {ev.statusWWK==="diwakilkan"&&<div style={{marginTop:8}}>
           <div style={{fontSize:13,color:"#64748B",marginBottom:5,fontWeight:600}}>Pilih pejabat yang mewakili:</div>
           <div style={{display:"flex",flexDirection:"column",gap:5,marginBottom:7}}>
-            {daftarPejabat().map(p=><button key={p} onClick={e=>{e.stopPropagation();upd(ev.id,{perwakilanWWK:p});showT("WWK diwakilkan ke "+p);}}
-              style={{padding:"8px 11px",borderRadius:8,border:"1.5px solid "+(ev.perwakilanWWK===p?"#0284C7":"#E2E8F0"),background:ev.perwakilanWWK===p?"#EFF6FF":"white",color:ev.perwakilanWWK===p?"#0284C7":"#334155",cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:ev.perwakilanWWK===p?700:400}}>{p}</button>)}
+            <DaftarPejabat daftar={daftarPejabat()} nilai={ev.perwakilanWWK||""} jarak={5} tombol={p=><button key={p} onClick={e=>{e.stopPropagation();upd(ev.id,{perwakilanWWK:p});showT("WWK diwakilkan ke "+p);}}
+              style={{padding:"8px 11px",borderRadius:8,border:"1.5px solid "+(ev.perwakilanWWK===p?"#0284C7":"#E2E8F0"),background:ev.perwakilanWWK===p?"#EFF6FF":"white",color:ev.perwakilanWWK===p?"#0284C7":"#334155",cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:ev.perwakilanWWK===p?700:400}}>{p}</button>}/>
             <IsianWakil nilai={ev.perwakilanWWK&&!daftarPejabat().includes(ev.perwakilanWWK)?ev.perwakilanWWK:""} onSimpan={v=>upd(ev.id,{perwakilanWWK:v})}
               placeholder="Pejabat lainnya (ketik nama)..." style={{padding:"8px 10px",borderRadius:8,border:"1.5px solid #E2E8F0",fontSize:12}}/>
           </div>

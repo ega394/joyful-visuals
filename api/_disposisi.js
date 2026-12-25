@@ -393,7 +393,7 @@ async function simpanBuku(daftar, oleh) {
   const kini = new Date().toISOString();
   const baris = [], terpakai = new Set();
   daftar.forEach((p, i) => {
-    const sebutan = String((p && p.sebutan) || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    const sebutan = String((p && p.sebutan) || "").replace(/\s+/g, " ").trim().slice(0, 120);
     if (!sebutan) return;
     const kunci = normalSebutan(sebutan);
     if (terpakai.has(kunci)) throw Object.assign(new Error("Jabatan \"" + sebutan + "\" tertulis dua kali."), { status: 400 });
@@ -896,7 +896,7 @@ async function tanganiDisposisi(req, res) {
       const q = req.query || {};
       const id = String(q.id || "").slice(0, 40);
       if (!/^[\w-]+$/.test(id) || !["wk", "wwk"].includes(q.pim) || !String(q.ke || "").trim()) return res.status(400).json({ error: "Permintaan tidak sah." });
-      return res.status(200).json({ tautan: tautanKonfirmasi(id, q.pim, String(q.ke).slice(0, 80)) });
+      return res.status(200).json({ tautan: tautanKonfirmasi(id, q.pim, String(q.ke).slice(0, 120)) });
     }
     if (op === "disposisi_kirim" && req.method === "POST") {
       if (!(await wajibSesi(req, res, { peran: PERAN_PICU }))) return;

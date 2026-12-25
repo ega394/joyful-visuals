@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { pejabatPerwakilan } from "../lib/sebutan.js";
 import { segarkanStatus } from "../lib/statusDisposisi.js";
+import { gabungKontak, urutJenjang, jenjangJabatan } from "../lib/jenjangPejabat.js";
 import { bisaPilihKontak, pilihKontak, bacaVCard, rapikanNomor, iPhone } from "../lib/kontakHP.js";
 
 const NAVY = "#0A1628";
@@ -25,7 +26,7 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
   const [galat, setGalat] = useState("");
 
   const terima = useCallback((d) => {
-    const isi = (d.daftar || []).map((p) => ({ ...p, _k: Math.random().toString(36).slice(2) }));
+    const isi = urutJenjang(d.daftar || [], (p) => p.sebutan).map((p) => ({ ...p, _k: Math.random().toString(36).slice(2) }));
     const tampil = isi.length ? isi : pejabatPerwakilan().map((s) => baru(s));
     const j = Number.isFinite(d.jeda_menit) ? d.jeda_menit : 5;
     setDaftar(tampil); setOtomatis(!!d.otomatis); setJeda(j); setNomorKhusus(!!d.nomorKhusus);
@@ -49,12 +50,12 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
   const terapkan = (kontak, ke) => {
     if (!kontak.length) { pesan("Kontak tidak berisi nomor", "warn"); return; }
     if (ke === "baru") {
-      setDaftar((p) => {
-        const ada = new Set(p.map((x) => x.nomor.replace(/\D/g, "")).filter(Boolean));
-        const tambah = kontak.filter((k) => k.nomor && !ada.has(k.nomor)).map((k) => ({ ...baru(), nama: k.nama, nomor: k.nomor }));
-        pesan(tambah.length ? "📇 " + tambah.length + " kontak ditambahkan — isi jabatannya" : "Kontak itu sudah ada di daftar", tambah.length ? "info" : "warn");
-        return [...p, ...tambah];
-      });
+      const h = gabungKontak(daftar || [], kontak, baru);
+      const tanpa = kontak.filter((k) => !k.jabatan).length;
+      setDaftar(h.daftar);
+      setBedaNomor(h.beda);
+      pesan(h.tambah || h.lengkap ? "📇 " + [h.tambah && h.tambah + " ditambahkan", h.lengkap && h.lengkap + " dilengkapi"].filter(Boolean).join(", ") +
+        (tanpa ? ". Isi jabatan yang kosong" : "") + ". Periksa, lalu tekan Simpan" : "Kontak itu sudah ada di daftar", h.tambah || h.lengkap ? "info" : "warn");
       return;
     }
     const k = kontak[0];
@@ -65,6 +66,7 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
   // Otomatis Kontak di atas keyboard dapat mengisi kolom nama & nomor
   // (keduanya bertanda autocomplete) dari kontak yang dipilih.
   const [bantuIOS, setBantuIOS] = useState(false);
+  const [bedaNomor, setBedaNomor] = useState([]);
   const fokusNama = (k) => setTimeout(() => { const el = document.getElementById("bp-nama-" + k); if (el) el.focus(); }, 60);
   const dariKontak = async (ke) => {
     sasaran.current = ke;
@@ -91,6 +93,7 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
   const ubah = (i, medan, nilai) => setDaftar((p) => p.map((x, j) => (j === i ? { ...x, [medan]: nilai } : x)));
   const geser = (i, arah) => setDaftar((p) => {
     const j = i + arah; if (j < 0 || j >= p.length) return p;
+    if (p[i].sebutan.trim() && p[j].sebutan.trim() && jenjangJabatan(p[i].sebutan) !== jenjangJabatan(p[j].sebutan)) return p;   // urutan antarjenjang tetap
     const n = [...p]; [n[i], n[j]] = [n[j], n[i]]; return n;
   });
   const bersih = (daftar || []).map(({ _k, ...p }) => p);
@@ -181,7 +184,14 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             <button onClick={() => setDaftar((x) => [...x, baru()])} style={{ padding: "8px 12px", borderRadius: 9, border: "1.5px dashed #CBD5E1", background: "white", color: "#334155", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>+ Tambah pejabat</button>
             <button onClick={() => dariKontak("baru")} style={{ padding: "8px 12px", borderRadius: 9, border: "1.5px solid #93C5FD", background: "#EFF6FF", color: "#1D4ED8", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>📇 Tambah dari kontak HP</button>
+            <button onClick={() => { sasaran.current = "baru"; berkas.current && berkas.current.click(); }} style={{ gridColumn: "1 / -1", padding: "8px 12px", borderRadius: 9, border: "1.5px solid #93C5FD", background: "#EFF6FF", color: "#1D4ED8", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>📄 Impor berkas kontak (.vcf)</button>
           </div>
+          <div style={{ fontSize: 12.5, color: "#475569", lineHeight: 1.5 }}>
+            Pilihan perwakilan dikelompokkan menurut jenjang jabatan, dari Sekretaris Daerah sampai Kepala Bagian. Tombol ↑ ↓ mengatur urutan di dalam satu jenjang.
+          </div>
+          {bedaNomor.length > 0 && <div style={{ fontSize: 12.5, color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 9, padding: "8px 10px", lineHeight: 1.55 }}>
+            Nomor di berkas berbeda dengan yang tersimpan untuk: <b>{bedaNomor.join("; ")}</b>. Nomor yang tersimpan dipertahankan; ubah sendiri bila yang di berkas lebih benar.
+          </div>}
           <div style={{ fontSize: 11.5, color: "#64748B", lineHeight: 1.5 }}>
             {bisaPilihKontak()
               ? "📇 membuka daftar kontak HP ini; hanya kontak yang Bapak/Ibu pilih yang diambil. Nomor baru tersimpan setelah menekan Simpan."
