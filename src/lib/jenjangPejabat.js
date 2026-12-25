@@ -48,6 +48,11 @@ export const jabatanBaku = (s) => rapi(s).replace(/\bkesra\b/g, "kesejahteraan r
   .replace(/\badministrasi pembangunan\b/g, "pembangunan").replace(/^kabag\b/, "kepala bagian").replace(/^kadis\b/, "kepala dinas")
   .replace(/[.,]/g, "").replace(/\s+/g, " ").trim();
 
+/** Isi satu baris dari satu kontak: nomor diperbarui, jabatan dan nama hanya bila masih kosong. */
+export const isiBaris = (x, k) => ({ ...x, nomor: k.nomor || x.nomor,
+  nama: String(x.nama || "").trim() ? x.nama : (k.nama || ""),
+  sebutan: String(x.sebutan || "").trim() ? x.sebutan : (k.jabatan || "") });
+
 /**
  * Gabungkan kontak impor ke daftar Buku Pejabat. Baris yang sudah ada tidak
  * ditimpa: sebutannya dipakai mencocokkan WA otomatis, dan nomornya bisa jadi

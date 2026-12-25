@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { JENJANG, jenjangJabatan, urutJenjang, kelompokPejabat, gabungKontak } from "../lib/jenjangPejabat.js";
+import { JENJANG, jenjangJabatan, urutJenjang, kelompokPejabat, gabungKontak, isiBaris } from "../lib/jenjangPejabat.js";
 import { bacaVCard } from "../lib/kontakHP.js";
 
 const ke = (s: string) => JENJANG[jenjangJabatan(s)];
@@ -34,6 +34,11 @@ describe("impor kontak ke Buku Pejabat", () => {
     expect(h.daftar.map((x: any) => [x.sebutan, x.nama, x.nomor])).toEqual([["Sekretaris Daerah", "C", "08120000003"],
       ["Asisten Pemerintahan dan Kesra", "A", "08120000009"], ["Asisten Perekonomian dan Pembangunan", "B", "08120000002"]]);
     expect([h.tambah, h.lengkap, h.beda]).toEqual([1, 2, ["Asisten Pemerintahan dan Kesra"]]);
+  });
+  it("satu baris: jabatan terisi bila kosong, tidak menimpa yang sudah ada", () => {
+    const k = { nama: "C", nomor: "08120000003", jabatan: "Kepala Dinas A" };
+    expect(isiBaris(baru(), k)).toMatchObject({ sebutan: "Kepala Dinas A", nama: "C", nomor: "08120000003" });
+    expect(isiBaris(baru("Sekda"), k).sebutan).toBe("Sekda");
   });
   it("mengimpor ulang berkas yang sama tidak mengubah apa pun", () => {
     const k = [{ nama: "C", nomor: "08120000003", jabatan: "Sekretaris Daerah" }];
