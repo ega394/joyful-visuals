@@ -13,7 +13,9 @@
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { useTombolKembali } from "../lib/kembali.js";
-import { pejabatPerwakilan } from "../lib/sebutan.js";
+import { pilihanPerwakilan, useStatusDisposisi } from "../lib/statusDisposisi.js";
+import { BATAS_DAFTAR_PENDEK } from "../lib/jenjangPejabat.js";
+import DaftarPejabat from "./DaftarPejabat.jsx";
 
 
 const NAVY = "#0A1628";
@@ -52,19 +54,34 @@ export function TigaTombolKehadiran({ onHadir, onTidakHadir, onDiwakilkan, gelap
  * Lembar "Diwakilkan kepada siapa?".
  *   untukWaliKota : tampilkan pilihan Wakil Wali Kota paling atas
  *   onPilih(nama, { keWawali }) : dipanggil saat pimpinan menekan Kirim
+ *   subjudul      : pengganti nama acara;  peringatan(nama) : catatan di bawah nama yang diketik
+ * Pejabatnya dari Buku Pejabat, dikelompokkan menurut jenjang jabatan.
  */
-export function LembarPerwakilan({ ev, untukWaliKota, onPilih, onTutup }) {
+export function LembarPerwakilan({ ev, untukWaliKota, onPilih, onTutup, subjudul = "", peringatan = null }) {
   const [pilih, setPilih] = useState("");
   const [lain, setLain] = useState("");
   useTombolKembali(onTutup);
+  useStatusDisposisi();   // daftar ikut berubah begitu Buku Pejabat termuat
 
-  const opsi = [
-    ...(untukWaliKota ? [{ nama: "Wakil Wali Kota", ikon: "👤" }] : []),
-    ...pejabatPerwakilan().map((nama) => ({ nama, ikon: "🏛️" })),
-    { nama: "__lain__", label: "Pejabat lain…", ikon: "✏️" },
-  ];
+  const panjang = pilihanPerwakilan().length > BATAS_DAFTAR_PENDEK;   // tombol kirim tetap terlihat
   const akhir = pilih === "__lain__" ? lain.trim() : pilih;
   const kirim = () => { if (akhir) onPilih(akhir, { keWawali: akhir === "Wakil Wali Kota" && untukWaliKota }); };
+
+  const tombol = (o) => {
+    const aktif = pilih === o.nama;
+    return (
+      <button key={o.nama} type="button" onClick={() => setPilih(o.nama)} aria-pressed={aktif}
+        style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 58, padding: "10px 14px", borderRadius: 14, textAlign: "left", cursor: "pointer", fontFamily: "inherit",
+          border: "2px solid " + (aktif ? "#7C3AED" : "#E2E8F0"), background: aktif ? "#F5F3FF" : "white" }}>
+        <span style={{ fontSize: 22, width: 28, textAlign: "center", flexShrink: 0 }}>{o.ikon}</span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: 16, fontWeight: 700, color: NAVY }}>{o.label || o.nama}</span>
+          {o.ket && <span style={{ display: "block", fontSize: 12.5, color: "#64748B", marginTop: 2 }}>{o.ket}</span>}
+        </span>
+        <span style={{ width: 24, height: 24, borderRadius: 12, flexShrink: 0, border: "2px solid " + (aktif ? "#7C3AED" : "#CBD5E1"), background: aktif ? "#7C3AED" : "white", color: "white", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 900 }}>{aktif ? "✓" : ""}</span>
+      </button>
+    );
+  };
 
   return createPortal(
     <div onClick={(e) => { e.stopPropagation(); onTutup(); }}
@@ -73,30 +90,21 @@ export function LembarPerwakilan({ ev, untukWaliKota, onPilih, onTutup }) {
         style={{ background: "white", width: "100%", maxWidth: 520, borderRadius: "22px 22px 0 0", padding: "10px 18px", paddingBottom: "max(16px, env(safe-area-inset-bottom))", maxHeight: "92vh", overflowY: "auto", boxShadow: "0 -8px 30px rgba(0,0,0,0.2)" }}>
         <div style={{ width: 44, height: 5, borderRadius: 3, background: "#CBD5E1", margin: "0 auto 14px" }} />
         <div style={{ fontSize: 20, fontWeight: 800, color: NAVY }}>Diwakilkan kepada siapa?</div>
-        <div style={{ fontSize: 14, color: "#64748B", marginTop: 4, lineHeight: 1.45 }}>{ev.namaAcara}</div>
+        <div style={{ fontSize: 14, color: "#64748B", marginTop: 4, lineHeight: 1.45 }}>{subjudul || (ev && ev.namaAcara)}</div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8, margin: "16px 0 12px" }}>
-          {opsi.map((o) => {
-            const aktif = pilih === o.nama;
-            return (
-              <button key={o.nama} type="button" onClick={() => setPilih(o.nama)} aria-pressed={aktif}
-                style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 58, padding: "10px 14px", borderRadius: 14, textAlign: "left", cursor: "pointer", fontFamily: "inherit",
-                  border: "2px solid " + (aktif ? "#7C3AED" : "#E2E8F0"), background: aktif ? "#F5F3FF" : "white" }}>
-                <span style={{ fontSize: 22, width: 28, textAlign: "center", flexShrink: 0 }}>{o.ikon}</span>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: "block", fontSize: 16, fontWeight: 700, color: NAVY }}>{o.label || o.nama}</span>
-                  {o.ket && <span style={{ display: "block", fontSize: 12.5, color: "#64748B", marginTop: 2 }}>{o.ket}</span>}
-                </span>
-                <span style={{ width: 24, height: 24, borderRadius: 12, flexShrink: 0, border: "2px solid " + (aktif ? "#7C3AED" : "#CBD5E1"), background: aktif ? "#7C3AED" : "white", color: "white", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 900 }}>{aktif ? "✓" : ""}</span>
-              </button>
-            );
-          })}
+          {untukWaliKota && tombol({ nama: "Wakil Wali Kota", ikon: "👤" })}
+          <DaftarPejabat daftar={pilihanPerwakilan()} nilai={pilih} tombol={(nama) => tombol({ nama, ikon: "🏛️" })} />
+          {tombol({ nama: "__lain__", label: "Pejabat lain…", ikon: "✏️" })}
         </div>
         {pilih === "__lain__" && (
-          <input autoFocus value={lain} onChange={(e) => setLain(e.target.value.slice(0, 80))} placeholder="Ketik nama atau jabatan pejabat…"
+          <input autoFocus value={lain} onChange={(e) => setLain(e.target.value.slice(0, 120))} placeholder="Ketik nama atau jabatan pejabat…"
             style={{ width: "100%", boxSizing: "border-box", padding: "14px", borderRadius: 12, border: "2px solid #C4B5FD", fontSize: 16, fontFamily: "inherit", marginBottom: 12 }} />
         )}
 
+        {pilih === "__lain__" && peringatan && akhir && <div style={{ marginBottom: 12 }}>{peringatan(akhir)}</div>}
+
+        <div style={panjang ? { position: "sticky", bottom: "calc(-1 * max(16px, env(safe-area-inset-bottom)))", margin: "0 -18px", padding: "8px 18px", paddingBottom: "max(16px, env(safe-area-inset-bottom))", marginBottom: "calc(-1 * max(16px, env(safe-area-inset-bottom)))", background: "white", boxShadow: "0 -10px 12px -8px rgba(10,22,40,0.12)" } : undefined}>
         <button type="button" onClick={kirim} disabled={!akhir}
           style={{ width: "100%", minHeight: 56, borderRadius: 14, border: "none", fontSize: 16, fontWeight: 800, fontFamily: "inherit", cursor: akhir ? "pointer" : "default",
             background: akhir ? "linear-gradient(135deg,#7C3AED,#6D28D9)" : "#E2E8F0", color: akhir ? "white" : "#94A3B8" }}>
@@ -106,6 +114,7 @@ export function LembarPerwakilan({ ev, untukWaliKota, onPilih, onTutup }) {
           style={{ width: "100%", minHeight: 48, marginTop: 8, borderRadius: 14, border: "none", background: "none", color: "#64748B", fontSize: 15, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>
           Batal
         </button>
+        </div>
       </div>
     </div>,
     document.body

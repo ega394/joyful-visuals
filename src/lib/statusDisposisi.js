@@ -7,6 +7,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { sesiFetch } from "../roomAuth";
+import { pejabatPerwakilan } from "./sebutan.js";
 import { normalSebutan, tugasTerusan, kabarDariLog, kabarDariJejak, jawabanPejabat, JEDA_BAWAAN_MENIT } from "./teruskanDisposisi.js";
 
 let keadaan = { dimuat: false, otomatis: false, jeda: JEDA_BAWAAN_MENIT, buku: [], kiriman: [], jawaban: [] };
@@ -74,6 +75,8 @@ export function useStatusDisposisi() {
 
 /** Sebutan pejabat aktif di Buku Pejabat (untuk pilihan perwakilan). */
 export const sebutanBuku = () => keadaan.buku.map((b) => b.sebutan);
+/** Pilihan perwakilan: isi Buku Pejabat, atau daftar bawaan bila buku kosong/belum termuat. */
+export const pilihanPerwakilan = () => { const b = sebutanBuku(); return b.length ? b : pejabatPerwakilan(); };
 
 const KODE_SAMPAI = ["dibaca", "sampai", "terkirim"];
 const kodeKiriman = (state) => {

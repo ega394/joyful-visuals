@@ -28,12 +28,13 @@ export function rapikanNomor(n) {
 }
 const nomorHP = (n) => /^08\d{7,12}$/.test(n);
 
-/** Satu kontak → { nama, nomor (pilihan utama), lain: [nomor lain] }, atau null. */
-export function ringkasKontak(nama, telepon) {
+/** Satu kontak → { nama, nomor (pilihan utama), lain: [nomor lain], jabatan (bila ada) }, atau null. */
+export function ringkasKontak(nama, telepon, jabatan = "") {
   const semua = [...new Set((telepon || []).map(rapikanNomor).filter(Boolean))];
   if (!semua.length && !String(nama || "").trim()) return null;
   const urut = [...semua.filter(nomorHP), ...semua.filter((n) => !nomorHP(n))];
-  return { nama: String(nama || "").replace(/\s+/g, " ").trim(), nomor: urut[0] || "", lain: urut.slice(1) };
+  return { nama: String(nama || "").replace(/\s+/g, " ").trim(), nomor: urut[0] || "", lain: urut.slice(1),
+    ...(String(jabatan).trim() ? { jabatan: String(jabatan).replace(/\s+/g, " ").trim() } : {}) };
 }
 
 /** Buka daftar kontak HP (Android). `banyak` = boleh memilih beberapa sekaligus. */
@@ -50,11 +51,12 @@ export function bacaVCard(teks) {
   const nilai = (b) => b.slice(b.indexOf(":") + 1).replace(/\\,/g, ",").replace(/\\;/g, ";").trim();
   for (const b of baris) {
     const kunci = b.slice(0, b.indexOf(":")).toUpperCase().replace(/^ITEM\d+\./, "");
-    if (/^BEGIN:VCARD/i.test(b)) kini = { fn: "", n: "", tel: [] };
-    else if (/^END:VCARD/i.test(b)) { if (kini) { const k = ringkasKontak(kini.fn || kini.n, kini.tel); if (k) out.push(k); } kini = null; }
+    if (/^BEGIN:VCARD/i.test(b)) kini = { fn: "", n: "", title: "", tel: [] };
+    else if (/^END:VCARD/i.test(b)) { if (kini) { const k = ringkasKontak(kini.fn || kini.n, kini.tel, kini.title); if (k) out.push(k); } kini = null; }
     else if (!kini || b.indexOf(":") < 0) continue;
     else if (kunci === "FN" || kunci.startsWith("FN;")) kini.fn = nilai(b);
     else if (kunci === "N" || kunci.startsWith("N;")) kini.n = nilai(b).split(";").filter(Boolean).reverse().join(" ");
+    else if (kunci === "TITLE" || kunci.startsWith("TITLE;")) kini.title = nilai(b);
     else if (kunci === "TEL" || kunci.startsWith("TEL;")) kini.tel.push(nilai(b).replace(/^tel:/i, ""));
   }
   return out;
