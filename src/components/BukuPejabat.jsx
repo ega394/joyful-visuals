@@ -10,7 +10,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { pejabatPerwakilan } from "../lib/sebutan.js";
 import { segarkanStatus } from "../lib/statusDisposisi.js";
-import { gabungKontak, urutJenjang, jenjangJabatan } from "../lib/jenjangPejabat.js";
+import { gabungKontak, isiBaris, urutJenjang, jenjangJabatan } from "../lib/jenjangPejabat.js";
 import { bisaPilihKontak, pilihKontak, bacaVCard, rapikanNomor, iPhone } from "../lib/kontakHP.js";
 
 const NAVY = "#0A1628";
@@ -59,7 +59,7 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
       return;
     }
     const k = kontak[0];
-    setDaftar((p) => p.map((x, j) => (j === ke ? { ...x, nomor: k.nomor || x.nomor, nama: x.nama.trim() ? x.nama : k.nama } : x)));
+    setDaftar((p) => p.map((x, j) => (j === ke ? isiBaris(x, k) : x)));
     pesan("📇 " + (k.nama || "Kontak") + " · " + (k.nomor || "tanpa nomor") + (k.lain.length ? " (nomor lain: " + k.lain.join(", ") + ")" : ""), "info");
   };
   // iPhone: Safari belum membuka daftar kontak lewat tombol, tetapi Isi
@@ -192,6 +192,9 @@ export default function BukuPejabat({ ambil, showT, kotak, isMobile }) {
           {bedaNomor.length > 0 && <div style={{ fontSize: 12.5, color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 9, padding: "8px 10px", lineHeight: 1.55 }}>
             Nomor di berkas berbeda dengan yang tersimpan untuk: <b>{bedaNomor.join("; ")}</b>. Nomor yang tersimpan dipertahankan; ubah sendiri bila yang di berkas lebih benar.
           </div>}
+          <div style={{ fontSize: 12.5, color: "#475569", lineHeight: 1.5 }}>
+            Supaya <b>jabatan ikut terisi</b>, pakai 📄 Impor berkas kontak (.vcf). Daftar kontak HP hanya memberi nama dan nomor.
+          </div>
           <div style={{ fontSize: 11.5, color: "#64748B", lineHeight: 1.5 }}>
             {bisaPilihKontak()
               ? "📇 membuka daftar kontak HP ini; hanya kontak yang Bapak/Ibu pilih yang diambil. Nomor baru tersimpan setelah menekan Simpan."
