@@ -63,7 +63,7 @@ export function buatBasis(tabel, { url = "https://contoh.supabase.co", kunciLaya
       if (pilih !== "*") hasil = hasil.map((b) => Object.fromEntries(pilih.split(",").map((k) => {
         const [alias, jalur] = k.includes(":") ? k.split(":") : [k, k]; return [alias, ambilJalur(b, jalur) ?? null];
       })));
-      return jawab(hasil, 200, { "content-range": (hasil.length ? dari + "-" + (dari + hasil.length - 1) : "*") + "/" + total });
+      return jawab(hasil, /count=exact/.test(h.get("prefer") || "") && hasil.length < total ? 206 : 200, { "content-range": (hasil.length ? dari + "-" + (dari + hasil.length - 1) : "*") + "/" + total });
     }
     const badan = o.body ? JSON.parse(o.body) : null;
     if (m === "POST") {

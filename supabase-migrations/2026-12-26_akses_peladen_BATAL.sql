@@ -1,26 +1,31 @@
--- Pembatalan 2026-12-26_akses_peladen.sql. Pakai HANYA bila aplikasi harus
--- dikembalikan ke versi sebelum perubahan akses peladen.
+-- Pembatalan 2026-12-26_akses_peladen.sql (tahap 1 dan 2). Mengembalikan izin
+-- persis seperti yang dicatat tahap 1.
 --
--- Akun yang sandinya sudah tersimpan dalam bentuk baru tidak dikenali versi
--- lama; pemiliknya perlu "Lupa password" atau reset oleh superadmin. Jumlahnya
+-- Bila hanya tahap 1 yang pernah dijalankan, tidak ada sandi yang berubah.
+-- Bila tahap 2 sudah berjalan: akun yang sudah masuk sesudahnya tetap bisa
+-- dipakai di versi baru, tetapi tidak dikenali versi lama aplikasi. Jumlahnya
 -- tampil di hasil akhir.
 
 begin;
+set local lock_timeout = '5s';
 
 do $$
 declare
-  catatan jsonb := (select nilai from public.pengaturan_aplikasi where kunci = 'akses_peladen');
+  catatan jsonb := (select nilai from public.pengaturan_aplikasi where kunci = 'akses_peladen_catatan');
   n text; p jsonb;
 begin
   if catatan is null then raise notice 'Migrasi akses peladen belum pernah dijalankan.'; return; end if;
 
+  for p in select distinct x from jsonb_array_elements(catatan->'hak') x loop
+    if to_regclass(format('public.%I', p->>'tabel')) is not null then
+      execute format('grant %s on public.%I to %I', p->>'hak', p->>'tabel', p->>'peran');
+    end if;
+  end loop;
   for n in select distinct jsonb_array_elements_text(catatan->'tanpa_rls') loop
     if to_regclass(format('public.%I', n)) is not null then
       execute format('alter table public.%I disable row level security', n);
-      execute format('grant select, insert, update, delete on public.%I to anon, authenticated', n);
     end if;
   end loop;
-  grant select on public.pengaturan_aplikasi, public.rooms to anon, authenticated;
 
   for p in select * from jsonb_array_elements(catatan->'kebijakan') loop
     if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = p->>'nama') then
@@ -30,7 +35,7 @@ begin
     end if;
   end loop;
 
-  delete from public.pengaturan_aplikasi where kunci = 'akses_peladen';
+  delete from public.pengaturan_aplikasi where kunci in ('akses_peladen', 'akses_peladen_catatan');
 end $$;
 
 commit;
