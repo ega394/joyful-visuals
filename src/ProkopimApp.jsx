@@ -680,31 +680,15 @@ async function verifyPassword(plain,hash){
 async function hashPassword(plain){
   return "$sha256$"+await sha256(plain);
 }
-const DEFAULT_USERS=[
-  {username:"walikota",      password:"WK@2025",      role:"walikota",      nama:"Wali Kota Tarakan",                jabatan:"Wali Kota Tarakan"},
-  {username:"wakilwalikota", password:"WWK@2025",     role:"wakilwalikota", nama:"Wakil Wali Kota Tarakan",          jabatan:"Wakil Wali Kota Tarakan"},
-  {username:"ajudan_wk",     password:"Ajudan@2025",  role:"ajudan_walikota",     nama:"Ajudan Wali Kota",          jabatan:"Ajudan Wali Kota"},
-  {username:"ajudan_wwk",    password:"Ajudan@2025",  role:"ajudan_wakilwalikota",nama:"Ajudan Wakil Wali Kota",    jabatan:"Ajudan Wakil Wali Kota"},
-  {username:"timkom",        password:"Timkom@2025",  role:"timkom",        nama:"Tim Komunikasi & Dokumentasi",     jabatan:"Tim Komunikasi & Dokumentasi Pimpinan"},
-  {username:"staf",          password:"Staf@2025",    role:"staf",          nama:"Staf Protokol",                    jabatan:"Staf Protokol"},
-  {username:"kasubbag_protokol",      password:"Ksbg@2025",    role:"kasubbag_protokol",      nama:"Kasubbag Protokol",                jabatan:"Kasubbag Protokol"},
-  {username:"kasubbag_komdokpim",password:"Kdp@2025",    role:"kasubbag_komdokpim",nama:"Kasubbag Komdokpim",           jabatan:"Kasubbag Komunikasi dan Pendokumentasian Tugas Pimpinan"},
-  {username:"kabag",         password:"Kabag@2025",   role:"kabag",         nama:"Kabag Protokol & Komunikasi",      jabatan:"Kepala Bagian Protokol & Komunikasi Pimpinan"},
-  {username:"admin_rk",      password:"AdminRK@2025", role:"admin_rk",      nama:"Admin Rencana Kegiatan",           jabatan:"Admin Rencana Kegiatan Pimpinan"},
-  {username:"admin_undangan",password:"AdminUnd@2025",role:"admin_undangan",nama:"Admin Generator Undangan",          jabatan:"Admin Surat dan Undangan Pimpinan"},
-  {username:"walpri",        password:"Walpri@2025",  role:"walpri",        nama:"Walpri",                           jabatan:"Pengawal Pribadi Pimpinan"},
-];
 // Daftar akun datang dari peladen sesudah masuk, tanpa sandi atau token.
-// DEFAULT_USERS (sandinya tertulis di kode publik) hanya untuk mode lokal
-// tanpa basis data.
 const tanpaSandi=u=>{const{password,otp_code,otp_expires,session_token,session_expires,...x}=u;return x;};
 function loadUsers(){
   if(_usersCache)return _usersCache;
   try{
     const s=localStorage.getItem("jp_users");
-    if(!s)return SUPA_OK?[]:DEFAULT_USERS;
+    if(!s)return [];
     return SUPA_OK?JSON.parse(s).map(tanpaSandi):JSON.parse(s);
-  }catch{return SUPA_OK?[]:DEFAULT_USERS;}
+  }catch{return [];}
 }
 /** Pasang daftar akun terbaru; salinannya dipakai saat perangkat luring. */
 function saveUsers(u){
