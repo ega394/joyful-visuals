@@ -27,6 +27,10 @@ const cocok = (nilai, syarat) => {
     default: throw new Error("syarat tidak dikenal: " + syarat);
   }
 };
+/** or=(jalur.op.nilai,jalur.op."nilai, berkoma") */
+const salahSatu = (baris, v) => (v.slice(1, -1).match(/(?:"[^"]*"|[^,"])+/g) || []).some((x) => {
+  const i = x.indexOf("."); return cocok(ambilJalur(baris, x.slice(0, i)), x.slice(i + 1).replace(/"/g, ""));
+});
 const KUNCI = { users: "username", pengaturan_aplikasi: "kunci", push_subscriptions: "endpoint" };
 
 export function buatBasis(tabel, { url = "https://contoh.supabase.co", kunciLayanan = "layanan", tiada = ["sesi"] } = {}) {
@@ -51,7 +55,7 @@ export function buatBasis(tabel, { url = "https://contoh.supabase.co", kunciLaya
     if (tiada.includes(nama)) return jawab({ code: "PGRST205", message: "Could not find the table 'public." + nama + "' in the schema cache" }, 404);
     const isi = (st.tabel[nama] ||= []);
     const saring = [...u.searchParams].filter(([k]) => !["select", "order", "limit", "offset", "on_conflict"].includes(k));
-    let hasil = isi.filter((b) => saring.every(([k, v]) => cocok(ambilJalur(b, k), v)));
+    let hasil = isi.filter((b) => saring.every(([k, v]) => (k === "or" ? salahSatu(b, v) : cocok(ambilJalur(b, k), v))));
     if (m === "GET" || m === "HEAD") {
       const total = hasil.length;
       const [kolom, arah] = (u.searchParams.get("order") || pk).split(",")[0].split(".");

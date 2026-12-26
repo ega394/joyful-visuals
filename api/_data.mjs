@@ -91,6 +91,7 @@ export function muatkan(isi, batas = BATAS_BALASAN) {
 const BUCKET_TULIS = ["undangan", "sambutan"];
 const JENIS_BERKAS = /^(application\/pdf|image\/(jpeg|png|webp|heic|heif|gif)|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|application\/octet-stream)$/;
 const BERKAS_MAKS = 25 * 1024 * 1024;
+const KOLOM_BERKAS = ["data->>undanganFile", "data->usulanEdit->>undanganFile", "data->>sambutanFile", "data->>sambutanDocx"];
 const jalurSah = (j) => /^[\w./()-]{1,300}$/.test(j) && !j.split("/").some((b) => b === "" || b === "." || b === "..");
 
 // ── Konsol superadmin ────────────────────────────────────────
@@ -424,6 +425,11 @@ export async function tanganiData(req, res, alat) {
       if (u.role === "mitra_kerja") throw galat(403, "Tidak berwenang.");
       let jalur = ""; try { jalur = decodeURIComponent(teks(body.jalur, 400)); } catch { /* ditolak di bawah */ }
       if (!BUCKET_TULIS.includes(body.bucket) || !jalurSah(jalur)) throw galat(400, "Berkas tidak dikenal.");
+      // Berkas yang masih dirujuk agenda mana pun tidak dihapus. Bila pemeriksaan
+      // ini gagal, galatnya menghentikan penghapusan.
+      const pola = enc('"*/object/public/' + body.bucket + "/" + teks(body.jalur, 400) + '*"');
+      const dipakai = await sbGet("jadwal?select=id&limit=1&or=(" + KOLOM_BERKAS.map((k) => k + ".like." + pola).join(",") + ")");
+      if (dipakai?.length) return { ok: true, masih_dipakai: true };
       const r = await fetchDB(SUPA_URL + "/storage/v1/object/" + body.bucket + "/" + jalur, { method: "DELETE", headers: H() });
       if (!r.ok && r.status !== 404 && r.status !== 400) throw new Error("hapus berkas: " + r.status);
       audit(u, "berkas.hapus", body.bucket + "/" + jalur);

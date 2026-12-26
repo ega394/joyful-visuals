@@ -234,6 +234,22 @@ describe("konsol superadmin dan berkas", () => {
     for (const jalur of ["../users", "a/%2e%2e/b", "", "a//b"])
       expect((await op("data_berkas_hapus", { isi: { bucket: "undangan", jalur }, token: t })).status).toBe(400);
   });
+  it("berkas yang masih dirujuk agenda mana pun tidak dihapus", async () => {
+    const t = await masuk("staf1"), alamat = (b: string, j: string) => "https://contoh.supabase.co/storage/v1/object/public/" + b + "/" + j;
+    const hapus = async (bucket: string, jalur: string) => {
+      const r = await op("data_berkas_hapus", { isi: { bucket, jalur }, token: t });
+      return [r.status, !!r.d.masih_dipakai, basis.berkas.get("/storage/v1/object/" + bucket + "/" + jalur) === "DELETE"];
+    };
+    basis.tabel.jadwal.push(
+      { id: 901, data: { undanganFile: alamat("undangan", "901/1_a(1).pdf") } },
+      { id: 902, data: { undanganFile: null, usulanEdit: { undanganFile: alamat("undangan", "902/2_b.pdf") } } },
+      { id: 903, data: { sambutanFile: alamat("sambutan", "903/pdf/3.pdf"), sambutanDocx: alamat("sambutan", "903/docx/3.docx") } });
+    for (const [b, j] of [["undangan", "901/1_a(1).pdf"], ["undangan", "902/2_b.pdf"], ["sambutan", "903/pdf/3.pdf"], ["sambutan", "903/docx/3.docx"]])
+      expect(await hapus(b, j)).toEqual([200, true, false]);
+    expect(await hapus("undangan", "901/1_lama.pdf")).toEqual([200, false, true]);
+    basis.tabel.jadwal = basis.tabel.jadwal.filter((x: any) => x.id !== 901);
+    expect(await hapus("undangan", "901/1_a(1).pdf")).toEqual([200, false, true]);
+  });
   it("mode struktur terbuka untuk halaman publik, tanpa rinciannya", async () => {
     expect((await op("data_mode")).d).toEqual({ mode: "bagian_umum" });
     expect((await op("data_setelan")).status).toBe(401);

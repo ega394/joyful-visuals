@@ -36,6 +36,7 @@ const JamKerjaTim = React.lazy(() => imporSegar(() => import("./components/JamKe
 // Editor naskah sambutan (membawa TipTap) — dimuat hanya saat dibuka.
 const EditorNaskah = React.lazy(() => imporSegar(() => import("./components/EditorNaskah.jsx")));
 import { clearAdminToken, adminFetch, sesiFetch, setPenggunaSesi, getPenggunaSesi, simpanTokenSesi } from "./roomAuth";
+import { undanganDitinggalkan, berkasTersimpan } from "./lib/berkasAgenda.js";
 import { mintaPeladen, mintaPublik, pulihkanSesi, ambilJadwal, simpanJadwal, hapusJadwal, unggahBerkas, hapusBerkas, PESAN_SAMBUNGAN } from "./lib/dataPeladen.js";
 import { passkeyDidukung, dibatalkan, konfigMasuk, masukPasskey, daftarPasskey, daftarCaraMasuk, hapusPasskey, putuskanGoogle, pasangTombolGoogle } from "./lib/caraMasuk.js";
 import { JADWAL_STATUS } from "./lib/statusColors.js";
@@ -967,15 +968,11 @@ function hitungDiffUsulan(ev,usulan){
     .map(({key,label,dari,ke})=>({key,label,dari,ke}));
 }
 
-// Membuang satu berkas undangan dari penyimpanan, dengan tiga pengaman:
-// tidak menghapus bila tautannya sama dengan yang masih dipakai, bila
-// kosong, atau bila berupa base64/blob (bukan berkas di Supabase Storage).
-// Kegagalan hapus sengaja tidak menghentikan alur — berkas menganggur jauh
-// lebih ringan akibatnya daripada persetujuan yang batal di tengah jalan.
-function buangBerkasUsulan(url,masihDipakai){
-  if(!url||url===masihDipakai)return;
-  if(typeof url!=="string"||!url.includes("supabase.co"))return;
-  storageDelete("undangan",url).catch(e=>console.warn("Sisa berkas undangan:",e?.message||e));
+// Membuang undangan yang tidak lagi dirujuk agenda. Dipanggil SESUDAH agenda
+// tersimpan (lihat src/lib/berkasAgenda.js). Kegagalan hapus sengaja tidak
+// menghentikan alur: berkas menganggur jauh lebih ringan akibatnya.
+function buangUndanganLama(lama,baru){
+  undanganDitinggalkan(lama,baru).forEach(url=>storageDelete("undangan",url).catch(e=>console.warn("Sisa berkas undangan:",e?.message||e)));
 }
 
 /**
@@ -6967,9 +6964,6 @@ function UsulanEditKasubbag({ev,upd,showT,askConfirm,rejectTexts,setRT,user}){
           const catatan=(rejectTexts[ev.id+"_kass_edit"]||"").trim();
           if(!catatan){showT("Tulis alasan penolakan dulu","warn");return;}
           askConfirm("Tolak Usulan Perubahan?","Usulan dibuang dan jadwal tetap tayang apa adanya. Admin RK dapat mengajukan usulan baru.",()=>{
-            // Berkas yang terlanjur diunggah untuk usulan ini jadi yatim
-            // begitu usulannya dibuang — ikut dibersihkan.
-            buangBerkasUsulan((ev.usulanEdit||{}).undanganFile,ev.undanganFile);
             upd(ev.id,{alurEdit:null,usulanEdit:null,alasanEdit:"",catatanEditKasubbag:catatan,catatanEditKabag:""});
             const _pengusul=loadUsers().find(u=>u.username===(ev.usulanEditOleh||ev.submittedBy));
             if(_pengusul?.noWA)sendWA({to:_pengusul.noWA,namaAcara:ev.namaAcara,tanggal:ev.tanggal,jam:ev.jam,jamSelesai:ev.jamSelesai,zona:ev.zona,
@@ -7015,9 +7009,6 @@ function UsulanEditKabag({ev,upd,showT,askConfirm,rejectTexts,setRT,user}){
               :"Data jadwal akan diperbarui dan langsung tayang dengan nilai baru.",
             ()=>{
               const patch={...usulan,alurEdit:null,usulanEdit:null,alasanEdit:"",catatanEditKasubbag:"",catatanEditKabag:""};
-              // Berkas undangan lama tidak lagi dirujuk siapa pun begitu usulan
-              // berlaku. Dibuang agar tidak menumpuk di penyimpanan.
-              buangBerkasUsulan(ev.undanganFile,usulan.undanganFile);
               if(waktuBerubah){
                 patch.statusWK=null;patch.statusWWK=null;
                 patch.perwakilanWK="";patch.perwakilanWWK="";
@@ -7043,7 +7034,6 @@ function UsulanEditKabag({ev,upd,showT,askConfirm,rejectTexts,setRT,user}){
           const alasan=(rejectTexts[ev.id+"_kabag_edit"]||"").trim();
           if(!alasan){showT("Tulis alasan penolakan dulu","warn");return;}
           askConfirm("Tolak Usulan Perubahan?","Usulan dibuang dan jadwal tetap tayang apa adanya. Admin RK dapat mengajukan usulan baru.",()=>{
-            buangBerkasUsulan((ev.usulanEdit||{}).undanganFile,ev.undanganFile);
             upd(ev.id,{alurEdit:null,usulanEdit:null,alasanEdit:"",catatanEditKabag:alasan,catatanEditKasubbag:""});
             const _pengusul=loadUsers().find(u=>u.username===(ev.usulanEditOleh||ev.submittedBy));
             if(_pengusul?.noWA)sendWA({to:_pengusul.noWA,namaAcara:ev.namaAcara,tanggal:ev.tanggal,jam:ev.jam,jamSelesai:ev.jamSelesai,zona:ev.zona,
@@ -7172,7 +7162,7 @@ function ExpandedDetail({ev,hariEv}){
             <a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(ev.lokasi)} target="_blank" rel="noopener noreferrer" style={{padding:"5px 10px",borderRadius:7,background:"#1a73e8",color:"white",textDecoration:"none",fontSize:13,fontWeight:700,flexShrink:0}}>Maps</a>
           </div>}
           <div style={{marginTop:4}}>
-            <UndanganBlock ev={ev} canEdit={role==="admin_rk"&&ev.alur!=="disetujui"} onUpload={(file,name)=>handleUndanganUpload(ev.id,file,name).then(()=>showT("Berkas undangan diupload"))} onRemove={()=>{if(ev.undanganFile&&!ev.undanganFile.startsWith("data:"))storageDelete("undangan",ev.undanganFile).catch(e=>console.warn("Sync:",e?.message||e));updAndSync(ev.id,{undanganFile:null,undanganNama:""}); }}/>
+            <UndanganBlock ev={ev} canEdit={role==="admin_rk"&&ev.alur!=="disetujui"} onUpload={(file,name)=>handleUndanganUpload(ev.id,file,name).then(()=>showT("Berkas undangan diupload"))} onRemove={()=>{updAndSync(ev.id,{undanganFile:null,undanganNama:""}); }}/>
           </div>
         </div>
         <div style={{display:"flex",gap:7,marginTop:8,flexWrap:"wrap"}}>
@@ -8724,7 +8714,7 @@ export default function App(){
       // WA otomatis ke pejabat: dipicu sesudah tersimpan, karena peladen
       // membaca ulang agenda dari basis data.
       const ubahWakil=!!(prev&&ev&&["wk","wwk"].some(pim=>kabarSespri({pim,dari:keadaanKehadiran(prev,pim),ke:keadaanKehadiran(ev,pim)})));
-      if(ev)dbUpsert(ev).then(()=>{if(keKalender)sinkronKalender(id);if(ubahWakil&&SUPA_OK)kirimOtomatis(id);}).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menyimpan ke server — perubahan mungkin belum tersimpan. Periksa koneksi.","error");});
+      if(ev)dbUpsert(ev).then(()=>{buangUndanganLama(prev,ev);if(keKalender)sinkronKalender(id);if(ubahWakil&&SUPA_OK)kirimOtomatis(id);}).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menyimpan ke server — perubahan mungkin belum tersimpan. Periksa koneksi.","error");});
       return next;
     });
   },[user,sinkronKalender]);
@@ -8732,7 +8722,7 @@ export default function App(){
     setConfirmDlg({title,body,onConfirm,confirmLabel,confirmColor});
   };
 
-  const deleteAndSync=useCallback((id)=>{setEvents(p=>{const ev=p.find(e=>e.id===id);if(ev?.sambutanFile&&!ev.sambutanFile.startsWith("data:"))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));if(ev?.undanganFile&&!ev.undanganFile.startsWith("data:"))storageDelete("undangan",ev.undanganFile).catch(e=>console.warn("Sync:",e?.message||e));(SUPA_OK?kabarAcaraBatal(ev):Promise.resolve()).then(()=>dbDelete(id)).then(()=>sinkronKalender(id)).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menghapus di server — coba lagi.","error");});return p.filter(e=>e.id!==id);});},[sinkronKalender]);
+  const deleteAndSync=useCallback((id)=>{setEvents(p=>{const ev=p.find(e=>e.id===id);(SUPA_OK?kabarAcaraBatal(ev):Promise.resolve()).then(()=>dbDelete(id)).then(()=>{sinkronKalender(id);buangUndanganLama(ev,null);if(berkasTersimpan(ev?.sambutanFile))storageDelete("sambutan",ev.sambutanFile).catch(e=>console.warn("Sync:",e?.message||e));}).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menghapus di server — coba lagi.","error");});return p.filter(e=>e.id!==id);});},[sinkronKalender]);
   // Pembatalan disetujui Kabag: baris tidak dihapus, hanya ditarik dari semua
   // layar. Pejabat yang mewakili dikabari LEBIH DULU, karena peladen membaca
   // agenda yang masih "disetujui".
@@ -9105,9 +9095,7 @@ const submit = async () => {
 
     if(editId!==null){
       const evSebelum=events.find(e=>e.id===editId);
-      // Berkas undangan yang digantikan tidak lagi dirujuk jadwal ini.
-      buangBerkasUsulan(evSebelum&&evSebelum.undanganFile,formDataToSave.undanganFile);
-      setEvents(p=>{const next=p.map(e=>e.id===editId?{...e,...formDataToSave}:e);const u=next.find(e=>e.id===editId);if(u)dbUpsert(u).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menyimpan ke server — perubahan mungkin belum tersimpan. Periksa koneksi.","error");});return next;});
+      setEvents(p=>{const next=p.map(e=>e.id===editId?{...e,...formDataToSave}:e);const u=next.find(e=>e.id===editId);if(u)dbUpsert(u).then(()=>buangUndanganLama(evSebelum,u)).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menyimpan ke server — perubahan mungkin belum tersimpan. Periksa koneksi.","error");});return next;});
       if(evSebelum?.alur==="ditolak"){
         upd(editId,{alur:"menunggu_kasubbag",catatanTolak:"",_requiresEdit:false});
         showT("Jadwal diperbaiki & dikirim ulang ke Kasubbag","ok");
