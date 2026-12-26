@@ -29,10 +29,9 @@
    mewakili Pimpinan. Buku ini dikelola Kabag Umum melalui menu **Monitor WA**.
 2. Nomor tidak ditampilkan kepada peran lain dan tidak dikirim ke perangkat pengguna.
 3. Pejabat ditambahkan dengan **+ Tambah pejabat**: dari kontak HP, berkas kontak, atau diketik.
-   - Pada iPhone, aktifkan dahulu: Pengaturan → Safari → Lanjutan → Feature Flags →
-     Contact Picker API.
-   - Bila fitur itu tidak tersedia, bagikan kontak sebagai berkas `.vcf` lalu unggah dengan
-     **📄 Impor berkas kontak (.vcf)**. Jabatan ikut terisi bila ada di berkas.
+   Untuk kontak HP di iPhone, aktifkan dahulu Pengaturan → Safari → Lanjutan → Feature Flags →
+   Contact Picker API. Bila fitur itu tidak tersedia, bagikan kontak sebagai berkas .vcf, lalu
+   unggah dengan **📄 Impor berkas kontak (.vcf)**. Jabatan ikut terisi bila ada di berkas.
 4. Pejabat tampil menurut jenjang jabatan, dari tertinggi ke terendah: Sekretaris Daerah,
    Asisten, Staf Ahli, Sekretaris DPRD dan Inspektur, Kepala Badan, Kepala Dinas dan Satpol PP,
    Direktur Rumah Sakit, Camat, lalu Kepala Bagian. Tombol **↑ ↓** mengatur urutan di
