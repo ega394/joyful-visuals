@@ -297,7 +297,7 @@ export default function MonitorWA({ ambil, isMobile, showT }) {
       {data?.lingkup === "eksternal" && <SaklarDisposisi ambil={ambil} showT={showT} kotak={kotak} />}
 
       {data?.lingkup === "semua" && <PanelGrupWA ambil={ambil} showT={showT} kotak={kotak} />}
-      {data?.lingkup === "semua" && <BukuPejabat ambil={ambil} showT={showT} kotak={kotak} isMobile={isMobile} />}
+      {data?.lingkup === "semua" && <BukuPejabat ambil={ambil} showT={showT} kotak={kotak} />}
 
       {data?.ulang?.jumlah > 0 && (
         <div style={{ ...kotak, background: "#FFFBEB", borderColor: "#FDE68A" }}>

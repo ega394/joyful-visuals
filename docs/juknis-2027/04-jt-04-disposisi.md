@@ -28,14 +28,14 @@
 1. Buku Pejabat berisi jabatan, nama, dan nomor WhatsApp pejabat yang dapat ditunjuk
    mewakili Pimpinan. Buku ini dikelola Kabag Umum melalui menu **Monitor WA**.
 2. Nomor tidak ditampilkan kepada peran lain dan tidak dikirim ke perangkat pengguna.
-3. Pejabat ditambahkan dengan **+ Tambah pejabat** atau **📇 Tambah dari kontak HP**.
+3. Pejabat ditambahkan dengan **+ Tambah pejabat**: dari kontak HP, berkas kontak, atau diketik.
    - Pada iPhone, aktifkan dahulu: Pengaturan → Safari → Lanjutan → Feature Flags →
      Contact Picker API.
    - Bila fitur itu tidak tersedia, bagikan kontak sebagai berkas `.vcf` lalu unggah dengan
      **📄 Impor berkas kontak (.vcf)**. Jabatan ikut terisi bila ada di berkas.
 4. Pejabat tampil menurut jenjang jabatan, dari tertinggi ke terendah: Sekretaris Daerah,
    Asisten, Staf Ahli, Sekretaris DPRD dan Inspektur, Kepala Badan, Kepala Dinas dan Satpol PP,
-   Direktur Rumah Sakit, Camat, lalu Kepala Bagian. **Naikkan/Turunkan** mengatur urutan di
+   Direktur Rumah Sakit, Camat, lalu Kepala Bagian. Tombol **↑ ↓** mengatur urutan di
    dalam satu jenjang.
 5. Buku Pejabat diperiksa ulang **setiap terjadi mutasi atau pelantikan**, dan paling sedikit
    **setiap 3 bulan**.

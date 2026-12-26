@@ -7,13 +7,15 @@
 //   2. Manajemen Data (jadwal, tamu, pending_regs)
 //   3. Backup & Restore (ZIP: DB + Storage) + Reset Storage — otorisasi ganda Kabag & Kasubbag Protokol
 //   4. Audit Log (siapa-melakukan-apa)
-//   5. Notifikasi & WA (pemakaian WA per jenis, status push per pengguna)
-//   6. System Info (counts, koneksi, env masked)
+//   5. Buku Pejabat (jabatan, nama, dan nomor WA pejabat yang dapat mewakili pimpinan)
+//   6. Notifikasi & WA (pemakaian WA per jenis, status push per pengguna)
+//   7. System Info (counts, koneksi, env masked)
 // ============================================================
 
 import React, { useState, useEffect, useCallback } from "react";
 import JSZip from "jszip";
 import PlhManagement from "../components/PlhManagement.jsx";
+import BukuPejabat from "../components/BukuPejabat.jsx";
 import StrukturOrganisasi from "../components/StrukturOrganisasi.jsx";
 import { aturKasubbagGabungan, kasubbagGabungan } from "../lib/plh.js";
 import { adminFetch } from "../roomAuth";
@@ -348,11 +350,12 @@ export default function SuperadminPage() {
           ["audit",  "Audit Log"],
           ["plh",    "Pelaksana Harian"],
           ["struktur", "Struktur Organisasi"],
+          ["buku",   "Buku Pejabat"],
           ["notif",  "Notifikasi & WA"],
           ["system", "System Info"],
         ].map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)}
-                  style={{ padding: "12px 16px", border: "none", background: "transparent",
+                  style={{ padding: "12px 16px", border: "none", background: "transparent", flexShrink: 0, whiteSpace: "nowrap",
                            cursor: "pointer", fontSize: 13, fontWeight: 700,
                            color: tab === k ? C.primary : C.muted,
                            borderBottom: "3px solid " + (tab === k ? C.primary : "transparent") }}>
@@ -371,7 +374,8 @@ export default function SuperadminPage() {
             dan belum sempat menunjuk pengampu sebelum cuti. */}
         {tab === "plh"    && <PlhManagement user={user} isMobile={false} />}
         {tab === "struktur" && <StrukturOrganisasi user={user} T={T} />}
-        {tab === "notif"  && <NotifTab user={user} />}
+        {tab === "buku"   && <BukuTab user={user} T={T} />}
+        {tab === "notif"  && <NotifTab user={user} T={T} />}
         {tab === "system" && <SystemTab user={user} T={T} />}
       </div>
 
@@ -1207,7 +1211,20 @@ async function ambilJson(path) {
   return r.json();
 }
 
-function NotifTab({ user }) {
+/** Buku Pejabat: sama dengan yang ada di Monitor WA, dibuka langsung sebagai tab. */
+function BukuTab({ user, T }) {
+  const ambil = useCallback((url, o) => adminFetch(user, url, o), [user]);
+  return (
+    <div>
+      <h2 style={{ marginTop: 0, marginBottom: 4, fontSize: 18 }}>Buku Pejabat</h2>
+      <BukuPejabat ambil={ambil} showT={T} kotak={{}} halaman />
+    </div>
+  );
+}
+
+function NotifTab({ user, T }) {
+  // Tetap sama antar-render: Monitor WA memuat ulang datanya bila fungsi ini berganti.
+  const ambil = useCallback((url, o) => adminFetch(user, url, o), [user]);
   const [wa, setWa] = useState(null);       // { baris } | { galat }
   const [orang, setOrang] = useState(null); // { users, subs } | { galat }
   const [hari, setHari] = useState(30);
@@ -1281,7 +1298,7 @@ function NotifTab({ user }) {
       <h2 style={{ marginTop: 0, fontSize: 18 }}>Notifikasi & WhatsApp</h2>
       <div style={{ background: "white", borderRadius: 10, border: "1px solid " + C.border, marginBottom: 14 }}>
         <React.Suspense fallback={<div style={{ padding: 16, color: C.muted }}>Memuat Monitor WA…</div>}>
-          <MonitorWA ambil={(url, o) => adminFetch(user, url, o)} />
+          <MonitorWA ambil={ambil} showT={T} />
         </React.Suspense>
       </div>
 

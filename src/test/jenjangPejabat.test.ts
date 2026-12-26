@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { JENJANG, jenjangJabatan, urutJenjang, kelompokPejabat, gabungKontak, isiBaris } from "../lib/jenjangPejabat.js";
+import { JENJANG, jenjangJabatan, urutJenjang, kelompokPejabat, gabungKontak, isiBaris, kelompokBuku } from "../lib/jenjangPejabat.js";
 import { bacaVCard } from "../lib/kontakHP.js";
 
 const ke = (s: string) => JENJANG[jenjangJabatan(s)];
@@ -18,6 +18,16 @@ describe("jenjang pejabat", () => {
   });
   it("pencarian menyaring kata demi kata", () => {
     expect(kelompokPejabat(["Kepala Dinas Kesehatan", "Kepala Dinas Sosial", "Asisten I"], "dinas sos")).toEqual([{ jenjang: 5, judul: JENJANG[5], isi: ["Kepala Dinas Sosial"] }]);
+  });
+});
+
+describe("daftar Buku Pejabat", () => {
+  const d = [baru("Asisten I"), { ...baru(), nama: "Fulan" }, { ...baru("Kepala Dinas Sosial"), nama: "Budi" }, baru("Sekretaris Daerah")];
+  it("berkelompok menurut jenjang, yang tanpa jabatan di atas, letak asalnya diingat", () => {
+    expect(kelompokBuku(d).map((k) => [k.judul, k.isi.map((x: any) => x.i)])).toEqual([["Belum ada jabatan", [1]], ["Sekretaris Daerah", [3]], ["Asisten", [0]], [JENJANG[5], [2]]]);
+  });
+  it("pencarian mencakup jabatan dan nama", () => {
+    expect(kelompokBuku(d, "budi sosial").flatMap((k) => k.isi.map((x: any) => x.i))).toEqual([2]);
   });
 });
 
