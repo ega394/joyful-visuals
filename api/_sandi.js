@@ -5,7 +5,7 @@
 //   $sha256$hex                 bentuk lama; tetap diterima saat masuk
 //
 // Bentuk baru baru ditulis sesudah pemilik menjalankan migrasi
-// 2026-12-26_akses_peladen.sql (penandanya di pengaturan_aplikasi). Sebelum itu
+// 2026-12-26_akses_peladen_2.sql (penandanya di pengaturan_aplikasi). Sebelum itu
 // versi aplikasi yang lama masih harus dapat memakai akun yang sama.
 //
 // CommonJS dan berawalan garis bawah: lihat kepala _sesi.js.
