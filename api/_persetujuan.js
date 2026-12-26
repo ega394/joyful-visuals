@@ -18,7 +18,7 @@
 
 // Sama dengan tanggal berlaku di src/pages/PrivasiPage.jsx (src/lib/persetujuan.js);
 // src/test/persetujuan.test.ts memastikan keduanya tidak bercabang.
-const VERSI_KEBIJAKAN = "13 Oktober 2026";
+const VERSI_KEBIJAKAN = "26 Desember 2026";
 
 const PESAN_TOLAK =
   "Centang persetujuan Kebijakan Privasi dan Ketentuan Penggunaan terlebih dahulu.";

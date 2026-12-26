@@ -4,4 +4,4 @@
 // publik. Peladen menyimpan versinya sendiri (api/_persetujuan.js) sebagai
 // bukti persetujuan; ubah keduanya bersamaan bila kebijakan diperbarui —
 // src/test/persetujuan.test.ts akan gagal bila keduanya berbeda.
-export const VERSI_KEBIJAKAN = "13 Oktober 2026";
+export const VERSI_KEBIJAKAN = "26 Desember 2026";
