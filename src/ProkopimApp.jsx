@@ -10483,6 +10483,7 @@ function AjudanDashboard({events, user, upd, showT, setDelegTarget, isMobile}){
     const forWWK = isAjWWK && (ev.untukPimpinan.includes("wakilwalikota")||ev.delegasiKeWWK);
     const needWK  = forWK  && !ev.statusWK && !ev.delegasiKeWWK;
     const needWWK = forWWK && !ev.statusWWK;
+    const wkDiwakilkan = ev.statusWK==="diwakilkan" && !ev.delegasiKeWWK;
     const urgent  = (tglAcara(ev)-now)<3*3600*1000 && tglAcara(ev)>now;
     const sudahMulai = tglAcara(ev,"08:00")<now;
     return (
@@ -10512,12 +10513,12 @@ function AjudanDashboard({events, user, upd, showT, setDelegTarget, isMobile}){
           {/* WWK */}
           {forWWK&&<div>
             {/* Info disposisi WK — ditampilkan ke ajudan WWK */}
-            {(ev.statusWK||ev.delegasiKeWWK)&&<div style={{background:ev.delegasiKeWWK?"#EDE9FE":ev.statusWK==="hadir"?"#F0FDF4":ev.statusWK==="tidak_hadir"?"#FFF1F2":"#F8FAFC",border:"1.5px solid "+(ev.delegasiKeWWK?"#7c3aed":ev.statusWK==="hadir"?"#6ee7b7":ev.statusWK==="tidak_hadir"?"#fca5a5":"#e2e8f0"),borderRadius:9,padding:"8px 12px",marginBottom:10,display:"flex",alignItems:"center",gap:8}}>
-              <span style={{fontSize:18,flexShrink:0}}>{ev.delegasiKeWWK?"↩":ev.statusWK==="hadir"?"✅":"❌"}</span>
+            {(ev.statusWK||ev.delegasiKeWWK)&&<div style={{background:wkDiwakilkan?"#F5F3FF":ev.delegasiKeWWK?"#EDE9FE":ev.statusWK==="hadir"?"#F0FDF4":ev.statusWK==="tidak_hadir"?"#FFF1F2":"#F8FAFC",border:"1.5px solid "+(wkDiwakilkan?"#C4B5FD":ev.delegasiKeWWK?"#7c3aed":ev.statusWK==="hadir"?"#6ee7b7":ev.statusWK==="tidak_hadir"?"#fca5a5":"#e2e8f0"),borderRadius:9,padding:"8px 12px",marginBottom:10,display:"flex",alignItems:"center",gap:8}}>
+              <span style={{fontSize:18,flexShrink:0,color:wkDiwakilkan?"#5B21B6":undefined,fontWeight:900}}>{wkDiwakilkan?"↪":ev.delegasiKeWWK?"↩":ev.statusWK==="hadir"?"✅":"❌"}</span>
               <div style={{flex:1}}>
                 <div style={{fontSize:12,fontWeight:800,color:"#475569",textTransform:"uppercase",letterSpacing:0.5,marginBottom:1}}>Info Kehadiran Wali Kota</div>
-                <div style={{fontSize:12,fontWeight:700,color:ev.delegasiKeWWK?"#7c3aed":ev.statusWK==="hadir"?"#065f46":"#991b1b"}}>
-                  {ev.delegasiKeWWK?"Didelegasikan ke Wakil Wali Kota":ev.statusWK==="hadir"?"Wali Kota Hadir":ev.statusWK==="tidak_hadir"?"Wali Kota Tidak Hadir":ev.perwakilanWK?"Diwakilkan ke "+ev.perwakilanWK:"—"}
+                <div style={{fontSize:12,fontWeight:700,color:wkDiwakilkan?"#5B21B6":ev.delegasiKeWWK?"#7c3aed":ev.statusWK==="hadir"?"#065f46":"#991b1b"}}>
+                  {ev.delegasiKeWWK?"Didelegasikan ke Wakil Wali Kota":ev.statusWK==="hadir"?"Wali Kota Hadir":ev.statusWK==="tidak_hadir"?"Wali Kota Tidak Hadir":wkDiwakilkan?"Diwakilkan"+(ev.perwakilanWK?" ke "+ev.perwakilanWK:""):"—"}
                 </div>
                 {ev.statusWK_by&&<div style={{fontSize:12,color:"#94a3b8",marginTop:1}}>Diisi: {ev.statusWK_by==="ajudan"?"Ajudan Wali Kota":ev.statusWK_by==="walikota"?"Wali Kota langsung":ev.statusWK_by==="admin_rk"?"Admin Rencana Kegiatan":"—"}</div>}
               </div>
