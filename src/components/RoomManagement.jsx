@@ -5,6 +5,7 @@
  */
 import React, { useState, useEffect, useCallback } from "react";
 import { adminFetch } from "../roomAuth";
+import { ambilPengguna } from "../lib/dataPeladen.js";
 import { labelPeran } from "../lib/plh.js";
 
 const NAVY = "#0A1628";
@@ -12,9 +13,6 @@ const GOLD = "#C9A84C";
 const GREEN = "#16a34a";
 const GRAY  = "#6b7280";
 const RED   = "#dc2626";
-
-const SUPA_URL = import.meta.env.VITE_SUPABASE_URL;
-const SUPA_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 const ELIGIBLE_ROLES = ["staf", "pramu_tamu", "admin_rk", "kasubbag_protokol", "kasubbag_komdokpim"];
 
@@ -25,18 +23,9 @@ const ROLE_LABELS = {
   kasubbag_komdokpim: "Kasubbag Komdokpim",
 };
 
-async function fetchEligibleUsers() {
-  const r = await fetch(
-    `${SUPA_URL}/rest/v1/users?role=in.(${ELIGIBLE_ROLES.join(",")})&disabled=neq.true&select=username,nama,role,noWA,can_manage_rooms&order=nama`,
-    {
-      headers: {
-        "apikey": SUPA_KEY,
-        "Authorization": `Bearer ${SUPA_KEY}`,
-      },
-    }
-  );
-  if (!r.ok) throw new Error(await r.text());
-  return r.json();
+async function fetchEligibleUsers(user) {
+  return (await ambilPengguna(user)).filter((u) => !u.disabled && ELIGIBLE_ROLES.includes(u.role))
+    .sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
 }
 
 // Perubahan hak akses lewat server (terverifikasi Kabag), bukan tulis
@@ -64,13 +53,13 @@ export default function RoomManagement({ user, isMobile }) {
   const load = useCallback(async () => {
     setLoading(true); setErr("");
     try {
-      const data = await fetchEligibleUsers();
+      const data = await fetchEligibleUsers(user);
       setUsers(Array.isArray(data) ? data : []);
     } catch (e) {
       setErr("Gagal memuat data: " + e.message);
     }
     setLoading(false);
-  }, []);
+  }, [user]);
 
   useEffect(() => { load(); }, [load]);
 

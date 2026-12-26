@@ -53,6 +53,7 @@ import struktur from "./_struktur.js";
 import { MODE_BARU, MODE_LAMA, LABEL_MODE, KUNCI_PENGATURAN as KUNCI_STRUKTUR, modeDari, rencanaPeralihan, rencanaPemulihan, rencanaPengalihanTugas } from "../src/lib/struktur.js";
 import { sinkronSatu } from "./_kalender.mjs";
 import { tanganiMasuk } from "./_masuk.mjs";
+import { tanganiData } from "./_data.mjs";
 import { tanganiSurvei } from "./_survei.mjs";
 import { tanganiSurveiPimpinan } from "./_surveiPimpinan.mjs";
 // CommonJS (lihat kepala _walog.js) — impor bawaan, lalu ambil fungsinya.
@@ -63,6 +64,9 @@ import { BERITA_TERBIT_SEJAK } from "../src/lib/indikatorKinerja.js";
 import { bolehTtdScan } from "../src/lib/ttdScan.js";
 const { catatWA, hasilFonnte } = walog;
 import basis from "./_basis.js";
+import sesiBersama from "./_sesi.js";
+import tokenSesi from "./_token.js";
+import sandi from "./_sandi.js";
 const { fetchDB, adalahGangguan, PESAN_GANGGUAN, tabelSesiTiada, tandaiSesiTiada } = basis;
 
 const SUPA_URL = process.env.SUPABASE_URL  || process.env.VITE_SUPABASE_URL;
@@ -297,7 +301,9 @@ async function verifySession(req) {
     || req.headers["x-admin-token"] || "";
   if (!token) return null;
 
-  const KOLOM = "username,nama,role,can_manage_rooms,disabled";
+  const KOLOM = "username,nama,role,can_manage_rooms,disabled,plh_untuk,plh_mulai,plh_selesai";
+  const lewatToken = await sesiBersama.penggunaToken(token, KOLOM);
+  if (lewatToken !== undefined) return lewatToken;
   // Migrasi belum dijalankan — pakai kolom lama supaya urutan merge dan
   // migrasi tidak menentukan hidup-matinya layar Peminjaman Ruangan & PLH.
   const lewatKolomLama = async () => {
@@ -338,10 +344,22 @@ async function verifySession(req) {
 }
 
 // ── Penerbitan token sesi ─────────────────────────────────────
-// Dipakai op=auth (sandi) dan cara masuk tambahan (passkey/Google, _masuk.mjs).
-const TTL_SESI_MS = 12 * 3600 * 1000;
+// Dipakai masuk dengan sandi (_data.mjs), passkey/Google (_masuk.mjs), dan
+// op=auth. Berlaku 30 hari dan diperpanjang setiap aplikasi dibuka; akun
+// superadmin 12 jam tanpa perpanjangan.
+const HARI_MS = 24 * 3600 * 1000;
 async function terbitkanSesi(u) {
-  const TTL_MS = TTL_SESI_MS;
+  if (tokenSesi.tokenSiap()) {
+    const versi = u.session_version !== undefined ? u.session_version
+      : (await sbGet(`users?username=eq.${encodeURIComponent(u.username)}&select=session_version`))?.[0]?.session_version;
+    const ttl_ms = u.role === "superadmin" ? HARI_MS / 2 : 30 * HARI_MS;
+    return {
+      token: tokenSesi.terbitkanToken({ username: u.username, versi, ttl_ms }), ttl_ms,
+      username: u.username, nama: u.nama, role: u.role, can_manage_rooms: !!u.can_manage_rooms,
+    };
+  }
+  // Kunci layanan tidak terpasang: token acak yang disimpan di basis data.
+  const TTL_MS = HARI_MS / 2;
   const token = genToken();
   // Satu akun boleh punya beberapa sesi (HP dan laptop, atau beberapa
   // permintaan yang meminta token bersamaan). Dulu semua sesi lama
@@ -414,6 +432,11 @@ export default async function handler(req, res) {
     return tanganiMasuk(req, res, {
       sbGet, sbPost, sbPatch, sbDelete, verifySession, terbitkanSesi, tabelBelumAda, SUPA_URL, H,
     });
+  }
+
+  // ?op=akun_* / data_* / sa_* → akun, agenda, dan berkas (lihat _data.mjs).
+  if (/^(akun|data|sa)_/.test(String(query.op || ""))) {
+    return tanganiData(req, res, { sbGet, sbPost, sbPatch, sbDelete, verifySession, terbitkanSesi, SUPA_URL, SUPA_KEY, H });
   }
 
   // ?op=aset_ttd&nama=ttd|stempel → gambar tanda tangan / stempel Wali Kota untuk
@@ -770,6 +793,9 @@ export default async function handler(req, res) {
         const { username, pass } = body || {};
         if (!username || !pass)
           return res.status(400).json({ error: "Username & kredensial wajib diisi." });
+        // Jalur versi aplikasi lama. Ditutup begitu migrasi akses peladen berjalan.
+        if (await sandi.aksesPeladen(SUPA_URL, SUPA_KEY))
+          return res.status(401).json({ error: "Aplikasi sudah diperbarui. Tutup lalu buka kembali aplikasi, kemudian masuk dengan sandi." });
         const rows = await sbGet(
           `users?username=eq.${encodeURIComponent(String(username).toLowerCase())}` +
           `&select=username,nama,role,can_manage_rooms,disabled,password`
@@ -1354,12 +1380,10 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, nilai });
       }
 
-      const admin = await verifyAdmin(req);
-      if (!admin) return res.status(403).json({ error: "Akses ditolak. Sesi peninjau permohonan tidak valid — silakan login ulang." });
-
-      // ?op=set_manager → kabag tetapkan/cabut hak peninjau permohonan
+      // ?op=set_manager → kabag (atau PLH-nya) tetapkan/cabut hak peninjau permohonan
       if (query.op === "set_manager") {
-        if (admin.role !== "kabag")
+        const pengatur = await verifySession(req);
+        if (!pengatur || !(pengatur.role === "superadmin" || punyaPeran(pengatur, "kabag")))
           return res.status(403).json({ error: "Hanya Kabag yang dapat mengatur peninjau permohonan." });
         const { target, value } = body || {};
         if (!target) return res.status(400).json({ error: "Field 'target' wajib ada" });
@@ -1377,6 +1401,9 @@ export default async function handler(req, res) {
         }
         return res.status(200).json({ ok: true, username: target, can_manage_rooms: !!value });
       }
+
+      const admin = await verifyAdmin(req);
+      if (!admin) return res.status(403).json({ error: "Akses ditolak. Sesi peninjau permohonan tidak valid — silakan login ulang." });
 
       const { id, booking_code, status, notes } = body || {};
       if (!id && !booking_code)

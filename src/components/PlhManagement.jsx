@@ -11,15 +11,13 @@
  */
 import React, { useState, useEffect, useCallback } from "react";
 import { adminFetch } from "../roomAuth";
+import { ambilPengguna } from "../lib/dataPeladen.js";
 import {
   PERAN_DAPAT_DIAMPU, PENGAMPU_SAH, LABEL_PERAN,
   plhAktif, periksaPenetapan, hariIniWita, kasubbagGabungan, labelPeran,
 } from "../lib/plh.js";
 
 const NAVY = "#0A1628", GRAY = "#6b7280", RED = "#dc2626", GREEN = "#16a34a";
-const SUPA_URL = import.meta.env.VITE_SUPABASE_URL;
-const SUPA_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
 const LABEL_ASAL = {
   kabag: "Kabag Prokopim",
   kasubbag_protokol: "Kasubbag Protokol",
@@ -39,14 +37,9 @@ const fmtTgl = (s) => {
   return `${+d} ${B[+m - 1]} ${y}`;
 };
 
-async function muatCalon() {
-  const r = await fetch(
-    `${SUPA_URL}/rest/v1/users?role=in.(${PERAN_CALON.join(",")})&disabled=neq.true` +
-    `&select=username,nama,role,plh_untuk,plh_mulai,plh_selesai,plh_dasar&order=nama`,
-    { headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}` } }
-  );
-  if (!r.ok) throw new Error(await r.text());
-  return r.json();
+async function muatCalon(user) {
+  return (await ambilPengguna(user)).filter((u) => !u.disabled && PERAN_CALON.includes(u.role))
+    .sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
 }
 
 async function simpanPlh(penetap, muatan) {
@@ -71,7 +64,7 @@ export default function PlhManagement({ user, isMobile }) {
 
   const muat = useCallback(async () => {
     setMemuat(true); setErr("");
-    try { setDaftar(await muatCalon()); }
+    try { setDaftar(await muatCalon(user)); }
     catch { setErr("Gagal memuat daftar pegawai. Periksa koneksi lalu coba lagi."); }
     setMemuat(false);
   }, []);

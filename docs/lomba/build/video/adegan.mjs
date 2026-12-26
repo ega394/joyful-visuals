@@ -13,7 +13,7 @@ const ADEGAN = {
   async a06() {
     const ctx = await konteks(b, M.buatState(), DESK, DESKO);
     await ctx.route("**/api/ai", async (r) => { await new Promise((s) => setTimeout(s, 1400)); r.fulfill({ contentType: "application/json", body: JSON.stringify({ content: [{ type: "text", text: JSON.stringify(AI) }] }) }); });
-    const p = await M.halaman(ctx); await M.masuk(p, "admin_rk", "AdminRK@2025");
+    const p = await M.halaman(ctx); await M.masuk(p, "admin_rk", "contoh-demo");
     await rekam(p, "a06_admin", async () => {
       await jeda(p, 500);
       await klik(p, p.getByRole("button", { name: "+ Input Baru" }), { ms: 600 });
@@ -31,7 +31,7 @@ const ADEGAN = {
   // 7. Kasubbag (HP): buka undangan, centang daftar periksa, teruskan
   async a07() {
     const ctx = await konteks(b, keadaan("menunggu_kasubbag"), HP);
-    const p = await M.halaman(ctx); await M.masuk(p, "kasubbag_protokol", "Ksbg@2025");
+    const p = await M.halaman(ctx); await M.masuk(p, "kasubbag_protokol", "contoh-demo");
     await rekam(p, "a07_kasubbag", async () => {
       await jeda(p, 700);
       await klik(p, p.getByText(ACARA.namaAcara), { ms: 900 });
@@ -50,7 +50,7 @@ const ADEGAN = {
   // 8. Kabag: setujui dan tayangkan
   async a08() {
     const ctx = await konteks(b, keadaan("menunggu_kabag"), DESK, DESKO);
-    const p = await M.halaman(ctx); await M.masuk(p, "kabag", "Kabag@2025");
+    const p = await M.halaman(ctx); await M.masuk(p, "kabag", "contoh-demo");
     await rekam(p, "a08_kabag", async () => {
       await jeda(p, 500);
       await klik(p, p.getByText(ACARA.namaAcara), { ms: 800 });
@@ -67,7 +67,7 @@ const ADEGAN = {
   // 9. HP Wali Kota: agenda tiba → Hadir; tombol disposisi ke Wawali
   async a09() {
     const ctx = await konteks(b, keadaan("disetujui"), HP);
-    const p = await M.halaman(ctx); await M.masuk(p, "walikota", "WK@2025");
+    const p = await M.halaman(ctx); await M.masuk(p, "walikota", "contoh-demo");
     await rekam(p, "a09_walikota", async () => {
       await jeda(p, 1000);
       const kartu = p.getByText(ACARA.namaAcara).first();
@@ -82,7 +82,7 @@ const ADEGAN = {
   // 9b. HP ajudan: pemberitahuan agenda, konfirmasi hadir
   async a09b() {
     const ctx = await konteks(b, keadaan("disetujui"), HP);
-    const p = await M.halaman(ctx); await M.masuk(p, "ajudan_wk", "Ajudan@2025");
+    const p = await M.halaman(ctx); await M.masuk(p, "ajudan_wk", "contoh-demo");
     await rekam(p, "a09b_ajudan", async () => {
       await jeda(p, 1200);
       const kartu = p.getByText(ACARA.namaAcara).first();
@@ -97,7 +97,7 @@ const ADEGAN = {
   // 10. Kasubbag: tugaskan personil → Riwayat Alur
   async a10() {
     const ctx = await konteks(b, keadaan("disetujui"), DESK, DESKO);
-    const p = await M.halaman(ctx); await M.masuk(p, "kasubbag_protokol", "Ksbg@2025");
+    const p = await M.halaman(ctx); await M.masuk(p, "kasubbag_protokol", "contoh-demo");
     await rekam(p, "a10_penugasan", async () => {
       await jeda(p, 500);
       await klik(p, p.getByRole("button", { name: /🗓️ Jadwal/ }), { ms: 900 });
@@ -180,7 +180,7 @@ const ADEGAN = {
       arsip: [baris(1), baris(2, { jenis: "penugasan", sumber: "jadwal", peran: "staf", nama_penerima: "Rina Amelia", isi: "📋 *Penugasan*", rujukan: null, state: "delivered" }), baris(3, { jenis: "rekap_pagi_ajudan", sumber: "cron", peran: "ajudan_walikota", nama_penerima: "Rahmat Hidayat", rujukan: null })],
       webhook: null };
     await ctx.route(M.BASE + "/api/whatsapp**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(DATA) }));
-    const p = await M.halaman(ctx); await M.masuk(p, "kabag", "Kabag@2025");
+    const p = await M.halaman(ctx); await M.masuk(p, "kabag", "contoh-demo");
     await rekam(p, "a14_monitorwa", async () => {
       await jeda(p, 400);
       await klik(p, p.locator("aside button", { hasText: "Monitor WA" }), { ms: 1500 });

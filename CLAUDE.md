@@ -28,6 +28,13 @@ celah keamanan di kode, dokumen, commit, maupun PR.
 - `api/notif-cron.mjs`: pesan WA terjadwal. `api/room-booking.mjs`: ruang rapat, survei, struktur, masuk. `api/drive.js`: arsip Google Drive.
 - `src/lib/plh.js`: aturan peran dan PLH. `src/lib/urgensi.js`: hari kerja, jam kerja, kegiatan mendadak.
 
+## Akses data dan cara masuk
+
+- Peramban **tidak pernah** membaca atau menulis basis data langsung. Akun, agenda, dan berkas lewat `api/_data.mjs` (`/api/room-booking?op=akun_* | data_* | sa_*`), dipanggil dari `src/lib/dataPeladen.js`. Kebutuhan baru dibuat sebagai operasi bernama dengan pemeriksaan peran, bukan kueri bebas; kolom rahasia tidak pernah dikirim.
+- Sandi diperiksa peladen (`api/_sandi.js`). Sesi berupa token bertanda tangan (`api/_token.js`), berlaku 30 hari dan diperpanjang saat aplikasi dibuka (superadmin 12 jam). Menaikkan `users.session_version` mengeluarkan semua perangkat akun itu.
+- `2026-12-26_akses_peladen.sql` dijalankan pemilik sesudah versi ini tayang; pembatalannya di berkas `_BATAL`. Tabel baru: nyalakan RLS dan cabut hak `anon`.
+- Uji memakai basis data tiruan `src/test/bantu/basisTiruan.mjs`; demo tangkapan layar menjalankan peladen sungguhan di atasnya.
+
 ## Indikator kinerja (menu Indikator Kinerja)
 
 - **IKU 1, kepuasan pimpinan** (`src/lib/surveiPimpinan.js`, `api/_surveiPimpinan.mjs`): 17 butir, triwulanan, diisi Wali Kota dan Wakil Wali Kota tanggal 1-15 bulan pertama triwulan berikutnya, lewat aplikasi atau kertas. Target 90. Jawabannya tertutup dan sengaja tidak ikut cadangan mingguan.

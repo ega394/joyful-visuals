@@ -23,7 +23,7 @@ import { catatWA, hasilFonnte } from "./_walog.js";
 
 import { fetchDB } from "./_basis.js";
 const SUPA_URL   = process.env.SUPABASE_URL  || process.env.VITE_SUPABASE_URL;
-const SUPA_KEY   = process.env.SUPABASE_KEY  || process.env.VITE_SUPABASE_ANON_KEY;
+const SUPA_KEY   = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 const GEMINI_KEY = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY;
 const FONNTE     = process.env.FONNTE_TOKEN;
 

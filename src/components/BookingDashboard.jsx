@@ -4,7 +4,7 @@
  */
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import KontakActions from "./KontakActions.jsx";
-import { adminFetch, clearAdminToken, sesiFetch } from "../roomAuth";
+import { adminFetch, sesiFetch } from "../roomAuth";
 import SurveiKepuasan from "./SurveiKepuasan.jsx";
 import { namaBagianPendek, kopBagian, namaBagian, jabatanKabag } from "../lib/sebutan.js";
 
@@ -1045,7 +1045,6 @@ export default function BookingDashboard({ user, isMobile }) {
       setRooms(Array.isArray(rR) ? rR : []);
       setAuthErr("");
     } catch (e) {
-      clearAdminToken();
       setBookings([]);
       setAuthErr(e.message || "Gagal memuat data peninjau permohonan.");
     }
@@ -1141,8 +1140,8 @@ export default function BookingDashboard({ user, isMobile }) {
             borderRadius: 10, padding: "12px 14px", marginBottom: 16, fontSize: 13,
             display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
           }}>
-            <span>⚠ {authErr} Sesi peninjau permohonan perlu diverifikasi ulang.</span>
-            <button onClick={() => { clearAdminToken(); loadBookings(); }}
+            <span>⚠ {authErr}</span>
+            <button onClick={() => loadBookings()}
               style={{
                 padding: "7px 14px", borderRadius: 8, border: "none",
                 background: "#991B1B", color: "white", fontWeight: 700,

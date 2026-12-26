@@ -36,6 +36,7 @@ const JamKerjaTim = React.lazy(() => imporSegar(() => import("./components/JamKe
 // Editor naskah sambutan (membawa TipTap) — dimuat hanya saat dibuka.
 const EditorNaskah = React.lazy(() => imporSegar(() => import("./components/EditorNaskah.jsx")));
 import { clearAdminToken, adminFetch, sesiFetch, setPenggunaSesi, getPenggunaSesi, simpanTokenSesi } from "./roomAuth";
+import { mintaPeladen, mintaPublik, pulihkanSesi, ambilJadwal, simpanJadwal, hapusJadwal, unggahBerkas, hapusBerkas, PESAN_SAMBUNGAN } from "./lib/dataPeladen.js";
 import { passkeyDidukung, dibatalkan, konfigMasuk, masukPasskey, daftarPasskey, daftarCaraMasuk, hapusPasskey, putuskanGoogle, pasangTombolGoogle } from "./lib/caraMasuk.js";
 import { JADWAL_STATUS } from "./lib/statusColors.js";
 import { tanpaBatal, sudahBatal, batalkan, pulihkan } from "./lib/jadwalBatal.js";
@@ -326,7 +327,7 @@ function CaptchaBox({onValid}){
   </div>;
 }
 
-// Baris superadmin hanya ditulis dari konsol /superadmin (lihat dbUpsertUser).
+// Baris superadmin hanya ditulis dari konsol /superadmin (lihat bolehKelola di api/_data.mjs).
 // Teks layar pemuatan dipilih sekali per pembukaan aplikasi.
 const _memuatKe=Math.floor(Math.random()*TEKS_MEMUAT.length);
 const SA_DIKELOLA_KONSOL="Akun superadmin hanya dapat diubah dari konsol /superadmin.";
@@ -337,6 +338,7 @@ function RegisterModal({onClose, onSuccess}){
   const [form,setForm]=React.useState({nama:"",jabatan:"",noWA:"",username:"",password:"",konfirmasi:"",role:"pending",alasan:""});
   const [err,setErr]=React.useState("");
   const [sent,setSent]=React.useState(false);
+  const [mengirim,setMengirim]=React.useState(false);
   const [captchaOK,setCaptchaOK]=React.useState(false);
   // ROLE_OPTS dihapus — role ditetapkan Kabag saat approval
   const inp={width:"100%",padding:"10px 13px",borderRadius:10,border:"1.5px solid #e2e8f0",fontSize:14,outline:"none",background:"white",boxSizing:"border-box"};
@@ -346,18 +348,21 @@ function RegisterModal({onClose, onSuccess}){
     if(!form.nama||!form.username||!form.password||!form.jabatan)return setErr("Nama, jabatan, username & password wajib diisi.");
     if(form.password!==form.konfirmasi)return setErr("Konfirmasi password tidak cocok.");
     if(form.password.length<6)return setErr("Password minimal 6 karakter.");
-    const existing=loadUsers().find(u=>u.username===form.username.toLowerCase().trim());
-    if(existing)return setErr("Username sudah digunakan.");
-    const pending=loadPendingRegs();
-    if(pending.find(r=>r.username===form.username.toLowerCase().trim()))return setErr("Username sudah pernah didaftarkan, menunggu persetujuan.");
-    const hash=await sha256(form.password);
+    const username=form.username.toLowerCase().trim();
     // `konfirmasi` adalah sandi polos — tidak boleh ikut tersimpan.
     const{konfirmasi:_k,...isian}=form;
-    const reg={...isian,username:form.username.toLowerCase().trim(),password:hash,id:Date.now(),tanggal:new Date().toISOString()};
-    savePendingRegs([...pending,reg]);
-    // Simpan juga ke Supabase agar Kabag bisa lihat dari device lain
-    dbSavePendingReg(reg).catch(e=>console.warn("Sync:",e?.message||e));
-    window.dispatchEvent(new StorageEvent("storage",{key:"pending_registrations"}));
+    if(SUPA_OK){
+      if(mengirim)return;
+      setMengirim(true);
+      try{await mintaPublik("akun_daftar",{isi:{...isian,username}});}
+      catch(e){return setErr(e.message);}
+      finally{setMengirim(false);}
+    }else{
+      const pending=loadPendingRegs();
+      if(loadUsers().some(u=>u.username===username))return setErr("Username sudah digunakan.");
+      if(pending.some(r=>r.username===username))return setErr("Username sudah pernah didaftarkan, menunggu persetujuan.");
+      savePendingRegs([...pending,{...isian,username,password:await hashPassword(form.password),id:Date.now(),tanggal:new Date().toISOString()}]);
+    }
     setSent(true);
   };
   if(sent)return(
@@ -666,7 +671,7 @@ async function sha256(str){
   const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(str));
   return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
 }
-// Verifikasi password: hash input, bandingkan dengan stored hash
+// Hanya mode lokal (tanpa basis data); di produksi sandi diperiksa peladen.
 async function verifyPassword(plain,hash){
   // Support legacy plaintext selama masa transisi
   if(!hash.startsWith("$sha256$"))return plain===hash;
@@ -675,62 +680,31 @@ async function verifyPassword(plain,hash){
 async function hashPassword(plain){
   return "$sha256$"+await sha256(plain);
 }
-// Hash semua password di array users (untuk migrasi)
-async function migratePasswords(users){
-  return Promise.all(users.map(async u=>{
-    if(u.password&&!u.password.startsWith("$sha256$")){
-      return{...u,password:await hashPassword(u.password)};
-    }
-    return u;
-  }));
-}
-
-const DEFAULT_USERS=[
-  {username:"walikota",      password:"WK@2025",      role:"walikota",      nama:"Wali Kota Tarakan",                jabatan:"Wali Kota Tarakan"},
-  {username:"wakilwalikota", password:"WWK@2025",     role:"wakilwalikota", nama:"Wakil Wali Kota Tarakan",          jabatan:"Wakil Wali Kota Tarakan"},
-  {username:"ajudan_wk",     password:"Ajudan@2025",  role:"ajudan_walikota",     nama:"Ajudan Wali Kota",          jabatan:"Ajudan Wali Kota"},
-  {username:"ajudan_wwk",    password:"Ajudan@2025",  role:"ajudan_wakilwalikota",nama:"Ajudan Wakil Wali Kota",    jabatan:"Ajudan Wakil Wali Kota"},
-  {username:"timkom",        password:"Timkom@2025",  role:"timkom",        nama:"Tim Komunikasi & Dokumentasi",     jabatan:"Tim Komunikasi & Dokumentasi Pimpinan"},
-  {username:"staf",          password:"Staf@2025",    role:"staf",          nama:"Staf Protokol",                    jabatan:"Staf Protokol"},
-  {username:"kasubbag_protokol",      password:"Ksbg@2025",    role:"kasubbag_protokol",      nama:"Kasubbag Protokol",                jabatan:"Kasubbag Protokol"},
-  {username:"kasubbag_komdokpim",password:"Kdp@2025",    role:"kasubbag_komdokpim",nama:"Kasubbag Komdokpim",           jabatan:"Kasubbag Komunikasi dan Pendokumentasian Tugas Pimpinan"},
-  {username:"kabag",         password:"Kabag@2025",   role:"kabag",         nama:"Kabag Protokol & Komunikasi",      jabatan:"Kepala Bagian Protokol & Komunikasi Pimpinan"},
-  {username:"admin_rk",      password:"AdminRK@2025", role:"admin_rk",      nama:"Admin Rencana Kegiatan",           jabatan:"Admin Rencana Kegiatan Pimpinan"},
-  {username:"admin_undangan",password:"AdminUnd@2025",role:"admin_undangan",nama:"Admin Generator Undangan",          jabatan:"Admin Surat dan Undangan Pimpinan"},
-  {username:"walpri",        password:"Walpri@2025",  role:"walpri",        nama:"Walpri",                           jabatan:"Pengawal Pribadi Pimpinan"},
-];
+// Daftar akun datang dari peladen sesudah masuk, tanpa sandi atau token.
+const tanpaSandi=u=>{const{password,otp_code,otp_expires,session_token,session_expires,...x}=u;return x;};
 function loadUsers(){
-  // Pakai cache jika sudah diisi oleh initUsers()
   if(_usersCache)return _usersCache;
   try{
     const s=localStorage.getItem("jp_users");
-    // DEFAULT_USERS (sandinya tertulis di kode publik) hanya untuk mode lokal
-    // tanpa basis data. Di produksi, tanpa cache berarti tanpa akun.
-    const users=s?JSON.parse(s):(SUPA_OK?[]:DEFAULT_USERS);
-    const hasPlain=users.some(u=>u.password&&!u.password.startsWith("$sha256$"));
-    if(hasPlain){
-      migratePasswords(users).then(migrated=>{
-        _usersCache=migrated;
-        try{localStorage.setItem("jp_users",JSON.stringify(migrated));}catch{}
-      });
-    }
-    return users;
-  }catch{return SUPA_OK?[]:DEFAULT_USERS;}
+    if(!s)return [];
+    return SUPA_OK?JSON.parse(s).map(tanpaSandi):JSON.parse(s);
+  }catch{return [];}
 }
+/** Pasang daftar akun terbaru; salinannya dipakai saat perangkat luring. */
 function saveUsers(u){
-  const sebelum=new Map((_usersCache||[]).map(x=>[x.username,x]));
-  _usersCache=u;
-  // Simpan ke localStorage sebagai cache offline
-  try{localStorage.setItem("jp_users",JSON.stringify(u));}catch{}
-  // Sync ke Supabase (fire-and-forget) — HANYA baris yang benar-benar berubah.
-  // Mengirim seluruh daftar berarti setiap penyimpanan mengembalikan kolom yang
-  // diubah dari perangkat lain ke nilai lama, termasuk `disabled` dan
-  // `password`: akun yang baru dinonaktifkan bisa hidup kembali, dan sandi yang
-  // baru diganti bisa mundur ke hash sebelumnya.
-  if(SUPA_OK){
-    const berubah=u.filter(x=>JSON.stringify(sebelum.get(x.username))!==JSON.stringify(x));
-    if(berubah.length)Promise.all(berubah.map(user=>dbUpsertUser(user))).catch(e=>console.warn("saveUsers Supabase sync error:",e));
-  }
+  _usersCache=SUPA_OK?u.map(tanpaSandi):u;
+  try{localStorage.setItem("jp_users",JSON.stringify(_usersCache));}catch{}
+}
+/** Buang sisa sandi (bentuk acak) yang disimpan versi lama di perangkat ini. */
+function bersihkanSimpananLama(){
+  if(!SUPA_OK)return;
+  try{
+    const u=localStorage.getItem("jp_users");
+    if(u&&u.includes('"password"'))localStorage.setItem("jp_users",JSON.stringify(JSON.parse(u).map(tanpaSandi)));
+    const r=loadPendingRegs();
+    if(r.some(x=>x.password))savePendingRegs(r.map(tanpaSandi));
+    if(typeof caches!=="undefined")caches.delete("supabase-cache").catch(()=>{});
+  }catch{/* simpanan rusak: diabaikan */}
 }
 
 // ==================== BIOMETRIC (WebAuthn) ====================
@@ -742,9 +716,9 @@ const isNativeApp=()=>{try{return!!window.Capacitor?.isNativePlatform?.();}catch
 
 // ==================== SUPABASE ====================
 const SUPA_URL=import.meta.env.VITE_SUPABASE_URL||"";
-const SUPA_KEY=import.meta.env.VITE_SUPABASE_ANON_KEY||"";
-const SUPA_OK=!!(SUPA_URL&&SUPA_KEY);
-const H=()=>({"Content-Type":"application/json",apikey:SUPA_KEY,Authorization:"Bearer "+SUPA_KEY});
+// Penanda bahwa aplikasi terhubung ke peladen. Datanya diambil lewat
+// src/lib/dataPeladen.js, bukan langsung dari basis data.
+const SUPA_OK=!!(SUPA_URL&&import.meta.env.VITE_SUPABASE_ANON_KEY);
 const forDB=ev=>{const d={...ev};if(d.sambutanFile?.startsWith("data:"))d.sambutanFile=null;if(d.sambutanDocx?.startsWith("blob:")||d.sambutanDocx?.startsWith("data:"))d.sambutanDocx=null;if(d.undanganFile?.startsWith("data:"))d.undanganFile=null;return d;};
 // ── Sinkronisasi hemat egress ────────────────────────────────
 // Basis data hanya ~30 MB tetapi egress menembus 6 GB/bulan: isi tabel
@@ -767,28 +741,10 @@ const forDB=ev=>{const d={...ev};if(d.sambutanFile?.startsWith("data:"))d.sambut
 // tidak terdeteksi. Satu permintaan tambahan di akhir jauh lebih murah
 // daripada data yang hilang tanpa disadari.
 //
-// Jumlah seluruh baris diminta sekalian (count=exact → Content-Range), jadi
-// halaman kosong penutup hanya ditarik bila jumlahnya tidak diketahui.
-const HAL_JADWAL=1000;
-// Basis data yang macet tidak boleh membuat aplikasi menunggu tanpa akhir.
-const batasWaktu=ms=>(typeof AbortSignal!=="undefined"&&AbortSignal.timeout?AbortSignal.timeout(ms):undefined);
-async function ambilHalaman(kueri){
-  const out=[];
-  for(let dari=0;;){
-    const r=await fetch(SUPA_URL+"/rest/v1/jadwal?"+kueri+"&limit="+HAL_JADWAL+"&offset="+dari,{headers:{...H(),Prefer:"count=exact"},signal:batasWaktu(20000)});
-    if(r.status===416)break; // baris berkurang di antara dua halaman
-    if(!r.ok)return {ok:false,res:r};
-    const rows=await r.json();
-    out.push(...rows);
-    if(rows.length===0)break;
-    dari+=rows.length;
-    const total=parseInt((r.headers.get("content-range")||"").split("/")[1],10);
-    if(Number.isFinite(total)&&dari>=total)break;
-    if(dari>100000){console.warn("dbLoadAll: berhenti pada 100.000 baris");break;}
-  }
-  return {ok:true,rows:out};
-}
-const pemuatJadwal=buatPemuatJadwal({ambil:ambilHalaman,gudang:gudangPerangkat()});
+// Jumlah seluruh baris diminta sekalian (Content-Range), jadi halaman kosong
+// penutup hanya ditarik bila jumlahnya tidak diketahui. Lihat ambilJadwal()
+// di src/lib/dataPeladen.js.
+const pemuatJadwal=buatPemuatJadwal({ambil:ambilJadwal,gudang:gudangPerangkat()});
 // Seluruh jadwal terkini; biasanya hanya menarik yang berubah.
 // Jadwal yang sudah dibatalkan tidak pernah masuk ke layar (lib/jadwalBatal.js).
 const dbLoadAll=async()=>(SUPA_OK?tanpaBatal(await pemuatJadwal.muat()):null);
@@ -796,49 +752,18 @@ const dbLoadArsipBatal=async()=>(SUPA_OK?(await pemuatJadwal.muat()).filter(suda
 // Hanya baris yang berubah. Mengembalikan null bila tidak bisa dipakai,
 // supaya pemanggil jatuh kembali ke dbLoadAll().
 const dbLoadChanged=async()=>(SUPA_OK?pemuatJadwal.berubah():null);
-// Jawaban galat dilempar: dulu penolakan peladen diabaikan, sehingga perubahan
-// yang tidak tersimpan tampak berhasil di layar.
-const wajibOk=r=>{if(!r.ok)throw new Error("HTTP "+r.status);};
-async function dbUpsert(ev){if(!SUPA_OK)return;wajibOk(await fetch(SUPA_URL+"/rest/v1/jadwal",{method:"POST",headers:{...H(),Prefer:"resolution=merge-duplicates"},body:JSON.stringify({id:ev.id,data:forDB(ev)}),signal:batasWaktu(20000)}));}
-async function dbDelete(id){if(!SUPA_OK)return;wajibOk(await fetch(SUPA_URL+"/rest/v1/jadwal?id=eq."+id,{method:"DELETE",headers:H(),signal:batasWaktu(20000)}));}
+// Galat dilempar pemanggilnya: perubahan yang tidak tersimpan tidak boleh
+// tampak berhasil di layar.
+async function dbUpsert(ev){if(SUPA_OK)await simpanJadwal(ev.id,forDB(ev));}
+async function dbDelete(id){if(SUPA_OK)await hapusJadwal(id);}
 
-// ── Pending registrations via Supabase (tabel: pending_regs) ──
-async function dbLoadPendingRegs(){
-  if(!SUPA_OK)return null;
-  try{const r=await fetch(SUPA_URL+"/rest/v1/pending_regs?select=data&order=id",{headers:H()});if(!r.ok)return null;return(await r.json()).map(x=>x.data);}catch{return null;}
-}
-async function dbSavePendingReg(reg){
-  if(!SUPA_OK)return;
-  await fetch(SUPA_URL+"/rest/v1/pending_regs",{method:"POST",headers:{...H(),Prefer:"resolution=merge-duplicates"},body:JSON.stringify({id:reg.id,data:reg})});
-}
-async function dbDeletePendingReg(id){
-  if(!SUPA_OK)return;
-  await fetch(SUPA_URL+"/rest/v1/pending_regs?id=eq."+id,{method:"DELETE",headers:H()});
-}
 async function storageUpload(bucket,evId,file,hintNama){
   if(!SUPA_OK)return null;
   // Tangani File dan Blob — Blob tidak punya .name
   const rawName = hintNama || file.name || "berkas";
-  const ext = rawName.includes(".") ? "" : (file.type==="application/pdf"?".pdf":".jpg");
-  const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g,"_") + ext;
-  const path = String(evId)+"/"+Date.now()+"_"+safeName;
-  const mime = file.type || "application/octet-stream";
-  try {
-    const r=await fetch(SUPA_URL+"/storage/v1/object/"+bucket+"/"+path,{
-      method:"POST",
-      headers:{apikey:SUPA_KEY,Authorization:"Bearer "+SUPA_KEY,"Content-Type":mime},
-      body:file
-    });
-    if(!r.ok){
-      const errText = await r.text().catch(()=>"");
-      console.warn("[storageUpload] gagal HTTP",r.status,"bucket="+bucket,"path="+path,"err="+errText);
-      return null;
-    }
-    return SUPA_URL+"/storage/v1/object/public/"+bucket+"/"+path;
-  } catch(e) {
-    console.warn("[storageUpload] exception:",e.message);
-    return null;
-  }
+  const nama = rawName + (rawName.includes(".") ? "" : (file.type==="application/pdf"?".pdf":".jpg"));
+  try { return await unggahBerkas(bucket,evId,file,nama); }
+  catch(e) { console.warn("[storageUpload] gagal:",e.message); return null; }
 }
 // Hasil editor naskah (PDF + Word format baku dari peladen) → penyimpanan.
 // Word hasil editor menjadi sumber suntingan berikutnya (impor ulangnya persis
@@ -905,85 +830,12 @@ async function compressFileTo1MB(file){
 }
 
 async function storageDelete(bucket,url){
-  if(!SUPA_OK||!url)return;
-  const m=url.match(/\/object\/public\/[^/]+\/(.+)$/);
-  if(m)await fetch(SUPA_URL+"/storage/v1/object/"+bucket+"/"+m[1],{method:"DELETE",headers:{apikey:SUPA_KEY,Authorization:"Bearer "+SUPA_KEY}});
+  if(SUPA_OK&&url)await hapusBerkas(bucket,url);
 }
 
-// ==================== SUPABASE USERS ====================
+// ==================== DAFTAR AKUN ====================
 let _usersCache = null; // module-level cache
-let _usersGagal = false; // daftar akun tidak termuat karena basis data terganggu
 const PESAN_GANGGUAN = "Basis data sedang terganggu, jadi login belum bisa diproses. Silakan coba lagi beberapa menit lagi.";
-
-async function dbLoadUsers(){
-  if(!SUPA_OK)return null;
-  const r=await fetch(SUPA_URL+"/rest/v1/users?select=*&order=username",{headers:H(),signal:batasWaktu(12000)});
-  if(!r.ok)throw new Error(await r.text());
-  return await r.json();
-}
-// Kolom yang HANYA boleh ditulis peladen (api/room-booking.js) atau halaman
-// superadmin. Peramban memegang salinannya di cache, dan cache itu basi begitu
-// nilainya berubah dari tempat lain. Karena upsert PostgREST menimpa setiap
-// kolom yang ikut dikirim, penyimpanan daftar pengguna apa pun akan
-// memundurkannya — begitulah penetapan PLH terhapus sendiri sesudah ditetapkan.
-const KOLOM_PELADEN=["plh_untuk","plh_mulai","plh_selesai","plh_dasar",
-  "can_manage_rooms","session_token","session_expires","session_version"];
-
-async function dbUpsertUser(u){
-  if(!SUPA_OK)return;
-  // Baris superadmin hanya ditulis dari konsol /superadmin. Cache perangkat lain
-  // bisa basi, dan menyimpannya dari sini dapat memundurkan sandi/status akun
-  // superadmin atau memberi peran superadmin tanpa lewat konsol.
-  if(u?.role==="superadmin")return;
-  const{_newPw,...clean}=u; // jangan simpan field temp
-  for(const k of KOLOM_PELADEN)delete clean[k];
-  await fetch(SUPA_URL+"/rest/v1/users",{
-    method:"POST",
-    headers:{...H(),Prefer:"resolution=merge-duplicates"},
-    body:JSON.stringify(clean)
-  });
-}
-async function dbDeleteUser(username){
-  if(!SUPA_OK)return;
-  await fetch(SUPA_URL+"/rest/v1/users?username=eq."+encodeURIComponent(username),{method:"DELETE",headers:H()});
-}
-async function initUsers(){
-  // Prioritas: Supabase → localStorage → DEFAULT_USERS
-  if(!SUPA_OK){
-    _usersCache=null; // biarkan loadUsers() pakai localStorage
-    return loadUsers();
-  }
-  try{
-    const rows=await dbLoadUsers();
-    _usersGagal=false;
-    if(rows&&rows.length>0){
-      _usersCache=rows;
-      try{localStorage.setItem("jp_users",JSON.stringify(rows));}catch{}
-      // Migrasi password plaintext jika ada
-      const hasPlain=rows.some(u=>u.password&&!u.password.startsWith("$sha256$"));
-      if(hasPlain){
-        const migrated=await migratePasswords(rows);
-        _usersCache=migrated;
-        await Promise.all(migrated.map(u=>dbUpsertUser(u))).catch(e=>console.warn("Sync:",e?.message||e));
-        try{localStorage.setItem("jp_users",JSON.stringify(migrated));}catch{}
-      }
-      return _usersCache;
-    } else {
-      // Tabel users kosong (atau tertutup bagi kunci ini). DULU daftar lokal —
-      // atau DEFAULT_USERS bersandi publik — ditanam ulang ke basis data. Itu
-      // menghidupkan akun lama/bawaan setelah restore gagal atau saat akses
-      // tabel dipersempit, jadi sekarang tidak ada penanaman ulang sama sekali.
-      console.error("initUsers: tabel users kosong — tidak ada akun yang dimuat.");
-      _usersCache=[];
-      return [];
-    }
-  }catch(e){
-    console.warn("initUsers Supabase error, fallback localStorage:",e.message);
-    _usersGagal=true;
-    _usersCache=null;
-    return loadUsers();
-  }
-}
 
 // ==================== HELPERS ====================
 const HARI_ID=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
@@ -3074,36 +2926,46 @@ function ProfileModal({user,onClose,showT,kata,onKataBerubah,putaran,onPutaranBe
   const[err,setErr]=useState("");
   const inp={width:"100%",padding:"10px 12px",borderRadius:9,border:"1.5px solid #e2e8f0",fontSize:14,background:"white",color:"#1e293b"};
 
-  const saveProfile=()=>{
+  const saveProfile=async()=>{
     setErr("");if(user.role==="superadmin")return setErr(SA_DIKELOLA_KONSOL);if(!form.nama.trim())return setErr("Nama wajib diisi.");
     if(form.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))return setErr("Format email tidak valid.");
-    const users=loadUsers();const updated=users.map(u=>u.username===user.username?{...u,nama:form.nama,jabatan:form.jabatan,noWA:form.noWA,email:form.email}:u);
-    saveUsers(updated);showT("Profil disimpan ✓");onClose({...user,nama:form.nama,jabatan:form.jabatan,noWA:form.noWA,email:form.email});
+    let baru={nama:form.nama,jabatan:form.jabatan,noWA:form.noWA,email:form.email};
+    if(SUPA_OK){try{baru=(await mintaPeladen("akun_profil",{metode:"PUT",isi:baru})).pengguna;}catch(e){return setErr(e.message);}}
+    saveUsers(loadUsers().map(u=>u.username===user.username?{...u,...baru}:u));
+    showT("Profil disimpan ✓");onClose({...user,...baru});
   };
   const changePassword=async()=>{
     setErr("");if(user.role==="superadmin")return setErr(SA_DIKELOLA_KONSOL);
     if(!pw.old||!pw.next||!pw.confirm)return setErr("Semua kolom wajib diisi.");
     if(pw.next.length<6)return setErr("Password minimal 6 karakter.");
     if(pw.next!==pw.confirm)return setErr("Konfirmasi tidak cocok.");
-    const users=loadUsers();const cur=users.find(u=>u.username===user.username);
-    if(!cur)return setErr("Akun tidak ditemukan.");
-    const oldOk=await verifyPassword(pw.old,cur.password);
-    if(!oldOk)return setErr("Password lama salah.");
-    const hashed=await hashPassword(pw.next);
-    saveUsers(users.map(u=>u.username===user.username?{...u,password:hashed}:u));
-    setPw({old:"",next:"",confirm:""});showT("Password berhasil diubah ✓");
+    if(SUPA_OK){
+      try{const d=await mintaPeladen("akun_sandi",{metode:"PUT",isi:{lama:pw.old,baru:pw.next}});simpanTokenSesi(user.username,d.token,d.ttl_ms);}
+      catch(e){return setErr(e.message);}
+    }else{
+      const users=loadUsers();const cur=users.find(u=>u.username===user.username);
+      if(!cur)return setErr("Akun tidak ditemukan.");
+      if(!(await verifyPassword(pw.old,cur.password)))return setErr("Password lama salah.");
+      const hashed=await hashPassword(pw.next);
+      saveUsers(users.map(u=>u.username===user.username?{...u,password:hashed}:u));
+    }
+    setPw({old:"",next:"",confirm:""});showT(SUPA_OK?"Password berhasil diubah ✓ Perangkat lain perlu masuk ulang.":"Password berhasil diubah ✓");
   };
   const changeUsername=async()=>{
     setErr("");if(user.role==="superadmin")return setErr(SA_DIKELOLA_KONSOL);
     if(!uname.newUsername.trim())return setErr("Username baru wajib diisi.");
     const un=uname.newUsername.toLowerCase().trim();
-    const users=loadUsers();const cur=users.find(u=>u.username===user.username);
-    if(!cur)return setErr("Akun tidak ditemukan.");
-    const pwOk=await verifyPassword(uname.pwConfirm,cur.password);
-    if(!pwOk)return setErr("Password tidak cocok.");
-    if(users.find(u=>u.username===un&&u.username!==user.username))return setErr("Username sudah dipakai.");
-    saveUsers(users.map(u=>u.username===user.username?{...u,username:un}:u));
-    try{localStorage.setItem("jp_session",JSON.stringify({username:un}));}catch{}
+    if(SUPA_OK){
+      try{await mintaPeladen("akun_username",{metode:"PUT",isi:{username:un,password:uname.pwConfirm}});}
+      catch(e){return setErr(e.message);}
+      clearAdminToken(user.username);
+    }else{
+      const users=loadUsers();const cur=users.find(u=>u.username===user.username);
+      if(!cur)return setErr("Akun tidak ditemukan.");
+      if(!(await verifyPassword(uname.pwConfirm,cur.password)))return setErr("Password tidak cocok.");
+      if(users.find(u=>u.username===un&&u.username!==user.username))return setErr("Username sudah dipakai.");
+      saveUsers(users.map(u=>u.username===user.username?{...u,username:un}:u));
+    }
     localStorage.removeItem(bioKey(user.username));
     showT("Username diubah. Silakan login ulang.","warn");
     setTimeout(()=>{localStorage.removeItem("jp_session");window.location.reload();},1800);
@@ -4019,11 +3881,11 @@ function ApprovalQueueView({events,role,user,upd,showT,askConfirm,batalkanJadwal
 }
 
 // ==================== IMPORT USERS TAB ====================
-function ImportUsersTab({users,save,showT}){
+function ImportUsersTab({users,onDaftar,showT}){
   const NAVY="#0A1628";
   const[preview,setPreview]=React.useState([]);
   const[loading,setLoading]=React.useState(false);
-  const[done,setDone]=React.useState(false);
+  const[done,setDone]=React.useState(null);
   const ROLES=[...PERAN_PETUGAS,"admin_rk","kasubbag_protokol","kasubbag_komdokpim","kabag","ajudan_walikota","ajudan_wakilwalikota","timkom","walikota","wakilwalikota","mitra_kerja","walpri","sespri_walikota","sespri_wakilwalikota"];
   const parseCSV=(text)=>{
     const lines=text.trim().split('\n').filter(Boolean);
@@ -4054,20 +3916,23 @@ function ImportUsersTab({users,save,showT}){
       let rows;
       if(file.name.endsWith('.csv')){const text=await file.text();rows=parseCSV(text);}
       else{rows=await loadXLSX(file);}
-      setPreview(rows);setDone(false);
+      setPreview(rows);setDone(null);
     }catch(err){showT("Gagal baca file: "+err.message,"err");}
     setLoading(false);
   };
   const doImport=async()=>{
     setLoading(true);
     const toAdd=preview.filter(r=>r.nama&&r.nip&&!users.find(u=>u.username===r.nip.toLowerCase()));
-    const hashed=await Promise.all(toAdd.map(r=>hashPassword('12345678').then(pw=>({username:r.nip.toLowerCase(),password:pw,nama:r.nama,jabatan:r.jabatan,noWA:r.noWA,role:r.role}))));
-    save([...users,...hashed]);
-    setDone(true);setLoading(false);
-    showT(`${hashed.length} pengguna berhasil diimport ✓`);
+    try{
+      const d=await mintaPeladen("akun_impor",{isi:{baris:toAdd.map(r=>({username:r.nip,nama:r.nama,jabatan:r.jabatan,noWA:r.noWA,role:r.role}))},tunggu:55000});
+      onDaftar(d.daftar);setDone(d.dibuat);
+      showT(`${d.dibuat.length} pengguna berhasil diimport ✓`);
+    }catch(e){showT("Import gagal: "+e.message,"error");}
+    setLoading(false);
   };
+  const teksSandi=()=>done.map(d=>d.nama+" | "+d.username+" | "+d.sandi).join("\n");
   return <div>
-    <div style={{fontSize:13,color:"#64748b",marginBottom:12}}>Upload file Excel (.xlsx, .xls) atau CSV dengan kolom: Nama, NIP, Jabatan, No WA. Password default: <strong>12345678</strong></div>
+    <div style={{fontSize:13,color:"#64748b",marginBottom:12}}>Upload file Excel (.xlsx, .xls) atau CSV dengan kolom: Nama, NIP, Jabatan, No WA. Tiap akun mendapat password awal yang berbeda; daftarnya tampil sekali sesudah import.</div>
     <input type="file" accept=".xlsx,.xls,.csv" onChange={handleFile} style={{marginBottom:12,width:"100%"}}/>
     {loading&&<div style={{textAlign:"center",padding:16,color:"#64748b"}}>Memproses...</div>}
     {preview.length>0&&!done&&<>
@@ -4085,7 +3950,11 @@ function ImportUsersTab({users,save,showT}){
       </div>
       <button onClick={doImport} disabled={loading} style={{width:"100%",padding:"12px",borderRadius:10,border:"none",background:NAVY,color:"white",cursor:"pointer",fontWeight:700,fontSize:13}}>Import {preview.filter(r=>!users.find(u=>u.username===r.nip.toLowerCase())).length} Pengguna Baru</button>
     </>}
-    {done&&<div style={{background:"#f0fdf4",borderRadius:10,padding:"12px 16px",color:"#16a34a",fontWeight:700,textAlign:"center"}}>✅ Import selesai! Minta pengguna ganti password 12345678.</div>}
+    {done&&<div style={{background:"#f0fdf4",borderRadius:10,padding:"12px 16px",color:"#166534",fontSize:13}}>
+      <div style={{fontWeight:700,marginBottom:6}}>✅ Import selesai. Salin password awal ini sekarang; tidak akan ditampilkan lagi.</div>
+      {done.map(d=><div key={d.username} style={{padding:"3px 0",overflowWrap:"anywhere"}}>{d.nama} · {d.username} · <b style={{fontFamily:"monospace"}}>{d.sandi}</b></div>)}
+      {done.length>0&&<button onClick={()=>navigator.clipboard.writeText(teksSandi()).then(()=>showT("Daftar disalin ✓")).catch(()=>showT("Gagal menyalin","error"))} style={{marginTop:8,width:"100%",padding:"10px",borderRadius:10,border:"none",background:NAVY,color:"white",cursor:"pointer",fontWeight:700,fontSize:13}}>Salin daftar</button>}
+    </div>}
   </div>;
 }
 
@@ -4226,18 +4095,14 @@ function AdminModal({onClose, showT, events, updAndSync, tabAwal}) {
   const [approveRoles, setApproveRoles] = React.useState({});
   
 
+  // Daftar pendaftaran dari peladen; salinan tanpa sandi di perangkat hanya
+  // untuk angka di menu.
   const refreshPendRegs = async () => {
-    const local = loadPendingRegs();
-    const remote = await dbLoadPendingRegs();
-    if (remote) {
-      const merged = [...local];
-      remote.forEach(r => { if (!merged.find(x => x.id === r.id)) merged.push(r); });
-      savePendingRegs(merged);
-      setPendRegs(merged);
-    } else {
-      setPendRegs(local);
-    }
+    if (!SUPA_OK) return setPendRegs(loadPendingRegs());
+    try { const { daftar } = await mintaPeladen("akun_pendaftaran"); savePendingRegs(daftar); setPendRegs(daftar); }
+    catch (e) { console.warn("Pendaftaran:", e.message); }
   };
+  const terimaDaftar = d => { saveUsers(d); setUsers(loadUsers()); };
 
   React.useEffect(() => {
     refreshPendRegs();
@@ -4252,65 +4117,54 @@ function AdminModal({onClose, showT, events, updAndSync, tabAwal}) {
   const [editUser, setEditUser] = React.useState(null);
   const [newUser, setNewUser] = React.useState({username: "", password: "", nama: "", jabatan: "", role: "staf", noWA: ""});
   const [err, setErr] = React.useState("");
-  const save = u => { setUsers(u); saveUsers(u); };
+  const jalankan = async (op, isi) => {
+    if (!SUPA_OK) { setErr("Pengelolaan akun memerlukan sambungan ke basis data."); return null; }
+    try { const d = await mintaPeladen(op, { isi }); if (d.daftar) terimaDaftar(d.daftar); return d; }
+    catch (e) { setErr(e.message); showT(e.message, "error"); return null; }
+  };
 
   const doAdd = async () => {
     setErr("");
     if (!newUser.username || !newUser.password || !newUser.nama) return setErr("Username, password & nama wajib.");
-    if (users.find(u => u.username === newUser.username.toLowerCase())) return setErr("Username sudah ada.");
     if (newUser.role === "superadmin") return setErr("Peran superadmin hanya dapat diberikan dari konsol superadmin.");
-    const hashed = await hashPassword(newUser.password);
-    save([...users, {...newUser, username: newUser.username.toLowerCase(), password: hashed}]);
+    const { password, ...isi } = newUser;
+    if (!(await jalankan("akun_simpan", { ...isi, sandi: password, baru: true }))) return;
     setNewUser({username: "", password: "", nama: "", jabatan: "", role: "staf", noWA: ""});
     showT("Pengguna ditambahkan ✓");
   };
 
   const doDelete = async un => {
     if (users.find(u => u.username === un)?.role === "superadmin") return setErr("Akun superadmin hanya dapat dikelola dari konsol superadmin.");
-    const updated = users.filter(u => u.username !== un);
-    save(updated);
-    await dbDeleteUser(un).catch(e => console.warn("dbDeleteUser error:", e));
-    showT("Pengguna dihapus");
+    if (await jalankan("akun_hapus", { username: un })) showT("Pengguna dihapus");
   };
 
   const doSaveEdit = async () => {
     setErr("");
     if (!editUser.nama) return setErr("Nama wajib.");
-    if (editUser.role === "superadmin" || users.find(u => u.username === editUser.username)?.role === "superadmin")
+    const lama = users.find(u => u.username === editUser.username) || {};
+    if (editUser.role === "superadmin" || lama.role === "superadmin")
       return setErr("Akun dan peran superadmin hanya dapat dikelola dari konsol superadmin.");
-    let toSave = {...editUser};
-    if (toSave._newPw) {
-      toSave.password = await hashPassword(toSave._newPw);
-      delete toSave._newPw;
-    }
-    save(users.map(u => u.username === toSave.username ? toSave : u));
+    // Hanya yang diubah yang dikirim, supaya tidak menimpa perubahan dari perangkat lain.
+    const isi = { username: editUser.username };
+    for (const k of ["nama", "jabatan", "noWA", "email", "role"]) if ((editUser[k] || "") !== (lama[k] || "")) isi[k] = editUser[k] || "";
+    if (editUser._newPw) isi.sandi = editUser._newPw;
+    const d = await jalankan("akun_simpan", isi);
+    if (!d) return;
+    if (d.token) simpanTokenSesi(editUser.username, d.token, d.ttl_ms);
     setEditUser(null);
     showT("Data disimpan ✓");
   };
 
-  // 2. FUNGSI PERSETUJUAN (Dipindah ke atas agar aman)
   const doApprove = async (r) => {
     const chosenRole = approveRoles[r.id] === "superadmin" ? "staf" : (approveRoles[r.id] || "staf");
-    // Pendaftaran tidak boleh menimpa akun yang sudah ada (termasuk superadmin
-    // yang tidak tampil di panel ini): baris baru disisipkan TANPA
-    // merge-duplicates, sehingga username yang sudah terpakai ditolak basis data.
-    if (loadUsers().some(u => u.username === r.username)) {
-      showT("Username " + r.username + " sudah dipakai akun lain — pendaftaran tidak bisa disetujui.", "error");
-      return;
-    }
-    const newU = {username: r.username, password: r.password, nama: r.nama, jabatan: r.jabatan, role: chosenRole, noWA: r.noWA || ""};
-    if (SUPA_OK) {
-      const resp = await fetch(SUPA_URL + "/rest/v1/users", {method: "POST", headers: {...H(), Prefer: "return=minimal"}, body: JSON.stringify(newU)}).catch(() => null);
-      if (!resp || !resp.ok) {
-        showT(resp && resp.status === 409 ? "Username " + r.username + " sudah dipakai akun lain — pendaftaran tidak bisa disetujui." : "Gagal menyimpan akun baru. Coba lagi.", "error");
-        return;
-      }
-    }
-    const regs = loadPendingRegs().filter(x => x.id !== r.id);
-    savePendingRegs(regs); setPendRegs(regs);
-    dbDeletePendingReg(r.id).catch(e => console.warn("Sync:", e?.message || e));
-    const all = loadUsers(); saveUsers([...all, newU]); setUsers([...all, newU]);
+    if (!(await jalankan("akun_setujui", { id: r.id, role: chosenRole }))) return;
+    refreshPendRegs();
     showT("Akun " + r.username + " diaktifkan sebagai " + (ALL_ROLE_DEFS.find(x => x.key === chosenRole)?.label || "Staf") + " ✓");
+  };
+  const doTolak = async (r) => {
+    if (!(await jalankan("akun_tolak", { id: r.id }))) return;
+    refreshPendRegs();
+    showT("Permohonan ditolak", "warn");
   };
 
   const inp = {width: "100%", padding: "9px 11px", borderRadius: 8, border: "1.5px solid #e2e8f0", fontSize: 13, background: "white", color: "#1e293b"};
@@ -4455,19 +4309,19 @@ function AdminModal({onClose, showT, events, updAndSync, tabAwal}) {
                   </div>
                   <div style={{display: "flex", gap: 8}}>
                     <button onClick={() => doApprove(r)} style={{flex: 2, padding: "9px", borderRadius: 9, border: "none", background: "linear-gradient(135deg,#059669,#047857)", color: "white", cursor: "pointer", fontSize: 12, fontWeight: 700}}>✓ Setujui & Aktifkan</button>
-                    <button onClick={() => { const regs = loadPendingRegs().filter(x => x.id !== r.id); savePendingRegs(regs); setPendRegs(regs); dbDeletePendingReg(r.id).catch(e => console.warn("Sync:", e?.message || e)); showT("Permohonan ditolak", "warn"); }} style={{flex: 1, padding: "9px", borderRadius: 9, border: "1.5px solid #FECACA", background: "white", color: "#EF4444", cursor: "pointer", fontSize: 12, fontWeight: 700}}>✕ Tolak</button>
+                    <button onClick={() => doTolak(r)} style={{flex: 1, padding: "9px", borderRadius: 9, border: "1.5px solid #FECACA", background: "white", color: "#EF4444", cursor: "pointer", fontSize: 12, fontWeight: 700}}>✕ Tolak</button>
                   </div>
                 </div>
               ))}
             </div>
           )}
 
-          {tabA === "ruangan" && <RoomManagement user={loadUsers().find(u=>u.role==="kabag")||null} isMobile={false}/>}
+          {tabA === "ruangan" && <RoomManagement user={getPenggunaSesi()} isMobile={false}/>}
           {tabA === "naskah" && <PengesahNaskah showT={showT}/>}
 
           {tabA === "pw" && <div style={{background: "#fef3c7", borderRadius: 10, padding: "12px 14px", fontSize: 13, color: "#92400e"}}>Untuk reset password pengguna, gunakan tab <b>Pengguna</b> lalu klik Edit pada akun yang bersangkutan, dan isi bagian Password Baru.</div>}
           
-          {tabA === "import" && <ImportUsersTab users={users} save={save} showT={showT}/>}
+          {tabA === "import" && <ImportUsersTab users={users} onDaftar={terimaDaftar} showT={showT}/>}
 
           {tabA === "export" && (
             <div>
@@ -8481,33 +8335,36 @@ export default function App(){
     const lockLeft=isLoginLocked();
     if(lockLeft>0){setLE("Terlalu banyak percobaan. Silakan tunggu "+Math.ceil(lockLeft/60)+" menit lagi.");setLockSeconds(lockLeft);return;}
     if(!loginForm.username.trim()||!loginForm.password){setLE("Silakan isi username dan password Anda.");return;}
-    let users=loadUsers();
-    // Tanpa daftar akun, sandi yang benar pun akan dibilang salah (dan akun
-    // terkunci sementara). Coba muat sekali lagi, lalu katakan sebabnya.
-    if(_usersGagal&&!users.length){
-      setLoginLoading(true);setLoginPhase("Menghubungi basis data...");
-      users=await initUsers().catch(()=>[])||[];
-      setLoginLoading(false);
-      if(_usersGagal&&!users.length){setLE(PESAN_GANGGUAN);return;}
+    const un=loginForm.username.toLowerCase().trim();
+    const gagalSandi=()=>{recordLoginAttempt(false);const remain=LOGIN_MAX_ATTEMPTS-getLoginAttempts().count;setLE(remain>0&&remain<=2?"Username atau password tidak sesuai. "+remain+" percobaan tersisa sebelum akun dikunci sementara.":"Username atau password tidak sesuai. Silakan coba lagi.");};
+    if(!SUPA_OK){
+      const c=loadUsers().find(u=>u.username===un);
+      if(!c||!(await verifyPassword(loginForm.password,c.password)))return gagalSandi();
+      recordLoginAttempt(true);return masukSebagai(c);
     }
-    const candidate=users.find(u=>u.username===loginForm.username.toLowerCase().trim());
-    if(!candidate){recordLoginAttempt(false);setLE("Username atau password tidak sesuai. Silakan coba lagi.");return;}
-    const ok=await verifyPassword(loginForm.password,candidate.password);
-    if(!ok){recordLoginAttempt(false);const att=getLoginAttempts();const remain=LOGIN_MAX_ATTEMPTS-att.count;if(remain>0&&remain<=2)setLE("Password tidak sesuai. "+remain+" percobaan tersisa sebelum akun dikunci sementara.");else setLE("Username atau password tidak sesuai. Silakan coba lagi.");return;}
-    recordLoginAttempt(true);touchActivity();
-    setLoginLoading(true);
-    setLoginPhase("Memverifikasi identitas...");
-    await new Promise(r=>setTimeout(r,600));
-    setLoginPhase("Memuat data jadwal...");
-    await new Promise(r=>setTimeout(r,700));
-    setLoginPhase("Menyiapkan dashboard...");
-    await new Promise(r=>setTimeout(r,500));
+    setLoginLoading(true);setLoginPhase("Memverifikasi identitas...");
+    try{
+      const d=await mintaPublik("akun_masuk",{isi:{username:un,password:loginForm.password}});
+      recordLoginAttempt(true);
+      setLoginPhase("Menyiapkan dashboard...");
+      simpanTokenSesi(d.pengguna.username,d.token,d.ttl_ms);
+      saveUsers(d.daftar);bersihkanSimpananLama();
+      masukSebagai(d.pengguna);
+    }catch(e){
+      if(e.status===401)gagalSandi();
+      else setLE(e.status===0?PESAN_SAMBUNGAN:e.status===503?PESAN_GANGGUAN:e.message);
+    }
     setLoginLoading(false);
-    if(candidate.disabled){setLE("Akun Anda dinonaktifkan oleh Administrator. Hubungi admin untuk informasi lebih lanjut.");return;}
-    setUser(candidate);setTab(tabAwal(peranEfektif(candidate)));
-    try{const seen=JSON.parse(localStorage.getItem("jp_seen_onboarding")||"{}");if(!seen[candidate.username]){setShowOnboarding(true);}}catch{}
-    try{localStorage.setItem("jp_session",JSON.stringify({username:candidate.username,session_version:candidate.session_version||0}));}catch{}
-    registerPush(candidate.username,candidate.role);
+  };
+  // Pasang pengguna yang sudah diverifikasi, dari cara masuk mana pun.
+  const masukSebagai=(u,{baru=true}={})=>{
+    touchActivity();setPenggunaSesi(u);setUser(u);setTab(tabAwal(peranEfektif(u)));
+    try{localStorage.setItem("jp_session",JSON.stringify({username:u.username}));}catch{}
+    if(!baru)return;
+    setLF(p=>({...p,password:""}));
+    try{const seen=JSON.parse(localStorage.getItem("jp_seen_onboarding")||"{}");if(!seen[u.username]){setShowOnboarding(true);}}catch{}
+    if(u.must_change_pw&&!["walikota","wakilwalikota"].includes(u.role))setTimeout(()=>showT("Sandi Anda masih sandi awal. Ganti lewat Profil → Ganti Password.","warn"),1500);
+    registerPush(u.username,u.role);
   };
  // Halaman awal sesudah masuk, menurut peran.
   // Halaman pertama tiap peran, dipakai saat masuk DAN saat aplikasi dibuka ulang
@@ -8518,20 +8375,10 @@ export default function App(){
   // Masuk lewat passkey/Google: peladen sudah memverifikasi dan menerbitkan
   // token sesi; di sini tinggal memasang pengguna seperti masuk dengan sandi.
   const masukDariPeladen=async(d,fase)=>{
-    const u=loadUsers().find(x=>x.username===d.username);
-    if(!u){setBioErr("Data akun belum termuat di perangkat ini. Muat ulang halaman, lalu coba lagi.");return;}
-    if(u.disabled){setBioErr("Akun Anda dinonaktifkan oleh Administrator.");return;}
     simpanTokenSesi(d.username,d.token,d.ttl_ms);
-    touchActivity();
     setLoginLoading(true);setLoginPhase(fase);
-    await new Promise(r=>setTimeout(r,500));
-    setLoginPhase("Memuat data jadwal...");
-    await new Promise(r=>setTimeout(r,500));
-    setLoginLoading(false);
-    setUser(u);setTab(tabAwal(peranEfektif(u)));
-    try{const seen=JSON.parse(localStorage.getItem("jp_seen_onboarding")||"{}");if(!seen[u.username]){setShowOnboarding(true);}}catch{}
-    try{localStorage.setItem("jp_session",JSON.stringify({username:u.username,session_version:u.session_version||0}));}catch{}
-    registerPush(u.username,u.role);
+    try{const s=await pulihkanSesi({username:d.username});saveUsers(s.daftar);bersihkanSimpananLama();masukSebagai(s.pengguna);}
+    finally{setLoginLoading(false);}
   };
   const doPasskeyLogin=async()=>{
     setBioLoading(true);setBioErr("");setLE("");
@@ -8542,46 +8389,44 @@ export default function App(){
   // Aplikasi terpasang (APK Capacitor): biometrik bawaan perangkat seperti sebelumnya.
   const doBioLogin=async()=>{
     const un=loginForm.username.toLowerCase().trim();if(!un){setLE("Silakan isi username terlebih dahulu.");return;}
-    const u=loadUsers().find(u=>u.username===un);if(!u){setLE("Username tidak ditemukan.");return;}
     setBioLoading(true);setBioErr("");
     try{
       const{nativeBiometricAuth}=await import('./lib/capacitor-native');
       await nativeBiometricAuth();
-      touchActivity();
-      if(u.disabled){setBioErr("Akun Anda dinonaktifkan oleh Administrator.");setBioLoading(false);return;}
-      setUser(u);setTab(tabAwal(peranEfektif(u)));try{localStorage.setItem("jp_session",JSON.stringify({username:un,session_version:u.session_version||0}));}catch{}registerPush(un,u.role);}
-    catch(e){setBioErr("Verifikasi biometrik gagal. Silakan coba lagi atau gunakan password.");}
+      const s=await pulihkanSesi({username:un});saveUsers(s.daftar);masukSebagai(s.pengguna);
+    }catch(e){setBioErr(e?.status===401?"Masuk dengan sandi satu kali di perangkat ini, sesudah itu biometrik dapat dipakai lagi.":e?.status!==undefined?e.message:"Verifikasi biometrik gagal. Silakan coba lagi atau gunakan password.");}
     setBioLoading(false);
   };
-  const doLogout=(reason)=>{setUser(null);setSessionWarn(false);pemuatJadwal.kosongkan();try{localStorage.removeItem("jp_session");}catch{}clearAdminToken();if(reason!=="timeout")hapusSemuaDraf();if(reason==="timeout")setLE("Sesi Anda berakhir karena tidak aktif selama 12 jam. Silakan login kembali.");};
+  // Data akun dan agenda dibersihkan dari perangkat. Di aplikasi terpasang (APK)
+  // tokennya disimpan, karena biometrik perangkat membukanya kembali.
+  const lepasPengguna=()=>{const un=user?.username;setUser(null);setEvents([]);setDbReady(false);pemuatJadwal.kosongkan();try{localStorage.removeItem("jp_session");if(SUPA_OK)localStorage.removeItem("jp_users");}catch{}if(SUPA_OK)_usersCache=null;return un;};
+  const doLogout=(reason)=>{const un=lepasPengguna();setSessionWarn(false);if(!isNativeApp())clearAdminToken(un);if(reason!=="timeout")hapusSemuaDraf();if(reason==="timeout")setLE("Sesi Anda berakhir karena tidak aktif selama 12 jam. Silakan login kembali.");};
 
   useEffect(()=>{
-    // Load users DAN events bersamaan dari Supabase
     const boot=async()=>{
-      // 1. Init users (Supabase → localStorage → default)
-      await initUsers().catch(e=>console.warn("initUsers error:",e));
-      // 2. Restore session setelah users tersedia
-      //    Cek juga: akun di-disable atau session_version di-bump (force logout dari superadmin)
-      try{
-        const s=localStorage.getItem("jp_session");
-        if(s){
-          const d=JSON.parse(s);
-          const u=loadUsers().find(u=>u.username===d.username);
-          if(u){
-            if(u.disabled){
-              localStorage.removeItem("jp_session");
-              setLE("Akun Anda dinonaktifkan oleh Administrator. Hubungi admin untuk informasi lebih lanjut.");
-            } else if(typeof u.session_version==="number" && typeof d.session_version==="number" && u.session_version>d.session_version){
-              localStorage.removeItem("jp_session");
-              setLE("Sesi Anda diakhiri oleh Administrator. Silakan login kembali.");
-            } else {
-              setUser(u);setTab(tabAwal(peranEfektif(u)));
-            }
-          }
+      // Pulihkan sesi tersimpan. Akun nonaktif, sandi yang diganti, atau paksa
+      // keluar ditolak peladen. Bila peladen tidak terjangkau, salinan terakhir
+      // di perangkat dipakai (luring).
+      let un=null;
+      try{un=JSON.parse(localStorage.getItem("jp_session")||"null")?.username||null;}catch{}
+      if(!SUPA_OK){const u=un&&loadUsers().find(x=>x.username===un);if(u)masukSebagai(u,{baru:false});}
+      else if(!un)bersihkanSimpananLama();
+      else{
+        let lama=null;
+        try{lama=JSON.parse(localStorage.getItem("jp_users")||"[]").find(x=>x.username===un)||null;}catch{}
+        try{
+          const s=await pulihkanSesi(lama||{username:un});
+          saveUsers(s.daftar);bersihkanSimpananLama();masukSebagai(s.pengguna,{baru:false});
+        }catch(e){
+          if(e.status===401||e.status===403){
+            try{localStorage.removeItem("jp_session");localStorage.removeItem("jp_users");}catch{}
+            bersihkanSimpananLama();pemuatJadwal.kosongkan();
+            setLE("Sesi Anda sudah berakhir. Silakan login kembali.");
+          }else if(lama)masukSebagai(lama,{baru:false});
+          else setLE(e.status===0?PESAN_SAMBUNGAN:PESAN_GANGGUAN);
         }
-      }catch{}
+      }
       setMemulihkan(false);
-      if(_usersGagal&&!loadUsers().length)setLE(PESAN_GANGGUAN);
       // 3. Agenda dimuat sesudah ada pengguna (lihat efek di bawah), bukan
       //    untuk setiap orang yang sekadar membuka layar login.
       // 4. Init FCM native push notification (hanya di APK)
@@ -8793,12 +8638,9 @@ export default function App(){
     if(!SUPA_OK||!user?.username)return;
     let batal=false;
     const muat=()=>{
-      // Satu permintaan untuk keempat setelan. Hanya medan yang dipakai yang
-      // diambil: catatan peralihan struktur bisa besar. Gagal baca → setelan
-      // dan mode terakhir yang diketahui tetap dipakai.
-      fetch(SUPA_URL+"/rest/v1/pengaturan_aplikasi?kunci=in.(kata_hari_ini,kutipan_putaran,"+KUNCI_PENANDATANGAN+","+KUNCI_STRUKTUR+")"+
-        "&select=kunci,mode:nilai->>mode,teks:nilai->>teks,daftar:nilai->daftar,nama:nilai->>nama,nip:nilai->>nip,oleh:nilai->>oleh,pada:nilai->>pada",{headers:H()})
-        .then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();}).then(d=>{
+      // Satu permintaan untuk keempat setelan. Gagal baca → setelan dan mode
+      // terakhir yang diketahui tetap dipakai.
+      mintaPeladen("data_setelan").then(({daftar:d})=>{
           if(batal||!Array.isArray(d))return;
           const ambil=(k,wajib)=>{const x=d.find(y=>y.kunci===k);return x&&x[wajib]?x:null;};
           setKataHariIni(ambil("kata_hari_ini","teks"));setPutaran(ambil("kutipan_putaran","daftar"));
@@ -8826,13 +8668,14 @@ export default function App(){
   useEffect(()=>{
     const f=(e)=>{
       if(e?.detail?.sebab==="kredensial"){
-        setUser(null);pemuatJadwal.kosongkan();try{localStorage.removeItem("jp_session");}catch{}clearAdminToken();
+        if(!user)return;
+        clearAdminToken(lepasPengguna());
         setLE("Sandi akun Anda telah berubah atau sesi dicabut. Silakan login kembali.");
       }else showT("Sesi ditolak peladen — notifikasi mungkin tidak terkirim. Coba keluar lalu login ulang.","error");
     };
     window.addEventListener("prokopim:sesi-habis",f);
     return()=>window.removeEventListener("prokopim:sesi-habis",f);
-  },[showT]);
+  },[showT,user]);
   // Status WA otomatis disposisi (Buku Pejabat). Pemantau menyegarkan tiap 5
   // menit selama aplikasi tampil di layar (tab latar tidak ikut membebani
   // basis data), dan sekali lagi begitu aplikasi dibuka kembali.
@@ -10217,7 +10060,7 @@ function AIModalRK({onFill,onClose}){
       // Simpan file otomatis ke storage
       try{
         let url;
-        if(SUPA_OK){url=await storageUpload("undangan",f,f.name);}
+        if(SUPA_OK){url=await storageUpload("undangan",Date.now(),f,f.name);}
         else{url=await new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.onerror=rej;r.readAsDataURL(f);});}
         setSavedFile({url,nama:f.name});
       }catch(e2){console.warn("Gagal simpan file:",e2);}

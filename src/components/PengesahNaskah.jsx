@@ -12,10 +12,8 @@
  */
 import React, { useCallback, useEffect, useState } from "react";
 import { sesiFetch } from "../roomAuth";
+import { ambilPengguna } from "../lib/dataPeladen.js";
 import { labelPeran } from "../lib/plh.js";
-
-const SUPA_URL = import.meta.env.VITE_SUPABASE_URL;
-const SUPA_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 const PERAN_LAYAK = ["kasubbag_komdokpim", "kasubbag_protokol"];
 const LABEL_PERAN = {
@@ -29,16 +27,11 @@ const LABEL_PERAN = {
 const urutan = (r) => { const i = PERAN_LAYAK.indexOf(r); return i < 0 ? 99 : i; };
 
 async function ambilCalon() {
-  const r = await fetch(
-    `${SUPA_URL}/rest/v1/users?or=(role.in.(${PERAN_LAYAK.join(",")}),can_sahkan_naskah.is.true)&disabled=neq.true&select=username,nama,role,can_sahkan_naskah&order=nama`,
-    { headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}` } }
-  );
-  const t = await r.text();
-  if (!r.ok) {
-    if (/can_sahkan_naskah/.test(t)) throw new Error("Kolom wewenang belum ada. Jalankan SQL 2026-11-27_pengesah_naskah.sql di Supabase terlebih dahulu.");
-    throw new Error(t.slice(0, 160));
-  }
-  return JSON.parse(t);
+  const semua = await ambilPengguna();
+  if (semua.length && !semua.some((u) => "can_sahkan_naskah" in u))
+    throw new Error("Kolom wewenang belum ada. Jalankan SQL 2026-11-27_pengesah_naskah.sql di Supabase terlebih dahulu.");
+  return semua.filter((u) => !u.disabled && (PERAN_LAYAK.includes(u.role) || u.can_sahkan_naskah === true))
+    .sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
 }
 
 async function aturWewenang(username, value) {
