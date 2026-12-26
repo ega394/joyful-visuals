@@ -76,6 +76,12 @@ export default function PrivasiPage() {
             "bila pegawai memilih masuk tanpa sandi: kunci publik passkey perangkatnya, serta nama, alamat email, dan nomor akun Google yang ditautkan.",
           ]} />
           <P>Data sidik jari dan wajah <b>tidak pernah</b> dikirim ke aplikasi. Pencocokannya dilakukan sepenuhnya oleh perangkat pegawai; aplikasi hanya menerima tanda bahwa pencocokan berhasil.</P>
+          <P><b>Pejabat yang dapat mewakili Pimpinan Daerah</b> (tidak perlu mempunyai akun):</P>
+          <UL items={[
+            "jabatan, nama, dan nomor WhatsApp;",
+            "jawaban konfirmasi kehadiran beserta keterangannya, bila pejabat mengisinya melalui tautan dalam pesan penunjukan.",
+          ]} />
+          <P>Nomor pejabat hanya dapat dilihat pengelola data pada {namaBagian()} dan Administrator aplikasi, dan tidak ditampilkan kepada pengguna lain.</P>
           <P><b>Masyarakat dan instansi pengguna layanan publik:</b></P>
           <UL items={[
             "permohonan audiensi: nama, instansi, nomor WhatsApp, maksud dan keperluan, waktu yang diinginkan, serta kebutuhan aksesibilitas bila ada;",
@@ -88,6 +94,7 @@ export default function PrivasiPage() {
             "menyusun, memeriksa, dan menetapkan jadwal kegiatan Pimpinan Daerah;",
             "memproses permohonan audiensi, peminjaman ruang rapat, dan daftar hadir;",
             "mengirim pemberitahuan terkait layanan tersebut melalui WhatsApp atau notifikasi aplikasi;",
+            "menyampaikan penunjukan mewakili Pimpinan Daerah, perubahan, dan pembatalannya kepada pejabat yang bersangkutan melalui WhatsApp;",
             "mengirim survei kepuasan layanan melalui WhatsApp sesudah peminjaman ruang rapat selesai; pengisiannya sukarela dan hasilnya dipakai untuk perbaikan layanan;",
             "menjaga keamanan akun dan mencatat jejak keputusan sebagai bahan pertanggungjawaban kedinasan.",
           ]} />
@@ -101,6 +108,7 @@ export default function PrivasiPage() {
 
           <H3>5. Masa simpan</H3>
           <P>Salinan pesan WhatsApp yang dikirim aplikasi (penerima, nomor, isi pesan, dan status pengiriman) disimpan agar petugas dapat memastikan pemberitahuan benar-benar sampai. Salinan ini hanya dapat dilihat pejabat yang berwenang, isi kode OTP tidak pernah disimpan, dan nomor, nama, serta isi pesan dihapus otomatis sesudah 90 hari.</P>
+          <P>Jabatan, nama, dan nomor WhatsApp pejabat disimpan selama pejabat tersebut tercatat sebagai pejabat yang dapat mewakili Pimpinan Daerah. Bila nomornya diminta dihapus, penunjukan disampaikan langsung oleh petugas.</P>
           <P>Data lainnya disimpan selama diperlukan untuk pelaksanaan tugas dan sesuai ketentuan kearsipan yang berlaku. Passkey dan tautan akun Google dapat dihapus sendiri oleh pegawai kapan saja, dan dicabut oleh Administrator bila akun dinonaktifkan.</P>
 
           <H3>6. Hak pemilik data</H3>
