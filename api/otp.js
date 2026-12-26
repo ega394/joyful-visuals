@@ -9,6 +9,7 @@ const { rateLimit, getIP } = require("./_middleware");
 const { catatWA } = require("./_walog");
 const { namaBagianPendek } = require("./_struktur.js");
 const { fetchDB } = require("./_basis.js");
+const { buatHash } = require("./_sandi.js");
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_MAKS_SALAH = 5;
@@ -152,12 +153,7 @@ async function updateUser(username, fields) {
   }
 }
 
-async function hashPassword(plain) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(plain));
-  const hex = Array.from(new Uint8Array(buf))
-    .map(b => b.toString(16).padStart(2, "0")).join("");
-  return "$sha256$" + hex;
-}
+const hashPassword = (plain) => buatHash(plain, SUPA_URL, SUPA_KEY);
 
 function generateOTP() {
   return String(nodeCrypto.randomInt(100000, 1000000));

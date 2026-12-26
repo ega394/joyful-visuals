@@ -8,15 +8,12 @@
  */
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { adminFetch } from "../roomAuth";
+import { mintaSebagai, ambilJadwal, ambilPengguna } from "../lib/dataPeladen.js";
 import { hariIniWita } from "../lib/plh.js";
 import {
   MODE_LAMA, MODE_BARU, LABEL_MODE, KUNCI_PENGATURAN, PERLAKUAN_LAIN, LABEL_KASUBBAG_GABUNGAN,
   modeDari, calonKasubbag, rencanaPeralihan, rencanaPemulihan, rencanaPengalihanTugas,
 } from "../lib/struktur.js";
-
-const SUPA_URL = import.meta.env.VITE_SUPABASE_URL || "";
-const SUPA_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
-const H = () => ({ apikey: SUPA_KEY, Authorization: "Bearer " + SUPA_KEY });
 
 const C = { text: "#0F172A", muted: "#64748B", border: "#E2E8F0", soft: "#F8FAFC", primary: "#1E40AF", danger: "#B91C1C", warn: "#B45309", ok: "#047857" };
 const LABEL_PERAN = {
@@ -189,9 +186,8 @@ function KartuPenandatangan({ user, T, mode }) {
   const [tersimpan, setTersimpan] = useState(null);
   const [sibuk, setSibuk] = useState(false);
   useEffect(() => {
-    fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.penandatangan&select=nilai", { headers: H() })
-      .then((r) => (r.ok ? r.json() : [])).then((d) => {
-        const v = (d && d[0] && d[0].nilai) || null;
+    mintaSebagai(user, "data_setelan").then((d) => {
+        const v = (d.daftar || []).find((x) => x.kunci === "penandatangan" && x.nama) || null;
         setTersimpan(v); setNama(v?.nama || ""); setNip(v?.nip || "");
       }).catch(() => {});
   }, []);
@@ -255,24 +251,14 @@ export default function StrukturOrganisasi({ user, T }) {
   const sibukRef = useRef(false);
 
   const bacaCatatan = async () => {
-    const r = await fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq." + KUNCI_PENGATURAN + "&select=nilai", { headers: H() });
-    if (!r.ok) throw new Error("catatan peralihan tidak terbaca (HTTP " + r.status + ")");
-    const d = await r.json();
-    return (Array.isArray(d) && d[0] && d[0].nilai) || null;
+    try { return (await mintaSebagai(user, "data_setelan", { params: { kunci: KUNCI_PENGATURAN } })).nilai; }
+    catch (e) { throw new Error("catatan peralihan tidak terbaca (" + e.message + ")"); }
   };
-  // Agenda mendatang, berhalaman (batas 1000 baris Supabase memotong diam-diam).
+  // Agenda mendatang (seluruh halaman).
   const ambilJadwalMendatang = async () => {
-    const out = [];
-    for (let dari = 0; ; ) {
-      const r = await fetch(SUPA_URL + "/rest/v1/jadwal?select=id,data&data->>tanggal=gte." + hariIniWita() + "&order=id&limit=1000&offset=" + dari, { headers: H() });
-      if (!r.ok) throw new Error("agenda tidak terbaca (HTTP " + r.status + ")");
-      const rows = await r.json();
-      if (!Array.isArray(rows) || !rows.length) break;
-      out.push(...rows.map((x) => ({ ...(x.data || {}), id: x.id ?? (x.data || {}).id })));
-      dari += rows.length;
-      if (dari > 200000) break;
-    }
-    return out;
+    const h = await ambilJadwal("select=id,data&data->>tanggal=gte." + hariIniWita(), (u, o) => adminFetch(user, u, o));
+    if (!h.ok) throw new Error("agenda tidak terbaca (HTTP " + h.res.status + ")");
+    return h.rows.map((x) => ({ ...(x.data || {}), id: x.id ?? (x.data || {}).id }));
   };
 
   const segarkan = useCallback(async () => {
@@ -280,7 +266,7 @@ export default function StrukturOrganisasi({ user, T }) {
     try {
       const [p, u] = await Promise.all([
         bacaCatatan(),
-        fetch(SUPA_URL + "/rest/v1/users?select=username,nama,role,disabled,jabatan,plh_untuk,plh_mulai,plh_selesai&order=username", { headers: H() }).then((r) => r.json()),
+        ambilPengguna(user),
       ]);
       setNilai(p);
       setUsers(Array.isArray(u) ? u : []);

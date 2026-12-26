@@ -1,10 +1,7 @@
 import React from "react";
 import { sesiFetch } from "./roomAuth";
+import { simpanJadwal } from "./lib/dataPeladen.js";
 
-const SUPA_URL = typeof import.meta !== "undefined" && import.meta.env
-  ? (import.meta.env.VITE_SUPABASE_URL || "") : "";
-const SUPA_KEY = typeof import.meta !== "undefined" && import.meta.env
-  ? (import.meta.env.VITE_SUPABASE_ANON_KEY || "") : "";
 
 export default function WaliKotaAudiensiDashboard({ role, user, showT, isMobile, reloadEvents }) {
   const NAVY = "#0A1628", GREEN = "#0D6B4F", RED = "#991B1B";
@@ -70,7 +67,7 @@ export default function WaliKotaAudiensiDashboard({ role, user, showT, isMobile,
 
       // Audiensi yang disetujui & terjadwal langsung masuk ke Agenda Kegiatan
       let agendaOk = true;
-      if (decideMode==="approve" && tgl && jam && SUPA_URL && SUPA_KEY) {
+      if (decideMode==="approve" && tgl && jam) {
         const g = guests.find(x => x.id === decideId) || {};
         const pejabatKey = (g.tujuan_pejabat==="Wakil Wali Kota") ? "wakilwalikota" : "walikota";
         const nama = g.nama || g.name || "Tamu";
@@ -91,12 +88,7 @@ export default function WaliKotaAudiensiDashboard({ role, user, showT, isMobile,
           submittedBy: decidedBy, personil:[], evaluasi:{}, created_from:"guest_module", guest_id: decideId,
         };
         try {
-          const ra = await fetch(SUPA_URL+"/rest/v1/jadwal",{
-            method:"POST",
-            headers:{"Content-Type":"application/json","apikey":SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY,"Prefer":"return=minimal"},
-            body: JSON.stringify({id:evId, data:newEvent}),
-          });
-          if(!ra.ok) agendaOk = false;
+          await simpanJadwal(evId, newEvent);
         } catch (_) { agendaOk = false; /* keputusan tetap tersimpan */ }
       }
 

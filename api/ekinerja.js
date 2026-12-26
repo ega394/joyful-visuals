@@ -8,8 +8,9 @@
 // ============================================================
 
 import { fetchDB } from "./_basis.js";
+import { wajibSesi } from "./_sesi.js";
 const SUPA_URL = process.env.VITE_SUPABASE_URL  || process.env.SUPABASE_URL  || "";
-const SUPA_KEY = process.env.SUPABASE_KEY        || process.env.VITE_SUPABASE_ANON_KEY || "";
+const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
 
 // Template kalimat per role — 8 variasi per role, dirotasi per-index agar
 // laporan tidak terlihat sebagai copy-paste. Struktur identik dengan
@@ -114,10 +115,10 @@ export default async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
 
-  // Auth via API_SECRET header (opsional tapi dianjurkan)
-  const secret = (req.headers["x-api-secret"] || "").trim();
-  if (process.env.API_SECRET && secret !== process.env.API_SECRET) {
-    return res.status(401).json({ error: "Unauthorized" });
+  // Sesi aplikasi, atau API_SECRET bagi pemanggil di luar aplikasi.
+  const rahasia = process.env.API_SECRET || "";
+  if (!rahasia || (req.headers["x-api-secret"] || "").trim() !== rahasia) {
+    if (!(await wajibSesi(req, res))) return;
   }
 
   const { startDate, endDate, role, username } = req.query;

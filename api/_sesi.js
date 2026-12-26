@@ -9,12 +9,14 @@
 // Token sesi diterbitkan api/room-booking.mjs?op=auth dan disimpan di tabel
 // `sesi`. Pemeriksaan di sini sengaja meniru verifySession() di
 // api/room-booking.mjs (kunci, tabel, cadangan kolom lama) supaya sebuah token
-// yang sah di sana juga sah di sini, dan sebaliknya.
+// yang sah di sana juga sah di sini, dan sebaliknya. Token bertanda tangan
+// (_token.js) diperiksa keduanya lewat penggunaToken() di bawah.
 
 const SUPA_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "";
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
 
 const { fetchDB, adalahGangguan, PESAN_GANGGUAN, tabelSesiTiada, tandaiSesiTiada } = require("./_basis.js");
+const { bacaToken, bertanda } = require("./_token.js");
 
 async function sbGet(path) {
   const r = await fetchDB(SUPA_URL + "/rest/v1/" + path, {
@@ -37,10 +39,27 @@ function ambilToken(req) {
 
 const KOLOM_PENGGUNA = "username,nama,role,disabled,plh_untuk,plh_mulai,plh_selesai";
 
+/**
+ * Pemilik token bertanda tangan: null bila tidak sah, dicabut, atau akunnya
+ * nonaktif; undefined bila tokennya bukan jenis ini.
+ */
+async function penggunaToken(token, kolom) {
+  if (!bertanda(token)) return undefined;
+  const t = bacaToken(token);
+  if (!t) return null;
+  const u = (await sbGet("users?username=eq." + encodeURIComponent(t.username) + "&select=" + kolom + ",session_version"))[0];
+  if (!u || u.disabled || (Number(u.session_version) || 0) !== t.versi) return null;
+  const { session_version, ...bersih } = u;
+  return bersih;
+}
+
 /** Pengguna aktif pemilik token, atau null. Basis data tidak merespons → melempar galat. */
 async function verifikasiSesi(req) {
   const token = ambilToken(req);
   if (!token || !SUPA_URL || !SUPA_KEY) return null;
+
+  const lewatToken = await penggunaToken(token, KOLOM_PENGGUNA);
+  if (lewatToken !== undefined) return lewatToken;
 
   // Kolom lama users.session_token: pemilik token dan datanya sekali baca.
   const lewatKolomLama = async () => {
@@ -134,4 +153,4 @@ async function penggunaNomor(nomor) {
   return rows.find((u) => !u.disabled && [u.noWA, u.no_wa].some((n) => n && normalNomor(n) === target)) || null;
 }
 
-module.exports = { verifikasiSesi, wajibSesi, peranDipegang, ambilToken, nomorTerdaftar, penggunaNomor, normalNomor };
+module.exports = { penggunaToken, verifikasiSesi, wajibSesi, peranDipegang, ambilToken, nomorTerdaftar, penggunaNomor, normalNomor };

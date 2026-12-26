@@ -1,56 +1,58 @@
 /**
- * roomAuth.js — token sesi admin untuk endpoint pengelola ruangan.
+ * roomAuth.js — token sesi untuk semua permintaan ke peladen.
  *
- * Login aplikasi tetap client-side (localStorage). Untuk mengamankan
- * endpoint admin (/api/room-booking PUT, ?admin=1, op=set_manager),
- * klien menukar (username + hash password yang sudah dimilikinya)
- * dengan token acak yang diterbitkan & diverifikasi server.
+ * Token diterbitkan peladen saat masuk (sandi, sidik jari/Face ID, Google) dan
+ * disimpan per akun, supaya konsol superadmin dan aplikasi yang dibuka di
+ * peramban yang sama tidak saling menimpa.
  */
 
 const KEY = "rb_admin_token";
+const kunci = (username) => KEY + ":" + username;
 
-function read() {
-  try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; }
+function read(username) {
+  try {
+    const baru = JSON.parse(localStorage.getItem(kunci(username)) || "null");
+    if (baru) return baru;
+    const lama = JSON.parse(localStorage.getItem(KEY) || "null"); // simpanan versi lama
+    return lama && lama.username === username ? lama : null;
+  } catch { return null; }
 }
 
-export function clearAdminToken() {
-  try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+/** Hapus token milik `username` (bawaan: pengguna aktif) dari perangkat ini. */
+export function clearAdminToken(username = _penggunaSesi?.username) {
+  if (!username) return;
+  try {
+    const lama = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (lama && lama.username === username) localStorage.removeItem(KEY);
+    localStorage.removeItem(kunci(username));
+  } catch { /* ignore */ }
 }
 
-/**
- * Simpan token sesi yang diterbitkan peladen lewat cara masuk tambahan
- * (passkey / Google, lihat src/lib/caraMasuk.js). Sesudah ini getAdminToken
- * memakai token tersebut sampai kedaluwarsa, sama seperti hasil op=auth.
- */
+/** Simpan token sesi yang diterbitkan peladen. */
 export function simpanTokenSesi(username, token, ttl_ms) {
   if (!username || !token) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify({
+    clearAdminToken(username);
+    localStorage.setItem(kunci(username), JSON.stringify({
       username, token, exp: Date.now() + (ttl_ms || 12 * 3600 * 1000),
     }));
   } catch { /* ignore */ }
 }
 
 /**
- * Mengembalikan token admin yang valid untuk `user`. Memakai cache bila
- * masih berlaku & milik user yang sama; jika tidak, minta token baru.
- * @throws Error jika kredensial tidak valid / bukan pengelola.
+ * Token yang masih berlaku untuk `user`. Tanpa token, perangkat harus masuk
+ * ulang; kecuali `user.password` masih ada (simpanan versi lama), yang ditukar
+ * sekali lewat op=auth.
+ * @throws Error berstatus 401 bila harus masuk ulang.
  */
 export async function getAdminToken(user) {
-  if (!user?.username || !user?.password) {
-    throw new Error("Sesi tidak valid. Silakan login ulang.");
-  }
-  const cached = read();
-  if (
-    cached &&
-    cached.username === user.username &&
-    cached.exp && Date.now() < cached.exp - 60_000
-  ) {
-    return cached.token;
-  }
+  const habis = () => Object.assign(new Error("Sesi tidak valid. Silakan login ulang."), { status: 401 });
+  if (!user?.username) throw habis();
+  const cached = read(user.username);
+  if (cached && cached.exp && Date.now() < cached.exp - 60_000) return cached.token;
+  if (!user.password) throw habis();
 
-  // Satu permintaan token untuk semua pemanggil yang datang bersamaan, supaya
-  // notifikasi yang dikirim beruntun tidak masing-masing meminta sesi baru.
+  // Satu permintaan token untuk semua pemanggil yang datang bersamaan.
   if (_minta && _minta.username === user.username) return _minta.janji;
   const janji = (async () => {
     const r = await fetch("/api/room-booking?op=auth", {
@@ -64,13 +66,7 @@ export async function getAdminToken(user) {
       e.status = r.status;
       throw e;
     }
-    try {
-      localStorage.setItem(KEY, JSON.stringify({
-        username: user.username,
-        token: d.token,
-        exp: Date.now() + (d.ttl_ms || 12 * 3600 * 1000),
-      }));
-    } catch { /* ignore */ }
+    simpanTokenSesi(user.username, d.token, d.ttl_ms);
     return d.token;
   })();
   _minta = { username: user.username, janji };
@@ -81,9 +77,9 @@ export async function getAdminToken(user) {
 let _minta = null;
 
 /** Hapus token tersimpan hanya bila masih sama dengan `token` (yang ditolak peladen). */
-function buangTokenBila(token) {
-  const c = read();
-  if (c && c.token === token) clearAdminToken();
+function buangTokenBila(username, token) {
+  const c = read(username);
+  if (c && c.token === token) clearAdminToken(username);
 }
 
 /** fetch dengan header Authorization Bearer token admin. */
@@ -130,8 +126,9 @@ export function setPenggunaSesi(user) {
 /**
  * fetch dengan token sesi pengguna aktif.
  *
- * Token di-cache 12 jam. Bila peladen menolaknya (kedaluwarsa atau dicabut),
- * jawaban 401 dicoba ulang sekali dengan token baru. Tanpa pengguna aktif (halaman publik),
+ * Bila peladen menolak tokennya (kedaluwarsa atau dicabut), dicoba sekali lagi
+ * dengan token yang mungkin baru disimpan permintaan lain; bila tidak ada,
+ * aplikasi diminta mengeluarkan pengguna. Tanpa pengguna aktif (halaman publik),
  * permintaan dikirim apa adanya.
  */
 export async function sesiFetch(url, opts = {}) {
@@ -153,7 +150,7 @@ export async function sesiFetch(url, opts = {}) {
   if (r.status !== 401 || !token) return r;
   // Hanya buang token yang memang ditolak; permintaan paralel lain mungkin
   // sudah menyimpan token baru.
-  buangTokenBila(token);
+  buangTokenBila(user.username, token);
   const ulang = await kirim();
   if (ulang.r.status === 401) beritahuSesiHabis("ditolak");
   return ulang.r;

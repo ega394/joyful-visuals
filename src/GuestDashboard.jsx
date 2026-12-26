@@ -11,6 +11,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { TAMU_STATUS, PRIORITY_COLORS } from "./lib/statusColors.js";
 import { sesiFetch } from "./roomAuth";
+import { simpanJadwal } from "./lib/dataPeladen.js";
 import { punyaPeran, peranDipegang } from "./lib/plh.js";
 import { BAITUL_ARSIP } from "./lib/nuansa.js";
 import { samaPeran } from "./lib/plh.js";
@@ -24,10 +25,6 @@ var GOLD     = "#C9A84C";
 var GOLD_L   = "#F5E6BE";
 var API      = "/api/guest";
 
-var SUPA_URL = typeof import.meta !== "undefined" && import.meta.env
-  ? (import.meta.env.VITE_SUPABASE_URL || "") : "";
-var SUPA_KEY = typeof import.meta !== "undefined" && import.meta.env
-  ? (import.meta.env.VITE_SUPABASE_ANON_KEY || "") : "";
 
 // ── Konfigurasi Status ────────────────────────────────────────
 // Diimpor dari src/lib/statusColors.js agar warna status konsisten
@@ -160,15 +157,9 @@ function isGuestSynced(guest, events) {
   });
 }
 
-// Kirim agenda ke Supabase (dipakai auto-sync saat approve & tombol sinkron manual)
+// Simpan agenda (dipakai auto-sync saat approve & tombol sinkron manual)
 async function pushAgenda(ev) {
-  if(!(SUPA_URL && SUPA_KEY)) throw new Error("Konfigurasi sistem belum lengkap");
-  var r = await fetch(SUPA_URL+"/rest/v1/jadwal",{
-    method:"POST",
-    headers:{"Content-Type":"application/json","apikey":SUPA_KEY,"Authorization":"Bearer "+SUPA_KEY,"Prefer":"return=minimal"},
-    body: JSON.stringify({id:ev.id, data:ev}),
-  });
-  if(!r.ok) throw new Error("Gagal membuat agenda (HTTP "+r.status+")");
+  await simpanJadwal(ev.id, ev);
   return ev.id;
 }
 

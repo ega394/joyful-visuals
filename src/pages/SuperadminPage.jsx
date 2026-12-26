@@ -1,6 +1,7 @@
 // ============================================================
 //  SuperadminPage.jsx — Halaman Super Administrator
-//  Akses: domain/superadmin (perlu login + OTP WhatsApp)
+//  Akses: domain/superadmin. Semua data lewat peladen (api/_data.mjs), yang
+//  memeriksa peran superadmin dan mencatat tindakannya ke audit_log.
 //
 //  Fitur:
 //   1. Manajemen User (CRUD, ubah role, reset password, force logout)
@@ -18,13 +19,12 @@ import PlhManagement from "../components/PlhManagement.jsx";
 import BukuPejabat from "../components/BukuPejabat.jsx";
 import StrukturOrganisasi from "../components/StrukturOrganisasi.jsx";
 import { aturKasubbagGabungan, kasubbagGabungan } from "../lib/plh.js";
-import { adminFetch } from "../roomAuth";
+import { adminFetch, simpanTokenSesi, clearAdminToken } from "../roomAuth";
+import { mintaPublik, mintaSebagai, pulihkanSesi } from "../lib/dataPeladen.js";
 import { imporSegar } from "../lib/imporSegar.js";
 const MonitorWA = React.lazy(() => imporSegar(() => import("../components/MonitorWA.jsx")));
 
 const SUPA_URL = import.meta.env.VITE_SUPABASE_URL || "";
-const SUPA_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
-const H = () => ({ "Content-Type": "application/json", apikey: SUPA_KEY, Authorization: "Bearer " + SUPA_KEY });
 
 const ROLES = [
   "superadmin",
@@ -40,98 +40,31 @@ const ROLES = [
 // ──────────────────────────────────────────────────────────────
 //  HELPERS
 // ──────────────────────────────────────────────────────────────
-async function sha256(str) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+const saAudit = (user, action, detail) => mintaSebagai(user, "sa_audit", { isi: { action, detail } })
+  .catch((e) => console.warn("[audit] gagal:", e.message));
+const fetchUsers = async (user) => (await mintaSebagai(user, "data_pengguna")).daftar;
+/** Ubah akun. Bila mengenai akun sendiri, peladen mengganti token sesi ini. */
+async function simpanAkun(user, isi) {
+  const d = await mintaSebagai(user, "akun_simpan", { isi });
+  if (d.token) simpanTokenSesi(user.username, d.token, d.ttl_ms);
+  return d;
 }
-async function hashPassword(plain) { return "$sha256$" + await sha256(plain); }
-async function verifyPassword(plain, hash) {
-  if (!hash) return false;
-  if (!hash.startsWith("$sha256$")) return plain === hash;
-  return ("$sha256$" + await sha256(plain)) === hash;
-}
-
-export async function logAudit({ actor, actor_role, action, target, detail }) {
-  if (!SUPA_URL || !SUPA_KEY) return;
-  try {
-    await fetch(SUPA_URL + "/rest/v1/audit_log", {
-      method: "POST",
-      headers: { ...H(), Prefer: "return=minimal" },
-      body: JSON.stringify({
-        actor, actor_role: actor_role || null,
-        action, target: target || null,
-        detail: detail || null,
-        user_agent: (navigator.userAgent || "").slice(0, 200),
-      }),
-    });
-  } catch (e) { console.warn("[audit] gagal:", e.message); }
-}
-
-// ─── Fetchers ───
-async function fetchUsers() {
-  const r = await fetch(SUPA_URL + "/rest/v1/users?select=*&order=username", { headers: H() });
-  if (!r.ok) throw new Error("Gagal load users (" + r.status + ")");
-  return r.json();
-}
-async function createUser(u) {
-  const { _newPw, ...clean } = u;
-  const r = await fetch(SUPA_URL + "/rest/v1/users", {
-    method: "POST",
-    headers: { ...H(), Prefer: "return=minimal" },
-    body: JSON.stringify(clean),
-  });
-  if (!r.ok) {
-    const txt = await r.text().catch(() => "");
-    throw new Error("Gagal buat user (" + r.status + "): " + txt.slice(0, 200));
+/** Baris sebuah tabel, berhalaman, paling banyak `batas` baris (null = semua). */
+async function ambilTabel(user, t, params = {}, batas = null) {
+  const baris = []; let total = null;
+  for (;;) {
+    const sisa = batas === null ? 400 : Math.min(400, batas - baris.length);
+    const d = await mintaSebagai(user, "sa_tabel", { params: { t, ...params, limit: sisa, offset: baris.length } });
+    if (d.total !== null) total = d.total;
+    baris.push(...d.baris);
+    if (!d.baris.length || (total !== null && baris.length >= total) || (batas !== null && baris.length >= batas)) break;
+    if (baris.length > 200000) throw new Error("berhenti pada 200.000 baris");
   }
+  return { baris, total };
 }
-async function updateUserFields(username, fields) {
-  // Hilangkan field yang tidak boleh / tidak perlu dikirim ke PATCH
-  const { _newPw, created_at, updated_at, otp_code, otp_expires, ...clean } = fields;
-  // Jangan kirim username sebagai bagian update (kunci primer, lewat URL saja)
-  delete clean.username;
-  const r = await fetch(SUPA_URL + "/rest/v1/users?username=eq." + encodeURIComponent(username), {
-    method: "PATCH",
-    headers: { ...H(), Prefer: "return=minimal" },
-    body: JSON.stringify(clean),
-  });
-  if (!r.ok) {
-    const txt = await r.text().catch(() => "");
-    throw new Error("Gagal update user (" + r.status + "): " + txt.slice(0, 200));
-  }
-}
-async function upsertUser(u) {
-  // Compat: untuk panggilan lama (disable, force_logout dll) — pilih create/update otomatis
-  if (u._isNew) { delete u._isNew; return createUser(u); }
-  return updateUserFields(u.username, u);
-}
-async function removeUser(username) {
-  const r = await fetch(SUPA_URL + "/rest/v1/users?username=eq." + encodeURIComponent(username), {
-    method: "DELETE", headers: H(),
-  });
-  if (!r.ok) throw new Error("Gagal hapus user (" + r.status + ")");
-}
-async function fetchTable(name, qs = "") {
-  const r = await fetch(SUPA_URL + "/rest/v1/" + name + "?select=*" + qs, { headers: H() });
-  if (!r.ok) throw new Error("Gagal load " + name + " (" + r.status + ")");
-  return r.json();
-}
-async function deleteRowById(table, id) {
-  const r = await fetch(SUPA_URL + "/rest/v1/" + table + "?id=eq." + encodeURIComponent(id), {
-    method: "DELETE", headers: H(),
-  });
-  if (!r.ok) throw new Error("Gagal hapus (" + r.status + ")");
-}
-async function countTable(table) {
-  try {
-    const r = await fetch(SUPA_URL + "/rest/v1/" + table + "?select=*", {
-      headers: { ...H(), Prefer: "count=exact", Range: "0-0" },
-    });
-    const cr = r.headers.get("content-range") || "";
-    const m = cr.match(/\/(\d+|\*)/);
-    return m && m[1] !== "*" ? Number(m[1]) : 0;
-  } catch { return 0; }
-}
+const countTable = async (user, t) => {
+  try { return (await mintaSebagai(user, "sa_tabel", { params: { t, limit: 1 } })).total ?? 0; } catch { return 0; }
+};
 
 // ──────────────────────────────────────────────────────────────
 //  STYLES (inline tokens)
@@ -158,25 +91,22 @@ const td  = { padding: "10px 12px", fontSize: 13, borderBottom: "1px solid " + C
 //  MAIN
 // ──────────────────────────────────────────────────────────────
 export default function SuperadminPage() {
-  const [phase, setPhase] = useState("login"); // login | otp | dashboard
+  const [phase, setPhase] = useState("login"); // login | dashboard
   const [un, setUn] = useState("");
   const [pw, setPw] = useState("");
-  const [otp, setOtp] = useState("");
   const [user, setUser] = useState(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [masked, setMasked] = useState("");
   const [tab, setTab] = useState("users");
   const [toast, setToast] = useState(null);
 
   // Struktur organisasi aktif → label & pilihan PLH di konsol ikut menyesuaikan.
   const [, setModeStruktur] = useState(null);
   useEffect(() => {
-    if (phase !== "dashboard" || !SUPA_URL) return;
-    fetch(SUPA_URL + "/rest/v1/pengaturan_aplikasi?kunci=eq.struktur_organisasi&select=mode:nilai->>mode", { headers: H() })
+    if (phase !== "dashboard") return;
+    fetch("/api/room-booking?op=data_mode")
       .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then((d) => {
-        if (!Array.isArray(d)) return;
-        const baru = !!(d[0] && d[0].mode === "bagian_umum");
+        const baru = d.mode === "bagian_umum";
         aturKasubbagGabungan(baru); setModeStruktur(baru);
       }).catch(() => {});
   }, [phase, tab]);
@@ -195,83 +125,29 @@ export default function SuperadminPage() {
       if (!s.username || (Date.now() - s.at) > 30 * 60 * 1000) {
         localStorage.removeItem("jp_sa_session"); return;
       }
-      fetchUsers().then(rows => {
-        const u = rows.find(x => x.username === s.username);
-        if (u && u.role === "superadmin" && !u.disabled) {
-          setUser(u); setPhase("dashboard");
-        } else {
-          localStorage.removeItem("jp_sa_session");
-        }
-      }).catch(() => {});
+      pulihkanSesi({ username: s.username }).then(({ pengguna: u }) => {
+        if (u.role === "superadmin") { setUser(u); setPhase("dashboard"); }
+        else localStorage.removeItem("jp_sa_session");
+      }).catch((e) => {
+        if (e.status === 401) localStorage.removeItem("jp_sa_session");
+        else setErr(e.message);
+      });
     } catch {}
   }, []);
 
   const submitLogin = async () => {
     setErr(""); setBusy(true);
     try {
-      const users = await fetchUsers();
-      const cand = users.find(u => u.username === un.toLowerCase().trim());
-      const fail = "Username atau password tidak sesuai.";
-      if (!cand)                       { setErr(fail); setBusy(false); return; }
-      if (cand.disabled)               { setErr("Akun dinonaktifkan."); setBusy(false); return; }
-      if (cand.role !== "superadmin")  { setErr("Akses ditolak — akun ini bukan super admin."); setBusy(false); return; }
-      const ok = await verifyPassword(pw, cand.password);
-      if (!ok) { setErr(fail); setBusy(false); return; }
-
-      // ── OTP DINONAKTIFKAN SEMENTARA (kuota Fonnte habis & Resend belum diset) ──
-      // Setelah password lolos, langsung masuk dashboard. Aktifkan kembali OTP
-      // dengan menghapus blok ini dan mengaktifkan kembali blok di bawah saat
-      // RESEND_API_KEY sudah dikonfigurasi di Vercel.
-      await logAudit({
-        actor: cand.username, actor_role: cand.role,
-        action: "auth.login_superadmin",
-        detail: { mfa: "disabled_temporarily", reason: "fonnte_quota_exhausted" },
-      });
-      try { localStorage.setItem("jp_sa_session", JSON.stringify({ username: cand.username, at: Date.now() })); } catch {}
-      setUser(cand);
-      setPhase("dashboard");
-
-      /* ── OTP via email (akan diaktifkan kembali) ──
-      const r = await fetch("/api/otp", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "request", username: cand.username, channel: "email" }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) {
-        setErr(d.error || "Gagal kirim OTP. Pastikan email super admin sudah terdaftar.");
-        setBusy(false); return;
-      }
-      if (d.channel !== "email") {
-        setErr("Saluran email tidak aktif. Periksa konfigurasi RESEND_API_KEY di server.");
-        setBusy(false); return;
-      }
-      setMasked(d.masked || "");
-      setUser(cand);
-      setPhase("otp");
-      */
-    } catch (e) { setErr(e.message); }
-    setBusy(false);
-  };
-
-  const submitOTP = async () => {
-    setErr(""); setBusy(true);
-    try {
-      const r = await fetch("/api/otp", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "verify_login", username: user.username, otp: otp.trim() }),
-      });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErr(d.error || "OTP tidak valid"); setBusy(false); return; }
-
-      await logAudit({ actor: user.username, actor_role: user.role, action: "auth.login_superadmin" });
-      try { localStorage.setItem("jp_sa_session", JSON.stringify({ username: user.username, at: Date.now() })); } catch {}
-      setPhase("dashboard");
+      const d = await mintaPublik("akun_masuk", { isi: { username: un, password: pw, konsol: true } });
+      simpanTokenSesi(d.pengguna.username, d.token, d.ttl_ms);
+      try { localStorage.setItem("jp_sa_session", JSON.stringify({ username: d.pengguna.username, at: Date.now() })); } catch {}
+      setPw(""); setUser(d.pengguna); setPhase("dashboard");
     } catch (e) { setErr(e.message); }
     setBusy(false);
   };
 
   const logout = async () => {
-    if (user) await logAudit({ actor: user.username, actor_role: user.role, action: "auth.logout_superadmin" });
+    if (user) { await saAudit(user, "auth.logout_superadmin"); clearAdminToken(user.username); }
     try { localStorage.removeItem("jp_sa_session"); } catch {}
     try { localStorage.removeItem("jp_session"); } catch {}
     window.location.href = "/";
@@ -282,7 +158,7 @@ export default function SuperadminPage() {
     return (
       <Shell title="Super Admin Login">
         <p style={{ fontSize: 13, color: C.muted, marginTop: 0 }}>
-          Halaman terbatas. Hanya akun dengan role <b>superadmin</b>. <span style={{ color: C.warn, fontWeight: 700 }}>Catatan: OTP sementara dinonaktifkan.</span>
+          Halaman terbatas. Hanya akun dengan role <b>superadmin</b>.
         </p>
         {err && <Banner kind="error">{err}</Banner>}
         <label style={{ fontSize: 12, fontWeight: 700, color: C.muted }}>USERNAME</label>
@@ -296,32 +172,6 @@ export default function SuperadminPage() {
         <button style={{ ...btn("primary"), width: "100%", padding: "11px" }}
                 onClick={submitLogin} disabled={busy || !un || !pw}>
           {busy ? "Memproses..." : "Masuk Dashboard"}
-        </button>
-      </Shell>
-    );
-  }
-
-  // ── OTP UI ──
-  if (phase === "otp") {
-    return (
-      <Shell title="Verifikasi OTP">
-        <p style={{ fontSize: 13, color: C.muted, marginTop: 0 }}>
-          Kode OTP dikirim ke email <b>{masked || "(tersembunyi)"}</b>. Berlaku 10 menit. Cek folder Spam jika tidak terlihat.
-        </p>
-        {err && <Banner kind="error">{err}</Banner>}
-        <label style={{ fontSize: 12, fontWeight: 700, color: C.muted }}>KODE OTP (6 DIGIT)</label>
-        <input style={{ ...inp, letterSpacing: 8, fontWeight: 800, fontSize: 22, textAlign: "center" }}
-               value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-               autoFocus disabled={busy} maxLength={6}
-               onKeyDown={e => e.key === "Enter" && otp.length === 6 && submitOTP()} />
-        <div style={{ height: 18 }} />
-        <button style={{ ...btn("primary"), width: "100%", padding: "11px" }}
-                onClick={submitOTP} disabled={busy || otp.length !== 6}>
-          {busy ? "Memverifikasi..." : "Masuk Dashboard"}
-        </button>
-        <button style={{ ...btn("ghost"), width: "100%", padding: "9px", marginTop: 8 }}
-                onClick={() => { setPhase("login"); setOtp(""); setErr(""); }}>
-          ← Kembali
         </button>
       </Shell>
     );
@@ -421,7 +271,7 @@ function UsersTab({ user, T }) {
 
   const reload = async () => {
     setLoading(true);
-    try { setUsers(await fetchUsers()); }
+    try { setUsers(await fetchUsers(user)); }
     catch (e) { T(e.message, "error"); }
     setLoading(false);
   };
@@ -439,20 +289,17 @@ function UsersTab({ user, T }) {
     if (u.username === user.username) { T("Tidak bisa menonaktifkan akun sendiri", "warn"); return; }
     if (!confirm("Nonaktifkan akun " + u.username + "? User tidak bisa login sampai diaktifkan kembali.")) return;
     try {
-      await updateUserFields(u.username, { disabled: !u.disabled });
-      await logAudit({ actor: user.username, actor_role: user.role,
-        action: u.disabled ? "user.enable" : "user.disable", target: u.username });
+      await simpanAkun(user, { username: u.username, disabled: !u.disabled });
       T(u.disabled ? "Akun diaktifkan" : "Akun dinonaktifkan");
       reload();
     } catch (e) { T(e.message, "error"); }
   };
 
   const onForceLogout = async (u) => {
-    if (!confirm("Paksa logout " + u.username + "? Sesi aktif akan diakhiri saat ia membuka app berikutnya.")) return;
+    if (!confirm("Paksa logout " + u.username + "? Semua perangkatnya harus masuk ulang.")) return;
     try {
-      await updateUserFields(u.username, { session_version: (u.session_version || 0) + 1 });
-      await logAudit({ actor: user.username, actor_role: user.role, action: "user.force_logout", target: u.username });
-      T("Force logout dijadwalkan");
+      await mintaSebagai(user, "akun_paksa_keluar", { isi: { username: u.username } });
+      T("Sesi " + u.username + " diakhiri");
       reload();
     } catch (e) { T(e.message, "error"); }
   };
@@ -477,10 +324,8 @@ function UsersTab({ user, T }) {
     if (!newPw) return;
     if (newPw.length < 6) { T("Password minimal 6 karakter", "error"); return; }
     try {
-      const hashed = await hashPassword(newPw);
-      await updateUserFields(u.username, { password: hashed, must_change_pw: true });
-      await logAudit({ actor: user.username, actor_role: user.role, action: "user.reset_password", target: u.username });
-      T("Password direset. User wajib ganti pada login berikutnya.");
+      await simpanAkun(user, { username: u.username, sandi: newPw, must_change_pw: true });
+      T("Password direset. Semua perangkatnya harus masuk ulang dengan password baru.");
       reload();
     } catch (e) { T(e.message, "error"); }
   };
@@ -489,8 +334,7 @@ function UsersTab({ user, T }) {
     if (u.username === user.username) { T("Tidak bisa menghapus akun sendiri", "warn"); return; }
     if (!confirm("HAPUS PERMANEN akun " + u.username + "?\nTindakan tidak bisa dibatalkan.")) return;
     try {
-      await removeUser(u.username);
-      await logAudit({ actor: user.username, actor_role: user.role, action: "user.delete", target: u.username, detail: { role: u.role, nama: u.nama } });
+      await mintaSebagai(user, "akun_hapus", { isi: { username: u.username } });
       T("Akun dihapus");
       reload();
     } catch (e) { T(e.message, "error"); }
@@ -580,39 +424,13 @@ function UserEditModal({ user, target, onClose, onSaved, T }) {
     setSaving(true);
     try {
       const username = form.username.toLowerCase().trim();
-      if (isNew) {
-        const newRow = {
-          username,
-          nama:           form.nama || "",
-          jabatan:        form.jabatan || "",
-          noWA:           form.noWA || "",
-          email:          form.email || "",
-          role:           form.role,
-          disabled:       !!form.disabled,
-          must_change_pw: !!form.must_change_pw,
-          password:       await hashPassword(form._newPw),
-        };
-        await createUser(newRow);
-      } else {
-        // PATCH: hanya kirim field yang bisa diubah dari form
-        const patch = {
-          nama:           form.nama || "",
-          jabatan:        form.jabatan || "",
-          noWA:           form.noWA || "",
-          email:          form.email || "",
-          role:           form.role,
-          disabled:       !!form.disabled,
-          must_change_pw: !!form.must_change_pw,
-        };
-        if (form._newPw) patch.password = await hashPassword(form._newPw);
-        await updateUserFields(username, patch);
-      }
-      await logAudit({
-        actor: user.username, actor_role: user.role,
-        action: isNew ? "user.create" : "user.update",
-        target: username,
-        detail: { role: form.role, nama: form.nama, password_changed: !!form._newPw },
-      });
+      const isi = {
+        username, nama: form.nama || "", jabatan: form.jabatan || "", noWA: form.noWA || "", email: form.email || "",
+        role: form.role, disabled: !!form.disabled, must_change_pw: !!form.must_change_pw,
+      };
+      if (form._newPw) isi.sandi = form._newPw;
+      if (isNew) isi.baru = true;
+      await simpanAkun(user, isi);
       T(isNew ? "User dibuat" : "User diperbarui");
       onSaved();
     } catch (e) { T(e.message, "error"); setSaving(false); }
@@ -683,7 +501,7 @@ function DataTab({ user, T }) {
 
   const reload = async () => {
     setLoading(true);
-    try { setRows(await fetchTable(sub, "&order=id.desc&limit=500")); }
+    try { setRows((await ambilTabel(user, sub, { baru: 1 }, 500)).baris); }
     catch (e) { T(e.message, "error"); setRows([]); }
     setLoading(false);
   };
@@ -692,8 +510,7 @@ function DataTab({ user, T }) {
   const onDelete = async (id) => {
     if (!confirm("Hapus permanen record id=" + id + " dari " + sub + "?")) return;
     try {
-      await deleteRowById(sub, id);
-      await logAudit({ actor: user.username, actor_role: user.role, action: "data.delete", target: sub + ":" + id });
+      await mintaSebagai(user, "sa_hapus", { isi: { tabel: sub, id } });
       T("Record dihapus");
       reload();
     } catch (e) { T(e.message, "error"); }
@@ -817,76 +634,33 @@ function tanpaRahasia(v) {
   }
   return v;
 }
-// Tabel ber-RLS tanpa kebijakan baca untuk kunci publik: konsol ini hanya
-// melihat 0 baris, jadi isinya TIDAK tercakup cadangan ini.
-const TABEL_RLS = ["room_bookings"];
-// Bucket yang dipakai aplikasi. Daftar bucket tidak bisa dibaca kunci anon,
-// jadi daftar ini dipakai bila listBuckets() gagal atau kosong.
+// Bucket yang dipakai aplikasi.
 const BUCKET_DIKENAL = ["undangan", "sambutan", "room-documents"];
 
-/**
- * Ambil seluruh baris sebuah tabel, berhalaman. PostgREST memotong jawaban di
- * batas "Max rows" (bawaan 1000) TANPA galat, jadi tanpa halaman cadangan diam-
- * diam terpotong. Mengembalikan {rows, total, galat}: total dari Content-Range
- * (Prefer: count=exact) untuk mencocokkan jumlah.
- */
-async function ambilSemua(table, pk) {
-  const rows = []; let total = null; const HAL = 1000;
-  for (let off = 0; ; off += HAL) {
-    const r = await fetch(SUPA_URL + "/rest/v1/" + table + "?select=*&order=" + pk + ".asc&limit=" + HAL + "&offset=" + off, {
-      headers: { ...H(), Prefer: "count=exact" },
-    });
-    if (!r.ok) return { rows, total, galat: "HTTP " + r.status };
-    const cr = r.headers.get("content-range") || "";
-    const m = cr.match(/\/(\d+)$/);
-    if (m) total = Number(m[1]);
-    const page = await r.json();
-    rows.push(...page);
-    if (page.length === 0 || (total !== null && rows.length >= total)) break;
-    if (off > 200000) return { rows, total, galat: "berhenti pada 200.000 baris" };
-  }
-  return { rows, total, galat: null };
-}
-
-// Storage helpers ────────────────────────────────────────────
-async function listBuckets() {
-  const r = await fetch(SUPA_URL + "/storage/v1/bucket", { headers: H() });
-  if (!r.ok) throw new Error("List buckets gagal (" + r.status + ")");
-  return r.json();
-}
-async function listObjectsAll(bucket, prefix = "") {
-  // PostgREST/Storage list: paginate sampai habis
-  const out = []; const lim = 1000; let off = 0;
-  while (true) {
-    const r = await fetch(SUPA_URL + "/storage/v1/object/list/" + encodeURIComponent(bucket), {
-      method: "POST", headers: H(),
-      body: JSON.stringify({ prefix, limit: lim, offset: off, sortBy: { column: "name", order: "asc" } }),
-    });
-    if (!r.ok) throw new Error("List " + bucket + " gagal (" + r.status + ")");
-    const page = await r.json();
-    if (!Array.isArray(page) || page.length === 0) break;
+async function listObjectsAll(user, bucket, prefix = "") {
+  const out = [];
+  for (let off = 0; ;) {
+    const { objek } = await mintaSebagai(user, "sa_objek", { isi: { bucket, prefix, offset: off } });
+    if (!objek.length) break;
     // Objek tanpa id adalah subfolder: telusuri isinya. Hampir semua berkas
     // aplikasi tersimpan bersarang (undangan/<id>/..., booking-docs/...).
-    for (const o of page) {
-      if (!o) continue;
+    for (const o of objek) {
       const jalur = prefix ? prefix + "/" + o.name : o.name;
       if (o.id) out.push(jalur);
-      else out.push(...await listObjectsAll(bucket, jalur));
+      else out.push(...await listObjectsAll(user, bucket, jalur));
     }
-    if (page.length < lim) break;
-    off += lim;
+    if (objek.length < 1000) break;
+    off += objek.length;
   }
   return out;
 }
 async function downloadObject(bucket, name) {
-  const r = await fetch(SUPA_URL + "/storage/v1/object/" + bucket + "/" + name, {
-    headers: { apikey: SUPA_KEY, Authorization: "Bearer " + SUPA_KEY },
-  });
+  const r = await fetch(SUPA_URL + "/storage/v1/object/public/" + bucket + "/" + name.split("/").map(encodeURIComponent).join("/"));
   if (!r.ok) throw new Error("Download " + bucket + "/" + name + " gagal (" + r.status + ")");
   return r.blob();
 }
 // Otorisasi ganda: Kabag + Kasubbag Protokol harus login di layar yang sama
-function DualAuthModal({ aksi, onConfirm, onCancel, busy }) {
+function DualAuthModal({ user, aksi, onConfirm, onCancel, busy }) {
   const [kabagUn, setKabagUn]   = useState("");
   const [kabagPw, setKabagPw]   = useState("");
   const [ksbgUn, setKsbgUn]     = useState("");
@@ -894,34 +668,17 @@ function DualAuthModal({ aksi, onConfirm, onCancel, busy }) {
   const [err, setErr]           = useState("");
   const [check, setCheck]       = useState(false);
 
-  const verifyRole = async (un, pw, expectedRole) => {
-    const rows = await fetch(
-      SUPA_URL + "/rest/v1/users?username=eq." + encodeURIComponent(un.toLowerCase().trim()) +
-      "&select=username,nama,role,password,disabled",
-      { headers: H() }
-    ).then(r => r.ok ? r.json() : []);
-    const u = rows?.[0];
-    if (!u || u.disabled) return { ok: false, msg: "Akun '" + un + "' tidak ditemukan / nonaktif." };
-    if (u.role !== expectedRole) return { ok: false, msg: "Akun '" + un + "' bukan " + expectedRole + "." };
-    const ok = await verifyPassword(pw, u.password);
-    if (!ok) return { ok: false, msg: "Password untuk " + expectedRole + " salah." };
-    return { ok: true, u };
-  };
-
   const submit = async () => {
     setErr(""); setCheck(true);
     try {
       if (!kabagUn || !kabagPw || !ksbgUn || !ksbgPw) {
         setErr("Lengkapi semua kolom."); setCheck(false); return;
       }
-      const a = await verifyRole(kabagUn, kabagPw, "kabag");
-      if (!a.ok)  { setErr(a.msg);  setCheck(false); return; }
-      const b = await verifyRole(ksbgUn, ksbgPw, "kasubbag_protokol");
-      if (!b.ok)  { setErr(b.msg);  setCheck(false); return; }
+      const d = await mintaSebagai(user, "sa_otorisasi", {
+        isi: { kabag: { username: kabagUn, password: kabagPw }, kasubbag: { username: ksbgUn, password: ksbgPw } },
+      });
       setCheck(false);
-      // Hanya username yang diteruskan. Dulu seluruh baris akun (termasuk hash
-      // sandi) ikut tersimpan ke audit_log pada setiap backup/restore/reset.
-      onConfirm({ kabag: a.u.username, kasubbag_protokol: b.u.username });
+      onConfirm({ kabag: d.kabag, kasubbag_protokol: d.kasubbag_protokol });
     } catch (e) { setErr(e.message); setCheck(false); }
   };
 
@@ -985,26 +742,21 @@ function BackupTab({ user, T }) {
       const storageDir = zip.folder("storage");
 
       const tabel = {};
-      for (const { table, pk } of BACKUP_TABLES) {
+      for (const { table } of BACKUP_TABLES) {
         log("Tabel: " + table);
-        const { rows, total, galat } = await ambilSemua(table, pk);
+        let rows = [], total = null, galat = null;
+        try { ({ baris: rows, total } = await ambilTabel(user, table)); } catch (e) { galat = e.message; }
         const bersih = tanpaRahasia(rows);
-        const cocok = total === null || rows.length === total;
         tabel[table] = { baris: rows.length, total, status: galat ? "gagal: " + galat
-          : TABEL_RLS.includes(table) ? "tidak tercakup (RLS; perlu cadangan lewat peladen)"
-          : (cocok ? "ok" : "jumlah tidak cocok") };
+          : (total === null || rows.length === total ? "ok" : "jumlah tidak cocok") };
         dbDir.file(table + ".json", JSON.stringify(bersih, null, 2));
       }
 
-      let buckets = [];
-      try { buckets = (await listBuckets()).map(b => b.name); } catch { /* anon tidak boleh mendaftar bucket */ }
-      buckets = [...new Set([...buckets, ...BUCKET_DIKENAL])].filter(b => b !== "backups");
-
       const berkas = {};
-      for (const b of buckets) {
+      for (const b of BUCKET_DIKENAL) {
         log("Bucket: " + b);
         let names = [], galatDaftar = null;
-        try { names = await listObjectsAll(b); } catch (e) { galatDaftar = e.message; }
+        try { names = await listObjectsAll(user, b); } catch (e) { galatDaftar = e.message; }
         const bucketDir = storageDir.folder(b);
         let gagal = 0;
         for (let i = 0; i < names.length; i++) {
@@ -1027,8 +779,7 @@ function BackupTab({ user, T }) {
         approvers,
         lengkap: masalah.length === 0,
         masalah,
-        catatan: "Kolom rahasia (" + [...KUNCI_RAHASIA].join(", ") + ") tidak disertakan di tabel mana pun. Tabel ber-RLS (" +
-                 TABEL_RLS.join(", ") + ") tidak terbaca dengan kunci publik; cadangan penuh lewat peladen menyusul.",
+        catatan: "Kolom rahasia (" + [...KUNCI_RAHASIA].join(", ") + ") tidak disertakan di tabel mana pun.",
         tables: tabel,
         storage: berkas,
       };
@@ -1043,8 +794,7 @@ function BackupTab({ user, T }) {
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
 
-      await logAudit({ actor: user.username, actor_role: user.role, action: "backup.export_full",
-        detail: { lengkap: manifest.lengkap, masalah, tables: tabel, storage: berkas, approvers } });
+      await saAudit(user, "backup.export_full", { lengkap: manifest.lengkap, masalah, tables: tabel, storage: berkas, approvers });
       if (manifest.lengkap) T("Backup LENGKAP diunduh (DB + Storage).");
       else T("Backup diunduh tetapi TIDAK LENGKAP: " + masalah.join("; "), "error");
     } catch (e) { T("Gagal backup: " + e.message, "error"); }
@@ -1067,8 +817,7 @@ function BackupTab({ user, T }) {
       <h2 style={{ marginTop: 0, fontSize: 18 }}>Backup & Restore</h2>
 
       <div style={{ background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 10, padding: "10px 14px", marginBottom: 14, fontSize: 13, color: "#1E40AF" }}>
-        ⓘ Backup memerlukan persetujuan <b>Kabag dan Kasubbag Protokol</b>. Pemeriksaannya masih di peramban;
-        otorisasi dua orang yang ditegakkan peladen sedang disiapkan.
+        ⓘ Backup memerlukan persetujuan <b>Kabag dan Kasubbag Protokol</b>; sandi keduanya diperiksa peladen dan dicatat di Audit Log.
       </div>
 
       {/* Backup */}
@@ -1101,7 +850,7 @@ function BackupTab({ user, T }) {
       )}
 
       {pending && (
-        <DualAuthModal
+        <DualAuthModal user={user}
           aksi="Backup"
           busy={busy}
           onConfirm={onAuthConfirm}
@@ -1126,11 +875,11 @@ function AuditTab({ user, T }) {
   const reload = async () => {
     setLoading(true);
     try {
-      let qs = "&order=at.desc&limit=" + limit;
-      if (filterActor)  qs += "&actor=eq."  + encodeURIComponent(filterActor);
-      if (filterAction) qs += "&action=ilike." + encodeURIComponent("*" + filterAction + "*");
-      if (filterDate)   qs += "&at=gte." + filterDate + "T00:00:00&at=lte." + filterDate + "T23:59:59";
-      setRows(await fetchTable("audit_log", qs));
+      const p = { baru: 1 };
+      if (filterActor)  p.actor = filterActor;
+      if (filterAction) p.action = filterAction;
+      if (filterDate)   p.tgl = filterDate;
+      setRows((await ambilTabel(user, "audit_log", p, limit)).baris);
     } catch (e) { T(e.message, "error"); setRows([]); }
     setLoading(false);
   };
@@ -1205,12 +954,6 @@ function AuditTab({ user, T }) {
 // Peran yang notifikasinya paling menentukan alur kerja.
 const PERAN_KUNCI = ["kabag", "kasubbag_protokol", "kasubbag_komdokpim", "admin_rk", "ajudan_walikota", "ajudan_wakilwalikota"];
 
-async function ambilJson(path) {
-  const r = await fetch(SUPA_URL + "/rest/v1/" + path, { headers: H() });
-  if (!r.ok) throw new Error("HTTP " + r.status + " " + (await r.text()).slice(0, 120));
-  return r.json();
-}
-
 /** Buku Pejabat: sama dengan yang ada di Monitor WA, dibuka langsung sebagai tab. */
 function BukuTab({ user, T }) {
   const ambil = useCallback((url, o) => adminFetch(user, url, o), [user]);
@@ -1245,8 +988,8 @@ function NotifTab({ user, T }) {
 
   useEffect(() => {
     Promise.all([
-      ambilJson("users?select=username,nama,role,noWA,disabled&order=role.asc"),
-      ambilJson("push_subscriptions?select=username"),
+      fetchUsers(user),
+      ambilTabel(user, "push_subscriptions", { ringkas: 1 }).then((d) => d.baris),
     ]).then(([users, subs]) => setOrang({ users, subs }))
       .catch(e => setOrang({ galat: e.message }));
   }, []);
@@ -1374,9 +1117,9 @@ function SystemTab({ user, T }) {
 
   useEffect(() => {
     Promise.all([
-      countTable("users"), countTable("jadwal"),
-      countTable("permohonan_tamu"),  countTable("pending_regs"),
-      countTable("audit_log"),
+      countTable(user, "users"), countTable(user, "jadwal"),
+      countTable(user, "permohonan_tamu"),  countTable(user, "pending_regs"),
+      countTable(user, "audit_log"),
     ]).then(([u, j, t, p, a]) =>
       setCounts({ users: u, jadwal: j, tamu: t, pending_regs: p, audit_log: a })
     );
@@ -1386,9 +1129,8 @@ function SystemTab({ user, T }) {
     setPinging(true);
     const t0 = performance.now();
     try {
-      const r = await fetch(SUPA_URL + "/rest/v1/users?select=username&limit=1", { headers: H() });
-      const dt = Math.round(performance.now() - t0);
-      setSupaPing({ ok: r.ok, status: r.status, ms: dt });
+      const r = await adminFetch(user, "/api/room-booking?op=sa_tabel&t=users&limit=1");
+      setSupaPing({ ok: r.ok, status: r.status, ms: Math.round(performance.now() - t0) });
     } catch (e) { setSupaPing({ ok: false, error: e.message }); }
     setPinging(false);
   };
@@ -1418,8 +1160,6 @@ function SystemTab({ user, T }) {
           <tbody>
             <tr><td style={{ padding: 4, color: C.muted, fontWeight: 700 }}>VITE_SUPABASE_URL</td>
                 <td style={{ padding: 4 }}><code>{mask(SUPA_URL, 30, 8)}</code></td></tr>
-            <tr><td style={{ padding: 4, color: C.muted, fontWeight: 700 }}>VITE_SUPABASE_ANON_KEY</td>
-                <td style={{ padding: 4 }}><code>{mask(SUPA_KEY)}</code></td></tr>
             <tr><td style={{ padding: 4, color: C.muted, fontWeight: 700 }}>User-Agent</td>
                 <td style={{ padding: 4, fontSize: 11 }}>{(navigator.userAgent || "").slice(0, 90)}</td></tr>
             <tr><td style={{ padding: 4, color: C.muted, fontWeight: 700 }}>Timezone</td>
