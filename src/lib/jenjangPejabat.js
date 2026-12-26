@@ -43,6 +43,21 @@ export function kelompokPejabat(daftar, cari = "") {
     .filter((k) => k.isi.length);
 }
 
+/**
+ * Baris Buku Pejabat per kelompok jenjang: [{ jenjang, judul, isi: [{ p, i }] }]
+ * (`i` = letak di daftar asal). Baris tanpa jabatan tampil paling atas supaya
+ * segera dilengkapi. `cari` mencocokkan jabatan dan nama.
+ */
+export function kelompokBuku(daftar, cari = "") {
+  const kata = rapi(cari).split(" ").filter(Boolean);
+  const baris = daftar.map((p, i) => ({ p, i })).filter(({ p }) => { const t = rapi(p.sebutan + " " + p.nama); return kata.every((k) => t.includes(k)); });
+  const kosong = baris.filter(({ p }) => !rapi(p.sebutan));
+  return [
+    ...(kosong.length ? [{ jenjang: -1, judul: "Belum ada jabatan", isi: kosong }] : []),
+    ...JENJANG.map((judul, jenjang) => ({ jenjang, judul, isi: baris.filter(({ p }) => rapi(p.sebutan) && jenjangJabatan(p.sebutan) === jenjang) })).filter((k) => k.isi.length),
+  ];
+}
+
 /** Bentuk baku untuk mengenali jabatan sama yang ditulis berbeda (hanya saat impor). */
 export const jabatanBaku = (s) => rapi(s).replace(/\bkesra\b/g, "kesejahteraan rakyat").replace(/^sekda\b/, "sekretaris daerah")
   .replace(/\badministrasi pembangunan\b/g, "pembangunan").replace(/^kabag\b/, "kepala bagian").replace(/^kadis\b/, "kepala dinas")
