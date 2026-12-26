@@ -14,9 +14,16 @@
 const c = require("crypto");
 const AWALAN = "p1.";
 
+/** Kunci yang boleh dilihat umum tidak boleh dipakai menandatangani sesi. */
+function publik(k) {
+  if (k === process.env.VITE_SUPABASE_ANON_KEY || k.startsWith("sb_publishable_")) return true;
+  if (!k.startsWith("eyJ")) return false;
+  try { return JSON.parse(Buffer.from(k.split(".")[1], "base64url")).role !== "service_role"; }
+  catch (_) { return true; }
+}
 function kunci() {
-  const k = process.env.SUPABASE_SERVICE_KEY || "";
-  if (!k || k === process.env.VITE_SUPABASE_ANON_KEY) return null;
+  const k = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
+  if (!k || publik(k)) return null;
   return c.createHash("sha256").update("prokopim-sesi:" + k).digest();
 }
 const tandai = (isi, k) => c.createHmac("sha256", k).update(isi).digest("base64url");

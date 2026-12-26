@@ -75,6 +75,16 @@ describe("masuk dan sesi", () => {
     vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31 * 86400000);
     expect((await op("akun_sesi", { token: t })).status).toBe(401);
   });
+  it("kunci publik tidak pernah dipakai menandatangani sesi; nama variabel lama dikenali", () => {
+    const { tokenSiap } = butuh("../../api/_token.js");
+    const jwt = (role: string) => "eyJhbGciOiJIUzI1NiJ9." + Buffer.from(JSON.stringify({ role })).toString("base64url") + ".x";
+    const coba = (layanan?: string, lama?: string) => {
+      vi.stubEnv("SUPABASE_SERVICE_KEY", layanan ?? ""); vi.stubEnv("SUPABASE_KEY", lama ?? "");
+      const r = tokenSiap(); vi.unstubAllEnvs(); return r;
+    };
+    expect([jwt("anon"), "sb_publishable_x", "umum", "", "eyJrusak"].map((k) => coba(k))).toEqual([false, false, false, false, false]);
+    expect([coba(jwt("service_role")), coba("sb_secret_x"), coba("", jwt("service_role"))]).toEqual([true, true, true]);
+  });
   it("token yang sama diterima modul sesi bersama (api/*.js)", async () => {
     const t = await masuk("staf1");
     const { wajibSesi } = butuh("../../api/_sesi.js");
