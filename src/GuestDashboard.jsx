@@ -16,6 +16,7 @@ import { punyaPeran, peranDipegang } from "./lib/plh.js";
 import { BAITUL_ARSIP } from "./lib/nuansa.js";
 import { samaPeran } from "./lib/plh.js";
 import { kabagSingkat, sebutKasubbagProtokol } from "./lib/sebutan.js";
+import { useTombolKembali } from "./lib/kembali.js";
 
 // ── Design Tokens ─────────────────────────────────────────────
 var NAVY     = "#0A1628";
@@ -288,6 +289,7 @@ function AdminRKDetail({ guest, user, events, showT, isMobile, onBack, onDone, r
   var [catatan, setCatatan] = useState(guest.catatan_rk || "");
   var [loading, setLoading] = useState(false);
   var [konfirm, setKonfirm] = useState(null); // "teruskan"|"tolak"
+  useTombolKembali(function(){setKonfirm(null);}, !!konfirm);
   var done = onDone || onBack;
 
   async function teruskan() {

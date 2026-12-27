@@ -205,7 +205,7 @@ const IkonSurat = ({ ukuran = 14 }) => (
   </svg>
 );
 
-// Tombol pil di kartu: setinggi 44px (sasaran ketuk), yang tampak hanya pilnya.
+// Tombol pil di kartu: sasaran ketuk sedikit lebih besar daripada pil yang tampak.
 const GAYA_TOMBOL_PIL = { background: "none", border: "none", padding: "8px 2px", margin: "-8px 0", cursor: "pointer", display: "inline-flex", alignItems: "center", fontFamily: "inherit", maxWidth: "100%", minWidth: 0, flex: "0 1 auto" };
 
 /**
@@ -229,10 +229,10 @@ function PilKartu({ ikon, warnaIkon, label, tambahan, gelap, ringkas = false, be
     );
   }
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: ringkas ? 4 : 5, padding: ringkas ? "4px 9px 4px 8px" : "4px 8px 4px 9px", borderRadius: 999, maxWidth: "100%", minWidth: 0, boxSizing: "border-box",
+    <span style={{ display: "inline-flex", alignItems: "center", gap: ringkas ? 4 : 5, padding: ringkas ? "0 10px 0 9px" : "0 11px 0 12px", minHeight: 40, borderRadius: 999, maxWidth: "100%", minWidth: 0, boxSizing: "border-box",
       border: gelap ? "1px solid rgba(255,255,255,.3)" : "1px solid #CBD5E1",
       background: gelap ? "rgba(255,255,255,.1)" : "white",
-      color: gelap ? "rgba(255,255,255,.92)" : "#334155", fontSize: 12, fontWeight: 600, lineHeight: 1.2, whiteSpace: "nowrap" }}>
+      color: gelap ? "rgba(255,255,255,.92)" : "#334155", fontSize: 13, fontWeight: 600, lineHeight: 1.2, whiteSpace: "nowrap" }}>
       <span style={{ color: gelap ? "#E8C86A" : warnaIkon, display: "inline-flex", flexShrink: 0 }}>{ikon}</span>
       <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
       {tambahan}
@@ -271,7 +271,6 @@ export function TombolNaskah({ ev, varian = "baris", showT, gelap = false, jarak
   const bungkus = (anak) => (jarak ? <div style={jarak}>{anak}</div> : anak);
 
   if (varian === "chip") {
-    // Tombolnya setinggi 44px (sasaran ketuk), yang tampak hanya pil di dalamnya.
     return bungkus(
       <>
         <button type="button" onClick={klik} aria-label="Buka naskah sambutan" style={GAYA_TOMBOL_PIL}>
@@ -326,9 +325,9 @@ export function PilBerkasKartu({ ev, jarak, gelap = false, showT }) {
   const adaUndangan = !!(ev && ev.undanganFile);
   const adaNaskah = !!ev && naskahTerlihat(ev, getPenggunaSesi());
   if (!adaUndangan && !adaNaskah) return null;
-  // Selalu sebaris (dipasang selebar kartu). Di layar sangat sempit pil diringkas
-  // (tanpa panah) agar label tetap utuh.
-  const ringkas = adaUndangan && adaNaskah && typeof window !== "undefined" && window.innerWidth < 360 && !akunPimpinan();
+  // Selalu sebaris (dipasang selebar kartu). Bila keduanya ada, pil diringkas
+  // (tanpa panah) agar label tetap utuh dan tombol Bagikan muat di sebelahnya.
+  const ringkas = adaUndangan && adaNaskah && !akunPimpinan();
   return (
     <div style={{ display: "flex", flexWrap: "nowrap", alignItems: "center", gap: akunPimpinan() ? 10 : 6, minWidth: 0, ...jarak }}>
       <TombolUndangan ev={ev} gelap={gelap} showT={showT} ringkas={ringkas} />

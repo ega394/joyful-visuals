@@ -14,6 +14,7 @@ import {
   MODE_LAMA, MODE_BARU, LABEL_MODE, KUNCI_PENGATURAN, PERLAKUAN_LAIN, LABEL_KASUBBAG_GABUNGAN,
   modeDari, calonKasubbag, rencanaPeralihan, rencanaPemulihan, rencanaPengalihanTugas,
 } from "../lib/struktur.js";
+import { useTombolKembali } from "../lib/kembali.js";
 
 const C = { text: "#0F172A", muted: "#64748B", border: "#E2E8F0", soft: "#F8FAFC", primary: "#1E40AF", danger: "#B91C1C", warn: "#B45309", ok: "#047857" };
 const LABEL_PERAN = {
@@ -94,6 +95,7 @@ function TabelPerubahan({ perubahan }) {
 
 /** Layar kemajuan peralihan: menutupi konsol sampai selesai atau gagal. */
 function LayarPeralihan({ proses, sibuk, onTutup, onLanjutkan, onBatalkan }) {
+  useTombolKembali(() => { if (!sibuk) onTutup(); });
   const persen = Math.min(100, Math.round((proses.selesai / Math.max(1, proses.total)) * 100));
   const ikon = { menunggu: "○", jalan: "", selesai: "✓", gagal: "✕" };
   const warna = { menunggu: "#CBD5E1", jalan: C.primary, selesai: C.ok, gagal: C.danger };

@@ -19,6 +19,12 @@ const TUMPANG_MS = 10000;   // ambil ulang 10 detik terakhir: simpanan yang ditu
 
 const terbaru = (rows, awal) => rows.reduce((m, x) => (x.updated_at && x.updated_at > m ? x.updated_at : m), awal || "") || null;
 
+// Kapan jadwal di perangkat ini terakhir cocok dengan peladen; ditampilkan saat tanpa sinyal.
+const KUNCI_SINKRON = "prokopim_sinkron";
+export function catatSinkron(kini = Date.now()) { try { localStorage.setItem(KUNCI_SINKRON, String(kini)); } catch { /* penyimpanan terkunci */ } }
+export function bacaSinkron() { try { return Number(localStorage.getItem(KUNCI_SINKRON)) || 0; } catch { return 0; } }
+export function lupakanSinkron() { try { localStorage.removeItem(KUNCI_SINKRON); } catch { /* penyimpanan terkunci */ } }
+
 /**
  * @param ambil (kueri) → { ok, rows, res } — semua halaman tabel jadwal
  * @param gudang { baca(), tulis(isi), hapus() } — simpanan perangkat

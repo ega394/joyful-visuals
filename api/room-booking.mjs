@@ -712,7 +712,7 @@ export default async function handler(req, res) {
           await sendPushToManagers({
             title: `🗑️ Permintaan Pembatalan Ruangan — ${code}`,
             body: `${head.event_name} (${head.instansi}): ${String(reason).trim().slice(0, 100)}`,
-            url: "/", tag: `booking-${code}`,
+            url: "/?tab=ruangan", tag: `booking-${code}`,
           });
         } catch (_) {}
 
@@ -781,7 +781,7 @@ export default async function handler(req, res) {
           await sendPushToManagers({
             title: `🏛️ ${room.name} dipakai internal`,
             body: `${nama} — ${date}, ${sessionLabel(session)} (oleh ${u.nama || u.username})`,
-            url: "/", tag: `booking-${booking_code}`,
+            url: "/?tab=ruangan", tag: `booking-${booking_code}`,
           });
         } catch (_) {}
 
@@ -941,7 +941,7 @@ export default async function handler(req, res) {
       await sendPushToManagers({
         title: `🏛️ Pengajuan Ruangan Baru — ${room.name}`,
         body: `${event_name} (${instansi}) — ${slots.length} slot`,
-        url: "/",
+        url: "/?tab=ruangan",
         tag: `booking-${booking_code}`,
       });
 
@@ -1525,7 +1525,7 @@ export default async function handler(req, res) {
       await sendPushToManagers({
         title: `🗑️ Pengajuan Ruangan Dibatalkan — ${booking.booking_code}`,
         body: `${booking.event_name} — dibatalkan oleh peminjam (${booking.pic_name})`,
-        url: "/", tag: `booking-${booking.booking_code}`,
+        url: "/?tab=ruangan", tag: `booking-${booking.booking_code}`,
       });
 
       return res.status(200).json({ ok: true });

@@ -59,6 +59,18 @@ self.addEventListener("push", function (event) {
   ]));
 });
 
+// Kirim alamat tujuan ke halaman yang terbuka; true bila halaman menerimanya.
+function mintaBuka(klien, url) {
+  return new Promise(function (selesai) {
+    var t = setTimeout(function () { selesai(false); }, 1000);
+    try {
+      var saluran = new MessageChannel();
+      saluran.port1.onmessage = function () { clearTimeout(t); selesai(true); };
+      klien.postMessage({ jenis: "buka-notif", url: url }, [saluran.port2]);
+    } catch (e) { clearTimeout(t); selesai(false); }
+  });
+}
+
 // ── NOTIFICATIONCLICK: Click-to-redirect (Tugas 3) ─────────
 self.addEventListener("notificationclick", function (event) {
   // Tutup notifikasi
@@ -84,9 +96,12 @@ self.addEventListener("notificationclick", function (event) {
         }
 
         if (existingTab) {
-          // ✅ Tab sudah ada → fokus lalu navigasi ke URL tujuan
+          // Aplikasi sudah terbuka: minta membuka tujuannya tanpa memuat ulang.
+          // Bila tidak dijawab (halaman lain, versi lama), pindah alamat.
           return existingTab.focus().then(function (focused) {
-            return focused.navigate(targetUrl);
+            return mintaBuka(focused, targetUrl).then(function (diterima) {
+              return diterima ? null : focused.navigate(targetUrl);
+            });
           });
         }
 

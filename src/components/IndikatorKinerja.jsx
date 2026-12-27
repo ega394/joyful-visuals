@@ -9,6 +9,7 @@ import { CatatNaskah, Kecualikan } from "./CatatKomunikasi.jsx";
 import { sebutKasubbagProtokol, sebutKasubbagKomdokpim } from "../lib/sebutan.js";
 import { periodeUntuk, rekapPeriode, rataNilai, masaIsi, labelPeriode, LABEL_RESPONDEN } from "../lib/surveiPimpinan.js";
 import { FormulirSurvei, RincianSurveiPimpinan } from "./SurveiPimpinan.jsx";
+import { useTombolKembali } from "../lib/kembali.js";
 
 /**
  * Menu "Indikator Kinerja" — Kabag dan kedua Kasubbag.
@@ -208,6 +209,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
   const [sp, setSp] = useState(null);          // { baris, bolehInput } atau { galat }
   const [muatSp, setMuatSp] = useState(0);
   const [inputCetak, setInputCetak] = useState(null); // { periode, responden }
+  useTombolKembali(() => setInputCetak(null), !!inputCetak);
   useEffect(() => {
     if (!ambil) return;
     let batal = false;
@@ -469,6 +471,7 @@ function StatusInstagram({ ig, onUnggah }) {
 // Mencatat berita yang terbit di luar pencocokan otomatis: laman resmi, atau
 // saat akun Instagram belum tersambung. Tautannya wajib sebagai bukti.
 function CatatTerbit({ ev, onSimpan, onTutup }) {
+  useTombolKembali(onTutup);
   const [tautan, setTautan] = useState("");
   const [lokal, setLokal] = useState("");
   const [galat, setGalat] = useState("");
@@ -506,6 +509,7 @@ function CatatTerbit({ ev, onSimpan, onTutup }) {
 // Postingan yang terbit sejak 2 jam sebelum acara sampai 7 hari sesudahnya;
 // kandidat dengan skor kecocokan tertinggi di atas.
 function PilihPostingan({ butir, postingan, onPilih, onTutup }) {
+  useTombolKembali(onTutup);
   const mulai = epochMulai(butir.ev);
   const skor = new Map((butir.kandidat || []).map((k) => [k.post.id, k.skor]));
   const daftar = postingan

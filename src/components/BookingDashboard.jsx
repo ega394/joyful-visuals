@@ -7,6 +7,7 @@ import KontakActions from "./KontakActions.jsx";
 import { adminFetch, sesiFetch } from "../roomAuth";
 import SurveiKepuasan from "./SurveiKepuasan.jsx";
 import { namaBagianPendek, kopBagian, namaBagian, jabatanKabag } from "../lib/sebutan.js";
+import { useTombolKembali } from "../lib/kembali.js";
 
 const NAVY   = "#0A1628";
 const GOLD   = "#C9A84C";
@@ -65,6 +66,7 @@ function daysSince(dateStr) {
 // ── Modal Konfirmasi Approve / Reject ────────────────────────
 
 function ActionModal({ booking, action, onConfirm, onCancel }) {
+  useTombolKembali(onCancel);
   const [notes, setNotes] = useState("");
   const isReject = action === "Rejected";
   const isCancel = action === "Cancelled";
@@ -838,6 +840,7 @@ export function AdminCalendar({ bookings, rooms, year, month, roomFilter, onBook
 
 // ── Booking Detail Popover ────────────────────────────────────
 export function BookingDetailModal({ booking, slots, onClose, onAction, readOnly }) {
+  useTombolKembali(onClose);
   if (!booking) return null;
   const cfg = STATUS_CFG[viewStatus(booking)] || STATUS_CFG.Pending;
   const cancelReq = isCancelReq(booking);
