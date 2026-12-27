@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { SYARAT } from "../lib/standarProtokol.js";
+import { useTombolKembali } from "../lib/kembali.js";
 
 /**
  * IKU 2 di menu Indikator Kinerja: pemenuhan per syarat (di dalam kartu) dan
@@ -128,6 +129,7 @@ export default function RincianStandar({ rekap, isMobile, bolehAtur, onTandai, o
 }
 
 function IsiAlasan({ b, jenis, onSimpan, onTutup }) {
+  useTombolKembali(onTutup);
   const [alasan, setAlasan] = useState("");
   const [galat, setGalat] = useState(false);
   const petik = jenis === "petik";

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { periksaCatatanNaskah, JENIS_LAYANAN, PENGECUALIAN } from "../lib/indikatorKinerja.js";
+import { useTombolKembali } from "../lib/kembali.js";
 
 /**
  * Dialog pencatatan IKU 3: naskah yang selesai di luar aplikasi
@@ -11,6 +12,7 @@ const isian = { width: "100%", boxSizing: "border-box", padding: "11px 12px", bo
 const label = { display: "block", fontSize: 12.5, fontWeight: 700, color: NAVY, margin: "12px 0 5px" };
 
 function Lembar({ judul, ev, galat, tombol, sibuk, ket, onSimpan, onTutup, children }) {
+  useTombolKembali(onTutup);
   return (
     <div role="dialog" aria-modal="true" aria-label={judul} onClick={onTutup}
       style={{ position: "fixed", inset: 0, background: "rgba(10,22,40,.55)", zIndex: 1000, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>

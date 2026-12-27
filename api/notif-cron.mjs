@@ -487,7 +487,7 @@ async function notifPagi(jadwal, users, tamu = []) {
       title: `📋 ${todayEvs.length} agenda hari ini`,
       body: (todayEvs[0] ? `Pertama ${fmtRentangJam(todayEvs[0])} ${todayEvs[0].namaAcara}` : "") +
             (tambahan ? ` · ${tambahan}` : ""),
-      url: "/", tag: "rekap-pagi",
+      url: "/?tab=tayang", tag: "rekap-pagi",
     });
   }
 }
@@ -515,7 +515,7 @@ async function pengingatNaskah(jadwal, users, waktu) {
     await sendPushUser(u.username, {
       title: `🎤 ${butir.length} naskah menunggu tindakan Anda`,
       body: butir[0].ev.namaAcara + (butir.length > 1 ? ` dan ${butir.length - 1} lainnya` : ""),
-      url: "/", tag: "pengingat-naskah",
+      url: butir.length === 1 ? `/?agenda=${encodeURIComponent(butir[0].ev.id)}&bagian=naskah` : "/?tab=naskah", tag: "pengingat-naskah",
     }).catch(() => {});
   }
 }
@@ -577,7 +577,7 @@ async function pushAntreanTamu(tamu) {
       title: `📨 ${daftar.length} permohonan tamu menunggu Anda`,
       body: (mendesak ? `${mendesak} mendesak · ` : "") + daftar.slice(0, 3).map(g => g.nama || "Pemohon").join(", ") +
             (daftar.length > 3 ? ` +${daftar.length - 3}` : ""),
-      url: "/", tag: "tamu-" + status + (status === "pending_pimpinan" ? "-" + role : ""),
+      url: "/?tab=tamu", tag: "tamu-" + status + (status === "pending_pimpinan" ? "-" + role : ""),
     });
   }
 }
@@ -634,7 +634,7 @@ async function notifAjudan(jadwal, users, tamu = []) {
         belum ? `${belum} agenda menunggu konfirmasi kehadiran` : "Semua kehadiran sudah dikonfirmasi",
         audiensi ? `${audiensi} permohonan audiensi menunggu keputusan` : "",
       ].filter(Boolean).join(" · "),
-      url: "/",
+      url: belum ? "/?tab=ajudan" : audiensi ? "/?tab=tamu" : "/?tab=tayang",
       tag: `rekap-besok-${a.role}`,
     }).catch(e => console.error("[AJUDAN] Push gagal:", e?.message || e));
 
@@ -882,7 +882,7 @@ async function notifPendingApproval(users, jadwal, tamu = [], pendings = []) {
     hitung("tamuKasubbag") && `${hitung("tamuKasubbag")} permohonan tamu tertahan`,
   ].filter(Boolean).join(" · ");
   if (pushKasubbag) await sendPushRole("kasubbag_protokol", { title: "🗓️ Ringkasan Sore", body: pushKasubbag, url: "/", tag: "ringkasan-sore" });
-  if (hitung("tanpaPetugas") && !gabung) await sendPushRole("kasubbag_komdokpim", { title: "⚠️ Agenda Besok Tanpa Petugas", body: `${hitung("tanpaPetugas")} agenda besok belum ada petugas`, url: "/", tag: "ringkasan-sore" });
+  if (hitung("tanpaPetugas") && !gabung) await sendPushRole("kasubbag_komdokpim", { title: "⚠️ Agenda Besok Tanpa Petugas", body: `${hitung("tanpaPetugas")} agenda besok belum ada petugas`, url: "/?tab=tayang", tag: "ringkasan-sore" });
   const pushKabag = [
     hitung("akhir") && `${hitung("akhir")} menunggu persetujuan akhir`,
     hitung("batalKabag") && `${hitung("batalKabag")} permintaan batal`,
@@ -897,7 +897,7 @@ async function notifPendingApproval(users, jadwal, tamu = [], pendings = []) {
     await sendPushRole("admin_rk", {
       title: "↩ Jadwal Menunggu Perbaikan",
       body: `${pendRevisi.length} jadwal dikembalikan & belum diperbaiki`,
-      url: "/", tag: "pending-revisi",
+      url: pendRevisi.length === 1 ? `/?agenda=${encodeURIComponent(pendRevisi[0].id)}` : "/?tab=pantau", tag: "pending-revisi",
     });
   }
 }

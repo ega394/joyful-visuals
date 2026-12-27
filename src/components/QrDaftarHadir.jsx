@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import { namaBagian } from "../lib/sebutan.js";
+import { useTombolKembali } from "../lib/kembali.js";
 
 /**
  * QR Code tautan daftar hadir — digambar sebagai POSTER A4 di atas kanvas.
@@ -150,6 +151,7 @@ export function gambarPoster(kanvas, acara, tautan) {
 }
 
 export default function QrDaftarHadir({ acara, tautan, onClose }) {
+  useTombolKembali(onClose);
   const kanvasRef = useRef(null);
   const [png, setPng] = useState("");
 

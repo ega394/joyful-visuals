@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { kopBagian } from "../lib/sebutan.js";
+import { useTombolKembali } from "../lib/kembali.js";
 
 /**
  * Laporan kehadiran satu acara — pratinjau, cetak A4 berkop, dan unduh CSV.
@@ -23,6 +24,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
   c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 export default function LaporanHadir({ acara, user, onClose, showT }) {
+  useTombolKembali(onClose);
   const [data, setData]     = useState(null);
   const [muat, setMuat]     = useState(true);
   const [err, setErr]       = useState("");

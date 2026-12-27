@@ -57,13 +57,18 @@ export default defineConfig(({ mode }) => ({
     mode === "development" && componentTagger(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["favicon.ico", "apple-touch-icon.png", "masked-icon.svg"],
+      // Dipasang sendiri oleh src/lib/versiAplikasi.js: sesudah layar pertama
+      // tampil, dan memberi tahu pengguna bila versi baru sudah siap.
+      injectRegister: false,
+      // Ikon layar utama diambil sistem ponsel saat memasang, tidak perlu ikut
+      // disimpan untuk luring.
+      includeManifestIcons: false,
       manifest: {
         name: "Prokopim Kota Tarakan",
         short_name: "Prokopim",
         description: "Aplikasi Agenda Pimpinan Kota Tarakan",
-        theme_color: "#ffffff",
-        background_color: "#ffffff",
+        theme_color: "#0A1628",
+        background_color: "#0A1628",
         display: "standalone",
         orientation: "portrait",
         scope: "/",
@@ -83,7 +88,8 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         // ttf: font Arial generator undangan (±290 KB, sudah dipangkas) ikut
         // tersimpan supaya PDF tetap bisa dibuat saat sinyal lemah.
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,ttf}"],
+        globPatterns: ["**/*.{js,css,html,svg,woff2,ttf,webp}", "logo_tarakan.png", "logo192.png", "hut29-*.png", "pwa-192x192.png", "icon-72x72.png"],
+        globIgnores: ["widget/**", "placeholder.svg", "push-handler.js"],
         // Pustaka PDF (pdfmake, pdf.js) melebihi batas bawaan 2 MiB per berkas.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
 

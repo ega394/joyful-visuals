@@ -19,6 +19,11 @@ import TautanPublik from "./components/TautanPublik.jsx";
 import LogoHUT from "./components/LogoHUT.jsx";
 import { HUT, hutAktif } from "./lib/hut.js";
 import { hitungLencana, pasangLencana } from "./lib/lencana.js";
+import { useTombolKembali, useJejakTab, bersihkanAlamat } from "./lib/kembali.js";
+import { alamatNotif, bacaTujuan, tabAgenda } from "./lib/arahNotif.js";
+import { useCaraPasang, pasangSekarang } from "./lib/pasangAplikasi.js";
+import PitaStatus from "./components/PitaStatus.jsx";
+import PasangAplikasi, { LembarPasang } from "./components/PasangAplikasi.jsx";
 import { imporSegar } from "./lib/imporSegar.js";
 import RekapPenugasanBulanan from "./RekapPenugasanBulanan.jsx"
 import KinerjaHarianGenerator from "./KinerjaHarianGenerator.jsx"
@@ -27,7 +32,6 @@ import { useDrafJadwal, bacaDraf, tulisDraf, hapusDraf, hapusSemuaDraf, waktuDra
 import IndikatorKinerja from "./components/IndikatorKinerja.jsx";
 import WaliKotaAudiensiDashboard from "./WaliKotaAudiensiDashboard.jsx"
 import NewsroomDashboard from "./NewsroomDashboard.jsx";
-import SuperadminPage from "./pages/SuperadminPage.jsx";
 import BookingDashboard from "./components/BookingDashboard.jsx";
 import RoomManagement from "./components/RoomManagement.jsx";
 import PengesahNaskah from "./components/PengesahNaskah.jsx";
@@ -54,7 +58,7 @@ import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARS
 import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
 import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN, keadaanKehadiran, labelKeadaan } from "./lib/jejakKehadiran.js";
 import { PIM_SESPRI, pesanPenunjukan, pesanPencabutan, tautanWA, kabarSespri, aksiTerusan } from "./lib/teruskanDisposisi.js";
-import { buatPemuatJadwal, gudangPerangkat } from "./lib/simpananJadwal.js";
+import { buatPemuatJadwal, gudangPerangkat, catatSinkron, lupakanSinkron } from "./lib/simpananJadwal.js";
 import { segarkanStatus, segarkanBilaBasi, kirimOtomatis, kabarAcaraBatal, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus, ambilTautanKonfirmasi } from "./lib/statusDisposisi.js";
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
 import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
@@ -334,6 +338,7 @@ const _memuatKe=Math.floor(Math.random()*TEKS_MEMUAT.length);
 const SA_DIKELOLA_KONSOL="Akun superadmin hanya dapat diubah dari konsol /superadmin.";
 
 function RegisterModal({onClose, onSuccess}){
+  useTombolKembali(onClose);
   const NAVY="#0A1628",GOLD="#C9A84C";
 
   const [form,setForm]=React.useState({nama:"",jabatan:"",noWA:"",username:"",password:"",konfirmasi:"",role:"pending",alasan:""});
@@ -748,11 +753,11 @@ const forDB=ev=>{const d={...ev};if(d.sambutanFile?.startsWith("data:"))d.sambut
 const pemuatJadwal=buatPemuatJadwal({ambil:ambilJadwal,gudang:gudangPerangkat()});
 // Seluruh jadwal terkini; biasanya hanya menarik yang berubah.
 // Jadwal yang sudah dibatalkan tidak pernah masuk ke layar (lib/jadwalBatal.js).
-const dbLoadAll=async()=>(SUPA_OK?tanpaBatal(await pemuatJadwal.muat()):null);
+const dbLoadAll=async()=>{if(!SUPA_OK)return null;const rows=await pemuatJadwal.muat();catatSinkron();return tanpaBatal(rows);};
 const dbLoadArsipBatal=async()=>(SUPA_OK?(await pemuatJadwal.muat()).filter(sudahBatal):[]);
 // Hanya baris yang berubah. Mengembalikan null bila tidak bisa dipakai,
 // supaya pemanggil jatuh kembali ke dbLoadAll().
-const dbLoadChanged=async()=>(SUPA_OK?pemuatJadwal.berubah():null);
+const dbLoadChanged=async()=>{if(!SUPA_OK)return null;const rows=await pemuatJadwal.berubah();if(rows)catatSinkron();return rows;};
 // Galat dilempar pemanggilnya: perubahan yang tidak tersimpan tidak boleh
 // tampak berhasil di layar.
 async function dbUpsert(ev){if(SUPA_OK)await simpanJadwal(ev.id,forDB(ev));}
@@ -1766,6 +1771,7 @@ function SambutanBlockInti({ev,pimpinan,canUpload,canHapus,onUploadPdf,onRemove,
 }
 // ==================== AI MODAL ====================
 function AIModal({onFill,onClose}){
+  useTombolKembali(onClose);
   const[zonaAsal,setZonaAsal]=useState("");
   const ref=useRef();const undanganRef=useRef();const[drag,setDrag]=useState(false);const[loading,setLoading]=useState(false);const[result,setResult]=useState(null);const[edited,setEdited]=useState(null);const[err,setErr]=useState("");const[undanganFile,setUndanganFile]=useState(null);const[undanganNama,setUndanganNama]=useState("");const[validErr,setValidErr]=useState("");
   const REQUIRED_FIELDS=["namaAcara","tanggal","jam","penyelenggara","kontak","buktiUndangan","pakaian","jenisKegiatan","lokasi"];
@@ -2016,6 +2022,7 @@ function KalenderBersamaView({events,upd,showT,isMobile}){
 }
 
 function SummaryModal({events,onToggleHide,onClose}){
+  useTombolKembali(onClose);
   const NAVY="#0A1628";
   const[mode,setMode]=React.useState("today");
   const[from,setFrom]=React.useState(todayStr());
@@ -2138,6 +2145,7 @@ const TujuanBadge=({ev})=>{
 
 // ==================== BROADCAST MODAL ====================
 function BroadcastModal({onClose,showT,senderNama}){
+  useTombolKembali(onClose);
   const NAVY="#0A1628";
   // Bawaannya kosong: teks lama (pengumuman pindah domain) sudah usang, dan
   // menekan Kirim tanpa mengubahnya menghamburkan kuota WA.
@@ -2339,6 +2347,7 @@ function BroadcastModal({onClose,showT,senderNama}){
 
 
 function ReportingModal({events,onClose,kabagNama,cetakOleh}){
+  useTombolKembali(onClose);
   const[mode,setMode]=useState("today");const[from,setFrom]=useState(todayStr());const[to,setTo]=useState(todayStr());const[printMode,setPrintMode]=useState("a4");
   const modeLabel={today:"Hari Ini",tomorrow:"Besok",week:"Minggu Ini",month:"Bulan Ini",range:"Rentang"};
   const filtered=events.filter(e=>{
@@ -2513,6 +2522,7 @@ tbody tr:nth-child(even) td:not(.nw){background:#f8fafc}
 
 // ==================== LAPORAN MINGGUAN/BULANAN ====================
 function LaporanModal({events,onClose,kabagNama,cetakOleh}){
+  useTombolKembali(onClose);
   const[mode,setMode]=useState("week");const[selYear,setSelYear]=useState(new Date().getFullYear());const[selMonth,setSelMonth]=useState(new Date().getMonth());const[printModeL,setPrintModeL]=useState("a4");const[selWeek,setSelWeek]=useState(weekStart());
   const years=Array.from({length:3},(_,i)=>new Date().getFullYear()-1+i);
   const months=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
@@ -2830,8 +2840,9 @@ function NotifTab({user,showT}){
       </button>}
     {status==="denied"&&<div style={{background:"#fef9c3",borderRadius:10,padding:"12px 14px",fontSize:12,color:"#92400e",border:"1px solid #fde68a",lineHeight:1.7,marginBottom:10}}>
       <div style={{fontWeight:700,marginBottom:6}}>Cara mengaktifkan kembali:</div>
-      <div><strong>iOS:</strong> Settings → Safari → Advanced → Website Data → hapus domain ini → install ulang ke Home Screen.</div>
-      <div style={{marginTop:6}}><strong>Android:</strong> Tap ikon kunci di address bar → Permissions → Notifications → Allow.</div>
+      <div><strong>iPhone:</strong> Pengaturan (Settings) → Notifikasi (Notifications) → Prokopim → nyalakan Izinkan Notifikasi. Lalu buka lagi aplikasi ini.</div>
+      <div style={{marginTop:6}}><strong>Android, aplikasi terpasang:</strong> tekan lama ikon Prokopim → Info aplikasi → Notifikasi → nyalakan.</div>
+      <div style={{marginTop:6}}><strong>Android, lewat Chrome:</strong> ketuk ikon di kiri alamat situs → Izin → Notifikasi → Izinkan.</div>
     </div>}
     {checking&&<div style={{background:"#f0f9ff",borderRadius:10,padding:"13px 14px",marginBottom:12,
       border:"1px solid #bae6fd",fontSize:13,color:"#0284c7",display:"flex",alignItems:"center",gap:10}}>
@@ -2849,12 +2860,12 @@ function NotifTab({user,showT}){
         <div>Notification API: <strong style={{color:hasNotif?"#166534":"#991b1b"}}>{hasNotif?"✅ Didukung":"❌ Tidak"}</strong></div>
       </div>
       {isIOS&&!isStandalone&&<div style={{background:"#fef3c7",borderRadius:12,padding:"14px",border:"1px solid #fde68a",fontSize:13,color:"#92400e"}}>
-        <div style={{fontWeight:800,marginBottom:8}}>📱 Buka dari Home Screen dulu</div>
+        <div style={{fontWeight:800,marginBottom:8}}>📱 Pasang aplikasinya dulu</div>
         <div style={{lineHeight:2}}>
-          <div>1. Tap ikon <strong>Share</strong> di Safari</div>
-          <div>2. Tap <strong>"Add to Home Screen"</strong></div>
-          <div>3. Buka app dari ikon Home Screen</div>
-          <div>4. Login ulang → aktifkan notifikasi</div>
+          <div>1. Di Safari, ketuk tombol <strong>Bagikan</strong></div>
+          <div>2. Pilih <strong>Tambah ke Layar Utama</strong> (Add to Home Screen)</div>
+          <div>3. Buka Prokopim dari ikonnya di layar utama</div>
+          <div>4. Masuk lagi, lalu aktifkan notifikasi</div>
         </div>
       </div>}
       {isIOS&&isStandalone&&iosVer>0&&iosVer<16.4&&<div style={{background:"#fee2e2",borderRadius:12,padding:"14px",border:"1px solid #fecaca",fontSize:13,color:"#991b1b"}}>
@@ -2863,7 +2874,7 @@ function NotifTab({user,showT}){
       </div>}
       {isIOS&&isStandalone&&iosVer>=16.4&&<div style={{background:"#fef3c7",borderRadius:12,padding:"14px",border:"1px solid #fde68a",fontSize:13,color:"#92400e"}}>
         <div style={{fontWeight:800,marginBottom:6}}>⚠️ iOS {iosVer} — Coba Langkah Ini</div>
-        <div style={{lineHeight:1.8}}>• Hapus app dari Home Screen → install ulang<br/>• Pastikan Settings → [App] → Notifications → Allow<br/>• Restart iPhone lalu buka ulang app</div>
+        <div style={{lineHeight:1.8}}>• Pengaturan → Notifikasi → Prokopim → Izinkan Notifikasi<br/>• Mulai ulang iPhone, lalu buka lagi aplikasinya<br/>• Bila belum berhasil, hapus ikon Prokopim lalu pasang ulang</div>
       </div>}
       {!isIOS&&<div style={{background:"#fef3c7",borderRadius:10,padding:"12px 14px",fontSize:13,color:"#92400e",border:"1px solid #fde68a"}}>
         Push notification membutuhkan Android Chrome 90+ atau iOS 16.4+.
@@ -2886,6 +2897,7 @@ function NotifTab({user,showT}){
 
 // ==================== PROFILE MODAL (ganti username & password) ====================
 function ProfileModal({user,onClose,showT,kata,onKataBerubah,putaran,onPutaranBerubah}){
+  useTombolKembali(()=>onClose());
   const[tabP,setTabP]=useState("profile");
   // Kata-kata Hari Ini: hanya Kabag (atau PLH Kabag) yang menulis.
   const bolehKata=punyaPeran(user,"kabag");
@@ -3133,7 +3145,7 @@ function CaraMasukTab({user,showT}){
 // dikembalikan untuk diperbaiki. Inilah yang paling sering dicari sehari-hari.
 const _perluTindakan=e=>e.alur==="draft"||e.alur==="ditolak";
 
-function DraftProgressView({events,user,upd,showT,askConfirm,setTab,isMobile,setForm,setEditId,deleteAndSync,onAddNew}){
+function DraftProgressView({events,user,upd,showT,askConfirm,setTab,isMobile,setForm,setEditId,deleteAndSync,onAddNew,bukaId,onTerbuka}){
   const NAVY="#0A1628",GOLD="#C9A84C";
   // sendingId: id event yang sedang di-"Kirim ke Kasubbag" (cegah dobel klik)
   const[sendingId,setSendingId]=React.useState(null);
@@ -3147,6 +3159,11 @@ function DraftProgressView({events,user,upd,showT,askConfirm,setTab,isMobile,set
   // ditahan sejak awal karena kartu "perlu tindakan" terbuka otomatis,
   // data tidak akan pernah menyegar selama pekerjaan belum bersih.
   useHoldRefresh(openSet!==null&&openSet.size>0);
+  // Dibuka dari notifikasi atau tombol Pending: tampilkan dan buka kartu itu.
+  React.useEffect(()=>{
+    if(!bukaId)return;
+    setQ("");setFilter("semua");setOpenSet(new Set([bukaId]));onTerbuka?.();
+  },[bukaId]);
 
   const mine=events.filter(e=>e.submittedBy===user?.username);
   const steps=[
@@ -3219,7 +3236,7 @@ function DraftProgressView({events,user,upd,showT,askConfirm,setTab,isMobile,set
     <div style={{padding:isMobile?"12px":"20px",maxWidth:680,margin:"0 auto"}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
         <div style={{fontSize:15,fontWeight:800,color:NAVY}}>✏️ Input & Pantau Jadwal</div>
-        <button onClick={onAddNew} style={{padding:"8px 14px",borderRadius:10,border:"none",background:NAVY,color:"white",cursor:"pointer",fontSize:12,fontWeight:700,boxShadow:"0 4px 12px rgba(10,22,40,0.2)"}}>
+        <button onClick={onAddNew} style={{minHeight:42,padding:"0 16px",borderRadius:10,border:"none",background:NAVY,color:"white",cursor:"pointer",fontSize:13.5,fontWeight:700,boxShadow:"0 4px 12px rgba(10,22,40,0.2)"}}>
           {bacaDraf(kunciDrafJadwal(user.username))?"↩ Lanjutkan isian":"+ Input Baru"}
         </button>
       </div>
@@ -3244,7 +3261,7 @@ function DraftProgressView({events,user,upd,showT,askConfirm,setTab,isMobile,set
           {k:"semua",l:"Semua",n:jml.semua,c:NAVY}].map(t=>{
           const aktif=filterAktif===t.k;
           return <button key={t.k} onClick={()=>{setFilter(t.k);setOpenSet(null);}}
-            style={{padding:"6px 11px",borderRadius:20,cursor:"pointer",fontSize:12,fontWeight:700,
+            style={{minHeight:40,padding:"0 12px",borderRadius:20,cursor:"pointer",fontSize:13,fontWeight:700,
               border:"1.5px solid "+(aktif?t.c:"#e2e8f0"),background:aktif?t.c:"white",color:aktif?"white":"#475569"}}>
             {t.l}
             <span style={{marginLeft:5,opacity:aktif?0.85:0.6,fontWeight:800}}>{t.n}</span>
@@ -3273,7 +3290,7 @@ function DraftProgressView({events,user,upd,showT,askConfirm,setTab,isMobile,set
           :ev.alur==="menunggu_kabag"?{l:"Di Kabag",bg:"#EDE9FE",c:"#5B21B6"}
           :{l:"Di Kasubbag",bg:"#FEF3C7",c:"#92400E"};
         return (
-          <div key={ev.id} style={{background:"white",borderRadius:14,padding:terbuka?"14px 16px":"11px 14px",marginBottom:terbuka?14:8,boxShadow:"0 2px 8px rgba(0,0,0,0.07)",border:"1.5px solid "+(isDitolak?"#fca5a5":isDraft?"#e2e8f0":isDisetujui?"#86efac":"#e2e8f0")}}>
+          <div key={ev.id} id={"ev-"+ev.id} style={{background:"white",borderRadius:14,padding:terbuka?"14px 16px":"11px 14px",marginBottom:terbuka?14:8,boxShadow:"0 2px 8px rgba(0,0,0,0.07)",border:"1.5px solid "+(isDitolak?"#fca5a5":isDraft?"#e2e8f0":isDisetujui?"#86efac":"#e2e8f0")}}>
             {/* Baris ringkas — selalu tampil, sekaligus tombol buka/tutup */}
             <div onClick={()=>toggleKartu(ev.id)}
               role="button" tabIndex={0} aria-expanded={terbuka}
@@ -3701,7 +3718,7 @@ function ApprovalQueueView({events,role,user,upd,showT,askConfirm,batalkanJadwal
       const BULAN=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
       const tglFmt=()=>{if(!ev.tanggal)return"";const[y,m,dd]=ev.tanggal.split("-");return dd+" "+BULAN[parseInt(m)-1]+" "+y;};
       const hari=new Date(ev.tanggal).toLocaleDateString("id-ID",{weekday:"long"});
-      return <div key={ev.id} style={{background:"white",borderRadius:16,marginBottom:16,boxShadow:"0 3px 16px rgba(0,0,0,0.08)",border:"1.5px solid #E2E8F0",overflow:"hidden"}}>
+      return <div key={ev.id} id={"ev-"+ev.id} style={{background:"white",borderRadius:16,marginBottom:16,boxShadow:"0 3px 16px rgba(0,0,0,0.08)",border:"1.5px solid #E2E8F0",overflow:"hidden"}}>
         {/* Stripe atas */}
         <div style={{height:4,background:"linear-gradient(90deg,#0A1628,#1E3A5F)"}}/>
         {/* Info acara — selalu terlihat */}
@@ -3809,7 +3826,7 @@ function ApprovalQueueView({events,role,user,upd,showT,askConfirm,batalkanJadwal
         Jadwal ini <b>tetap tayang dengan data lama</b> selama usulannya belum diputus.
       </div>
       {usulanUbah.map(ev=>
-        <div key={"u"+ev.id} style={{background:"white",borderRadius:14,marginBottom:12,border:"2px solid #BFDBFE",overflow:"hidden",boxShadow:"0 2px 8px rgba(0,0,0,0.05)"}}>
+        <div key={"u"+ev.id} id={"ev-"+ev.id} style={{background:"white",borderRadius:14,marginBottom:12,border:"2px solid #BFDBFE",overflow:"hidden",boxShadow:"0 2px 8px rgba(0,0,0,0.05)"}}>
           <div style={{background:"#EFF6FF",padding:"10px 14px",borderBottom:"1px solid #BFDBFE"}}>
             <div style={{fontSize:13,fontWeight:800,color:"#1D4ED8"}}>{ev.namaAcara}</div>
             <div style={{fontSize:13,color:"#64748B",marginTop:2}}>🕐 {fmtJamWita(ev)} · 📅 {fmt(ev.tanggal)}</div>
@@ -3831,7 +3848,7 @@ function ApprovalQueueView({events,role,user,upd,showT,askConfirm,batalkanJadwal
         🚫 Permintaan Pembatalan Jadwal ({permintaanBatal.length})
       </div>
       {permintaanBatal.map(ev=>
-        <div key={"b"+ev.id} style={{background:"white",borderRadius:14,marginBottom:12,border:"2px solid #FECDD3",overflow:"hidden",boxShadow:"0 2px 8px rgba(0,0,0,0.05)"}}>
+        <div key={"b"+ev.id} id={"ev-"+ev.id} style={{background:"white",borderRadius:14,marginBottom:12,border:"2px solid #FECDD3",overflow:"hidden",boxShadow:"0 2px 8px rgba(0,0,0,0.05)"}}>
           <div style={{background:"#FFF1F2",padding:"10px 14px",borderBottom:"1px solid #FECDD3"}}>
             <div style={{fontSize:13,fontWeight:800,color:"#B91C1C"}}>{ev.namaAcara}</div>
             <div style={{fontSize:13,color:"#64748B",marginTop:2}}>🕐 {fmtJamWita(ev)} · 📅 {fmt(ev.tanggal)}</div>
@@ -4084,6 +4101,7 @@ function MitraKerjaView({events,isMobile}){
 
 // ==================== ADMIN MODAL ====================
 function AdminModal({onClose, showT, events, updAndSync, tabAwal}) {
+  useTombolKembali(onClose);
   const [users, setUsers] = React.useState(loadUsers);
   const [tabA, setTabA] = React.useState(tabAwal || "users");
   const [pendRegs, setPendRegs] = React.useState(() => loadPendingRegs());
@@ -4408,6 +4426,7 @@ function PitaDraf({at,teks,onKosong}){
 }
 
 function EvaluasiModal({ev, onClose, onSave, currentUser}){
+  useTombolKembali(onClose);
   const NAVY="#0A1628",GOLD="#C9A84C",GREEN="#0D6B4F";
   // Kasubbag gabungan (Bagian Umum) mengisi butir protokol, dasar IKU 2.
   const isKominfo=["timkom","kasubbag_komdokpim"].includes(currentUser.role);
@@ -4465,7 +4484,7 @@ function EvaluasiModal({ev, onClose, onSave, currentUser}){
   const inp={width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #e2e8f0",fontSize:14,outline:"none",background:"#f8fafc",resize:"vertical"};
 
   return(
-    <div style={{position:"fixed",inset:0,zIndex:3100,background:"rgba(0,0,0,0.6)",backdropFilter:"blur(4px)",display:"flex",alignItems:"flex-end",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&onClose()}>
+    <div data-draf="" style={{position:"fixed",inset:0,zIndex:3100,background:"rgba(0,0,0,0.6)",backdropFilter:"blur(4px)",display:"flex",alignItems:"flex-end",justifyContent:"center"}} onClick={e=>e.target===e.currentTarget&&onClose()}>
       <div style={{background:"white",borderRadius:"20px 20px 0 0",width:"100%",maxWidth:600,maxHeight:"94vh",display:"flex",flexDirection:"column",overflow:"hidden",boxShadow:"0 -8px 40px rgba(0,0,0,0.25)"}}>
 
         {/* Header */}
@@ -4553,6 +4572,7 @@ function EvaluasiModal({ev, onClose, onSave, currentUser}){
 }
 
 function PenugasanModal({ev, onClose, onSave, currentUser, allUsers, allEvents}){
+  useTombolKembali(onClose);
   // Guard: penugasan hanya boleh untuk jadwal yang sudah disetujui
   if(ev && ev.alur !== "disetujui") return(
     <div style={{position:"fixed",inset:0,zIndex:9500,display:"flex",alignItems:"center",justifyContent:"center",background:"rgba(10,22,40,0.6)",padding:16}}>
@@ -5083,6 +5103,7 @@ const apiHeaders = () => ({"Content-Type": "application/json"});
 
 // ==================== LUPA PASSWORD MODAL ====================
 function ForgotPasswordModal({onClose}){
+  useTombolKembali(onClose);
   const[step,setStep]=useState("username"); // username → otp → success
   const[un,setUn]=useState("");
   const[otp,setOtp]=useState("");
@@ -5352,7 +5373,7 @@ async function sendPush({targetRole,targetUser,title,body,url,tag,tanpaSespri}){
     await sesiFetch("/api/webpush",{
       method:"POST",
       headers:apiHeaders(),
-      body:JSON.stringify({action:"send",notify:{title,body,url:url||"/",targetRole,targetUser,tag,tanpaSespri:!!tanpaSespri}})
+      body:JSON.stringify({action:"send",notify:{title,body,url:alamatNotif(url,tag),targetRole,targetUser,tag,tanpaSespri:!!tanpaSespri}})
     });
   }catch(e){console.warn("Push notif failed:",e);}
 }
@@ -6014,7 +6035,7 @@ function EventCard({ev}){
         ?<PilBerkasKartu ev={ev} jarak={{marginTop:12}}/>
         :<div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:6,marginTop:12}}>
           <PilBerkasKartu ev={ev}/>
-          <button type="button" onClick={e=>{e.stopPropagation();generateAndShareAgendaCard(ev);}} style={{minHeight:32,padding:"4px 12px",borderRadius:20,border:"1px solid #CBD5E1",background:"white",color:"#334155",cursor:"pointer",fontSize:13,fontWeight:600}}>↗ Bagikan</button>
+          <button type="button" onClick={e=>{e.stopPropagation();generateAndShareAgendaCard(ev);}} style={{minHeight:40,padding:"0 13px",borderRadius:20,border:"1px solid #CBD5E1",background:"white",color:"#334155",cursor:"pointer",fontSize:13,fontWeight:600}}>↗ Bagikan</button>
         </div>)}
       {/* Sespri: disposisi kehadiran pimpinannya & tombol meneruskan, selalu tampak */}
       {PERAN_SESPRI.includes(role)&&ev.alur==="disetujui"&&<PanelTeruskanSespri ev={ev} role={role}/>}
@@ -6178,8 +6199,8 @@ function BarisSaringAgenda({ isMobile, saring, setSaring, kehadiran, setKehadira
   const aktif = khusus || kehadiran !== "semua";
   const hapus = () => { setKehadiran("semua"); if (khusus) setSaring({ rentang:"dekat", tanggal:"", dari:"", sampai:"" }); };
   const tepi = isMobile ? "8px" : "32px";
-  const pil = on => ({ minHeight:38, padding:isMobile?"0 6px":"0 16px", borderRadius:20, border:"1.5px solid "+(on?NAVY:"#CBD5E1"), background:on?NAVY:"white",
-    color:on?"white":"#475569", cursor:"pointer", fontSize:isMobile?12:12.5, fontWeight:700, whiteSpace:"nowrap", flex:isMobile?"1 0 auto":"0 0 auto" });
+  const pil = on => ({ minHeight:isMobile?42:38, padding:isMobile?"0 4px":"0 16px", borderRadius:20, border:"1.5px solid "+(on?NAVY:"#CBD5E1"), background:on?NAVY:"white",
+    color:on?"white":"#475569", cursor:"pointer", fontSize:isMobile?13:12.5, letterSpacing:isMobile?"-0.2px":undefined, fontWeight:700, whiteSpace:"nowrap", flex:isMobile?"1 0 auto":"0 0 auto" });
   const isian = { minHeight:38, padding:"0 10px", borderRadius:10, border:"1.5px solid #CBD5E1", fontSize:14, color:"#334155", background:"white", minWidth:0, flex:1 };
   const ket = [kehadiran==="terkonfirmasi"&&"Kehadiran terkonfirmasi", kehadiran==="menunggu"&&"Menunggu konfirmasi kehadiran",
     saring.rentang==="tanggal"&&saring.tanggal&&tanggalPanjang(saring.tanggal),
@@ -6196,7 +6217,7 @@ function BarisSaringAgenda({ isMobile, saring, setSaring, kehadiran, setKehadira
               <button type="button" key={k} aria-pressed={saring.rentang===k} onClick={()=>setSaring({ rentang:k, tanggal:"", dari:"", sampai:"" })} style={pil(saring.rentang===k)}>{l}</button>
             ))}
             <button type="button" aria-expanded={buka} onClick={()=>setBuka(b=>!b)} style={{ ...pil(false), background:buka||aktif?"#DBEAFE":"#F1F5F9", borderColor:aktif?"#2563EB":"#F1F5F9", color:aktif?"#1D4ED8":"#475569" }}>Saring</button>
-            <button type="button" aria-label="Cari agenda" onClick={()=>setBukaCari(true)} style={{ ...pil(false), padding:0, width:38, flex:"0 0 38px", background:"#F1F5F9", borderColor:"#F1F5F9", fontSize:15 }}>🔍</button>
+            <button type="button" aria-label="Cari agenda" onClick={()=>setBukaCari(true)} style={{ ...pil(false), padding:0, width:isMobile?42:38, flex:isMobile?"0 0 42px":"0 0 38px", background:"#F1F5F9", borderColor:"#F1F5F9", fontSize:15 }}>🔍</button>
           </div>}
       {bukaCari && cari.trim() && <div style={{ padding:"0 "+tepi+" 8px", fontSize:12.5, color:"#475569" }}>{jumlah} agenda ditemukan</div>}
       {buka && !bukaCari && <div style={{ padding:"4px "+tepi+" 12px", display:"grid", gap:10, maxWidth:560 }}>
@@ -6234,14 +6255,14 @@ function DaftarAgendaStaf({ daftar, rentang, mencari, isMobile, tampilan, setTam
   const isi = list => isMobile ? <div>{list.map(ev => <EventCard key={ev.id} ev={ev}/>)}</div> : <TableView evList={list}/>;
   const tombol = (
     <button type="button" aria-label={timeline?"Tampilkan sebagai kartu":"Tampilkan sebagai timeline"} onClick={()=>setTampilan(timeline?"cards":"timeline")}
-      style={{ marginLeft:"auto", flexShrink:0, minHeight:36, padding:"0 4px 0 10px", border:"none", background:"transparent", color:"#1D4ED8", cursor:"pointer", fontSize:12.5, fontWeight:700 }}>
+      style={{ marginLeft:"auto", flexShrink:0, minHeight:40, padding:"0 4px 0 10px", border:"none", background:"transparent", color:"#1D4ED8", cursor:"pointer", fontSize:13.5, fontWeight:700 }}>
       {timeline ? "Lihat kartu" : "Lihat timeline"}
     </button>
   );
   const judul = (teks, ket, kanan) => (
     <div style={{ display:"flex", alignItems:"center", gap:8, minHeight:36, margin:"2px 2px 6px" }}>
-      <span style={{ fontSize:14, fontWeight:800, color:NAVY }}>{teks}</span>
-      <span style={{ fontSize:12.5, fontWeight:600, color:"#64748B" }}>{ket}</span>
+      <span style={{ fontSize:15, fontWeight:800, color:NAVY }}>{teks}</span>
+      <span style={{ fontSize:13, fontWeight:600, color:"#64748B" }}>{ket}</span>
       {kanan}
     </div>
   );
@@ -7645,6 +7666,7 @@ function TimelineView({evList}){
 // ==================== REPORTING TAMU MODAL ====================
 // ==================== REPORTING TAMU MODAL ====================
 function ReportingTamuModal({ user, onClose, cetakOleh, showT }) {
+  useTombolKembali(onClose);
   const [guests,    setGuests]    = React.useState([]);
   const [loading,   setLoading]   = React.useState(true);
   const [mode,      setMode]      = React.useState("all");
@@ -7990,6 +8012,7 @@ function ReportingTamuModal({ user, onClose, cetakOleh, showT }) {
 // MODAL UNDUH ARSIP BERKAS (Undangan & Sambutan per Bulan)
 // ══════════════════════════════════════════════════════════════
 function ArsipModal({events, onClose, user}){
+  useTombolKembali(onClose);
   const NAVY="#0A1628", GOLD="#C9A84C", GREEN="#0D6B4F";
   const BULAN_LABEL=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
   const now=new Date();
@@ -8230,7 +8253,6 @@ function ArsipModal({events, onClose, user}){
 }
 
 export default function App(){
-  if (window.location.pathname === "/superadmin" || window.location.pathname.startsWith("/superadmin/")) return <SuperadminPage />;
   // Konfirmasi kehadiran pejabat dari tautan WA penunjukan (tanpa login).
   if (window.location.pathname === "/tamu" || window.location.search.includes("tamu"))
     return <React.Suspense fallback={<_LazyFallback />}><TamuPage /></React.Suspense>;
@@ -8276,12 +8298,6 @@ export default function App(){
   // Hasil survei kepuasan peminjam ruang rapat: Kabag, Kasubbag Protokol, dan
   // pengelola ruangan (termasuk PLH). Peladen memeriksa ulang (_survei.mjs).
   const bolehSurveiRuangan=punyaPeran(user,"kabag")||punyaPeran(user,"kasubbag_protokol")||!!user?.can_manage_rooms;
-  // Notifikasi peringatan Monitor WA membuka /?tab=monitor_wa.
-  useEffect(()=>{try{const q=new URLSearchParams(window.location.search);if(q.get("tab")==="monitor_wa"&&bolehMonitorWA){setTab("monitor_wa");window.history.replaceState(null,"",window.location.pathname);}}catch{}},[bolehMonitorWA]);
-
-  // Pengingat evaluasi membuka /?tab=penugasan.
-  useEffect(()=>{try{if(user&&new URLSearchParams(window.location.search).get("tab")==="penugasan"){setTab("penugasan");window.history.replaceState(null,"",window.location.pathname);}}catch{}},[user]);
-
   // Eskalasi ke atas: Kabag berwenang atas kewenangan bawahannya, jadi boleh
   // memutus di tahap Kasubbag. Dimatikan secara bawaan supaya antrian harian
   // Kabag tidak membengkak — dinyalakan hanya saat Kasubbag berhalangan.
@@ -8306,6 +8322,10 @@ export default function App(){
   const[loginLoading,setLoginLoading]=useState(false);const[loginPhase,setLoginPhase]=useState("");
   const[delegTarget,setDelegTarget]= useState(null);const[expandedId,setExp]=useState(null);const[rejectTexts,setRT]=useState({});const[catatanInput,setCatatanInput]=useState({});const[penugasanEv,setPenugasanEv]=useState(null);const[notifPenugasan,setNotifPenugasan]=useState([]);const[notifSambutan,setNotifSambutan]=useState([]);const[notifSahkan,setNotifSahkan]=useState([]);const[evaluasiEv,setEvaluasiEv]=useState(null);const[showMobMenu,setMobMenu]=useState(false);const[showTautan,setShowTautan]=useState(false);const[showNotifCenter,setShowNotifCenter]=useState(false);
   const undanganRef=useRef({});
+  // Tujuan dari notifikasi yang diketuk, dan kunci menu pengguna untuk menentukan tabnya.
+  const[tujuan,setTujuan]=useState(()=>bacaTujuan(window.location.href));
+  const menuRef=useRef(null);
+  const caraPasang=useCaraPasang();const[lembarPasang,setLembarPasang]=useState(false);
   // ── UX & Security States ──
   const[sessionWarn,setSessionWarn]=useState(false);
   const[isOffline,setIsOffline]=useState(!navigator.onLine);
@@ -8389,7 +8409,7 @@ export default function App(){
   };
   // Data akun dan agenda dibersihkan dari perangkat. Di aplikasi terpasang (APK)
   // tokennya disimpan, karena biometrik perangkat membukanya kembali.
-  const lepasPengguna=()=>{const un=user?.username;setUser(null);setEvents([]);setDbReady(false);pemuatJadwal.kosongkan();try{localStorage.removeItem("jp_session");if(SUPA_OK)localStorage.removeItem("jp_users");}catch{}if(SUPA_OK)_usersCache=null;return un;};
+  const lepasPengguna=()=>{const un=user?.username;setUser(null);setEvents([]);setDbReady(false);pemuatJadwal.kosongkan();lupakanSinkron();try{localStorage.removeItem("jp_session");if(SUPA_OK)localStorage.removeItem("jp_users");}catch{}if(SUPA_OK)_usersCache=null;return un;};
   const doLogout=(reason)=>{const un=lepasPengguna();setSessionWarn(false);if(!isNativeApp())clearAdminToken(un);if(reason!=="timeout")hapusSemuaDraf();if(reason==="timeout")setLE("Sesi Anda berakhir karena tidak aktif selama 12 jam. Silakan login kembali.");};
 
   useEffect(()=>{
@@ -8454,11 +8474,13 @@ export default function App(){
   },[user,dbReady]);
   useEffect(()=>{
     if(!user||!dbError)return;
-    const t=setInterval(async()=>{
+    const coba=async()=>{
       if(document.hidden)return;
       try{const rows=await dbLoadAll();if(rows&&rows.length>0){setEvents(prev=>mergeEvents(prev,rows));setDbError("");}}catch{/* dicoba lagi */}
-    },60000);
-    return()=>clearInterval(t);
+    };
+    const t=setInterval(coba,60000);
+    window.addEventListener("online",coba);   // sinyal kembali: langsung dicoba
+    return()=>{clearInterval(t);window.removeEventListener("online",coba);};
   },[user,dbError]);
 
   useEffect(()=>{setSearchQ("");setShowSearch(false);},[tab]);
@@ -8611,8 +8633,9 @@ export default function App(){
     // Kembali ke tab → satu kali tarik agar data tidak basi setelah lama ditinggal
     const onVis=()=>{ if(document.visibilityState==="visible"&&Date.now()-terakhir>60000) poll(true); };
     document.addEventListener("visibilitychange",onVis);
+    window.addEventListener("online",onVis);
     const interval=setInterval(poll,300000);
-    return ()=>{clearInterval(interval);document.removeEventListener("visibilitychange",onVis);};
+    return ()=>{clearInterval(interval);document.removeEventListener("visibilitychange",onVis);window.removeEventListener("online",onVis);};
   },[user]);
 
   const showT=useCallback((msg,type="ok")=>{if(type==="ok")haptic(40);else if(type==="warn")haptic(80);else if(type==="error")haptic([50,30,50]);setToast({msg,type});setTimeout(()=>setToast(null),type==="error"?5000:type==="warn"?4000:3000);},[]);
@@ -8644,6 +8667,7 @@ export default function App(){
     const t=setInterval(()=>{if(!document.hidden)muat();},30*60*1000);
     return()=>{batal=true;clearInterval(t);};
   },[user?.username]);
+  const layarPimpinan=role==="walikota"||role==="wakilwalikota";
   const nuansa=barisNuansa(role,user?.nama,Date.now(),kataHariIni?.teks,putaran?.daftar);
   const ketukRef=React.useRef({n:0,t:0});
   const ketukLogo=()=>{
@@ -8952,7 +8976,7 @@ export default function App(){
     const past2=base.filter(e=>sudahSelesai(e,nowMs)).sort((a,b)=>urutAcara(b,a));
     return [...upcoming2,...past2];
   };
-  const pendingList=events.filter(e=>{
+  const menungguSaya=e=>{
     if(role==="kasubbag_komdokpim")return e.captionStatus==="menunggu"; // caption menunggu review
     if(role==="kasubbag_protokol")return e.alur==="menunggu_kasubbag"||(e.alurHapus==="menunggu_kasubbag")||(e.alurEdit==="menunggu_kasubbag")
       // Mode Bagian Umum: Kasubbag gabungan juga meninjau caption.
@@ -8961,7 +8985,8 @@ export default function App(){
     if(role==="walikota"){const evTime=tglAcara(e,"08:00");return e.untukPimpinan.includes("walikota")&&e.alur==="disetujui"&&!e.statusWK&&evTime>=new Date();}
     if(role==="wakilwalikota"){const evTime=tglAcara(e,"08:00");return e.alur==="disetujui"&&(e.untukPimpinan.includes("wakilwalikota")||e.delegasiKeWWK)&&!e.statusWWK&&evTime>=new Date();}
     return false;
-  });
+  };
+  const pendingList=events.filter(menungguSaya);
   // Pita H-12 hanya di layar kerja Kasubbag (Antrian, Agenda, Jadwal, Newsroom)
   // dan tanpa acara yang pitanya sudah ditutup.
   const pitaH12=["kasubbag_protokol","kasubbag_komdokpim"].includes(role)&&["dashboard","tayang","jadwal","newsroom"].includes(tab)
@@ -8977,24 +9002,78 @@ export default function App(){
     return()=>document.removeEventListener("visibilitychange",lihat);
   },[jumlahLencana]);
   const [pendingExpandTarget,setPendingExpandTarget]=React.useState(null);
-  const goToPending=()=>{
-    if(!pendingList.length)return;
-    const targetId=pendingList[0].id;
+  const goToPending=()=>{if(pendingList.length)bukaAntrean(pendingList[0],pendingList);};
+  // `daftar` menentukan tab bagi Kasubbag gabungan: bila isinya hanya caption, ke Newsroom.
+  const bukaAntrean=(target,daftar)=>{
+    const targetId=target.id;
     if(role==="walikota"||role==="wakilwalikota")setTab("tayang");
     else if(role==="ajudan_walikota"||role==="ajudan_wakilwalikota")setTab("ajudan");
     else if(role==="kasubbag_komdokpim")setTab("newsroom");
-    else if(role==="kasubbag_protokol"&&samaPeran(role,"kasubbag_komdokpim")&&pendingList.every(e=>e.captionStatus==="menunggu"&&e.alur==="disetujui"&&!e.alurHapus&&!e.alurEdit))setTab("newsroom");
+    else if(role==="kasubbag_protokol"&&samaPeran(role,"kasubbag_komdokpim")&&daftar.every(e=>e.captionStatus==="menunggu"&&e.alur==="disetujui"&&!e.alurHapus&&!e.alurEdit))setTab("newsroom");
     else if(role==="kasubbag_protokol"||role==="kabag")setTab("jadwal");
     else if(role==="admin_rk")setTab("pantau");
     else setTab(tabAwal(role));
     setFDate("");
     setExp(targetId);
     setPendingExpandTarget(targetId);
-    setTimeout(()=>{
-      const el=document.getElementById("ev-"+targetId);
-      if(el)el.scrollIntoView({behavior:"smooth",block:"center"});
-    },400);
+    gulirKe(targetId,400);
   };
+  // Layar tujuan bisa baru selesai dimuat sesaat kemudian, jadi dicoba beberapa kali.
+  const gulirKe=(id,tunda=300,sisa=8)=>setTimeout(()=>{
+    const el=document.getElementById("ev-"+id);
+    if(el)el.scrollIntoView({behavior:"smooth",block:"start"});
+    else if(sisa>0)gulirKe(id,250,sisa-1);
+  },tunda);
+
+  // Ketuk notifikasi → langsung ke agendanya (lib/arahNotif.js). Alamatnya
+  // datang dari tautan saat aplikasi baru dibuka, atau lewat pesan service
+  // worker saat aplikasi sudah terbuka, sehingga tidak perlu memuat ulang.
+  useEffect(()=>{
+    const sw=typeof navigator!=="undefined"?navigator.serviceWorker:null;
+    if(!sw)return;
+    const terima=e=>{
+      if(e.data?.jenis!=="buka-notif")return;
+      e.ports?.[0]?.postMessage({ok:true});
+      const t=bacaTujuan(e.data.url);
+      if(t)setTujuan({...t,segarkan:true});
+    };
+    sw.addEventListener("message",terima);
+    return()=>sw.removeEventListener("message",terima);
+  },[]);
+  const bukaAgenda=(ev,ke)=>{
+    if(ke==="pantau")setPendingExpandTarget(ev.id);
+    else if(ke!=="ajudan"){
+      setAgendaFilter("semua");setFDate("");setViewMode("cards");
+      setSaringStaf({rentang:"tanggal",tanggal:ev.tanggal,dari:"",sampai:""});setTampilanStaf("cards");
+    }
+    setExp(ev.id);
+    gulirKe(ev.id);
+  };
+  useEffect(()=>{
+    if(!tujuan||!user||!dbReady||loginLoading||!menuRef.current)return;
+    setTujuan(null);bersihkanAlamat();
+    const menu=menuRef.current;
+    if(tujuan.tab){if(menu.includes(tujuan.tab))setTab(tujuan.tab);return;}
+    (async()=>{
+      const cari=daftar=>(daftar||[]).find(e=>String(e.id)===tujuan.agenda);
+      let ev=cari(events);
+      if(SUPA_OK&&(tujuan.segarkan||!ev)){
+        try{const rows=await dbLoadAll();if(rows){setEvents(prev=>mergeEvents(prev,rows));ev=cari(rows);}}catch{/* tanpa sinyal: pakai yang ada */}
+      }
+      if(!ev){showT("Agenda itu sudah dibatalkan atau tidak ada lagi.","warn");return;}
+      const ke=PERAN_SESPRI.includes(role)&&!agendaSespri(ev,role)?null:tabAgenda(ev,{menu,bagian:tujuan.bagian,menunggu:menungguSaya(ev),
+        konfirmasi:perluKonfirmasiAjudan(ev,role)&&tglAcara(ev,"08:00")>=new Date()});
+      if(ke==="antrean")bukaAntrean(ev,[ev]);
+      else if(ke){setTab(ke);if(ke!=="naskah")bukaAgenda(ev,ke);}
+      else showT("Agenda itu belum tayang atau sedang diproses.","info");
+    })();
+  },[tujuan,user,dbReady,loginLoading]);
+
+  // Tombol Kembali perangkat: tutup menu dan lembar dulu, lalu ke tab sebelumnya.
+  useJejakTab(tab,user?tabAwal(role):tab,setTab,!!user);
+  useTombolKembali(()=>setMobMenu(false),!!user&&showMobMenu);
+  useTombolKembali(()=>setShowTautan(false),!!user&&showTautan);
+  useTombolKembali(()=>setShowUndanganTool(false),!!user&&showUndanganTool);
 
 const submit = async () => {
     setGlobalLoading(true);
@@ -9210,6 +9289,7 @@ const TH={
     .sidebar-link:hover{background:rgba(255,255,255,0.11)!important;}
 
     /* ── Cards ── */
+    [id^="ev-"]{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 150px);}
     .ev-card{transition:transform 0.18s cubic-bezier(0.34,1.56,0.64,1),box-shadow 0.18s ease;animation:upSpring 0.35s ease both;}
     .ev-card:active{transform:scale(0.985)!important;}
     .card-row{transition:background 0.12s;}
@@ -9259,14 +9339,23 @@ const TH={
     .ios-tab-icon{font-size:22px;line-height:1;transition:transform 0.2s cubic-bezier(0.34,1.56,0.64,1);}
     .ios-tab-btn.active .ios-tab-icon{transform:scale(1.1);}
     .ios-tab-label{font-size:10px;font-weight:600;letter-spacing:0.1px;}
+    /* Ukuran baca untuk layar petugas (.layar-kerja): teks kartu agenda paling kecil
+       13px, keterangan kecil 11-12px, tombol 40px. Layar pimpinan tidak memakai kelas
+       ini dan tidak berubah. Gaya kartu ditulis langsung di elemennya, karena itu
+       dipilih lewat atribut style. */
+    .layar-kerja .ios-tab-label{font-size:11.5px;letter-spacing:0;white-space:nowrap;}
+    .layar-kerja .ios-tab-bar.padat .ios-tab-label{font-size:11px;letter-spacing:-0.2px;}
+    .layar-kerja .ios-tab-btn{padding-left:2px;padding-right:2px;}
+    .layar-kerja .ev-card :is([style*="font-size: 12px"],[style*="font-size: 12.5px"]){font-size:13px!important;}
+    .layar-kerja .ev-card :is([style*="font-size: 10px"],[style*="font-size: 11px"]){font-size:12px!important;}
+    .layar-kerja .ev-card [style*="font-size: 8px"]{font-size:11px!important;letter-spacing:0.5px!important;}
+    .layar-kerja .ev-card button:not([style*="border-radius: 50%"]){min-height:40px!important;}
+    .layar-kerja .ev-card a[style*="border-radius"]{display:inline-flex!important;align-items:center;min-height:36px;box-sizing:border-box;}
 
     /* ── Session Timeout Warning ── */
     .session-warn{position:fixed;top:0;left:0;right:0;z-index:10000;background:linear-gradient(135deg,#D97706,#B45309);color:white;padding:12px 20px;text-align:center;font-size:13px;font-weight:700;animation:slideDown 0.3s ease;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;}
     .session-warn button{background:white;color:#92400E;border:none;border-radius:8px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer;transition:transform 0.1s;}
     .session-warn button:active{transform:scale(0.95);}
-
-    /* ── Offline Banner ── */
-    .offline-banner{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:9990;background:rgba(239,68,68,0.95);color:white;padding:8px 20px;border-radius:20px;font-size:12px;font-weight:700;box-shadow:0 4px 20px rgba(0,0,0,0.2);animation:upSpring 0.3s ease;display:flex;align-items:center;gap:8px;}
 
     /* ── Scroll-to-top ── */
     .scroll-top-btn{position:fixed;bottom:76px;right:14px;z-index:250;width:38px;height:38px;border-radius:50%;border:none;background:rgba(10,22,40,0.8);color:white;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 12px rgba(0,0,0,0.25);transition:all 0.2s ease;backdrop-filter:blur(10px);}
@@ -9286,7 +9375,7 @@ const TH={
       <div style={{position:"absolute",width:260,height:260,borderRadius:"50%",border:"1px solid rgba(201,168,76,0.12)",top:"50%",left:"50%",transform:"translate(-50%,-50%)"}}/>
       {/* Logo */}
       <div style={{display:"flex",alignItems:"center",gap:18,marginBottom:20}}>
-        <img src="/logo_tarakan.png" alt="" style={{height:80,width:"auto",objectFit:"contain",filter:"drop-shadow(0 4px 24px rgba(201,168,76,0.35))",animation:"pulse 2s ease infinite"}} onError={e=>e.target.style.display="none"}/>
+        <img src="/logo-kecil.webp" alt="" style={{height:80,width:"auto",objectFit:"contain",filter:"drop-shadow(0 4px 24px rgba(201,168,76,0.35))",animation:"pulse 2s ease infinite"}} onError={e=>e.target.style.display="none"}/>
         {/* Logo HUT Kota Tarakan, selama periode HUT saja (lib/hut.js) */}
         <LogoHUT tinggi={88}/>
       </div>
@@ -9314,7 +9403,7 @@ const TH={
   const layarMemuat=(
     <div style={{minHeight:"100vh",background:"linear-gradient(160deg,"+NAVY+" 0%,#142238 60%,#0D1F35 100%)",display:"flex",alignItems:"center",justifyContent:"center",gap:16,flexDirection:"column"}}><style>{CSS}</style>
       <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:8}}>
-        <img src="/logo_tarakan.png" alt="" style={{height:56,width:"auto",objectFit:"contain",filter:"drop-shadow(0 4px 16px rgba(0,0,0,0.4))",animation:"pulse 2s ease infinite"}} onError={e=>e.target.style.display="none"}/>
+        <img src="/logo-kecil.webp" alt="" style={{height:56,width:"auto",objectFit:"contain",filter:"drop-shadow(0 4px 16px rgba(0,0,0,0.4))",animation:"pulse 2s ease infinite"}} onError={e=>e.target.style.display="none"}/>
         <LogoHUT tinggi={62}/>
       </div>
       <div style={{width:40,height:40,border:"3px solid rgba(212,175,90,0.2)",borderTopColor:GOLD,borderRadius:"50%",animation:"spin 0.8s linear infinite"}}/>
@@ -9403,7 +9492,7 @@ const TH={
         {/* Hero strip */}
         <div style={{width:"100%",background:"hsla(215,35%,14%,0.9)",backdropFilter:"blur(20px)",borderBottom:"1px solid "+BORDER,padding:"28px 24px 22px"}}>
           <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:14}}>
-            <img src="/logo_tarakan.png" alt="Logo" style={{height:48,width:"auto",objectFit:"contain",filter:"drop-shadow(0 2px 8px rgba(0,0,0,0.5))",flexShrink:0}} onError={e=>e.target.style.display="none"}/>
+            <img src="/logo-kecil.webp" alt="Logo" style={{height:48,width:"auto",objectFit:"contain",filter:"drop-shadow(0 2px 8px rgba(0,0,0,0.5))",flexShrink:0}} onError={e=>e.target.style.display="none"}/>
             <div>
               <div style={{color:GOLD2,fontSize:12,letterSpacing:2.5,textTransform:"uppercase",fontWeight:700,marginBottom:3}}>Pemerintah Kota Tarakan</div>
               <div style={{color:FG,fontSize:15,fontWeight:800,lineHeight:1.3}}>Protokol &amp; Komunikasi Pimpinan</div>
@@ -9463,6 +9552,7 @@ const TH={
           <button onClick={()=>setShowRegister(true)} style={{width:"100%",height:42,borderRadius:12,border:"1.5px dashed rgba(201,168,76,0.5)",background:"transparent",color:GOLD2,cursor:"pointer",fontSize:13,fontWeight:600,marginBottom:8,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
               <span>📝</span> Belum punya akun? Daftar di sini
             </button>
+          <PasangAplikasi style={{width:"100%",minHeight:44,borderRadius:12,border:"1.5px solid rgba(201,168,76,0.45)",background:"rgba(201,168,76,0.1)",color:GOLD2,cursor:"pointer",fontSize:14,fontWeight:700,marginBottom:8}}/>
           <a href={PANDUAN.aplikasi} target="_blank" rel="noopener noreferrer" style={{display:"block",textAlign:"center",color:GOLD2,fontSize:13,fontWeight:600,textDecoration:"none",padding:"6px 0",marginBottom:4}}>📘 Buku Petunjuk Penggunaan</a>
 
 
@@ -9477,7 +9567,7 @@ const TH={
         <div style={{flex:1,background:"linear-gradient(160deg,hsla(215,35%,14%,0.95),hsla(215,30%,11%,0.98))",backdropFilter:"blur(20px)",padding:"48px 44px",display:"flex",flexDirection:"column",justifyContent:"space-between",borderRight:"1px solid "+BORDER}}>
           <div>
             <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:32}}>
-              <img src="/logo_tarakan.png" alt="Logo" style={{height:64,width:"auto",objectFit:"contain",filter:"drop-shadow(0 2px 12px rgba(0,0,0,0.5))",flexShrink:0}} onError={e=>e.target.style.display="none"}/>
+              <img src="/logo-kecil.webp" alt="Logo" style={{height:64,width:"auto",objectFit:"contain",filter:"drop-shadow(0 2px 12px rgba(0,0,0,0.5))",flexShrink:0}} onError={e=>e.target.style.display="none"}/>
               <div>
                 <div style={{color:GOLD2,fontSize:12,letterSpacing:2.5,textTransform:"uppercase",fontWeight:700,marginBottom:4}}>Pemerintah Kota Tarakan</div>
                 {samaPeran("kasubbag_protokol","kasubbag_komdokpim")
@@ -9572,6 +9662,7 @@ const TH={
       {/* ForgotPassword harus di sini — sebelum user login */}
       {showForgot&&<ForgotPasswordModal onClose={()=>setShowForgot(false)}/> }
     {showRegister&&<RegisterModal onClose={()=>setShowRegister(false)}/>}
+    <PitaStatus melayang/>
     </div>
   );}
 
@@ -9723,6 +9814,8 @@ const TH={
   ]},
 ];
 
+  menuRef.current=navGroups.flatMap(k=>k.items.map(x=>x.key)).filter(k=>!k.startsWith("action:"));
+
   const handleNavClick=key=>{
     if(key==="action:tautan"){setShowTautan(true);return;}
     if(key==="action:panduan"){bukaPanduan("aplikasi");return;}
@@ -9733,7 +9826,7 @@ const TH={
   const sidebarJSX=(<aside style={{width:260,minHeight:"100vh",background:th.g,display:"flex",flexDirection:"column",flexShrink:0,position:"sticky",top:0,height:"100vh",overflowY:"auto",boxShadow:"4px 0 20px rgba(0,0,0,0.18)"}}>
     <div style={{padding:"20px 16px 14px",borderBottom:"1px solid rgba(255,255,255,0.1)"}}>
       <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14}}>
-        <img src="/logo_tarakan.png" alt="Logo" onClick={ketukLogo} style={{height:36,width:"auto",objectFit:"contain",filter:"drop-shadow(0 1px 4px rgba(0,0,0,0.3))",flexShrink:0}} onError={e=>e.target.style.display="none"}/>
+        <img src="/logo-kecil.webp" alt="Logo" onClick={ketukLogo} style={{height:36,width:"auto",objectFit:"contain",filter:"drop-shadow(0 1px 4px rgba(0,0,0,0.3))",flexShrink:0}} onError={e=>e.target.style.display="none"}/>
         <div><div style={{color:th.a,fontSize:8,letterSpacing:1.5,textTransform:"uppercase",fontWeight:700}}>Pemkot Tarakan</div><div style={{color:"white",fontSize:13,fontWeight:700,lineHeight:1.3}}>Protokol &amp; Komunikasi</div></div>
       </div>
       <button onClick={()=>setShowProfile(true)} style={{width:"100%",background:"rgba(255,255,255,0.09)",borderRadius:11,padding:"10px 12px",display:"flex",alignItems:"center",gap:10,border:"1px solid rgba(255,255,255,0.12)",cursor:"pointer",textAlign:"left",transition:"all 0.15s"}} onMouseOver={e=>e.currentTarget.style.background="rgba(255,255,255,0.16)"} onMouseOut={e=>e.currentTarget.style.background="rgba(255,255,255,0.09)"}>
@@ -9854,7 +9947,7 @@ const TH={
     {/* ── TOP NAV BAR ── */}
     <div style={{background:"linear-gradient(to bottom,"+NAVY+" 0%,"+NAVY+" 100%)",position:"sticky",top:0,zIndex:200,paddingTop:"env(safe-area-inset-top,0px)"}}>
       <div style={{padding:"10px 16px 10px",display:"flex",alignItems:"center",gap:10,borderBottom:"0.5px solid rgba(255,255,255,0.1)"}}>
-        <img src="/logo_tarakan.png" alt="" onClick={ketukLogo} style={{height:32,width:"auto",objectFit:"contain",flexShrink:0,filter:"drop-shadow(0 1px 3px rgba(0,0,0,0.3))"}} onError={e=>e.target.style.display="none"}/>
+        <img src="/logo-kecil.webp" alt="" onClick={ketukLogo} style={{height:32,width:"auto",objectFit:"contain",flexShrink:0,filter:"drop-shadow(0 1px 3px rgba(0,0,0,0.3))"}} onError={e=>e.target.style.display="none"}/>
         <div style={{flex:1,minWidth:0}}>
           <div style={{color:"white",fontSize:13,fontWeight:800,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",letterSpacing:"-0.2px"}}>{user?.nama}</div>
           {/* Label jabatan panjang (mis. Kasubbag Protokol, Komunikasi, dan Dokumentasi
@@ -9863,23 +9956,24 @@ const TH={
             ?{color:GOLD,fontSize:11.5,fontWeight:600,lineHeight:1.3}
             :{color:GOLD,fontSize:12.5,fontWeight:600,letterSpacing:"0.5px",textTransform:"uppercase"}}>{roleInfo.label}</div>
         </div>
-        {pendingList.length>0&&["kasubbag_protokol","kasubbag_komdokpim","kabag","walikota","wakilwalikota","admin_rk"].includes(role)&&<button onClick={goToPending} className="btn-ios" style={{background:role==="walikota"||role==="wakilwalikota"?"#0A1628":"#EF4444",color:"white",borderRadius:20,padding:"4px 11px",fontSize:13,fontWeight:800,border:"none",cursor:"pointer",flexShrink:0,boxShadow:role==="walikota"||role==="wakilwalikota"?"0 2px 10px rgba(10,22,40,0.4)":"0 2px 10px rgba(239,68,68,0.5)",display:"flex",alignItems:"center",gap:5}}>
+        {pendingList.length>0&&["kasubbag_protokol","kasubbag_komdokpim","kabag","walikota","wakilwalikota","admin_rk"].includes(role)&&<button onClick={goToPending} className="btn-ios" style={{background:role==="walikota"||role==="wakilwalikota"?"#0A1628":"#EF4444",color:"white",borderRadius:20,padding:"4px 11px",minHeight:layarPimpinan?undefined:40,fontSize:13,fontWeight:800,border:"none",cursor:"pointer",flexShrink:0,boxShadow:role==="walikota"||role==="wakilwalikota"?"0 2px 10px rgba(10,22,40,0.4)":"0 2px 10px rgba(239,68,68,0.5)",display:"flex",alignItems:"center",gap:5}}>
           <span style={{background:"rgba(255,255,255,0.25)",borderRadius:"50%",width:16,height:16,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:900}}>{pendingList.length}</span>
           {role==="walikota"||role==="wakilwalikota"?"Konfirmasi":role==="kasubbag_komdokpim"?"Review":"Pending"}
         </button>}
-        <button aria-label="Notifikasi" onClick={()=>setShowNotifCenter(true)} style={{position:"relative",width:32,height:32,borderRadius:9,border:"1px solid rgba(255,255,255,0.2)",background:"rgba(255,255,255,0.1)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,flexShrink:0}}>
+        <button aria-label="Notifikasi" onClick={()=>setShowNotifCenter(true)} style={{position:"relative",width:layarPimpinan?32:42,height:layarPimpinan?32:42,borderRadius:layarPimpinan?9:12,border:"1px solid rgba(255,255,255,0.2)",background:"rgba(255,255,255,0.1)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:layarPimpinan?16:19,flexShrink:0}}>
           🔔
-          {(notifPenugasan.length+notifSambutan.length+notifSahkan.length)>0&&<span style={{position:"absolute",top:-3,right:-3,background:"#EF4444",color:"white",borderRadius:"50%",width:14,height:14,display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,fontWeight:900}}>{notifPenugasan.length+notifSambutan.length+notifSahkan.length}</span>}
+          {(notifPenugasan.length+notifSambutan.length+notifSahkan.length)>0&&<span style={{position:"absolute",top:-3,right:-3,background:"#EF4444",color:"white",borderRadius:"50%",width:layarPimpinan?14:18,height:layarPimpinan?14:18,display:"flex",alignItems:"center",justifyContent:"center",fontSize:layarPimpinan?8:11,fontWeight:900}}>{notifPenugasan.length+notifSambutan.length+notifSahkan.length}</span>}
         </button>
         <div title={SUPA_OK?"Terhubung ke Database":"Mode Lokal"} style={{width:8,height:8,borderRadius:"50%",background:SUPA_OK?"#34D399":"#F87171",flexShrink:0,boxShadow:SUPA_OK?"0 0 6px rgba(52,211,153,0.6)":"none"}}/>
       </div>
       {nuansa&&<div style={{padding:"5px 16px 7px",fontSize:12,color:"rgba(255,255,255,0.62)",fontStyle:"italic",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{nuansa}</div>}
+      <PitaStatus luring={isOffline} galat={dbError} tanya={askConfirm}/>
     </div>
 
     {/* ── iOS BOTTOM TAB BAR ── */}
-    <div className="ios-tab-bar" style={{height:TAB_BAR_H+"px"}}>
+    <div className={"ios-tab-bar"+(mobTabs.length>5?" padat":"")} style={{height:TAB_BAR_H+"px"}}>
       {mobTabs.map(t=>{
-        const isActive=t.key==="action:more"?showMobMenu:(tab===t.key&&!showMobMenu);
+        const isActive=t.key==="action:more"?showMobMenu:((tab===t.key||(tab==="jadwal"&&t.key==="dashboard"&&["kabag","kasubbag_protokol"].includes(role)))&&!showMobMenu);
         const handleTab=()=>{
           if(t.key==="action:more"){setMobMenu(v=>!v);return;}
           setMobMenu(false);
@@ -9934,6 +10028,7 @@ const TH={
               ...(bolehAturKalender?[{icon:"📆",label:"Kalender Bersama",kelompok:"Pengaturan",action:()=>{setTab("kalender_bersama");setMobMenu(false);}}]:[]),
               ...(role==="kabag"?[{icon:"🛡️",label:"Pelaksana Harian",kelompok:"Pengaturan",action:()=>{setTab("plh");setMobMenu(false);}}]:[]),
               {icon:"📘",label:"Buku Petunjuk",kelompok:"Pengaturan",action:()=>{bukaPanduan("aplikasi");setMobMenu(false);}},
+              ...(caraPasang&&!["walikota","wakilwalikota"].includes(role)?[{icon:"📲",label:"Pasang Aplikasi",kelompok:"Pengaturan",action:()=>{setMobMenu(false);if(caraPasang==="langsung")pasangSekarang();else setLembarPasang(true);}}]:[]),
               {icon:"👤",label:"Profil",kelompok:"Pengaturan",action:()=>{setShowProfile(true);setMobMenu(false);}},
               ...(role==="kabag"?[{icon:"⚙️",label:"Kelola User"+(loadPendingRegs().length>0?" ("+loadPendingRegs().length+")":""),kelompok:"Pengaturan",action:()=>{setShowAdmin(true);setMobMenu(false);}}]:[]),
               ...(role==="kabag"?[{icon:"✍️",label:"Pengesah Naskah",kelompok:"Pengaturan",action:()=>{setShowAdmin("naskah");setMobMenu(false);}}]:[]),
@@ -10030,6 +10125,7 @@ function RKView({events,user,upd,updAndSync,showT,isMobile}){
 
 // AIModal khusus RK — upload langsung tersimpan
 function AIModalRK({onFill,onClose}){
+  useTombolKembali(onClose);
   const ref=useRef();const[drag,setDrag]=useState(false);const[loading,setLoading]=useState(false);const[edited,setEdited]=useState(null);const[err,setErr]=useState("");const[savedFile,setSavedFile]=useState(null);
   const analyze=async f=>{
     setLoading(true);setErr("");
@@ -10147,7 +10243,7 @@ function PenugasanSayaView({events, user, onOpenEvaluasi, isMobile}){
         {isMyTask&&<div style={{background:isPast?"linear-gradient(90deg,#d1fae5,#a7f3d0)":"linear-gradient(90deg,#ECFDF5,#d1fae5)",padding:"5px 14px",fontSize:12,color:isPast?"#065f46":"#047857",fontWeight:800,letterSpacing:0.5,display:"flex",alignItems:"center",gap:5,borderBottom:"1px solid "+(isPast?"#a7f3d0":"#bbf7d0")}}>
           <span>{pendamping?"🤝":"🎯"}</span> {pendamping?(isPast?"SUDAH MENDAMPINGI":"ANDA MENDAMPINGI"):(isPast?"SUDAH BERTUGAS":"ANDA BERTUGAS")}
           {isUrgent&&<span style={{marginLeft:"auto",background:"#FEF3C7",color:"#92400E",borderRadius:4,padding:"1px 7px",fontSize:12}}>⚠️ {hoursLeft<1?Math.max(1,Math.round(hoursLeft*60))+" MENIT LAGI":Math.round(hoursLeft)+" JAM LAGI"}</span>}
-          {isPast&&!pendamping&&!sudahEval&&onOpenEvaluasi&&<button onClick={()=>onOpenEvaluasi(ev)} style={{marginLeft:"auto",background:"#7c3aed",color:"white",border:"none",borderRadius:5,padding:"2px 8px",fontSize:12,fontWeight:700,cursor:"pointer"}}>📝 Isi Evaluasi</button>}
+          {isPast&&!pendamping&&!sudahEval&&onOpenEvaluasi&&<button onClick={()=>onOpenEvaluasi(ev)} style={{marginLeft:"auto",background:"#7c3aed",color:"white",border:"none",borderRadius:9,minHeight:40,padding:"0 14px",fontSize:13,fontWeight:700,cursor:"pointer"}}>📝 Isi Evaluasi</button>}
           {isPast&&!pendamping&&sudahEval&&<span style={{marginLeft:"auto",background:"#d1fae5",color:"#065f46",borderRadius:4,padding:"1px 7px",fontSize:12,fontWeight:700}}>✅ Dievaluasi{pengisi!==user.username?" "+getNamaByUsername(pengisi):""}</span>}
         </div>}
         <div style={{padding:"12px 14px",display:"flex",gap:12,alignItems:"flex-start"}}>
@@ -10224,6 +10320,7 @@ function PenugasanSayaView({events, user, onOpenEvaluasi, isMobile}){
 
 // ── Modal konfirmasi untuk aksi berbahaya ──────────────────────────────
 function ConfirmModal({title, body, confirmLabel="Ya, Lanjutkan", confirmColor="#DC2626", onConfirm, onCancel}){
+  useTombolKembali(onCancel);
   return (
     <div style={{position:"fixed",inset:0,zIndex:9800,display:"flex",alignItems:"center",
       justifyContent:"center",background:"rgba(0,0,0,0.5)",backdropFilter:"blur(6px)",WebkitBackdropFilter:"blur(6px)",padding:16,animation:"fadeIn 0.2s ease"}} onClick={onCancel}>
@@ -10410,7 +10507,7 @@ function AjudanDashboard({events, user, upd, showT, setDelegTarget, isMobile}){
           <div style={{fontSize:13,fontWeight:800,color:"#B45309",letterSpacing:1.5,textTransform:"uppercase",marginBottom:10,display:"flex",alignItems:"center",gap:6}}>
             <span>⏱️</span> Sudah Dimulai — Catat Kehadiran
           </div>
-          {belumDicatat.map(ev=><React.Fragment key={ev.id}>{AjudanCard({ev})}</React.Fragment>)}
+          {belumDicatat.map(ev=><div key={ev.id} id={"ev-"+ev.id}>{AjudanCard({ev})}</div>)}
           <div style={{marginBottom:14}}/>
         </>}
 
@@ -10419,10 +10516,10 @@ function AjudanDashboard({events, user, upd, showT, setDelegTarget, isMobile}){
           <div style={{fontSize:13,fontWeight:800,color:"#B45309",letterSpacing:1.5,textTransform:"uppercase",marginBottom:10,display:"flex",alignItems:"center",gap:6}}>
             <span>📋</span> {segeraList.length>0?"Perlu Konfirmasi Sekarang":"Perlu Konfirmasi"}
           </div>
-          {segeraList.map(ev=><React.Fragment key={ev.id}>{AjudanCard({ev})}</React.Fragment>)}
+          {segeraList.map(ev=><div key={ev.id} id={"ev-"+ev.id}>{AjudanCard({ev})}</div>)}
           {nantiList.length>0&&(bukaNanti
             ?<>
-              {nantiList.map(ev=><React.Fragment key={ev.id}>{AjudanCard({ev})}</React.Fragment>)}
+              {nantiList.map(ev=><div key={ev.id} id={"ev-"+ev.id}>{AjudanCard({ev})}</div>)}
               <button onClick={()=>setBukaNanti(false)} style={{width:"100%",padding:"9px",borderRadius:10,border:"1.5px solid #FDE68A",background:"white",color:"#B45309",cursor:"pointer",fontSize:13,fontWeight:700,marginBottom:10}}>▲ Ringkas jadwal setelah besok</button>
             </>
             :<button onClick={()=>setBukaNanti(true)} style={{width:"100%",padding:"11px 14px",borderRadius:12,border:"1.5px dashed #F59E0B",background:"#FFFBEB",color:"#92400E",cursor:"pointer",fontSize:13,fontWeight:700,marginBottom:10,textAlign:"left"}}>
@@ -10501,6 +10598,7 @@ function AjudanDashboard({events, user, upd, showT, setDelegTarget, isMobile}){
 
 // ── Onboarding hint untuk user pertama kali login ─────────────────────
 function OnboardingModal({role, onClose}){
+  useTombolKembali(onClose);
   const NAVY="#0A1628",GOLD="#C9A84C";
   const hints = {
     staf:[
@@ -10593,6 +10691,7 @@ function OnboardingModal({role, onClose}){
 // PUSAT NOTIFIKASI (semua role)
 // ═══════════════════════════════════════════════════════
 function NotifCenter({events, user, onClose, isMobile}){
+  useTombolKembali(onClose);
   const NAVY="#0A1628",GOLD="#C9A84C";
   const role=peranEfektif(user);   // ikut berlaku bagi PLH
   const now=new Date();
@@ -11502,6 +11601,7 @@ function KasubbagDashboard({events, user, upd, showT, askConfirm, isMobile, onPe
   useHoldRefresh(expandedId!=null);
   const [rejectTexts, setRT] = useState({});
   const [cabutTarget, setCabutTarget] = useState(null); // {evId, un, nama}
+  useTombolKembali(()=>setCabutTarget(null),!!cabutTarget);
   const [alasanCabut, setAlasanCabut] = useState("");
   // LocalRejectTA — textarea terisolasi agar tidak re-render list saat mengetik
   function LocalRejectTA({evId, onCommit}){
@@ -13051,6 +13151,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         </div>
       );
     })()}
+    {!isMobile&&<PitaStatus luring={isOffline} galat={dbError} tanya={askConfirm}/>}
     {/* ── Desktop top bar ── */}
     {!isMobile&&<div style={{background:"white",borderBottom:"1px solid #E4EAF2",padding:"14px 32px",display:"flex",alignItems:"center",gap:16,flexShrink:0,boxShadow:"0 1px 8px rgba(0,0,0,0.04)"}}>
       <div style={{flex:1}}>
@@ -13344,11 +13445,11 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         ?<AuditPage events={events} user={user} role={role} isMobile={isMobile}/>
 
       :(bolehInputJadwal&&tab==="pantau")
-        ?<DraftProgressView events={events} user={user} upd={upd} showT={showT} askConfirm={askConfirm} setTab={setTab} isMobile={isMobile} setForm={setForm} setEditId={(id)=>{setUsulanMode(false);setEditId(id);}} deleteAndSync={deleteAndSync} onAddNew={bukaInputBaru}/>
+        ?<DraftProgressView events={events} user={user} upd={upd} showT={showT} askConfirm={askConfirm} setTab={setTab} isMobile={isMobile} setForm={setForm} setEditId={(id)=>{setUsulanMode(false);setEditId(id);}} deleteAndSync={deleteAndSync} onAddNew={bukaInputBaru} bukaId={pendingExpandTarget} onTerbuka={()=>setPendingExpandTarget(null)}/>
 
       /* 6. Admin RK: Form input jadwal */
       :showForm
-        ?<FormView form={form} setForm={setForm} editId={editId} usulanMode={usulanMode} setEditId={setEditId} setTab={setTab} isMobile={isMobile} onSubmit={submit} onCancel={()=>{hapusDraf(kunciDrafForm);setForm(emptyForm);setEditId(null);setUsulanMode(false);setTab(bolehInputJadwal?"pantau":"jadwal");}} onOpenAI={()=>setShowAI(true)} onUndanganUpload={handleUndanganUpload} showT={showT} canUploadUndangan={bolehInputJadwal} drafPulih={drafJadwal.pulih} onKosongkanDraf={drafJadwal.kosongkan}/>
+        ?<div data-draf=""><FormView form={form} setForm={setForm} editId={editId} usulanMode={usulanMode} setEditId={setEditId} setTab={setTab} isMobile={isMobile} onSubmit={submit} onCancel={()=>{hapusDraf(kunciDrafForm);setForm(emptyForm);setEditId(null);setUsulanMode(false);setTab(bolehInputJadwal?"pantau":"jadwal");}} onOpenAI={()=>setShowAI(true)} onUndanganUpload={handleUndanganUpload} showT={showT} canUploadUndangan={bolehInputJadwal} drafPulih={drafJadwal.pulih} onKosongkanDraf={drafJadwal.kosongkan}/></div>
 
       /* 7. Admin RK: Rencana Kegiatan ──> SUDAH DIHAPUS SEPENUHNYA DARI SINI */
 
@@ -13448,15 +13549,10 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
 
   // ==================== RENDER ====================
   return (<AppCtx.Provider value={_ctxValue}>
-  <div style={{minHeight:"100vh",width:"100%",background:NAVY,display:"flex"}}>
+  <div className={layarPimpinan?undefined:"layar-kerja"} style={{minHeight:"100vh",width:"100%",background:NAVY,display:"flex"}}>
     <style>{CSS}</style>
     {toast&&<Toast msg={toast.msg} type={toast.type}/>}
     <GlobalLoadingBar active={globalLoading}/>
-
-    {/* Banner persisten bila gagal memuat data dari server (mencegah data contoh dikira asli) */}
-    {dbError&&<div onClick={()=>window.location.reload()} style={{position:"fixed",top:0,left:0,right:0,zIndex:9998,background:"#B91C1C",color:"white",padding:"8px 14px",fontSize:12.5,fontWeight:700,textAlign:"center",cursor:"pointer",boxShadow:"0 2px 8px rgba(0,0,0,0.3)"}}>
-      {dbError==="tersimpan"?"⚠ Basis data sedang terganggu — yang tampil data terakhir di perangkat ini, dan perubahan belum tentu tersimpan. Ketuk untuk muat ulang.":"⚠ Gagal memuat data dari server — yang tampil mungkin data contoh. Ketuk untuk muat ulang."}
-    </div>}
 
     {/* ── Pull-to-refresh indicator ── */}
     {pullRefreshing&&<div className="pull-refresh-bar">
@@ -13469,11 +13565,6 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
       <span>⏱️</span>
       <span>Sesi akan berakhir dalam 5 menit karena tidak aktif</span>
       <button onClick={()=>{touchActivity();setSessionWarn(false);}}>Perpanjang</button>
-    </div>}
-
-    {/* ── Offline Banner ── */}
-    {isOffline&&<div className="offline-banner">
-      <span>📡</span> Koneksi terputus — data belum tersinkron
     </div>}
 
     {/* ── Scroll to Top ── */}
@@ -13559,6 +13650,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
       allEvents={events}
     />}
     {showNotifCenter&&<NotifCenter events={events} user={user} onClose={()=>setShowNotifCenter(false)} isMobile={isMobile}/>}
+    {lembarPasang&&<LembarPasang onTutup={()=>setLembarPasang(false)}/>}
     {showForgot&&<ForgotPasswordModal onClose={()=>setShowForgot(false)}/>}
     {showAI&&<AIModal onFill={d=>{
       // undanganFile sudah berupa URL Supabase (atau base64 fallback) — sudah dikompresi & diupload di dalam AIModal

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { bacaTeks, bacaEkspor, batasCakupan, gabungCakupan, AKUN_RESMI } from "../lib/eksporInstagram.js";
 import { rincianPerBulan, periodePemuat } from "../lib/indikatorKinerja.js";
+import { useTombolKembali } from "../lib/kembali.js";
 
 /**
  * Unggah berkas ekspor konten Instagram (Meta Business Suite) untuk IKU 3.
@@ -16,6 +17,7 @@ const fmtTgl = (t) => waktu(t, { day: "numeric", month: "short", year: "numeric"
 const namaBulan = (b) => waktu(Date.parse(b + "-15T00:00:00Z"), { month: "long", year: "numeric" });
 
 export default function UnggahInstagram({ events, ambil, onTutup, onTersimpan }) {
+  useTombolKembali(() => { if (!sibuk) onTutup(); });
   const [berkas, setBerkas] = useState([]);     // [{ nama, postingan, dilewati, cakupan }]
   const [galat, setGalat] = useState("");
   const [maju, setMaju] = useState(null);       // jumlah postingan yang sudah terkirim

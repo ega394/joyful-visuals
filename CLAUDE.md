@@ -58,5 +58,9 @@ celah keamanan di kode, dokumen, commit, maupun PR.
 - Pilihan "Diwakilkan kepada siapa?" di semua akun, termasuk pimpinan, berasal dari Buku Pejabat dan dikelompokkan menurut jenjang jabatan (`src/lib/jenjangPejabat.js`); perubahan ini disetujui pemilik, 25 Desember 2026.
 - Isian formulir yang belum dikirim disimpan otomatis di perangkat lewat `src/lib/drafIsian.js`; pakai modul itu untuk formulir baru.
 - Layar Agenda selain pimpinan (`agendaStaf`, `src/lib/agendaStaf.js`) terbuka di hari ini dan besok, satu baris saringan, dengan pilihan "Lihat timeline". Tombol baru di menu Lainnya diberi `kelompok`.
+- Tombol Kembali perangkat: layar penuh, lembar, atau modal baru memanggil `useTombolKembali(tutup)` dari `src/lib/kembali.js`; jangan memakai `history.pushState` atau `replaceState(null)` sendiri.
+- Notifikasi baru: `tag` memuat id agenda (`src/lib/arahNotif.js`) atau `url` berisi `/?agenda=<id>` / `/?tab=<menu>`, supaya ketukan membuka tujuannya.
+- Keadaan aplikasi (tanpa sinyal, gangguan, versi baru) hanya lewat `src/components/PitaStatus.jsx`. Formulir yang menyimpan drafnya sendiri diberi atribut `data-draf`.
+- Ukuran baca layar petugas ada di kelas `.layar-kerja`; layar pimpinan tidak memakainya.
 - Periksa tampilan pada lebar 375 px; sebagian besar pengguna memakai ponsel.
 - Bahasa dokumen dan layar singkat dan lugas. Jangan menambah kewajiban yang tidak diminta ke SOP atau juknis.

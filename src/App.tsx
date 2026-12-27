@@ -1,18 +1,20 @@
 // src/App.tsx
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "./pages/NotFound.tsx";
-import SuperadminPage from "./pages/SuperadminPage.jsx";
 import { imporSegar } from "./lib/imporSegar.js";
+import { layarSiap } from "./lib/versiAplikasi.js";
+import LayarPembuka from "./components/LayarPembuka.jsx";
 // Seluruh halaman dimuat sesuai kebutuhan. `Index` memuat ProkopimApp — aplikasi
 // internal utuh — dan dulu diimpor langsung, sehingga TAMU yang membuka halaman
 // publik ikut mengunduhnya lebih dulu. Memisahkannya menurunkan unduhan awal
 // tamu dari 317 KB menjadi 140 KB (gzip).
 const Index             = lazy(() => imporSegar(() => import("./pages/Index.tsx")));
+const SuperadminPage    = lazy(() => imporSegar(() => import("./pages/SuperadminPage.jsx")));
 const TamuPage          = lazy(() => imporSegar(() => import("./TamuPage.jsx")));
 const PinjamRuanganPage = lazy(() => imporSegar(() => import("./pages/PinjamRuanganPage.jsx")));
 const DaftarHadirPage   = lazy(() => imporSegar(() => import("./pages/DaftarHadirPage.jsx")));
@@ -22,11 +24,8 @@ const KonfirmasiPage    = lazy(() => imporSegar(() => import("./KonfirmasiPage.j
 
 const queryClient = new QueryClient();
 
-const PageFallback = () => (
-  <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#64748b", fontFamily: "var(--font-sans)" }}>
-    Memuat…
-  </div>
-);
+// Terpasang bersama halaman pertama: salinan luring baru diunduh sesudahnya.
+const TandaSiap = () => { useEffect(layarSiap, []); return null; };
 
 const App = () => {
   return (
@@ -35,7 +34,8 @@ const App = () => {
         <Toaster />
         <Sonner />
         <BrowserRouter>
-          <Suspense fallback={<PageFallback />}>
+          <Suspense fallback={<LayarPembuka />}>
+            <TandaSiap />
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/superadmin" element={<SuperadminPage />} />
