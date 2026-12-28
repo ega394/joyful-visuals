@@ -7,7 +7,7 @@ import { samaPeran, kasubbagGabungan } from "../lib/plh.js";
 import UnggahInstagram from "./UnggahInstagram.jsx";
 import { CatatNaskah, Kecualikan } from "./CatatKomunikasi.jsx";
 import { sebutKasubbagProtokol, sebutKasubbagKomdokpim } from "../lib/sebutan.js";
-import { periodeUntuk, rekapPeriode, rataNilai, masaIsi, labelPeriode, LABEL_RESPONDEN } from "../lib/surveiPimpinan.js";
+import { periodeUntuk, rekapPeriode, masaIsi, labelPeriode, LABEL_RESPONDEN } from "../lib/surveiPimpinan.js";
 import { FormulirSurvei, RincianSurveiPimpinan } from "./SurveiPimpinan.jsx";
 import { useTombolKembali } from "../lib/kembali.js";
 
@@ -204,7 +204,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
   }, [ambil, sejak, sampai, muatIg]);
   const igAktif = !!(ig && ig.status && ig.status.tersambung);
 
-  // IKU 1 — survei kepuasan pimpinan per triwulan (api/_surveiPimpinan.mjs).
+  // IKU 1 — survei kepuasan pimpinan, sekali setahun (api/_surveiPimpinan.mjs).
   const tahunAcuan = acuan.slice(0, 4);
   const [sp, setSp] = useState(null);          // { baris, bolehInput } atau { galat }
   const [muatSp, setMuatSp] = useState(0);
@@ -220,13 +220,10 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
     return () => { batal = true; };
   }, [ambil, tahunAcuan, muatSp]);
   const iku1 = useMemo(() => {
-    const hari = hariIniWita();
-    const periode = periodeUntuk(jenis, acuan).map((kode) => {
-      const masa = masaIsi(kode);
-      return { kode, masa, dibuka: masa.buka <= hari, r: rekapPeriode((sp?.baris || []).filter((b) => b.periode === kode)) };
-    });
-    return { periode, nilai: rataNilai(periode.map((p) => p.r.nilai)) };
-  }, [jenis, acuan, sp]);
+    const kode = periodeUntuk(tahunAcuan), masa = masaIsi(kode), hari = hariIniWita();
+    const r = rekapPeriode((sp?.baris || []).filter((b) => b.periode === kode));
+    return { kode, masa, dibuka: masa.cetak <= hari, menunggu: masa.buka > hari, r };
+  }, [tahunAcuan, sp]);
   const bolehAtur = !!upd && (role === "kabag" || samaPeran(role, "kasubbag_komdokpim"));
 
   const kabag = !!upd && role === "kabag";
@@ -291,11 +288,10 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
         {lihat1 && (
           <KartuIndikator no="1" judul="Nilai kepuasan pimpinan atas layanan keprotokolan dan komunikasi pimpinan"
             pj={samaPeran(role, "kasubbag_komdokpim") && role === "kasubbag_protokol" ? "Kabag" : role === "kasubbag_protokol" ? "Kabag · aspek keprotokolan" : role === "kasubbag_komdokpim" ? "Kabag · aspek komunikasi" : "Kabag"}
-            satuan="" nilai={iku1.nilai}
+            satuan="" nilai={iku1.r.nilai}
             ket={sp?.galat ? sp.galat
-              : (jenis === "bulan" ? "Diukur per triwulan; yang tampil adalah nilai triwulan yang memuat bulan ini. " : jenis === "tahun" ? "Rata-rata triwulan yang sudah dinilai. " : "")
-                + "Survei 17 butir yang diisi Wali Kota dan Wakil Wali Kota (skala 1–4 × 25), terbuka tanggal 1–15 bulan pertama triwulan berikutnya."}>
-            {!sp?.galat && <RincianSurveiPimpinan periode={iku1.periode} bolehInput={!!sp?.bolehInput}
+              : `Survei 17 butir yang diisi Wali Kota dan Wakil Wali Kota sekali setahun (skala 1–4 × 25). Yang tampil adalah nilai ${labelPeriode(iku1.kode)}.`}>
+            {!sp?.galat && <RincianSurveiPimpinan periode={iku1} bolehInput={!!sp?.bolehInput}
               onInput={(periode, responden) => setInputCetak({ periode, responden })} />}
           </KartuIndikator>
         )}

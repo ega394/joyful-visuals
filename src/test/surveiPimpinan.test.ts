@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  BUTIR, KODE_BUTIR, periodeTerbuka, periodeSebelum, masaIsi, masaBerikutnya, periksaJawaban,
+  BUTIR, KODE_BUTIR, periodeTerbuka, uraiPeriode, masaIsi, masaBerikutnya, periksaJawaban,
   nilaiResponden, rataNilai, rekapPeriode, periodeUntuk, labelPeriode,
 } from "../lib/surveiPimpinan.js";
 
@@ -15,25 +15,24 @@ describe("survei kepuasan pimpinan — butir", () => {
 });
 
 describe("periode dan masa isi", () => {
-  it("terbuka tanggal 1–15 bulan pertama triwulan berikutnya", () => {
-    expect(periodeTerbuka("2027-01-01")?.kode).toBe("2026-T4");
+  it("sekali setahun: formulir pimpinan terbuka 1–15 Januari untuk tahun sebelumnya", () => {
+    expect(periodeTerbuka("2027-01-01")).toMatchObject({ kode: "2026-T4", label: "Tahun 2026" });
     expect(periodeTerbuka("2027-01-15")?.kode).toBe("2026-T4");
-    expect(periodeTerbuka("2027-01-16")).toBeNull();
-    expect(periodeTerbuka("2027-04-03")?.kode).toBe("2027-T1");
-    expect(periodeTerbuka("2027-02-01")).toBeNull();
-    expect(periodeTerbuka("2026-12-21")).toBeNull();
+    for (const t of ["2026-12-28", "2027-01-16", "2027-04-03", "2027-07-01", "2027-10-10"]) expect(periodeTerbuka(t)).toBeNull();
   });
-  it("periode sebelumnya, masa isi, dan masa berikutnya", () => {
-    expect(periodeSebelum("2027-02-10")).toBe("2026-T4");
-    expect(periodeSebelum("2027-10-01")).toBe("2027-T3");
-    expect(masaIsi("2027-T2")).toEqual({ buka: "2027-07-01", tutup: "2027-07-15" });
-    expect(masaBerikutnya("2026-12-21")).toMatchObject({ kode: "2026-T4", buka: "2027-01-01" });
-    expect(labelPeriode("2026-T4")).toBe("Triwulan IV 2026");
+  it("masa isi, kuesioner cetak sejak 1 Desember, dan masa berikutnya", () => {
+    expect(masaIsi("2026-T4")).toEqual({ buka: "2027-01-01", tutup: "2027-01-15", cetak: "2026-12-01" });
+    expect(masaBerikutnya("2026-12-28")).toMatchObject({ kode: "2026-T4", label: "Tahun 2026", buka: "2027-01-01" });
+    expect(masaBerikutnya("2027-02-10")).toMatchObject({ kode: "2027-T4", buka: "2028-01-01" });
   });
-  it("periode untuk tampilan Indikator Kinerja", () => {
-    expect(periodeUntuk("bulan", "2027-05-01")).toEqual(["2027-T2"]);
-    expect(periodeUntuk("triwulan", "2027-11-01")).toEqual(["2027-T4"]);
-    expect(periodeUntuk("tahun", "2027-03-01")).toHaveLength(4);
+  it("kode triwulan lama tidak dipakai lagi", () => {
+    expect(uraiPeriode("2026-T3")).toBeNull();
+    expect(uraiPeriode("2026-T4")).toEqual({ tahun: 2026 });
+    expect(labelPeriode("2026-T4")).toBe("Tahun 2026");
+  });
+  it("Indikator Kinerja memakai tahun yang memuat tanggal acuan", () => {
+    expect(periodeUntuk("2027-05-01")).toBe("2027-T4");
+    expect(periodeUntuk("2026-12-28")).toBe("2026-T4");
   });
 });
 

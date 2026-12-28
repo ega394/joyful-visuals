@@ -3,13 +3,13 @@
  * dan Komunikasi Pimpinan (IKU 1).
  *
  *  - SurveiPimpinan          : halaman formulir untuk Wali Kota / Wakil Wali Kota
- *                              (menu "Survei Layanan"), terbuka tgl 1–15 bulan
- *                              pertama triwulan berikutnya.
+ *                              (menu "Survei Layanan"), terbuka tgl 1–15
+ *                              Januari untuk tahun sebelumnya.
  *  - AjakanSurveiPimpinan    : kartu ajakan di beranda pimpinan selama formulir
  *                              terbuka dan belum diisi.
  *  - FormulirSurvei          : formulir itu sendiri; juga dipakai Kabag untuk
  *                              memasukkan kuesioner cetak.
- *  - RincianSurveiPimpinan   : rincian hasil per periode di kartu IKU 1.
+ *  - RincianSurveiPimpinan   : rincian hasil setahun di kartu IKU 1.
  *
  * Butir, skala, dan rumus dari lib/surveiPimpinan.js — sama dengan kuesioner cetak.
  */
@@ -199,31 +199,28 @@ export function AjakanSurveiPimpinan({ ambil, onBuka, isMobile }) {
 // ── Rincian hasil di kartu IKU 1 ───────────────────────────────────
 const fmtNilai = (v) => v == null ? "—" : String(v.toFixed(2)).replace(".", ",");
 
-export function RincianSurveiPimpinan({ rekap, periode, bolehInput, onInput }) {
+export function RincianSurveiPimpinan({ periode, bolehInput, onInput }) {
+  const { kode, r, masa, dibuka, menunggu } = periode;
   return (
-    <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
-      {periode.map(({ kode, r, masa, dibuka }) => (
-        <div key={kode} style={{ border: "1px solid " + GARIS, borderRadius: 10, padding: "9px 11px", background: "#FAFBFC" }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 800, color: NAVY, flex: 1 }}>{labelPeriode(kode)}</div>
-            <div style={{ fontSize: 13, fontWeight: 800, color: r.nilai == null ? ABU : r.nilai >= 90 ? HIJAU : MERAH }}>{fmtNilai(r.nilai)}</div>
-          </div>
-          {!dibuka && <div style={{ fontSize: 11.5, color: ABU, marginTop: 2 }}>Dibuka {fmtTanggal(masa.buka)} s.d. {fmtTanggal(masa.tutup)}</div>}
-          {dibuka && r.per.map((p) => (
-            <div key={p.responden} style={{ fontSize: 11.5, color: "#334155", marginTop: 4, lineHeight: 1.5 }}>
-              <b>{LABEL_RESPONDEN[p.responden]}:</b>{" "}
-              {p.isi
-                ? <>{fmtNilai(p.nilai)} ({p.n} butir dinilai) · A {fmtNilai(p.bagian.A)} · B {fmtNilai(p.bagian.B)} · C {fmtNilai(p.bagian.C)}</>
-                : <span style={{ color: KUNING }}>belum mengisi</span>}
-              {bolehInput && !p.isi && <button type="button" onClick={() => onInput(kode, p.responden)}
-                style={{ marginLeft: 6, padding: "2px 8px", borderRadius: 7, border: "1px solid #CBD5E1", background: "white", color: NAVY, fontWeight: 700, fontSize: 11, cursor: "pointer", fontFamily: "inherit" }}>Masukkan kuesioner cetak</button>}
-              {p.isi && p.rendah.length > 0 && (
-                <div style={{ color: MERAH, marginTop: 2 }}>Perlu tindak lanjut: {p.rendah.map((x) => `butir ${x.no} (nilai ${x.nilai})`).join(", ")}</div>
-              )}
-              {p.isi && SARAN.filter((s) => p.saran?.[s.kode]).map((s) => (
-                <div key={s.kode} style={{ marginTop: 2, color: "#475569" }}><i>{s.tanya}:</i> “{p.saran[s.kode]}”</div>
-              ))}
-            </div>
+    <div style={{ marginTop: 10, border: "1px solid " + GARIS, borderRadius: 10, padding: "9px 11px", background: "#FAFBFC" }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 800, color: NAVY, flex: 1 }}>{labelPeriode(kode)}</div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: r.nilai == null ? ABU : r.nilai >= 90 ? HIJAU : MERAH }}>{fmtNilai(r.nilai)}</div>
+      </div>
+      {menunggu && r.responden < RESPONDEN.length && <div style={{ fontSize: 11.5, color: ABU, marginTop: 2 }}>Formulir di akun Pimpinan dibuka {fmtTanggal(masa.buka)} s.d. {fmtTanggal(masa.tutup)}</div>}
+      {dibuka && r.per.map((p) => (
+        <div key={p.responden} style={{ fontSize: 11.5, color: "#334155", marginTop: 4, lineHeight: 1.5 }}>
+          <b>{LABEL_RESPONDEN[p.responden]}:</b>{" "}
+          {p.isi
+            ? <>{fmtNilai(p.nilai)} ({p.n} butir dinilai) · A {fmtNilai(p.bagian.A)} · B {fmtNilai(p.bagian.B)} · C {fmtNilai(p.bagian.C)}</>
+            : <span style={{ color: KUNING }}>belum mengisi</span>}
+          {bolehInput && !p.isi && <button type="button" onClick={() => onInput(kode, p.responden)}
+            style={{ display: "block", margin: "6px 0 4px", minHeight: 38, padding: "7px 14px", borderRadius: 9, border: "1px solid #CBD5E1", background: "white", color: NAVY, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>Masukkan kuesioner cetak</button>}
+          {p.isi && p.rendah.length > 0 && (
+            <div style={{ color: MERAH, marginTop: 2 }}>Perlu tindak lanjut: {p.rendah.map((x) => `butir ${x.no} (nilai ${x.nilai})`).join(", ")}</div>
+          )}
+          {p.isi && SARAN.filter((s) => p.saran?.[s.kode]).map((s) => (
+            <div key={s.kode} style={{ marginTop: 2, color: "#475569" }}><i>{s.tanya}:</i> “{p.saran[s.kode]}”</div>
           ))}
         </div>
       ))}

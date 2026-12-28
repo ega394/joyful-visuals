@@ -73,7 +73,7 @@ function kuesioner() {
   const terbuka = SARAN.map((x) => x.tanya).map((q, i) => `<p style="margin-top:3mm"><b>${i + 1}.</b> ${q}:</p><div class="garis"></div><div class="garis"></div><div class="garis"></div>`).join("");
   return `${kop()}
 <h1>SURVEI KEPUASAN PIMPINAN</h1>
-<div class="sub"><b>atas Layanan Keprotokolan dan Komunikasi Pimpinan</b><br>Periode: Triwulan ........ Tahun ..........</div>
+<div class="sub"><b>atas Layanan Keprotokolan dan Komunikasi Pimpinan</b><br>Periode: Tahun ..............</div>
 <p>Yth. Bapak Pimpinan, kami mohon kesediaan Bapak memberikan penilaian atas layanan keprotokolan dan
 komunikasi pimpinan selama periode di atas. Penilaian ini menjadi dasar pengukuran kinerja dan perbaikan layanan
 kami. Pengisian memerlukan waktu sekitar lima menit, dan dapat juga dilakukan melalui aplikasi Prokopim Hibot
@@ -131,12 +131,12 @@ internal (SAKIP), <b>bukan</b> Indeks Kepuasan Masyarakat yang wajib diumumkan k
 <ol>
 <li><b>Responden:</b> Wali Kota dan Wakil Wali Kota (sensus, bukan sampel). Ketentuan jumlah minimal sampel dalam
 PermenPAN-RB 14/2017 tidak berlaku.</li>
-<li><b>Periode:</b> triwulanan. Kuesioner disampaikan pada <b>5 hari kerja pertama</b> setelah triwulan berakhir melalui
-Sekretaris Pribadi masing-masing, dan diterima kembali paling lambat <b>10 hari kerja</b> sejak disampaikan
-(berlaku sama untuk formulir elektronik: tanggal 1–${BATAS_HARI}).</li>
+<li><b>Periode:</b> sekali setahun, untuk layanan sepanjang tahun yang dinilai. Kuesioner cetak disampaikan mulai
+<b>1 Desember</b> melalui Sekretaris Pribadi masing-masing, dan diterima kembali paling lambat
+<b>${BATAS_HARI} Januari</b> tahun berikutnya.</li>
 <li><b>Cara pengisian:</b> utamanya <b>elektronik</b> melalui aplikasi Prokopim Hibot (menu <i>Survei Layanan</i>) dengan akun
-Wali Kota dan Wakil Wali Kota. Formulir terbuka otomatis pada tanggal <b>1–${BATAS_HARI}</b> bulan pertama triwulan berikutnya,
-dapat diubah selama masih terbuka, dan diingatkan melalui pesan pagi pimpinan pada tanggal 1, 8, dan 13.
+Wali Kota dan Wakil Wali Kota. Formulir terbuka otomatis pada tanggal <b>1–${BATAS_HARI} Januari</b> tahun berikutnya,
+dapat diubah selama masih terbuka, dan diingatkan melalui pesan pagi pimpinan pada tanggal 1, 8, dan 13 Januari.
 Kuesioner cetak dipakai bila Pimpinan memilihnya; Kepala Bagian mengisi periode dan tanggal batas pengembaliannya,
 lalu jawabannya dimasukkan ke aplikasi agar ikut terhitung.</li>
 <li>Kuesioner yang telah diisi diarsipkan sebagai <b>bukti dukung capaian IKU</b> untuk Laporan Kinerja.</li>
@@ -154,16 +154,15 @@ menilai tindak lanjut atas masukan periode sebelumnya; pada pengisian pertama Pi
 <ol>
 <li>Setiap jawaban bernilai 1 sampai 4. Jawaban <b>TM</b> dan butir yang tidak diisi <b>tidak dihitung</b> (tidak dianggap nol).</li>
 <li><b>Nilai responden</b> = (jumlah nilai butir yang dinilai ÷ banyaknya butir yang dinilai) × 25.</li>
-<li><b>Nilai IKU triwulan</b> = rata-rata nilai Wali Kota dan nilai Wakil Wali Kota, dengan bobot sama.
+<li><b>Nilai IKU 1</b> = rata-rata nilai Wali Kota dan nilai Wakil Wali Kota, dengan bobot sama.
 Bila hanya satu kuesioner kembali, nilai IKU memakai kuesioner itu dan hal tersebut dicatat dalam laporan.
-Bila tidak ada yang kembali, IKU triwulan itu dinyatakan <b>tidak terukur</b>, bukan nol.</li>
-<li><b>Nilai IKU tahunan</b> = rata-rata nilai IKU triwulan yang terukur.</li>
+Bila tidak ada yang kembali, IKU tahun itu dinyatakan <b>tidak terukur</b>, bukan nol.</li>
 <li>Sebagai bahan pembinaan, nilai juga dihitung per bagian: A (keprotokolan), B (komunikasi pimpinan), dan
 C (petugas dan sarana), dengan rumus yang sama.</li>
 <li>Nilai dibulatkan dua angka di belakang koma.</li>
 </ol>
 <p><b>Contoh.</b> Wali Kota menilai 17 butir dengan jumlah 60: (60 ÷ 17) × 25 = <b>88,24</b>. Wakil Wali Kota menilai
-16 butir (1 butir TM) dengan jumlah 58: (58 ÷ 16) × 25 = <b>90,63</b>. Nilai IKU triwulan = (88,24 + 90,63) ÷ 2 =
+16 butir (1 butir TM) dengan jumlah 58: (58 ÷ 16) × 25 = <b>90,63</b>. Nilai IKU 1 = (88,24 + 90,63) ÷ 2 =
 <b>89,44</b>, mutu A, tetapi <b>belum mencapai target ${TARGET}</b>. Aplikasi menghitungnya dengan cara yang sama.</p>
 
 <h2>F. Mutu dan Target</h2>
@@ -185,7 +184,7 @@ C (petugas dan sarana), dengan rumus yang sama.</li>
 bagian C oleh Kepala Subbagian.</li>
 <li>Hasil survei dan tindak lanjutnya dilaporkan kepada Kepala Bagian Umum dan Asisten Administrasi Pembangunan dan
 Umum, serta disampaikan kembali kepada Pimpinan pada pengiriman kuesioner berikutnya.</li>
-<li>Rekap nilai triwulan dan tahunan dimuat dalam Laporan Kinerja sebagai capaian IKU 1.</li>
+<li>Nilai tahunan dimuat dalam Laporan Kinerja sebagai capaian IKU 1.</li>
 </ol>`;
 }
 

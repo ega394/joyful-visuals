@@ -4,9 +4,9 @@
 //
 //   GET  ?op=survei_pimpinan              → formulir pimpinan: periode terbuka + isian sendiri
 //   POST ?op=survei_pimpinan              → simpan jawaban
-//          • Wali Kota / Wakil Wali Kota: hanya untuk periode yang sedang terbuka (tgl 1–15)
+//          • Wali Kota / Wakil Wali Kota: hanya selama formulir terbuka (1–15 Januari)
 //          • Kabag (termasuk PLH) / superadmin: memasukkan kuesioner CETAK
-//            { periode, responden } untuk periode yang masa isinya sudah dibuka;
+//            { periode, responden } sejak 1 Desember tahun yang dinilai;
 //            tidak menimpa isian yang dikirim pimpinan sendiri
 //   GET  ?op=survei_pimpinan_hasil&tahun= → rekap (Kabag, Kasubbag, superadmin; termasuk PLH)
 //
@@ -16,7 +16,7 @@
 
 import { punyaPeran, hariIniWita } from "../src/lib/plh.js";
 import {
-  RESPONDEN, KODE_BUTIR, SARAN, periksaJawaban, periodeTerbuka, masaBerikutnya, masaIsi, uraiPeriode, labelPeriode,
+  RESPONDEN, KODE_BUTIR, SARAN, periksaJawaban, periodeTerbuka, masaBerikutnya, masaIsi, uraiPeriode, labelPeriode, kodeTahun, fmtTanggal,
 } from "../src/lib/surveiPimpinan.js";
 import basis from "./_basis.js";
 const { fetchDB } = basis;
@@ -108,8 +108,9 @@ export async function tanganiSurveiPimpinan(req, res, { verifySession }) {
       const periode = String(body.periode || ""), responden = String(body.responden || "");
       if (!uraiPeriode(periode) || !RESPONDEN.includes(responden))
         return res.status(400).json({ error: "Periode atau responden tidak sah." });
-      if (masaIsi(periode).buka > hari)
-        return res.status(409).json({ error: `${labelPeriode(periode)} belum dapat dinilai.` });
+      const { cetak } = masaIsi(periode);
+      if (cetak > hari)
+        return res.status(409).json({ error: `Kuesioner cetak ${labelPeriode(periode)} dapat dimasukkan mulai ${fmtTanggal(cetak)}.` });
       const ada = await bacaIsian(periode, responden);
       if (ada && ada.sumber === "aplikasi")
         return res.status(409).json({ error: "Pimpinan sudah mengisi sendiri melalui aplikasi; isiannya tidak ditimpa." });
@@ -122,7 +123,7 @@ export async function tanganiSurveiPimpinan(req, res, { verifySession }) {
       if (!(u.role === "superadmin" || PERAN_HASIL.some((p) => punyaPeran(lengkap, p))))
         return res.status(403).json({ error: "Tidak berwenang." });
       const tahun = /^\d{4}$/.test(String(query.tahun || "")) ? String(query.tahun) : hari.slice(0, 4);
-      const baris = await sb(`survei_pimpinan?periode=like.${tahun}-T*&select=${KOLOM}&order=periode.asc`);
+      const baris = await sb(`survei_pimpinan?periode=eq.${kodeTahun(tahun)}&select=${KOLOM}`);
       return res.status(200).json({
         baris: baris || [], terbuka: periodeTerbuka(hari),
         bolehInput: u.role === "superadmin" || punyaPeran(lengkap, "kabag"),
