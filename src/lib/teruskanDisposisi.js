@@ -138,7 +138,7 @@ export function pesanPencabutan(ev, pim, dicabut, { waktu = Date.now(), nama = "
     rincianAcara(ev),
     "",
     lanjut,
-    "Mohon maaf atas perubahan ini dan terima kasih atas perhatian Bapak/Ibu.",
+    "Terima kasih atas perhatian Bapak/Ibu.",
     "",
     penutupPesan(label, otomatis, waktu),
   ].join("\n");
@@ -158,7 +158,7 @@ export function pesanAcaraBatal(ev, pim, ke, { waktu = Date.now(), nama = "", ot
     "",
     rincianAcara(ev),
     "",
-    "Mohon maaf atas perubahan ini dan terima kasih atas perhatian Bapak/Ibu.",
+    "Terima kasih atas perhatian Bapak/Ibu.",
     "",
     penutupPesan(label, otomatis, waktu),
   ].join("\n");
