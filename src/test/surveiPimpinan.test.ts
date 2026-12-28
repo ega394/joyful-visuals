@@ -66,11 +66,10 @@ describe("penghitungan nilai (contoh di pedoman)", () => {
     expect(rekapPeriode([]).nilai).toBeNull();
     expect(rataNilai([null, null])).toBeNull();
   });
-  it("target = predikat Baik, dari batas bawah sampai batas atasnya", () => {
-    const baik = KATEGORI.find((k) => k.kinerja === "Baik")!;
-    const dua = (n: number) => n.toFixed(2).replace(".", ",");
-    expect(TARGET).toBe(baik.min);
-    expect(TARGET_TEKS).toBe(`Baik (${dua(baik.min)}–${dua(baik.maks)})`);
+  it("target = predikat Sangat baik, dari batas bawah kategorinya", () => {
+    const puncak = KATEGORI.find((k) => k.kinerja === "Sangat baik")!;
+    expect(TARGET).toBe(puncak.min);
+    expect(TARGET_TEKS).toBe(`Sangat baik (${puncak.min.toFixed(2).replace(".", ",")}–${puncak.maks})`);
   });
   it("kategori mengikuti pilihan jawaban: semua Baik → Baik", () => {
     const semua = (v: number) => rekapPeriode([{ responden: "walikota", jawaban: isi(() => v) }]).mutu?.kinerja;
