@@ -83,10 +83,13 @@ function rincianAcara(ev) {
 // Penutup pesan: dari Sespri (manual) atau dari aplikasi (otomatis).
 // Dua baris: asal pesan + berlaku per saat dikirim, lalu kontak konfirmasi.
 const KONTAK_PROTOKOL = "+62 811-5961-116";
+// Pesan otomatis yang meminta konfirmasi (`minta`) diawali peringatan: jawab lewat tautan, bukan balasan WA.
+const PERINGATAN_OTOMATIS = "⚠️ *Pesan ini dikirim otomatis dan tidak perlu dibalas.* Silakan klik tautan di atas untuk konfirmasi kehadiran dan memperoleh informasi selengkapnya.";
 const penutupPesan = (label, otomatis, waktu, minta = false) => [
-  "_" + (otomatis ? "Pesan otomatis aplikasi Prokopim" + (minta ? "" : ", tidak perlu dibalas") : "Disampaikan oleh Sespri " + label) +
+  ...(otomatis && minta ? [PERINGATAN_OTOMATIS, ""] : []),
+  "_" + (otomatis ? (minta ? "Aplikasi Prokopim" : "Pesan otomatis aplikasi Prokopim, tidak perlu dibalas") : "Disampaikan oleh Sespri " + label) +
     ". Berlaku sesuai keadaan saat dikirim (" + waktuKirim(waktu) + ")._",
-  "_Konfirmasi: Protokol Pemerintah Kota Tarakan " + KONTAK_PROTOKOL + "_",
+  "_" + (otomatis && minta ? "Pertanyaan" : "Konfirmasi") + ": Protokol Pemerintah Kota Tarakan " + KONTAK_PROTOKOL + "_",
 ].join("\n");
 
 

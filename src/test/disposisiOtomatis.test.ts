@@ -238,13 +238,14 @@ describe("konfirmasi kehadiran lewat tautan", () => {
     delete process.env.SUPABASE_SERVICE_KEY;
     expect(cjs.tautanKonfirmasi(7, "wk", "Asisten I")).toBe("");   // tanpa rahasia peladen: tanpa tautan
   });
-  it("WA penunjukan otomatis memuat tautan dan tidak lagi berkata 'tidak perlu dibalas'", async () => {
+  it("WA penunjukan otomatis memuat tautan, lalu peringatan agar menjawab lewat tautan, bukan balasan", async () => {
     process.env.SUPABASE_SERVICE_KEY = "kunci-uji"; process.env.FONNTE_TOKEN = "uji";
     const ev = { ...EV, statusWK: "diwakilkan", perwakilanWK: "Asisten I", timeline: [t("wk_diwakilkan", pada(0), { note: "Asisten I" })] };
     const { kirim } = tiruDB(ev);
     await cjs.kirimDisposisi("7");
     expect(kirim[0].message).toContain("*Mohon konfirmasi kehadiran:*\n👉 https://prokopim.tarakankota.go.id/k/7.wk.");
-    expect(kirim[0].message).not.toContain("tidak perlu dibalas");
+    expect(kirim[0].message).toMatch(/\/k\/7\.wk\.[\s\S]*⚠️ \*Pesan ini dikirim otomatis dan tidak perlu dibalas\.\* Silakan klik tautan di atas/);
+    expect(kirim[0].message).toContain("_Pertanyaan: Protokol Pemerintah Kota Tarakan");
     expect(kirim[0].message).not.toContain("tersedia di tautan");          // tanpa undangan daring dan bukan acara sambutan
   });
   it("baris berkas di bawah tautan menyesuaikan acara; salinan peladen sama persis", () => {
