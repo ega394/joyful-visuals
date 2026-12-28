@@ -10640,13 +10640,13 @@ function OnboardingModal({role, onClose}){
     ],
     walikota:[
       {icon:"📅",title:"Jadwal Anda",desc:"Semua agenda yang dijadwalkan untuk Bapak/Ibu tampil di halaman utama"},
-      {icon:"✓","title":"Konfirmasi Kehadiran",desc:"Klik kartu agenda → tombol Hadir / Tidak Hadir / Delegasi"},
-      {icon:"💬",title:"Catatan untuk Tim",desc:"Buka kartu → bagian 'Arahan / Catatan' → ketik → Simpan Catatan (Ctrl+Enter)"},
+      {icon:"✓","title":"Konfirmasi Kehadiran",desc:"Tekan Hadir, Diwakilkan, atau Tidak Hadir langsung di kartu acara"},
+      {icon:"💬",title:"Catatan untuk Tim",desc:"Ketuk kartu → bagian 'Catatan untuk Tim' → ketik → Simpan Catatan"},
     ],
     wakilwalikota:[
       {icon:"📅",title:"Jadwal Anda",desc:"Agenda yang dijadwalkan untuk Bapak/Ibu ditampilkan di halaman utama"},
-      {icon:"✓","title":"Konfirmasi Kehadiran",desc:"Klik kartu → tombol Hadir / Tidak Hadir"},
-      {icon:"💬",title:"Catatan untuk Tim",desc:"Buka kartu → bagian 'Catatan' → ketik → Ctrl+Enter untuk simpan cepat"},
+      {icon:"✓","title":"Konfirmasi Kehadiran",desc:"Tekan Hadir, Diwakilkan, atau Tidak Hadir langsung di kartu acara"},
+      {icon:"💬",title:"Catatan untuk Tim",desc:"Ketuk kartu → bagian 'Catatan untuk Tim' → ketik → Simpan Catatan"},
     ],
     kasubbag_komdokpim:[
       {icon:"📝",title:"Upload Sambutan",desc:"Buka kartu jadwal yang disetujui → bagian 'Naskah Sambutan' → upload DOCX"},
