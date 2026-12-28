@@ -5638,7 +5638,7 @@ function WKKehadiran({ev,upd,showT,setDelegTarget,role}){
     {ev.statusWK&&ev.statusWK_by==="ajudan"&&!isAjudan&&<div style={{background:"#FFF3E0",border:"1px solid #FFB74D",borderRadius:7,padding:"6px 10px",marginBottom:8,fontSize:13,color:"#E65100"}}>ℹ️ Status kehadiran ini diisi oleh Ajudan. Tekan Ubah bila tidak sesuai.</div>}
     <div style={{fontSize:12,fontWeight:700,color:NAVY,marginBottom:10}}>{isAjudan?"Input Kehadiran Wali Kota":"Konfirmasi Kehadiran"}</div>
     <div style={{marginBottom:12}}>
-      <KonfirmasiKehadiran ev={ev} sisi="wk" oleh={isAjudan?"ajudan":"walikota"} saya={!isAjudan} upd={upd} showT={showT} onDelegasiWWK={kabarDelegasiWWK} pesan={isAjudan?"Wali Kota":""}/>
+      <KonfirmasiKehadiran ev={ev} sisi="wk" oleh={isAjudan?"ajudan":"walikota"} saya={!isAjudan} upd={upd} showT={showT} pesan={isAjudan?"Wali Kota":""}/>
     </div>
     {!isAjudan&&<div><label style={{display:"block",fontSize:12,color:"#64748b",fontWeight:600,marginBottom:4}}>Catatan untuk Tim</label>
       <CatatanInput evId={ev.id} initial={ev.catatanPimpinan} onSave={v=>{upd(ev.id,{catatanPimpinan:v});showT("Catatan disimpan");}} btnColor={NAVY} placeholder="Arahan atau permintaan khusus..."/>
@@ -5700,7 +5700,7 @@ function AdminRKKehadiran({ev,upd,showT,setDelegTarget}){
               style={{flex:1,padding:"10px 6px",borderRadius:10,cursor:"pointer",fontWeight:800,fontSize:12,border:"2px solid #991B1B",background:"white",color:"#991B1B"}}>✗ Tidak Hadir</button>
           </div>
           <div style={{display:"flex",gap:7}}>
-            <button onClick={e=>{e.stopPropagation();upd(ev.id,{statusWK:"diwakilkan",delegasiKeWWK:true,perwakilanWK:"",statusWK_by:"admin_rk"});showT("WK Delegasi ke WWK — dicatat Admin RK");kabarDelegasiWWK(ev);}}
+            <button onClick={e=>{e.stopPropagation();upd(ev.id,{statusWK:"diwakilkan",delegasiKeWWK:true,perwakilanWK:"",statusWK_by:"admin_rk"});showT("WK Delegasi ke WWK — dicatat Admin RK");}}
               style={{flex:1,padding:"9px 6px",borderRadius:10,cursor:"pointer",fontWeight:700,fontSize:13,border:"2px solid #7C3AED",background:"white",color:"#7C3AED"}}>↩ Delegasi ke Wakil WK</button>
             <button onClick={e=>{e.stopPropagation();setDelegTarget({id:ev.id,side:"wk_adminrk"});}}
               style={{flex:1,padding:"9px 6px",borderRadius:10,cursor:"pointer",fontWeight:700,fontSize:13,border:"2px solid #0284C7",background:"white",color:"#0284C7"}}>↗ Wakilkan ke Jajaran</button>
@@ -8732,13 +8732,14 @@ export default function App(){
       const next=p.map(e=>e.id===id?{...e,...finalPatch}:e);
       const ev=next.find(e=>e.id===id);
       const keKalender=KOLOM_KALENDER.some(k=>k in finalPatch);
-      // Kabar kehadiran dari SATU tempat, apa pun layar asalnya — dulu tiap
-      // tombol mengirim sendiri dan sebagian layar tidak mengirim apa pun.
-      if(prev&&ev&&user){laporKehadiran(prev,ev,user);laporArahan(prev,ev,user);}
-      // WA otomatis ke pejabat: dipicu sesudah tersimpan, karena peladen
-      // membaca ulang agenda dari basis data.
+      // Semua kabar (kehadiran, arahan, delegasi ke Wakil) dari SATU tempat,
+      // apa pun layar asalnya, dan baru dikirim SESUDAH tersimpan: kabar yang
+      // mendahului simpanan gagal membuat WA berbeda dengan isi sistem.
+      const kabari=()=>{if(!prev||!user)return;laporKehadiran(prev,ev,user);laporArahan(prev,ev,user);if(ev.delegasiKeWWK&&!prev.delegasiKeWWK)kabarDelegasiWWK(ev);};
+      // WA otomatis ke pejabat juga menunggu, karena peladen membaca ulang
+      // agenda dari basis data.
       const ubahWakil=!!(prev&&ev&&["wk","wwk"].some(pim=>kabarSespri({pim,dari:keadaanKehadiran(prev,pim),ke:keadaanKehadiran(ev,pim)})));
-      if(ev)dbUpsert(ev).then(()=>{buangUndanganLama(prev,ev);if(keKalender)sinkronKalender(id);if(ubahWakil&&SUPA_OK)kirimOtomatis(id);}).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menyimpan ke server — perubahan mungkin belum tersimpan. Periksa koneksi.","error");});
+      if(ev)dbUpsert(ev).then(()=>{kabari();buangUndanganLama(prev,ev);if(keKalender)sinkronKalender(id);if(ubahWakil&&SUPA_OK)kirimOtomatis(id);}).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menyimpan ke server — perubahan mungkin belum tersimpan. Periksa koneksi.","error");});
       return next;
     });
   },[user,sinkronKalender]);
@@ -10436,7 +10437,7 @@ function AjudanDashboard({events, user, upd, showT, setDelegTarget, isMobile}){
               Wali Kota &nbsp;
               {ev.statusWK_by&&ev.statusWK_by!=="walikota"&&<span style={{background:ev.statusWK_by==="ajudan"?"#FEF9C3":"#FEF3C7",color:"#92400E",borderRadius:4,padding:"1px 5px",fontSize:12,fontWeight:800}}>{ev.statusWK_by==="ajudan"?"diisi Ajudan":ev.statusWK_by==="admin_rk"?"diisi Admin RK":"diisi "+ev.statusWK_by}</span>}
             </div>
-            <KonfirmasiKehadiran ev={ev} sisi="wk" oleh="ajudan" upd={upd} showT={showT} onDelegasiWWK={kabarDelegasiWWK} pesan="Wali Kota"/>
+            <KonfirmasiKehadiran ev={ev} sisi="wk" oleh="ajudan" upd={upd} showT={showT} pesan="Wali Kota"/>
           </div>}
           {/* WWK */}
           {forWWK&&<div>
@@ -12699,8 +12700,6 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
             <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
               <button onClick={e=>{e.stopPropagation();if(ev.delegasiKeWWK){showT("Sudah didelegasikan ke Wakil Wali Kota");return;}
                 upd(ev.id,{statusWK:"diwakilkan",delegasiKeWWK:true,perwakilanWK:"",statusWK_by:"walikota"});showT("Didelegasi ke Wakil Wali Kota");
-                kabarDelegasiWWK(ev);
-                
               }} style={{flex:1,minWidth:140,padding:"11px",borderRadius:10,border:"none",cursor:"pointer",fontWeight:700,fontSize:12,background:ev.delegasiKeWWK?GREEN:"#ECFDF5",color:ev.delegasiKeWWK?"white":GREEN}}>
                 {ev.delegasiKeWWK?"✓ Delegasi ke Wawali":"Delegasi ke Wakil WK"}
               </button>
@@ -13342,7 +13341,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
                         {ev.lokasi&&<div style={{fontSize:13,color:"rgba(255,255,255,0.5)"}}>📍 {ev.lokasi}</div>}
                       </div>
                     </div>
-                    <KonfirmasiKehadiran ev={ev} sisi={role==="walikota"?"wk":"wwk"} oleh={role} gelap upd={upd} showT={showT} onDelegasiWWK={kabarDelegasiWWK}/>
+                    <KonfirmasiKehadiran ev={ev} sisi={role==="walikota"?"wk":"wwk"} oleh={role} gelap upd={upd} showT={showT}/>
                   </div>
                 );
               })}
@@ -13506,7 +13505,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         ?<ZenDashboard
             events={events} role={role} user={user}
             upd={upd} showT={showT} isMobile={isMobile}
-            setDelegTarget={setDelegTarget} onDelegasiWWK={kabarDelegasiWWK}
+            setDelegTarget={setDelegTarget}
           />
         
       /* 11. Tayang / Semua — generic event list untuk semua role */

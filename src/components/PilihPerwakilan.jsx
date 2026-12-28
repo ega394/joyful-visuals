@@ -146,9 +146,8 @@ export function namaPerwakilan(ev, sisi) {
  * Belum ada status: tiga tombol. Sudah ada: lencana + tombol Ubah.
  *   sisi   : "wk" | "wwk"         oleh : nilai statusXX_by ("walikota" | "ajudan" | ...)
  *   saya   : lencana "Saya hadir" (akun pimpinan sendiri)
- *   onDelegasiWWK(ev) : kabari ajudan Wakil saat Wali Kota diwakilkan Wakil Wali Kota
  */
-export function KonfirmasiKehadiran({ ev, sisi, oleh, upd, showT, onDelegasiWWK, gelap = false, saya = false, pesan = "" }) {
+export function KonfirmasiKehadiran({ ev, sisi, oleh, upd, showT, gelap = false, saya = false, pesan = "" }) {
   const [lembar, setLembar] = useState(false);
   const st = sisi === "wk" ? ev.statusWK : ev.statusWWK;
   const wakil = namaPerwakilan(ev, sisi);
@@ -160,7 +159,6 @@ export function KonfirmasiKehadiran({ ev, sisi, oleh, upd, showT, onDelegasiWWK,
   const wakilkan = (nama, { keWawali }) => {
     setLembar(false);
     upd(ev.id, patchKehadiran(sisi, "diwakilkan", oleh, nama, keWawali));
-    if (keWawali && onDelegasiWWK) onDelegasiWWK(ev);
     showT((pesan ? pesan + ": " : "") + "Diwakilkan kepada " + nama);
   };
 

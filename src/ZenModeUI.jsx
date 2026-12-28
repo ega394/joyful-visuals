@@ -414,7 +414,7 @@ export function ZenEmptyState({ archetype = "executive", isMobile }) {
 // ARKETIPE 1: ExecutiveView — Pure Zen
 // Role: walikota, wakilwalikota, mitra_kerja
 // ════════════════════════════════════════════════════════════
-function ExecutiveView({ events, role, user, upd, showT, isMobile, setDelegTarget, onDelegasiWWK }) {
+function ExecutiveView({ events, role, user, upd, showT, isMobile, setDelegTarget }) {
   const now     = new Date();
   const today   = localDateStr();
   const isVIP   = role === "walikota" || role === "wakilwalikota";
@@ -508,7 +508,7 @@ function ExecutiveView({ events, role, user, upd, showT, isMobile, setDelegTarge
         {next ? (
           <ExecutiveHeroCard
             ev={next} role={role} isVIP={isVIP} isMobile={isMobile}
-            upd={upd} showT={showT} setDelegTarget={setDelegTarget} onDelegasiWWK={onDelegasiWWK}
+            upd={upd} showT={showT} setDelegTarget={setDelegTarget}
           />
         ) : (
           <ZenEmptyState archetype="executive" isMobile={isMobile}/>
@@ -520,13 +520,13 @@ function ExecutiveView({ events, role, user, upd, showT, isMobile, setDelegTarge
             <SectionLabel label={segeraList.length > 0 ? "Perlu Konfirmasi Sekarang" : "Perlu Konfirmasi"} color="#B45309"/>
             {segeraList.map(ev => (
               <KonfirmasiCard key={ev.id} ev={ev} role={role} statusKey={statusKey}
-                upd={upd} showT={showT} setDelegTarget={setDelegTarget} onDelegasiWWK={onDelegasiWWK} isMobile={isMobile} today={today} besok={besok}/>
+                upd={upd} showT={showT} setDelegTarget={setDelegTarget} isMobile={isMobile} today={today} besok={besok}/>
             ))}
             {nanti.length > 0 && (bukaNanti
               ? <>
                   {nanti.map(ev => (
                     <KonfirmasiCard key={ev.id} ev={ev} role={role} statusKey={statusKey}
-                      upd={upd} showT={showT} setDelegTarget={setDelegTarget} onDelegasiWWK={onDelegasiWWK} isMobile={isMobile} today={today} besok={besok}/>
+                      upd={upd} showT={showT} setDelegTarget={setDelegTarget} isMobile={isMobile} today={today} besok={besok}/>
                   ))}
                   <button onClick={() => setBukaNanti(false)} style={{ width:"100%", padding:"10px", borderRadius:12,
                     border:"1.5px solid #FDE68A", background:"white", color:"#B45309", cursor:"pointer",
@@ -569,7 +569,7 @@ function ExecutiveView({ events, role, user, upd, showT, isMobile, setDelegTarge
 }
 
 // Kartu hero besar untuk Executive
-function ExecutiveHeroCard({ ev, role, isVIP, isMobile, upd, showT, setDelegTarget, onDelegasiWWK }) {
+function ExecutiveHeroCard({ ev, role, isVIP, isMobile, upd, showT, setDelegTarget }) {
   const now      = new Date();
   const evTime   = tglAcara(ev);
   const diffMs   = evTime - now;
@@ -662,7 +662,7 @@ function ExecutiveHeroCard({ ev, role, isVIP, isMobile, upd, showT, setDelegTarg
           <KehadiranSection
             ev={ev} role={role} statusKey={statusKey} byKey={byKey}
             st={st} upd={upd} showT={showT} setDelegTarget={setDelegTarget}
-            onDelegasiWWK={onDelegasiWWK} isMobile={isMobile}
+            isMobile={isMobile}
           />
         )}
       </div>
@@ -671,7 +671,7 @@ function ExecutiveHeroCard({ ev, role, isVIP, isMobile, upd, showT, setDelegTarg
 }
 
 // Panel konfirmasi kehadiran — tiga pilihan besar: Hadir / Diwakilkan / Tidak Hadir
-function KehadiranSection({ ev, role, onDelegasiWWK, upd, showT, isMobile }) {
+function KehadiranSection({ ev, role, upd, showT, isMobile }) {
   return (
     <div style={{ borderTop:`1.5px solid #F1F5F9`, padding: isMobile ? "16px 0 20px" : "20px 0 24px" }}>
       <div style={{ fontSize:11, fontWeight:700, color:"#94A3B8",
@@ -679,13 +679,13 @@ function KehadiranSection({ ev, role, onDelegasiWWK, upd, showT, isMobile }) {
         Konfirmasi Kehadiran
       </div>
       <KonfirmasiKehadiran ev={ev} sisi={role === "walikota" ? "wk" : "wwk"} oleh={role} saya
-        upd={upd} showT={showT} onDelegasiWWK={onDelegasiWWK} />
+        upd={upd} showT={showT} />
     </div>
   );
 }
 
 // Kartu ringkas agenda yang menunggu konfirmasi pimpinan, dengan tombol kehadiran.
-function KonfirmasiCard({ ev, role, statusKey, upd, showT, setDelegTarget, onDelegasiWWK, isMobile, today, besok }) {
+function KonfirmasiCard({ ev, role, statusKey, upd, showT, setDelegTarget, isMobile, today, besok }) {
   const hari = ev.tanggal === today ? "Hari ini" : ev.tanggal === besok ? "Besok" : fmtTgl(ev.tanggal);
   return (
     <div style={{ background:"white", borderRadius:18, border:"1.5px solid #FDE68A",
@@ -698,7 +698,7 @@ function KonfirmasiCard({ ev, role, statusKey, upd, showT, setDelegTarget, onDel
       <PilBerkasKartu ev={ev} showT={showT} jarak={{ margin:"10px 0 2px" }} />
       <KehadiranSection
         ev={ev} role={role} statusKey={statusKey} byKey={statusKey + "_by"}
-        st={ev[statusKey]} upd={upd} showT={showT} setDelegTarget={setDelegTarget} onDelegasiWWK={onDelegasiWWK} isMobile={isMobile}
+        st={ev[statusKey]} upd={upd} showT={showT} setDelegTarget={setDelegTarget} isMobile={isMobile}
       />
     </div>
   );
@@ -763,7 +763,7 @@ function ExecutiveMiniCard({ ev, role, now, isPast }) {
 // ARKETIPE 2: OperationalView — Actionable Zen
 // Role: ajudan_walikota, ajudan_wakilwalikota, timkom, staf
 // ════════════════════════════════════════════════════════════
-function OperationalView({ events, role, user, upd, showT, isMobile, onDelegasiWWK }) {
+function OperationalView({ events, role, user, upd, showT, isMobile }) {
   const now       = new Date();
   const today     = localDateStr();
   const tomorrow  = (() => {
@@ -872,7 +872,7 @@ function OperationalView({ events, role, user, upd, showT, isMobile, onDelegasiW
         {todayEvs.length > 0
           ? <OpSection label="🎯 Hari Ini" events={todayEvs} role={role}
               isAjudan={isAjudan} isWK={isWK} pimLabel={pimLabel}
-              upd={upd} showT={showT} onDelegasiWWK={onDelegasiWWK} now={now} accentColor={roleColor}/>
+              upd={upd} showT={showT} now={now} accentColor={roleColor}/>
           : <div style={{
               background:"white", borderRadius:14, padding:"16px 18px",
               marginBottom:14, display:"flex", gap:10, alignItems:"center",
@@ -890,13 +890,13 @@ function OperationalView({ events, role, user, upd, showT, isMobile, onDelegasiW
         {tmrwEvs.length > 0 &&
           <OpSection label="📅 Besok" events={tmrwEvs} role={role}
             isAjudan={isAjudan} isWK={isWK} pimLabel={pimLabel}
-            upd={upd} showT={showT} onDelegasiWWK={onDelegasiWWK} now={now} accentColor={roleColor}/>
+            upd={upd} showT={showT} now={now} accentColor={roleColor}/>
         }
 
         {moreEvs.length > 0 &&
           <OpSection label="🗓 Mendatang" events={moreEvs} role={role}
             isAjudan={isAjudan} isWK={isWK} pimLabel={pimLabel}
-            upd={upd} showT={showT} onDelegasiWWK={onDelegasiWWK} now={now} accentColor={roleColor} compact/>
+            upd={upd} showT={showT} now={now} accentColor={roleColor} compact/>
         }
 
         {myEvs.length === 0 &&
@@ -907,7 +907,7 @@ function OperationalView({ events, role, user, upd, showT, isMobile, onDelegasiW
   );
 }
 
-function OpSection({ label, events, role, isAjudan, isWK, pimLabel, upd, showT, onDelegasiWWK, now, accentColor, compact }) {
+function OpSection({ label, events, role, isAjudan, isWK, pimLabel, upd, showT, now, accentColor, compact }) {
   return (
     <div style={{ marginBottom:20 }}>
       <SectionLabel label={label} color={accentColor}/>
@@ -915,14 +915,14 @@ function OpSection({ label, events, role, isAjudan, isWK, pimLabel, upd, showT, 
         <OperationalCard
           key={ev.id} ev={ev} role={role}
           isAjudan={isAjudan} isWK={isWK} pimLabel={pimLabel}
-          upd={upd} showT={showT} onDelegasiWWK={onDelegasiWWK} now={now} compact={compact}
+          upd={upd} showT={showT} now={now} compact={compact}
         />
       ))}
     </div>
   );
 }
 
-function OperationalCard({ ev, role, isAjudan, isWK, pimLabel, upd, showT, onDelegasiWWK, now, compact }) {
+function OperationalCard({ ev, role, isAjudan, isWK, pimLabel, upd, showT, now, compact }) {
   const [expanded, setExpanded] = useState(false);
   const { text: etaText, urgent, imminent } = timeLeft(ev);
   const isToday = ev.tanggal === localDateStr();
@@ -1064,7 +1064,7 @@ function OperationalCard({ ev, role, isAjudan, isWK, pimLabel, upd, showT, onDel
                   Kehadiran {pimLabel}
                 </div>
                 <KonfirmasiKehadiran ev={ev} sisi={isWK ? "wk" : "wwk"} oleh="ajudan"
-                  upd={upd} showT={showT} onDelegasiWWK={onDelegasiWWK} pesan={pimLabel} />
+                  upd={upd} showT={showT} pesan={pimLabel} />
               </div>
             )}
 
@@ -1507,7 +1507,6 @@ export function ZenDashboard({
   isMobile,
   setDelegTarget,
   setTab,
-  onDelegasiWWK,
   loading = false,
 }) {
   const archetype = ARCHETYPE[role] || "management";
@@ -1523,7 +1522,7 @@ export function ZenDashboard({
       <ExecutiveView
         events={events} role={role} user={user}
         upd={upd} showT={showT} isMobile={isMobile}
-        setDelegTarget={setDelegTarget} onDelegasiWWK={onDelegasiWWK}
+        setDelegTarget={setDelegTarget}
       />
     );
   }
@@ -1532,7 +1531,7 @@ export function ZenDashboard({
     return (
       <OperationalView
         events={events} role={role} user={user}
-        upd={upd} showT={showT} isMobile={isMobile} onDelegasiWWK={onDelegasiWWK}
+        upd={upd} showT={showT} isMobile={isMobile}
       />
     );
   }
