@@ -110,5 +110,5 @@ unit ada pada SOP yang disebut di kolom Keterangan.
 | PU.07 Audiensi | **SP-1** | SOP 2; SOP 5 | JT-05, JT-08 | IK-01 | Permohonan lengkap tersampaikan kepada Pimpinan |
 | PD.01 Ruangan dan SKM | **SP-2** | SOP 3 | JT-05, JT-07, JT-08 | IK-12 | IKM ≥ 88,31 (mutu A) |
 | PD.02 Daftar hadir | — | SOP 4 | JT-05 | IK-13 | Rekap diserahkan ≤ 1 hari kerja |
-| PM.03 Kinerja | — | SOP 1 Tahap E | JT-03, JT-07, JT-11, JT-12 | IK-15 | Laporan tepat waktu; **IKU 1**: nilai survei Pimpinan ≥ 90 |
+| PM.03 Kinerja | — | SOP 1 Tahap E | JT-03, JT-07, JT-11, JT-12 | IK-15 | Laporan tepat waktu; **IKU 1**: nilai survei Pimpinan Baik (62,50–87,49) |
 | PM.04 PLH dan data | — | Semua SOP | JT-05, JT-06 | IK-14 | Tanpa insiden data |

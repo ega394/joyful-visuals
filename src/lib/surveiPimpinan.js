@@ -9,7 +9,10 @@
 // dan Wakil Wali Kota (sensus), sekali setahun. Nilai 0 = TM (tidak menilai)
 // dan tidak ikut dihitung.
 
-export const TARGET = 90;
+// Target berupa predikat Baik (keputusan Kabag, 28 Desember 2026): tercapai mulai
+// batas bawahnya. Batasnya sama dengan KATEGORI di bawah.
+export const TARGET = 62.5;
+export const TARGET_TEKS = "Baik (62,50–87,49)";
 export const BATAS_HARI = 15;          // terbuka tgl 1–15 Januari tahun berikutnya
 export const HARI_PENGINGAT = [1, 8, 13];
 export const SARAN_MAKS = 1000;

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   BUTIR, KODE_BUTIR, periodeTerbuka, uraiPeriode, masaIsi, masaBerikutnya, periksaJawaban,
-  nilaiResponden, rataNilai, rekapPeriode, kategoriNilai, periodeUntuk, labelPeriode,
+  nilaiResponden, rataNilai, rekapPeriode, kategoriNilai, periodeUntuk, labelPeriode, KATEGORI, TARGET, TARGET_TEKS,
 } from "../lib/surveiPimpinan.js";
 
 const isi = (f: (i: number) => number) => Object.fromEntries(KODE_BUTIR.map((k, i) => [k, f(i)]));
@@ -65,6 +65,12 @@ describe("penghitungan nilai (contoh di pedoman)", () => {
     expect(r.per.find((p) => p.responden === "wakilwalikota")?.isi).toBe(false);
     expect(rekapPeriode([]).nilai).toBeNull();
     expect(rataNilai([null, null])).toBeNull();
+  });
+  it("target = predikat Baik, dari batas bawah sampai batas atasnya", () => {
+    const baik = KATEGORI.find((k) => k.kinerja === "Baik")!;
+    const dua = (n: number) => n.toFixed(2).replace(".", ",");
+    expect(TARGET).toBe(baik.min);
+    expect(TARGET_TEKS).toBe(`Baik (${dua(baik.min)}–${dua(baik.maks)})`);
   });
   it("kategori mengikuti pilihan jawaban: semua Baik → Baik", () => {
     const semua = (v: number) => rekapPeriode([{ responden: "walikota", jawaban: isi(() => v) }]).mutu?.kinerja;

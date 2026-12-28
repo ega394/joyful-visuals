@@ -39,7 +39,7 @@
 
 | Kode | Kelompok | Jumlah | Letak |
 |---|---|---|---|
-| P-1 s.d. P-53 | Perbaikan yang sudah dilakukan dalam rancangan | 53 | Bagian 1 |
+| P-1 s.d. P-54 | Perbaikan yang sudah dilakukan dalam rancangan | 54 | Bagian 1 |
 | H-1 s.d. H-11 | Hal yang dimohonkan pendapat Bagian Hukum | 11 | Bagian 2 |
 | O-1 s.d. O-9 | Hal yang dimohonkan verifikasi Bagian Organisasi | 9 | Bagian 3 |
 | S-1 s.d. S-15 | Kritik substansi untuk keputusan Kepala Bagian Umum | 15 | Bagian 4 |

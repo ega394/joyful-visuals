@@ -16,7 +16,7 @@
 import { readFileSync, mkdirSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
-import { BUTIR, BAGIAN as BAGIAN_SURVEI, SARAN, BATAS_HARI, TARGET, KATEGORI } from "../src/lib/surveiPimpinan.js";
+import { BUTIR, BAGIAN as BAGIAN_SURVEI, SARAN, BATAS_HARI, TARGET_TEKS, KATEGORI } from "../src/lib/surveiPimpinan.js";
 
 const UNIT = "BAGIAN UMUM";
 const SUBUNIT = "Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan";
@@ -166,7 +166,7 @@ C (petugas dan sarana), dengan rumus yang sama.</li>
 </ol>
 <p><b>Contoh.</b> Wali Kota menilai 17 butir dengan jumlah 60: (60 ÷ 17) × 25 = <b>88,24</b>. Wakil Wali Kota menilai
 16 butir (1 butir TM) dengan jumlah 58: (58 ÷ 16) × 25 = <b>90,63</b>. Nilai IKU 1 = (88,24 + 90,63) ÷ 2 =
-<b>89,44</b>, mutu A, tetapi <b>belum mencapai target ${TARGET}</b>. Aplikasi menghitungnya dengan cara yang sama.</p>
+<b>89,44</b>, kategori Sangat baik (mutu A), <b>melampaui target</b>. Aplikasi menghitungnya dengan cara yang sama.</p>
 
 <h2>F. Mutu dan Target</h2>
 <table class="kecil" style="width:70%">
@@ -176,7 +176,7 @@ ${KATEGORI.map((k) => `<tr><td class="c">${dua(k.min)} – ${dua(k.maks)}</td><t
 </tbody></table>
 <p style="margin-top:2mm">Kategori mengikuti pilihan jawaban yang paling dekat dengan rata-ratanya, sehingga jawaban
 "Baik" pada semua butir (75,00) berkategori <b>Baik</b>. Kategori ini ditetapkan sendiri karena survei ini penilaian mandiri.</p>
-<p>Target IKU 1: <b>${TARGET}</b> (keputusan Kepala Bagian, 22 Oktober 2026).</p>
+<p>Target IKU 1: <b>${TARGET_TEKS}</b>, tercapai mulai nilai 62,50 (keputusan Kepala Bagian, 28 Desember 2026).</p>
 
 <h2>G. Tindak Lanjut</h2>
 <ol>
