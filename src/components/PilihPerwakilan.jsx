@@ -10,10 +10,12 @@
  * Untuk Wali Kota, pilihan "Wakil Wali Kota" memakai alur delegasi yang sudah
  * ada (ajudan Wakil diberi kabar untuk mengonfirmasi).
  */
-import React, { useState } from "react";
+import React, { useContext, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTombolKembali } from "../lib/kembali.js";
-import { pilihanPerwakilan, useStatusDisposisi } from "../lib/statusDisposisi.js";
+import { kabarAgenda, pilihanPerwakilan, useStatusDisposisi } from "../lib/statusDisposisi.js";
+import { KonteksAgenda, LABEL_TEMU, perluTimbang, tugasLain } from "../lib/tugasPejabat.js";
+import { epochAkhir } from "../lib/zona.js";
 import { BATAS_DAFTAR_PENDEK } from "../lib/jenjangPejabat.js";
 import DaftarPejabat from "./DaftarPejabat.jsx";
 
@@ -50,14 +52,55 @@ export function TigaTombolKehadiran({ onHadir, onTidakHadir, onDiwakilkan, gelap
   );
 }
 
+const WARNA_TEMU = {
+  bentrok: { ikon: "🔴", c: "#B91C1C", bg: "#FEF2F2", bd: "#FCA5A5" },
+  mungkin: { ikon: "🟠", c: "#9A3412", bg: "#FFF7ED", bd: "#FDBA74" },
+  dekat: { ikon: "🟡", c: "#92400E", bg: "#FFFBEB", bd: "#FDE68A" },
+  sehari: { ikon: "🟡", c: "#92400E", bg: "#FFFBEB", bd: "#FDE68A" },
+};
+
+/** Satu baris di bawah nama pejabat: tugas lainnya di sekitar acara ini. */
+export function KeteranganTugas({ ev, nama, kosong = true }) {
+  const events = useContext(KonteksAgenda);
+  if (!ev || !ev.tanggal || !events.length) return null;
+  const t = tugasLain(events, ev, nama);
+  const gaya = { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", fontSize: 13, lineHeight: 1.4, marginTop: 2 };
+  if (!t.length) return kosong ? <span style={{ ...gaya, color: "#64748B" }}>Belum ada tugas pada hari itu</span> : null;
+  const w = WARNA_TEMU[t[0].tingkat];
+  return (
+    <span style={{ ...gaya, color: w.c, fontWeight: 600 }}>
+      {w.ikon} {LABEL_TEMU[t[0].tingkat]}: {t[0].jam} · {t[0].ev.namaAcara}{t.length > 1 ? " (+" + (t.length - 1) + " tugas lain)" : ""}
+    </span>
+  );
+}
+
+/** Rincian tugas lain pejabat yang sudah dipilih, tepat di atas tombol kirim. */
+function PeringatanTugas({ nama, tugas }) {
+  if (!tugas.length) return null;
+  const w = WARNA_TEMU[tugas[0].tingkat];
+  return (
+    <div role="status" style={{ background: w.bg, border: "1.5px solid " + w.bd, borderRadius: 12, padding: "10px 12px", marginBottom: 10, fontSize: 13.5, lineHeight: 1.45, color: w.c }}>
+      <div style={{ fontWeight: 800 }}>{nama} sudah ditugaskan:</div>
+      {tugas.slice(0, 2).map((t) => (
+        <div key={t.ev.id} style={{ marginTop: 4 }}>
+          {WARNA_TEMU[t.tingkat].ikon} <b>{t.ev.namaAcara}</b><br />
+          {t.ev.tanggal !== tugas[0].ev.tanggal ? t.ev.tanggal + ", " : ""}{t.jam}{t.ev.lokasi ? " · " + t.ev.lokasi : ""} · {t.sebagai}
+        </div>
+      ))}
+      {tugas.length > 2 && <div style={{ marginTop: 4 }}>dan {tugas.length - 2} tugas lain</div>}
+    </div>
+  );
+}
+
 /**
  * Lembar "Diwakilkan kepada siapa?".
  *   untukWaliKota : tampilkan pilihan Wakil Wali Kota paling atas
  *   onPilih(nama, { keWawali }) : dipanggil saat pimpinan menekan Kirim
+ *   kini          : pejabat yang sedang ditunjuk (saat mengubah)
  *   subjudul      : pengganti nama acara;  peringatan(nama) : catatan di bawah nama yang diketik
  * Pejabatnya dari Buku Pejabat, dikelompokkan menurut jenjang jabatan.
  */
-export function LembarPerwakilan({ ev, untukWaliKota, onPilih, onTutup, subjudul = "", peringatan = null }) {
+export function LembarPerwakilan({ ev, untukWaliKota, onPilih, onTutup, kini = "", subjudul = "", peringatan = null }) {
   const [pilih, setPilih] = useState("");
   const [lain, setLain] = useState("");
   useTombolKembali(onTutup);
@@ -65,6 +108,8 @@ export function LembarPerwakilan({ ev, untukWaliKota, onPilih, onTutup, subjudul
 
   const panjang = pilihanPerwakilan().length > BATAS_DAFTAR_PENDEK;   // tombol kirim tetap terlihat
   const akhir = pilih === "__lain__" ? lain.trim() : pilih;
+  const tugas = tugasLain(useContext(KonteksAgenda), ev, akhir);
+  const tetap = tugas.length > 0 && perluTimbang(tugas[0].tingkat);
   const kirim = () => { if (akhir) onPilih(akhir, { keWawali: akhir === "Wakil Wali Kota" && untukWaliKota }); };
 
   const tombol = (o) => {
@@ -76,7 +121,8 @@ export function LembarPerwakilan({ ev, untukWaliKota, onPilih, onTutup, subjudul
         <span style={{ fontSize: 22, width: 28, textAlign: "center", flexShrink: 0 }}>{o.ikon}</span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: "block", fontSize: 16, fontWeight: 700, color: NAVY }}>{o.label || o.nama}</span>
-          {o.ket && <span style={{ display: "block", fontSize: 12.5, color: "#64748B", marginTop: 2 }}>{o.ket}</span>}
+          {kini === o.nama && <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#5B21B6", marginTop: 2 }}>Ditunjuk sekarang</span>}
+          {o.nama !== "__lain__" && <KeteranganTugas ev={ev} nama={o.nama} />}
         </span>
         <span style={{ width: 24, height: 24, borderRadius: 12, flexShrink: 0, border: "2px solid " + (aktif ? "#7C3AED" : "#CBD5E1"), background: aktif ? "#7C3AED" : "white", color: "white", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 900 }}>{aktif ? "✓" : ""}</span>
       </button>
@@ -104,11 +150,12 @@ export function LembarPerwakilan({ ev, untukWaliKota, onPilih, onTutup, subjudul
 
         {pilih === "__lain__" && peringatan && akhir && <div style={{ marginBottom: 12 }}>{peringatan(akhir)}</div>}
 
-        <div style={panjang ? { position: "sticky", bottom: "calc(-1 * max(16px, env(safe-area-inset-bottom)))", margin: "0 -18px", padding: "8px 18px", paddingBottom: "max(16px, env(safe-area-inset-bottom))", marginBottom: "calc(-1 * max(16px, env(safe-area-inset-bottom)))", background: "white", boxShadow: "0 -10px 12px -8px rgba(10,22,40,0.12)" } : undefined}>
+        <div style={panjang || tugas.length ? { position: "sticky", bottom: "calc(-1 * max(16px, env(safe-area-inset-bottom)))", margin: "0 -18px", padding: "8px 18px", paddingBottom: "max(16px, env(safe-area-inset-bottom))", marginBottom: "calc(-1 * max(16px, env(safe-area-inset-bottom)))", background: "white", boxShadow: "0 -10px 12px -8px rgba(10,22,40,0.12)" } : undefined}>
+        <PeringatanTugas nama={akhir} tugas={tugas} />
         <button type="button" onClick={kirim} disabled={!akhir}
           style={{ width: "100%", minHeight: 56, borderRadius: 14, border: "none", fontSize: 16, fontWeight: 800, fontFamily: "inherit", cursor: akhir ? "pointer" : "default",
             background: akhir ? "linear-gradient(135deg,#7C3AED,#6D28D9)" : "#E2E8F0", color: akhir ? "white" : "#94A3B8" }}>
-          {akhir ? "Wakilkan kepada " + akhir : "Pilih yang mewakili"}
+          {akhir ? (tetap ? "Tetap wakilkan kepada " : "Wakilkan kepada ") + akhir : "Pilih yang mewakili"}
         </button>
         <button type="button" onClick={onTutup}
           style={{ width: "100%", minHeight: 48, marginTop: 8, borderRadius: 14, border: "none", background: "none", color: "#64748B", fontSize: 15, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>
@@ -141,32 +188,69 @@ export function namaPerwakilan(ev, sisi) {
   return ev.perwakilanWWK || "";
 }
 
+const jamWita = (w) => new Date(w).toLocaleTimeString("id-ID", { timeZone: "Asia/Makassar", hour: "2-digit", minute: "2-digit" }).replace(":", ".");
+
+/** Jawaban pejabat yang mewakili: { teks, c, bg, bd, lain } atau null (tidak ada yang perlu ditampilkan). */
+export function jawabanWakil(ev, sisi, st) {
+  if (!st.dimuat) return null;
+  const t = kabarAgenda(ev, sisi, st).find((x) => x.jenis === "penunjukan");
+  if (!t) return null;
+  const jw = t.jawaban;
+  if (jw && jw.jawaban === "hadir") return { teks: "✅ Siap hadir, dijawab pukul " + jamWita(jw.waktu), singkat: "✅ Siap hadir", c: "#047857", bg: "#ECFDF5", bd: "#6EE7B7" };
+  if (jw) return { teks: "⚠️ Keterangan: “" + jw.keterangan + "”", singkat: "⚠️ Memberi keterangan", c: "#92400E", bg: "#FFFBEB", bd: "#FCD34D", lain: true };
+  if (epochAkhir(ev) < Date.now()) return null;
+  const sampai = t.otomatisOk || t.kode === "manual";
+  const teks = sampai ? "⏳ Belum menjawab" : "📨 Belum dikabari";
+  return { teks, singkat: teks, c: "#475569", bg: "#F8FAFC", bd: "#E2E8F0" };
+}
+
+/** Baris ringkas di kartu agenda pimpinan: "Sekretaris Daerah: ✅ Siap hadir". */
+export function BarisJawabanWakil({ ev, sisi, gelap = false, gaya }) {
+  const j = jawabanWakil(ev, sisi, useStatusDisposisi());
+  if (!j) return null;
+  return <div style={{ fontSize: 13, fontWeight: 700, color: gelap ? "white" : j.c, marginTop: 4, lineHeight: 1.4, ...gaya }}>{namaPerwakilan(ev, sisi)}: {j.singkat}</div>;
+}
+
 /**
  * Konfirmasi kehadiran lengkap — dipakai pimpinan dan ajudan di semua tampilan.
- * Belum ada status: tiga tombol. Sudah ada: lencana + tombol Ubah.
+ * Belum ada status: tiga tombol. Sudah ada: lencana + tombol Ubah. "Ubah" hanya
+ * membuka pilihan; jawaban lama tetap berlaku sampai yang baru dipilih.
  *   sisi   : "wk" | "wwk"         oleh : nilai statusXX_by ("walikota" | "ajudan" | ...)
- *   saya   : lencana "Saya hadir" (akun pimpinan sendiri)
+ *   saya   : lencana "Saya hadir" dan jawaban pejabat yang mewakili (akun pimpinan sendiri)
  */
 export function KonfirmasiKehadiran({ ev, sisi, oleh, upd, showT, gelap = false, saya = false, pesan = "" }) {
   const [lembar, setLembar] = useState(false);
+  const [ubah, setUbah] = useState(false);
+  const [kosongkan, setKosongkan] = useState(false);
+  const status = useStatusDisposisi();
   const st = sisi === "wk" ? ev.statusWK : ev.statusWWK;
   const wakil = namaPerwakilan(ev, sisi);
 
+  const selesaiUbah = () => { setUbah(false); setKosongkan(false); };
   const tetapkan = (s) => {
+    selesaiUbah();
+    if (s === st) return;
     upd(ev.id, patchKehadiran(sisi, s, oleh));
     showT((pesan ? pesan + ": " : "") + (s === "hadir" ? "Hadir ✓" : "Tidak hadir"));
   };
   const wakilkan = (nama, { keWawali }) => {
     setLembar(false);
+    selesaiUbah();
+    if (st === "diwakilkan" && nama === wakil) return;
     upd(ev.id, patchKehadiran(sisi, "diwakilkan", oleh, nama, keWawali));
     showT((pesan ? pesan + ": " : "") + "Diwakilkan kepada " + nama);
   };
 
-  if (st) {
+  const lembarnya = lembar && <LembarPerwakilan ev={ev} untukWaliKota={sisi === "wk"} kini={st === "diwakilkan" ? wakil : ""} onPilih={wakilkan} onTutup={() => setLembar(false)} />;
+  const kecil = (warna) => ({ flex: 1, minHeight: 44, padding: "0 12px", borderRadius: 22, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700,
+    background: gelap ? "rgba(255,255,255,0.12)" : "#F1F5F9", color: warna || (gelap ? "white" : "#475569") });
+
+  if (st && !ubah) {
+    const jw = saya && st === "diwakilkan" && !gelap ? jawabanWakil(ev, sisi, status) : null;
     const w = st === "hadir" ? { bg: "#ECFDF5", bd: "#6EE7B7", c: "#047857", i: "✓", t: saya ? "Saya hadir" : "Hadir" }
       : st === "tidak_hadir" ? { bg: "#FEF2F2", bd: "#FCA5A5", c: "#B91C1C", i: "✕", t: "Tidak hadir" }
       : { bg: "#F5F3FF", bd: "#C4B5FD", c: "#5B21B6", i: "↪", t: "Diwakilkan" };
-    return (
+    return (<>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 14,
           background: gelap ? "rgba(255,255,255,0.08)" : w.bg, border: "1.5px solid " + w.bd }}>
@@ -180,18 +264,44 @@ export function KonfirmasiKehadiran({ ev, sisi, oleh, upd, showT, gelap = false,
             )}
           </span>
         </div>
-        <button type="button" onClick={(e) => { e.stopPropagation(); upd(ev.id, patchKehadiran(sisi, null, oleh)); }}
+        <button type="button" onClick={(e) => { e.stopPropagation(); setUbah(true); }}
           style={{ flexShrink: 0, minHeight: 44, padding: "0 16px", borderRadius: 22, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700,
             background: gelap ? "rgba(255,255,255,0.12)" : "#F1F5F9", color: gelap ? "white" : "#475569" }}>
           Ubah
         </button>
       </div>
-    );
+      {jw && (
+        <div id={jw.lain ? "wakil-" + ev.id : undefined} style={{ marginTop: 8, padding: "10px 14px", borderRadius: 12, background: jw.bg, border: "1.5px solid " + jw.bd, color: jw.c, fontSize: 14, fontWeight: 700, lineHeight: 1.45 }}>
+          {jw.teks}
+          {jw.lain && (
+            <button type="button" onClick={(e) => { e.stopPropagation(); setLembar(true); }}
+              style={{ display: "block", width: "100%", minHeight: 44, marginTop: 8, borderRadius: 12, border: "none", background: "#6D28D9", color: "white", fontSize: 14, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}>
+              Pilih pejabat lain
+            </button>
+          )}
+        </div>
+      )}
+      {lembarnya}
+    </>);
   }
   return (
     <>
-      <TigaTombolKehadiran gelap={gelap} onHadir={() => tetapkan("hadir")} onTidakHadir={() => tetapkan("tidak_hadir")} onDiwakilkan={() => setLembar(true)} />
-      {lembar && <LembarPerwakilan ev={ev} untukWaliKota={sisi === "wk"} onPilih={wakilkan} onTutup={() => setLembar(false)} />}
+      <TigaTombolKehadiran gelap={gelap} ditekan={st || undefined} onHadir={() => tetapkan("hadir")} onTidakHadir={() => tetapkan("tidak_hadir")} onDiwakilkan={() => setLembar(true)} />
+      {st && (kosongkan
+        ? <div style={{ marginTop: 10 }}>
+            <div style={{ fontSize: 13, lineHeight: 1.45, marginBottom: 8, color: gelap ? "white" : "#475569" }}>
+              Kosongkan jawaban ini?{st === "diwakilkan" && wakil ? " " + wakil + " akan menerima pembatalan bila sudah dikabari." : ""}
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" style={kecil()} onClick={(e) => { e.stopPropagation(); setKosongkan(false); }}>Tidak</button>
+              <button type="button" style={kecil(gelap ? "#FCA5A5" : "#B91C1C")} onClick={(e) => { e.stopPropagation(); selesaiUbah(); upd(ev.id, patchKehadiran(sisi, null, oleh)); }}>Ya, kosongkan</button>
+            </div>
+          </div>
+        : <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            <button type="button" style={kecil()} onClick={(e) => { e.stopPropagation(); selesaiUbah(); }}>Tidak jadi</button>
+            <button type="button" style={kecil()} onClick={(e) => { e.stopPropagation(); setKosongkan(true); }}>Kosongkan jawaban</button>
+          </div>)}
+      {lembarnya}
     </>
   );
 }

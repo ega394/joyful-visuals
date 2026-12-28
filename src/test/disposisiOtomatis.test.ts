@@ -273,6 +273,15 @@ describe("konfirmasi kehadiran lewat tautan", () => {
     expect(r2.kode).toBe(200);
     expect(ditulis[0]).toMatchObject({ agenda_id: "7", pim: "wk", sebutan: "Asisten I", jawaban: "lain", keterangan: "Berhalangan, mohon dialihkan" });
   });
+  it("pimpinan dikabari jawaban pejabatnya; kesediaan hadir pada malam hari tidak dibunyikan", () => {
+    const k = { sebutan: "Asisten I", acara: { namaAcara: "Pembukaan MTQ", hari: "Senin, 21 Desember 2026", jam: "08:00 WITA" } };
+    const tk = { id: "7", pim: "wk" };
+    const siang = Date.parse("2026-12-20T10:00:00+08:00"), malam = Date.parse("2026-12-20T21:00:00+08:00"), pagi = Date.parse("2026-12-20T06:00:00+08:00");
+    expect(cjs.kabarPimpinan(k, tk, "hadir", "", siang)).toEqual({ title: "✅ Asisten I siap hadir", body: "Pembukaan MTQ · Senin, 21 Desember 2026, 08:00 WITA", url: "/?agenda=7", tag: "konfirmasi-7-wk" });
+    expect(cjs.kabarPimpinan(k, tk, "hadir", "", malam)).toBeNull();
+    expect(cjs.kabarPimpinan(k, tk, "hadir", "", pagi)).not.toBeNull();
+    expect(cjs.kabarPimpinan(k, tk, "lain", "Berhalangan", malam)).toMatchObject({ title: "⚠️ Asisten I memberi keterangan", body: expect.stringContaining("“Berhalangan”") });
+  });
   it("penunjukan yang sudah dialihkan: tautan lama tidak berlaku dan tidak dapat dijawab", async () => {
     process.env.SUPABASE_SERVICE_KEY = "kunci-uji";
     const ev = { ...EV, statusWK: "diwakilkan", perwakilanWK: "Sekda", timeline: [t("wk_diwakilkan", pada(0), { note: "Asisten I" }), t("wk_ganti_wakil", pada(9), { from: "Asisten I", to: "Sekda" })] };

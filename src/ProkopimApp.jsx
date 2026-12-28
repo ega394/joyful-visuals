@@ -59,10 +59,11 @@ import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
 import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN, keadaanKehadiran, labelKeadaan } from "./lib/jejakKehadiran.js";
 import { PIM_SESPRI, pesanPenunjukan, pesanPencabutan, tautanWA, kabarSespri, aksiTerusan } from "./lib/teruskanDisposisi.js";
 import { buatPemuatJadwal, gudangPerangkat, catatSinkron, lupakanSinkron } from "./lib/simpananJadwal.js";
-import { segarkanStatus, segarkanBilaBasi, kirimOtomatis, kabarAcaraBatal, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus, ambilTautanKonfirmasi } from "./lib/statusDisposisi.js";
+import { segarkanStatus, segarkanBilaBasi, kirimOtomatis, kabarAcaraBatal, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus, ambilTautanKonfirmasi, jawabanDisposisi, useJawabanBaru } from "./lib/statusDisposisi.js";
+import { KonteksAgenda } from "./lib/tugasPejabat.js";
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
 import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
-import { KonfirmasiKehadiran, LembarPerwakilan } from "./components/PilihPerwakilan.jsx";
+import { KonfirmasiKehadiran, LembarPerwakilan, KeteranganTugas, BarisJawabanWakil, jawabanWakil } from "./components/PilihPerwakilan.jsx";
 import DaftarPejabat from "./components/DaftarPejabat.jsx";
 import { teksPimpinanKartu } from "./lib/disposisi.js";
 import { createPortal } from "react-dom";
@@ -1558,8 +1559,8 @@ function IsianWakil({nilai,onSimpan,...rest}){
     onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur();}}}/>
     <PeringatanLuarBuku nama={nilai}/></>;
 }
-function DelegateModal({label,onConfirm,onCancel}){
-  return <LembarPerwakilan subjudul={"Mewakili "+label} onPilih={onConfirm} onTutup={onCancel} peringatan={n=><PeringatanLuarBuku nama={n}/>}/>;
+function DelegateModal({ev,label,onConfirm,onCancel}){
+  return <LembarPerwakilan ev={ev} subjudul={"Mewakili "+label} onPilih={onConfirm} onTutup={onCancel} peringatan={n=><PeringatanLuarBuku nama={n}/>}/>;
 }
 
 // ==================== PDF/IMAGE VIEWER MODAL ====================
@@ -5710,7 +5711,7 @@ function AdminRKKehadiran({ev,upd,showT,setDelegTarget}){
           <div style={{fontSize:13,color:"#64748B",marginBottom:5,fontWeight:600}}>Pilih pejabat yang mewakili:</div>
           <div style={{display:"flex",flexDirection:"column",gap:5,marginBottom:7}}>
             <DaftarPejabat daftar={daftarPejabat()} nilai={ev.perwakilanWK||""} jarak={5} tombol={p=><button key={p} onClick={e=>{e.stopPropagation();upd(ev.id,{perwakilanWK:p});showT("Diwakilkan ke "+p);}}
-              style={{padding:"8px 11px",borderRadius:8,border:"1.5px solid "+(ev.perwakilanWK===p?"#0284C7":"#E2E8F0"),background:ev.perwakilanWK===p?"#EFF6FF":"white",color:ev.perwakilanWK===p?"#0284C7":"#334155",cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:ev.perwakilanWK===p?700:400}}>{p}</button>}/>
+              style={{padding:"8px 11px",borderRadius:8,border:"1.5px solid "+(ev.perwakilanWK===p?"#0284C7":"#E2E8F0"),background:ev.perwakilanWK===p?"#EFF6FF":"white",color:ev.perwakilanWK===p?"#0284C7":"#334155",cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:ev.perwakilanWK===p?700:400}}>{p}<KeteranganTugas ev={ev} nama={p} kosong={false}/></button>}/>
             <IsianWakil nilai={ev.perwakilanWK&&!daftarPejabat().includes(ev.perwakilanWK)?ev.perwakilanWK:""} onSimpan={v=>upd(ev.id,{perwakilanWK:v})}
               placeholder="Pejabat lainnya (ketik nama)..." style={{padding:"8px 10px",borderRadius:8,border:"1.5px solid #E2E8F0",fontSize:12}}/>
           </div>
@@ -5744,7 +5745,7 @@ function AdminRKKehadiran({ev,upd,showT,setDelegTarget}){
           <div style={{fontSize:13,color:"#64748B",marginBottom:5,fontWeight:600}}>Pilih pejabat yang mewakili:</div>
           <div style={{display:"flex",flexDirection:"column",gap:5,marginBottom:7}}>
             <DaftarPejabat daftar={daftarPejabat()} nilai={ev.perwakilanWWK||""} jarak={5} tombol={p=><button key={p} onClick={e=>{e.stopPropagation();upd(ev.id,{perwakilanWWK:p});showT("WWK diwakilkan ke "+p);}}
-              style={{padding:"8px 11px",borderRadius:8,border:"1.5px solid "+(ev.perwakilanWWK===p?"#0284C7":"#E2E8F0"),background:ev.perwakilanWWK===p?"#EFF6FF":"white",color:ev.perwakilanWWK===p?"#0284C7":"#334155",cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:ev.perwakilanWWK===p?700:400}}>{p}</button>}/>
+              style={{padding:"8px 11px",borderRadius:8,border:"1.5px solid "+(ev.perwakilanWWK===p?"#0284C7":"#E2E8F0"),background:ev.perwakilanWWK===p?"#EFF6FF":"white",color:ev.perwakilanWWK===p?"#0284C7":"#334155",cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:ev.perwakilanWWK===p?700:400}}>{p}<KeteranganTugas ev={ev} nama={p} kosong={false}/></button>}/>
             <IsianWakil nilai={ev.perwakilanWWK&&!daftarPejabat().includes(ev.perwakilanWWK)?ev.perwakilanWWK:""} onSimpan={v=>upd(ev.id,{perwakilanWWK:v})}
               placeholder="Pejabat lainnya (ketik nama)..." style={{padding:"8px 10px",borderRadius:8,border:"1.5px solid #E2E8F0",fontSize:12}}/>
           </div>
@@ -5980,9 +5981,14 @@ function EventCard({ev}){
   const borderColor=bertugas?"#34D399":isPending?"#F59E0B":isDraft?"#94A3B8":ev.alur==="ditolak"?"#EF4444":isToday&&isUpcoming?NAVY:"transparent";
   const cardBg="white";
   const cardOpacity=isPast?0.72:1;
-  const hadirStr=hadirOleh(ev);
+  // Pimpinan melihat jawaban pejabat yang ditunjuknya, bukan "Hadir: <nama>":
+  // pejabat yang ditunjuk belum tentu bersedia.
+  const sisiSaya=role==="walikota"?"wk":role==="wakilwalikota"?"wwk":"";
+  const status=useStatusDisposisi();
+  const pakaiJawaban=!!sisiSaya&&isUpcoming&&!!jawabanWakil(ev,sisiSaya,status);
+  const hadirStr=hadirOleh(pakaiJawaban?{...ev,[sisiSaya==="wk"?"statusWK":"statusWWK"]:""}:ev);
   const anyPimpinan=(ev.untukPimpinan||[]).length>0||ev.delegasiKeWWK;
-  const showMenungguKehadiran=!hadirStr&&anyPimpinan&&isUpcoming;
+  const showMenungguKehadiran=!hadirStr&&!pakaiJawaban&&anyPimpinan&&isUpcoming;
   return <div id={"ev-"+ev.id} className="ev-card" style={{background:cardBg,borderRadius:16,marginBottom:10,boxShadow:"0 2px 12px rgba(0,0,0,0.07),0 0 0 1px rgba(0,0,0,0.04)",border:"1.5px solid "+borderColor,overflow:"hidden",opacity:cardOpacity}}>
     {ev.catatanPimpinan&&<div style={{background:"linear-gradient(90deg,#EEF2FF,#F5F3FF)",padding:"6px 14px",fontSize:13,color:"#4338CA",fontWeight:600,borderBottom:"1px solid #E0E7FF",display:"flex",alignItems:"center",gap:5}}>
       <span style={{fontSize:12}}>💬</span>{ev.catatanPimpinan}
@@ -6024,6 +6030,7 @@ function EventCard({ev}){
                 ?<span style={{color:"#16A34A",fontWeight:600}}>Hadir: {hadirStr}</span>
                 :<span style={{color:"#B45309",fontWeight:600}}>Menunggu konfirmasi kehadiran pimpinan</span>}
             </div>}
+          {pakaiJawaban&&<BarisJawabanWakil ev={ev} sisi={sisiSaya}/>}
           {/* Naskah sambutan: pil kecil yang tenang; ketuk membuka pembaca layar penuh. */}
         </div>
         {/* Chevron */}
@@ -6725,6 +6732,7 @@ function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, 
                   </div>
                 </div>
 
+                {["walikota","wakilwalikota"].includes(ctx.role)&&<BarisJawabanWakil ev={ev} sisi={ctx.role==="walikota"?"wk":"wwk"} gelap/>}
                 {/* Baris bawah: tombol bagikan */}
                 {/* Undangan & sambutan di barisnya sendiri; bila rincian dibuka, tombolnya sudah ada di rincian. */}
                 {!(bukaDetail&&ctx.expandedId===ev.id)&&<PilBerkasKartu ev={ev} gelap jarak={{marginTop:12}}/>}
@@ -8503,7 +8511,7 @@ export default function App(){
         if(showRegister){setShowRegister(false);return;}
         if(penugasanEv){setPenugasanEv(null);return;}
         if(evaluasiEv){setEvaluasiEv(null);return;}
-        if(showNotifCenter){setShowNotifCenter(false);return;}
+        if(showNotifCenter){tutupLonceng();return;}
         if(showSearch){setShowSearch(false);setSearchQ("");return;}
       }
       // Ctrl+K atau / → buka search (jika tidak sedang mengetik di input)
@@ -8696,7 +8704,7 @@ export default function App(){
   useEffect(()=>{
     if(!user||!SUPA_OK)return;
     segarkanStatus();
-    if(![...PERAN_SESPRI,...PERAN_PANTAU_DISPOSISI].some(r=>punyaPeran(user,r)))return;
+    if(!["walikota","wakilwalikota",...PERAN_SESPRI,...PERAN_PANTAU_DISPOSISI].some(r=>punyaPeran(user,r)))return;
     const t=setInterval(()=>{if(!document.hidden)segarkanStatus();},300000);
     const tampil=()=>{if(!document.hidden)segarkanBilaBasi();};
     document.addEventListener("visibilitychange",tampil);
@@ -8992,9 +9000,22 @@ export default function App(){
   // dan tanpa acara yang pitanya sudah ditutup.
   const pitaH12=["kasubbag_protokol","kasubbag_komdokpim"].includes(role)&&["dashboard","tayang","jadwal","newsroom"].includes(tab)
     ?notifPenugasan.filter(e=>!pitaDitutup.has(e.id)):[];
+  // Jawaban pejabat atas disposisi pimpinan ini yang belum dilihat di lonceng.
+  const [dilihatLonceng,setDilihatLonceng]=useState("");
+  const kunciLonceng="prokopim:lonceng-dilihat:"+(user?.username||"");
+  useEffect(()=>{try{setDilihatLonceng(localStorage.getItem(kunciLonceng)||"");}catch{setDilihatLonceng("");}},[kunciLonceng]);
+  const jawabanBaru=useJawabanBaru(events,role==="walikota"?"wk":role==="wakilwalikota"?"wwk":"",dilihatLonceng);
+  const jumlahLonceng=notifPenugasan.length+notifSambutan.length+notifSahkan.length+jawabanBaru;
+  const tutupLonceng=()=>{
+    setShowNotifCenter(false);
+    if(!layarPimpinan)return;
+    const kini=new Date().toISOString();
+    setDilihatLonceng(kini);
+    try{localStorage.setItem(kunciLonceng,kini);}catch{/* penyimpanan diblokir */}
+  };
   // Lencana ikon PWA (iPhone/Android): angka yang sama dengan tombol Pending dan lonceng.
   const PERAN_PENDING=["kasubbag_protokol","kasubbag_komdokpim","kabag","walikota","wakilwalikota","admin_rk"];
-  const jumlahLencana=user?hitungLencana({pending:PERAN_PENDING.includes(role)?pendingList.length:0,notif:notifPenugasan.length+notifSambutan.length+notifSahkan.length}):0;
+  const jumlahLencana=user?hitungLencana({pending:PERAN_PENDING.includes(role)?pendingList.length:0,notif:jumlahLonceng}):0;
   useEffect(()=>{
     pasangLencana(jumlahLencana);
     // Saat kembali ke aplikasi, timpa angka yang sempat ditambah push di latar.
@@ -9020,10 +9041,12 @@ export default function App(){
     gulirKe(targetId,400);
   };
   // Layar tujuan bisa baru selesai dimuat sesaat kemudian, jadi dicoba beberapa kali.
-  const gulirKe=(id,tunda=300,sisa=8)=>setTimeout(()=>{
-    const el=document.getElementById("ev-"+id);
-    if(el)el.scrollIntoView({behavior:"smooth",block:"start"});
-    else if(sisa>0)gulirKe(id,250,sisa-1);
+  // Bagi pimpinan, keterangan pejabat (berikut "Pilih pejabat lain") didahulukan.
+  const gulirKe=(id,tunda=300,sisa=8,sudah=false)=>setTimeout(()=>{
+    const w=document.getElementById("wakil-"+id),el=document.getElementById("ev-"+id);
+    if(w){w.scrollIntoView({behavior:"smooth",block:"center"});return;}
+    if(el&&!sudah)el.scrollIntoView({behavior:"smooth",block:"start"});
+    if(sisa>0&&(!el||layarPimpinan))gulirKe(id,250,sisa-1,!!el);
   },tunda);
 
   // Ketuk notifikasi → langsung ke agendanya (lib/arahNotif.js). Alamatnya
@@ -9053,6 +9076,7 @@ export default function App(){
   useEffect(()=>{
     if(!tujuan||!user||!dbReady||loginLoading||!menuRef.current)return;
     setTujuan(null);bersihkanAlamat();
+    if(tujuan.segarkan&&layarPimpinan)segarkanStatus();
     const menu=menuRef.current;
     if(tujuan.tab){if(menu.includes(tujuan.tab))setTab(tujuan.tab);return;}
     (async()=>{
@@ -9963,7 +9987,7 @@ const TH={
         </button>}
         <button aria-label="Notifikasi" onClick={()=>setShowNotifCenter(true)} style={{position:"relative",width:layarPimpinan?32:42,height:layarPimpinan?32:42,borderRadius:layarPimpinan?9:12,border:"1px solid rgba(255,255,255,0.2)",background:"rgba(255,255,255,0.1)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:layarPimpinan?16:19,flexShrink:0}}>
           🔔
-          {(notifPenugasan.length+notifSambutan.length+notifSahkan.length)>0&&<span style={{position:"absolute",top:-3,right:-3,background:"#EF4444",color:"white",borderRadius:"50%",width:layarPimpinan?14:18,height:layarPimpinan?14:18,display:"flex",alignItems:"center",justifyContent:"center",fontSize:layarPimpinan?8:11,fontWeight:900}}>{notifPenugasan.length+notifSambutan.length+notifSahkan.length}</span>}
+          {jumlahLonceng>0&&<span style={{position:"absolute",top:-3,right:-3,background:"#EF4444",color:"white",borderRadius:"50%",width:layarPimpinan?14:18,height:layarPimpinan?14:18,display:"flex",alignItems:"center",justifyContent:"center",fontSize:layarPimpinan?8:11,fontWeight:900}}>{jumlahLonceng}</span>}
         </button>
         {(layarPimpinan||!SUPA_OK)&&<div title={SUPA_OK?"Terhubung ke Database":"Mode Lokal"} style={{width:8,height:8,borderRadius:"50%",background:SUPA_OK?"#34D399":"#F87171",flexShrink:0,boxShadow:SUPA_OK?"0 0 6px rgba(52,211,153,0.6)":"none"}}/>}
       </div>
@@ -10691,8 +10715,9 @@ function OnboardingModal({role, onClose}){
 // ═══════════════════════════════════════════════════════
 // PUSAT NOTIFIKASI (semua role)
 // ═══════════════════════════════════════════════════════
-function NotifCenter({events, user, onClose, isMobile}){
+function NotifCenter({events, user, onClose, isMobile, dilihat="", onBuka}){
   useTombolKembali(onClose);
+  const status=useStatusDisposisi();
   const NAVY="#0A1628",GOLD="#C9A84C";
   const role=peranEfektif(user);   // ikut berlaku bagi PLH
   const now=new Date();
@@ -10712,6 +10737,13 @@ function NotifCenter({events, user, onClose, isMobile}){
       :role==="wakilwalikota"?(e.untukPimpinan||[]).includes("wakilwalikota")||!!e.delegasiKeWWK
       :(e.untukPimpinan?.length>0);
     const todayEvs=approved.filter(e=>e.tanggal===todayS&&untukSaya(e));
+    // Pimpinan: jawaban pejabat yang ditunjuk mewakili, terbaru dulu; ketuk untuk membuka agendanya.
+    const sisi=role==="walikota"?"wk":role==="wakilwalikota"?"wwk":"";
+    jawabanDisposisi(events,sisi,status).forEach(j=>list.push({
+      id:"jawab-"+j.ev.id,icon:j.jawaban==="hadir"?"✅":"⚠️",type:j.jawaban==="hadir"?"ok":"warn",hitung:true,buka:j.ev,
+      baru:!(Date.parse(j.waktu)<=Date.parse(dilihat||"")),
+      title:j.ke+(j.jawaban==="hadir"?" siap hadir":" memberi keterangan"),
+      body:(j.jawaban==="hadir"?"":"“"+j.keterangan+"” — ")+j.ev.namaAcara+" · "+fmt(j.ev.tanggal)+" "+fmtJamWita(j.ev)}));
     todayEvs.forEach(e=>list.push({id:"today-"+e.id,icon:"📅",type:"info",title:"Jadwal Hari Ini",body:e.namaAcara+" · "+fmtJamWita(e),ev:e}));
 
     // Staf & admin_rk: draft lama (>3 hari)
@@ -10842,7 +10874,7 @@ function NotifCenter({events, user, onClose, isMobile}){
 
     if(list.length===0)list.push({id:"kosong",icon:"✅",type:"ok",title:"Tidak Ada Notifikasi",body:"Semua jadwal berjalan normal"});
     return list;
-  },[events,role,user,todayS]);
+  },[events,role,user,todayS,status,dilihat]);
 
   const colorMap={info:{bg:"#EFF6FF",border:"#BFDBFE",title:"#1D4ED8"},warn:{bg:"#FFFBEB",border:"#FDE68A",title:"#92400E"},error:{bg:"#FFF1F2",border:"#FECDD3",title:"#B91C1C"},ok:{bg:"#F0FDF4",border:"#BBF7D0",title:"#065F46"}};
 
@@ -10853,7 +10885,7 @@ function NotifCenter({events, user, onClose, isMobile}){
         <div style={{background:"linear-gradient(135deg,"+NAVY+" 0%,#1B3360 100%)",padding:"16px 18px 14px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
           <div>
             <div style={{color:"white",fontSize:15,fontWeight:800}}>🔔 Pusat Notifikasi</div>
-            <div style={{color:"rgba(255,255,255,0.55)",fontSize:13,marginTop:2}}>{notifs.filter(n=>n.type!=="ok").length} notifikasi aktif</div>
+            <div style={{color:"rgba(255,255,255,0.55)",fontSize:13,marginTop:2}}>{notifs.filter(n=>n.type!=="ok"||n.hitung).length} notifikasi aktif</div>
           </div>
           <button onClick={onClose} style={{background:"rgba(255,255,255,0.12)",border:"none",color:"white",borderRadius:8,width:30,height:30,cursor:"pointer",fontSize:16,display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button>
         </div>
@@ -10862,11 +10894,12 @@ function NotifCenter({events, user, onClose, isMobile}){
           {notifs.map(n=>{
             const c=colorMap[n.type]||colorMap.info;
             return(
-              <div key={n.id} style={{background:c.bg,border:"1.5px solid "+c.border,borderRadius:12,padding:"12px 14px",marginBottom:10}}>
+              <div key={n.id} {...(n.buka?{role:"button",tabIndex:0,onClick:()=>onBuka(n.buka),onKeyDown:e=>{if(e.key==="Enter")onBuka(n.buka);}}:{})}
+                style={{background:c.bg,border:"1.5px solid "+c.border,borderRadius:12,padding:"12px 14px",marginBottom:10,cursor:n.buka?"pointer":undefined}}>
                 <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
                   <span style={{fontSize:20,flexShrink:0}}>{n.icon}</span>
                   <div style={{flex:1,minWidth:0}}>
-                    <div style={{fontSize:13,fontWeight:800,color:c.title,marginBottom:3}}>{n.title}</div>
+                    <div style={{fontSize:13,fontWeight:800,color:c.title,marginBottom:3}}>{n.title}{n.baru&&<span style={{marginLeft:7,fontSize:12,fontWeight:800,color:"white",background:"#B91C1C",borderRadius:10,padding:"1px 8px"}}>Baru</span>}</div>
                     <div style={{fontSize:12,color:"#475569",lineHeight:1.5}}>{n.body}</div>
                     {n.ev&&<div style={{marginTop:5,fontSize:13,color:"#64748B",fontWeight:600}}>📍 {n.ev.lokasi||n.ev.penyelenggara||"—"}</div>}
                   </div>
@@ -13164,7 +13197,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
       </button>}
       <button aria-label="Notifikasi" onClick={()=>setShowNotifCenter(true)} style={{position:"relative",width:38,height:38,borderRadius:10,border:"1.5px solid #E2E8F0",background:"white",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}>
         🔔
-        {(notifPenugasan.length+notifSambutan.length+notifSahkan.length)>0&&<span style={{position:"absolute",top:-4,right:-4,background:"#EF4444",color:"white",borderRadius:"50%",width:16,height:16,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:900}}>{notifPenugasan.length+notifSambutan.length+notifSahkan.length}</span>}
+        {jumlahLonceng>0&&<span style={{position:"absolute",top:-4,right:-4,background:"#EF4444",color:"white",borderRadius:"50%",width:16,height:16,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:900}}>{jumlahLonceng}</span>}
       </button>
       {role==="admin_rk"&&tab==="jadwal"&&<button onClick={bukaInputBaru} className="btn-ios" style={{padding:"9px 18px",borderRadius:10,border:"none",background:"linear-gradient(135deg,"+NAVY+",#1E3254)",color:"white",cursor:"pointer",fontSize:13,fontWeight:700,boxShadow:"0 4px 14px rgba(10,22,40,0.3)"}}>+ Input Jadwal Baru</button>}
     </div>}
@@ -13295,9 +13328,8 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
 
       {/* ── Quick Confirm WK/WWK — panel konfirmasi cepat tanpa perlu expand kartu ── */}
       {(role==="walikota"||role==="wakilwalikota")&&tab==="tayang"&&(()=>{
-        const now=new Date();
-        const todayStr=now.toISOString().slice(0,10);
-        const tmrwStr=new Date(Date.now()+86400000).toISOString().slice(0,10);
+        // Tanggal setempat: tanggal UTC masih "kemarin" sebelum pukul 08.00 WITA.
+        const todayStr=localDateStr(),tmrwStr=tomorrowStr();
         // Acara hari ini dan besok yang untuk pimpinan ini, belum dikonfirmasi
         const perluKonfirmasi=listEvents.filter(ev=>{
           if(ev.alur!=="disetujui")return false;
@@ -13547,7 +13579,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
   </div>);
 
   // ==================== RENDER ====================
-  return (<AppCtx.Provider value={_ctxValue}>
+  return (<AppCtx.Provider value={_ctxValue}><KonteksAgenda.Provider value={events}>
   <div className={layarPimpinan?undefined:"layar-kerja"} style={{minHeight:"100vh",width:"100%",background:NAVY,display:"flex"}}>
     <style>{CSS}</style>
     {toast&&<Toast msg={toast.msg} type={toast.type}/>}
@@ -13648,7 +13680,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
       allUsers={loadUsers()}
       allEvents={events}
     />}
-    {showNotifCenter&&<NotifCenter events={events} user={user} onClose={()=>setShowNotifCenter(false)} isMobile={isMobile}/>}
+    {showNotifCenter&&<NotifCenter events={events} user={user} onClose={tutupLonceng} isMobile={isMobile} dilihat={dilihatLonceng} onBuka={ev=>{tutupLonceng();setTujuan({agenda:String(ev.id),bagian:""});}}/>}
     {lembarPasang&&<LembarPasang onTutup={()=>setLembarPasang(false)}/>}
     {showForgot&&<ForgotPasswordModal onClose={()=>setShowForgot(false)}/>}
     {showAI&&<AIModal onFill={d=>{
@@ -13692,7 +13724,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         </div>
       </div>
     )}
-    {delegTarget&&<DelegateModal label={delegTarget.side==="wk"||delegTarget.side==="wk_adminrk"?"Wali Kota":"Wakil Wali Kota"} onConfirm={name=>{const byWK=role==="walikota"?"walikota":role==="admin_rk"?"admin_rk":"ajudan";const byWWK=role==="wakilwalikota"?"wakilwalikota":role==="admin_rk"?"admin_rk":"ajudan";if(delegTarget.side==="wk")upd(delegTarget.id,{statusWK:"diwakilkan",perwakilanWK:name,delegasiKeWWK:false,statusWK_by:byWK});else if(delegTarget.side==="wk_adminrk")upd(delegTarget.id,{statusWK:"diwakilkan",perwakilanWK:name,delegasiKeWWK:false,statusWK_by:"admin_rk"});else upd(delegTarget.id,{statusWWK:"diwakilkan",perwakilanWWK:name,statusWWK_by:byWWK});setDelegTarget(null);showT("Diwakilkan ke "+name);}} onCancel={()=>setDelegTarget(null)}/>}
+    {delegTarget&&<DelegateModal ev={events.find(e=>e.id===delegTarget.id)} label={delegTarget.side==="wk"||delegTarget.side==="wk_adminrk"?"Wali Kota":"Wakil Wali Kota"} onConfirm={name=>{const byWK=role==="walikota"?"walikota":role==="admin_rk"?"admin_rk":"ajudan";const byWWK=role==="wakilwalikota"?"wakilwalikota":role==="admin_rk"?"admin_rk":"ajudan";if(delegTarget.side==="wk")upd(delegTarget.id,{statusWK:"diwakilkan",perwakilanWK:name,delegasiKeWWK:false,statusWK_by:byWK});else if(delegTarget.side==="wk_adminrk")upd(delegTarget.id,{statusWK:"diwakilkan",perwakilanWK:name,delegasiKeWWK:false,statusWK_by:"admin_rk"});else upd(delegTarget.id,{statusWWK:"diwakilkan",perwakilanWWK:name,statusWWK_by:byWWK});setDelegTarget(null);showT("Diwakilkan ke "+name);}} onCancel={()=>setDelegTarget(null)}/>}
     {isMobile
       ?<div style={{width:"100%",minHeight:"100vh",display:"flex",flexDirection:"column",background:"#F0F4FA",paddingTop:"env(safe-area-inset-top,0px)"}}>
         {mobileHeaderJSX}
@@ -13701,5 +13733,5 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
       :<div style={{width:"100%",minHeight:"100vh",display:"flex",background:NAVY}}>{sidebarJSX}{mainContentJSX}</div>
     }
   </div>
-  </AppCtx.Provider>);
+  </KonteksAgenda.Provider></AppCtx.Provider>);
 }

@@ -26,7 +26,8 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { TombolNaskah, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
-import { KonfirmasiKehadiran } from "./components/PilihPerwakilan.jsx";
+import { KonfirmasiKehadiran, BarisJawabanWakil } from "./components/PilihPerwakilan.jsx";
+import { jawabanDisposisi, useStatusDisposisi } from "./lib/statusDisposisi.js";
 import { epochMulai, sudahSelesai, urutAcara, tglAcara, jamMulaiLayar, zonaPerangkat, keteranganSetempat } from "./lib/zona.js";
 import { kabagSingkat, kasubbagProtokolSingkat } from "./lib/sebutan.js";
 
@@ -450,6 +451,9 @@ function ExecutiveView({ events, role, user, upd, showT, isMobile, setDelegTarge
   // Agenda terdekat sudah tampil besar di kartu utama, jadi tidak diulang di daftar.
   const segeraList = segera.filter(e => !next || e.id !== next.id);
   const [bukaNanti, setBukaNanti] = useState(false);
+  // Pejabat yang ditunjuk memberi keterangan (mis. berhalangan): perlu keputusan pimpinan.
+  const st = useStatusDisposisi();
+  const perluGanti = isVIP ? jawabanDisposisi(myEvs, role === "walikota" ? "wk" : "wwk", st).filter(j => j.jawaban !== "hadir" && (!next || j.ev.id !== next.id)) : [];
 
   return (
     <div style={{ flex:1, overflowY:"auto", background:T.bg, paddingBottom:40,
@@ -512,6 +516,17 @@ function ExecutiveView({ events, role, user, upd, showT, isMobile, setDelegTarge
           />
         ) : (
           <ZenEmptyState archetype="executive" isMobile={isMobile}/>
+        )}
+
+        {/* ── Keterangan dari pejabat yang ditunjuk ── */}
+        {perluGanti.length > 0 && (
+          <div style={{ marginTop:20 }}>
+            <SectionLabel label="Keterangan dari Pejabat" color="#B45309"/>
+            {perluGanti.map(({ ev }) => (
+              <KonfirmasiCard key={ev.id} ev={ev} role={role} statusKey={statusKey}
+                upd={upd} showT={showT} setDelegTarget={setDelegTarget} isMobile={isMobile} today={today} besok={besok}/>
+            ))}
+          </div>
         )}
 
         {/* ── Perlu konfirmasi: hari ini & besok penuh, sesudahnya diringkas ── */}
@@ -753,6 +768,8 @@ function ExecutiveMiniCard({ ev, role, now, isPast }) {
           {stText}
         </span>
       )}
+      {!isPast && st === "diwakilkan" && (role === "walikota" || role === "wakilwalikota") &&
+        <BarisJawabanWakil ev={ev} sisi={role === "walikota" ? "wk" : "wwk"} gaya={{ flexBasis:"100%", paddingLeft:60, marginTop:-4 }}/>}
       {/* Naskah di barisnya sendiri, sejajar judul: kolom judul terlalu sempit di HP. */}
       <PilBerkasKartu ev={ev} jarak={{ flexBasis:"100%", paddingLeft:60, marginTop:-2 }} />
     </div>

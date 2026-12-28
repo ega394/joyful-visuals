@@ -8,6 +8,8 @@
 import { useSyncExternalStore } from "react";
 import { sesiFetch } from "../roomAuth";
 import { pejabatPerwakilan } from "./sebutan.js";
+import { epochAkhir } from "./zona.js";
+import { keadaanKehadiran } from "./jejakKehadiran.js";
 import { normalSebutan, tugasTerusan, kabarDariLog, kabarDariJejak, jawabanPejabat, JEDA_BAWAAN_MENIT } from "./teruskanDisposisi.js";
 
 let keadaan = { dimuat: false, otomatis: false, jeda: JEDA_BAWAAN_MENIT, buku: [], kiriman: [], jawaban: [] };
@@ -114,6 +116,21 @@ export function kabarAgenda(ev, pim, st = keadaan, sekarang = Date.now()) {
     const jawaban = t.jenis === "penunjukan" ? jawabanPejabat(st.jawaban || [], ev.id, pim, t.ke, kabar) : null;
     return { ...t, pim, kode, otomatisOk: KODE_SAMPAI.includes(kode), selesai: t.selesai, waktu: t.selesai ? t.selesai.at : null, jawaban };
   });
+}
+
+/** Jawaban pejabat atas disposisi `pim` untuk agenda yang belum lewat, terbaru dulu: [{ ev, ke, jawaban, keterangan, waktu }]. */
+export function jawabanDisposisi(events, pim, st = keadaan, sekarang = Date.now()) {
+  if (!pim || !st.jawaban.length) return [];
+  return (events || [])
+    .filter((ev) => ev.alur === "disetujui" && keadaanKehadiran(ev, pim).wakil && !(epochAkhir(ev) < sekarang))
+    .flatMap((ev) => kabarAgenda(ev, pim, st, sekarang).filter((t) => t.jawaban).map((t) => ({ ev, ke: t.ke, ...t.jawaban })))
+    .sort((a, b) => Date.parse(b.waktu) - Date.parse(a.waktu));
+}
+
+/** Banyaknya jawaban sesudah `sejak` (ISO). Hanya memicu gambar ulang bila angkanya berubah. */
+export function useJawabanBaru(events, pim, sejak) {
+  const hitung = () => (pim ? jawabanDisposisi(events, pim).filter((j) => !(Date.parse(j.waktu) <= Date.parse(sejak || ""))).length : 0);
+  return useSyncExternalStore((f) => { pendengar.add(f); return () => pendengar.delete(f); }, hitung, hitung);
 }
 
 /** Tautan konfirmasi untuk WA yang diteruskan manual oleh Sespri ("" bila belum tersedia). */
