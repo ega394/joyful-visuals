@@ -17,9 +17,10 @@ import React, { useEffect, useState } from "react";
 import {
   BUTIR, BAGIAN, SKALA, SARAN, SARAN_MAKS, LABEL_RESPONDEN, RESPONDEN, periksaJawaban, fmtTanggal, labelPeriode, kategoriNilai,
 } from "../lib/surveiPimpinan.js";
+import LembarSurvei from "./LembarSurvei.jsx";
 
 const NAVY = "#0A1628", GOLD = "#C9A84C", ABU = "#64748B", GARIS = "#E4EAF2";
-const HIJAU = "#047857", MERAH = "#B91C1C", KUNING = "#B45309";
+const MERAH = "#B91C1C", KUNING = "#B45309";
 const URL_SURVEI = "/api/room-booking?op=survei_pimpinan";
 
 const fmtWaktu = (t) => t ? new Intl.DateTimeFormat("id-ID", {
@@ -199,7 +200,7 @@ export function AjakanSurveiPimpinan({ ambil, onBuka, isMobile }) {
 // ── Rincian hasil di kartu IKU 1 ───────────────────────────────────
 const fmtNilai = (v) => v == null ? "—" : String(v.toFixed(2)).replace(".", ",");
 
-export function RincianSurveiPimpinan({ periode, bolehInput, onInput }) {
+export function RincianSurveiPimpinan({ ambil, periode, bolehInput, onInput }) {
   const { kode, r, masa, dibuka, menunggu } = periode;
   return (
     <div style={{ marginTop: 10, border: "1px solid " + GARIS, borderRadius: 10, padding: "9px 11px", background: "#FAFBFC" }}>
@@ -227,6 +228,7 @@ export function RincianSurveiPimpinan({ periode, bolehInput, onInput }) {
           {p.isi && SARAN.filter((s) => p.saran?.[s.kode]).map((s) => (
             <div key={s.kode} style={{ marginTop: 2, color: "#475569" }}><i>{s.tanya}:</i> “{p.saran[s.kode]}”</div>
           ))}
+          {p.isi && <LembarSurvei ambil={ambil} periode={kode} responden={p.responden} cetak={p.sumber === "cetak"} />}
         </div>
       ))}
     </div>

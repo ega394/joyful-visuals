@@ -141,7 +141,8 @@ Wali Kota dan Wakil Wali Kota. Formulir terbuka otomatis pada tanggal <b>1–${B
 dapat diubah selama masih terbuka, dan diingatkan melalui pesan pagi pimpinan pada tanggal 1, 8, dan 13 Januari.
 Kuesioner cetak dipakai bila Pimpinan memilihnya; Kepala Bagian mengisi periode dan tanggal batas pengembaliannya,
 lalu jawabannya dimasukkan ke aplikasi agar ikut terhitung.</li>
-<li>Kuesioner yang telah diisi diarsipkan sebagai <b>bukti dukung capaian IKU</b> untuk Laporan Kinerja.</li>
+<li>Kuesioner yang telah diisi diarsipkan sebagai <b>bukti dukung capaian IKU</b> untuk Laporan Kinerja. Pindaiannya dapat
+diunggah Kepala Bagian di kartu IKU 1 pada aplikasi.</li>
 </ol>
 
 <h2>D. Pemetaan Butir</h2>

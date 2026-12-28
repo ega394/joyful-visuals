@@ -21,7 +21,7 @@ beforeEach(async () => {
   n++;
   vi.useFakeTimers({ toFake: ["Date"] });
   pada("2026-12-28T10:00:00+08:00");
-  basis = buatBasis({ users: [akun("kabag", "kabag"), akun("staf1", "staf"), akun("walikota", "walikota"), akun("wakilwalikota", "wakilwalikota")], jadwal: [], pengaturan_aplikasi: [], survei_pimpinan: [] });
+  basis = buatBasis({ users: [akun("kabag", "kabag"), akun("staf1", "staf"), akun("ksb", "kasubbag_protokol"), akun("walikota", "walikota"), akun("wakilwalikota", "wakilwalikota")], jadwal: [], pengaturan_aplikasi: [], survei_pimpinan: [], audit_log: [] });
   globalThis.fetch = basis.fetch;
   for (const k of Object.keys(butuh.cache)) if (k.includes("/api/")) delete butuh.cache[k];
   vi.resetModules();
@@ -66,5 +66,48 @@ describe("survei pimpinan setahun sekali", () => {
     const ulang = await cetak(await masuk("kabag"), "walikota", 1);
     expect(ulang.status).toBe(409);
     expect(ulang.d.error).toMatch(/tidak ditimpa/);
+  });
+});
+
+describe("lembar asli survei pimpinan", () => {
+  const kueri = { periode: "2026-T4", responden: "walikota" };
+  const lembar = (token: string, o: any = {}) => op("survei_pimpinan_lembar", { token, ...o, kueri: { ...kueri, ...(o.kueri || {}) } });
+  const minta = (token: string, x = {}) => lembar(token, { metode: "POST", isi: { ...kueri, nama: "Lembar Wali Kota (1).PDF", jenis: "application/pdf", ukuran: 5000, ...x } });
+  const kirim = (d: any) => fetch(d.upload_url, { method: "PUT", body: "x" });
+
+  it("Kabag mengunggah, Kasubbag hanya melihat, dan berkasnya tersimpan privat", async () => {
+    const t = await masuk("kabag"), k = await masuk("ksb");
+    expect((await minta(t)).status).toBe(409);                    // jawabannya belum dimasukkan
+    await cetak(t, "walikota", 3);
+    const d = await minta(t);
+    expect(d.status).toBe(200);
+    expect(d.d.upload_url).toMatch(/\/upload\/sign\/aset-ttd\/survei-pimpinan\/2026\/walikota\/\d{13}-[0-9a-f]{6}_Lembar_Wali_Kota_1\.pdf\?token=/);
+    await kirim(d.d);
+    const r = await lembar(k);
+    expect(r.d.bolehUbah).toBe(false);
+    expect(r.d.berkas).toHaveLength(1);
+    expect(r.d.berkas[0]).toMatchObject({ judul: "Lembar_Wali_Kota_1.pdf", ukuran: 1000 });
+    expect(r.d.berkas[0].url).toContain("/object/sign/aset-ttd/");
+    expect((await minta(k)).status).toBe(403);
+    expect((await lembar(k, { metode: "DELETE", kueri: { nama: d.d.nama } })).status).toBe(403);
+    expect((await lembar(t, { metode: "DELETE", kueri: { nama: d.d.nama } })).status).toBe(200);
+    expect((await lembar(t)).d.berkas).toHaveLength(0);
+    expect(basis.tabel.audit_log.map((a: any) => a.action)).toEqual(expect.arrayContaining(["survei_pimpinan.lembar_unggah", "survei_pimpinan.lembar_hapus"]));
+  });
+  it("staf, pimpinan, dan tanpa sesi ditolak", async () => {
+    for (const u of ["staf1", "walikota"]) expect((await lembar(await masuk(u))).status).toBe(403);
+    expect((await lembar("")).status).toBe(403);
+  });
+  it("jenis, ukuran, jumlah, dan nama berkas dibatasi", async () => {
+    const t = await masuk("kabag");
+    await cetak(t, "walikota", 3);
+    expect((await minta(t, { jenis: "text/html" })).status).toBe(400);
+    expect((await minta(t, { ukuran: 11 * 1024 * 1024 })).status).toBe(400);
+    expect((await minta(t, { responden: "../x" })).status).toBe(400);
+    for (const nama of ["../../tanda-tangan.png", "tanda-tangan.png", ""]) expect((await lembar(t, { metode: "DELETE", kueri: { nama } })).status).toBe(400);
+    for (let i = 0; i < 6; i++) await kirim((await minta(t)).d);
+    const lebih = await minta(t);
+    expect(lebih.status).toBe(409);
+    expect(lebih.d.error).toMatch(/Paling banyak 6/);
   });
 });

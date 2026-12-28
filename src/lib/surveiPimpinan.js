@@ -13,6 +13,18 @@ export const TARGET = 90;
 export const BATAS_HARI = 15;          // terbuka tgl 1–15 Januari tahun berikutnya
 export const HARI_PENGINGAT = [1, 8, 13];
 export const SARAN_MAKS = 1000;
+// Pindaian lembar asli (bukti dukung): PDF atau foto, tersimpan privat.
+export const LEMBAR_MAKS = 6;                    // berkas per pimpinan per tahun
+export const LEMBAR_UKURAN_MAKS = 10 * 1024 * 1024;
+export const LEMBAR_JENIS = ["application/pdf", "image/jpeg", "image/png"];
+/** Pesan kesalahan berkas { type|jenis, size|ukuran }, atau null bila boleh diunggah. */
+export function periksaLembar(b) {
+  const ukuran = Number(b?.size ?? b?.ukuran ?? 0);
+  if (!LEMBAR_JENIS.includes(b?.type ?? b?.jenis)) return "Lembar harus berupa PDF atau foto (JPG/PNG).";
+  if (!(ukuran > 0)) return "Berkas kosong.";
+  if (ukuran > LEMBAR_UKURAN_MAKS) return "Ukuran satu berkas paling besar 10 MB.";
+  return null;
+}
 export const RESPONDEN = ["walikota", "wakilwalikota"];
 export const LABEL_RESPONDEN = { walikota: "Wali Kota", wakilwalikota: "Wakil Wali Kota" };
 
@@ -167,7 +179,7 @@ export function rekapPeriode(baris) {
     const semua = nilaiResponden(b.jawaban);
     const bagian = Object.fromEntries(BAGIAN.map((g) => [g.kode, nilaiResponden(b.jawaban, kodeBagian(g.kode)).nilai]));
     const rendah = BUTIR.filter((x) => b.jawaban?.[x.kode] >= 1 && b.jawaban[x.kode] <= 2).map((x) => ({ ...x, nilai: b.jawaban[x.kode] }));
-    return { responden: r, isi: true, ...semua, bagian, rendah, saran: b.saran || {}, dikirim_at: b.dikirim_at, diubah_at: b.diubah_at };
+    return { responden: r, isi: true, ...semua, bagian, rendah, saran: b.saran || {}, sumber: b.sumber, dikirim_at: b.dikirim_at, diubah_at: b.diubah_at };
   });
   const nilai = rataNilai(per.filter((p) => p.isi).map((p) => p.nilai));
   const bagian = Object.fromEntries(BAGIAN.map((g) => [g.kode, rataNilai(per.filter((p) => p.isi).map((p) => p.bagian[g.kode]))]));

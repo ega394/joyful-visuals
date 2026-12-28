@@ -541,8 +541,8 @@ export default async function handler(req, res) {
     return tanganiSurvei(req, res, { verifySession });
   }
 
-  // ?op=survei_pimpinan / survei_pimpinan_hasil → _surveiPimpinan.mjs (IKU 1).
-  if (query.op === "survei_pimpinan" || query.op === "survei_pimpinan_hasil") {
+  // ?op=survei_pimpinan / survei_pimpinan_hasil / survei_pimpinan_lembar → _surveiPimpinan.mjs (IKU 1).
+  if (["survei_pimpinan", "survei_pimpinan_hasil", "survei_pimpinan_lembar"].includes(query.op)) {
     return tanganiSurveiPimpinan(req, res, { verifySession });
   }
 
