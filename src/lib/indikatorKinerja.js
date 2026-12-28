@@ -10,7 +10,8 @@
  *  IKU 3  Persentase layanan komunikasi pimpinan yang diselesaikan tepat
  *         waktu — Kasubbag Komdokpim. Dihitung di berkas ini.
  *
- * Keputusan Kabag (22 Oktober 2026): target ketiganya 90; berita paling lambat
+ * Keputusan Kabag (22 Oktober 2026): target IKU 2 dan IKU 3 90 (target IKU 1 ada
+ * di surveiPimpinan.js); berita paling lambat
  * 24 jam sesudah acara; kegiatan yang diwakilkan ke pejabat lain tidak dihitung.
  * Keputusan Kabag (23 Desember 2026), berlaku untuk semua periode:
  *

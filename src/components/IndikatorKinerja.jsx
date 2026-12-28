@@ -7,7 +7,7 @@ import { samaPeran, kasubbagGabungan } from "../lib/plh.js";
 import UnggahInstagram from "./UnggahInstagram.jsx";
 import { CatatNaskah, Kecualikan } from "./CatatKomunikasi.jsx";
 import { sebutKasubbagProtokol, sebutKasubbagKomdokpim } from "../lib/sebutan.js";
-import { periodeUntuk, rekapPeriode, masaIsi, labelPeriode, LABEL_RESPONDEN } from "../lib/surveiPimpinan.js";
+import { periodeUntuk, rekapPeriode, masaIsi, labelPeriode, LABEL_RESPONDEN, TARGET as TARGET_IKU1, TARGET_TEKS } from "../lib/surveiPimpinan.js";
 import { FormulirSurvei, RincianSurveiPimpinan } from "./SurveiPimpinan.jsx";
 import { useTombolKembali } from "../lib/kembali.js";
 
@@ -73,19 +73,19 @@ const fmtTanggal = (s) => {
   return d ? `${d} ${BULAN[m - 1].slice(0, 3)} ${y}` : "";
 };
 
-function Meteran({ nilai, dataAwal }) {
+function Meteran({ nilai, dataAwal, target = TARGET }) {
   const n = nilai == null ? 0 : Math.max(0, Math.min(100, nilai));
-  const capai = nilai != null && nilai >= TARGET;
+  const capai = nilai != null && nilai >= target;
   return (
     <div style={{ position: "relative", height: 10, borderRadius: 6, background: "#EEF2F7", overflow: "hidden" }}>
       <div style={{ width: n + "%", height: "100%", borderRadius: 6, background: nilai == null ? "transparent" : capai ? HIJAU : dataAwal ? "#64748B" : n >= 75 ? "#D97706" : MERAH, transition: "width .3s" }} />
-      <div title={"Target " + TARGET} style={{ position: "absolute", left: TARGET + "%", top: -2, bottom: -2, width: 2, background: NAVY, opacity: 0.55 }} />
+      <div title={"Target " + String(target).replace(".", ",")} style={{ position: "absolute", left: target + "%", top: -2, bottom: -2, width: 2, background: NAVY, opacity: 0.55 }} />
     </div>
   );
 }
 
-function KartuIndikator({ no, judul, pj, nilai, satuan, ket, children, dataAwal }) {
-  const capai = nilai != null && nilai >= TARGET;
+function KartuIndikator({ no, judul, pj, nilai, satuan, ket, children, dataAwal, target = TARGET, targetTeks }) {
+  const capai = nilai != null && nilai >= target;
   const warna = nilai == null ? "#94A3B8" : capai ? HIJAU : dataAwal ? NAVY : MERAH;
   return (
     <div style={{ background: "white", border: "1px solid " + GARIS, borderRadius: 14, padding: "14px 16px", boxShadow: "0 1px 6px rgba(10,22,40,0.05)" }}>
@@ -100,14 +100,14 @@ function KartuIndikator({ no, judul, pj, nilai, satuan, ket, children, dataAwal 
         <div style={{ fontSize: 30, fontWeight: 800, color: warna, lineHeight: 1 }}>
           {nilai == null ? "—" : String(nilai).replace(".", ",") + satuan}
         </div>
-        <div style={{ fontSize: 12, color: ABU }}>target {TARGET}{satuan}</div>
+        <div style={{ fontSize: 12, color: ABU }}>target {targetTeks || target + satuan}</div>
         {nilai != null && (
           <div style={{ marginLeft: "auto", fontSize: 11.5, fontWeight: 800, color: dataAwal ? ABU : warna, background: dataAwal ? "#F1F5F9" : capai ? "#ECFDF5" : "#FEF2F2", borderRadius: 20, padding: "3px 9px" }}>
             {dataAwal ? "Data awal" : capai ? "Tercapai" : "Di bawah target"}
           </div>
         )}
       </div>
-      <Meteran nilai={nilai} dataAwal={dataAwal} />
+      <Meteran nilai={nilai} dataAwal={dataAwal} target={target} />
       {ket && <div style={{ fontSize: 12, color: ABU, lineHeight: 1.55, marginTop: 10 }}>{ket}</div>}
       {children}
     </div>
@@ -288,7 +288,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
         {lihat1 && (
           <KartuIndikator no="1" judul="Nilai kepuasan pimpinan atas layanan keprotokolan dan komunikasi pimpinan"
             pj={samaPeran(role, "kasubbag_komdokpim") && role === "kasubbag_protokol" ? "Kabag" : role === "kasubbag_protokol" ? "Kabag · aspek keprotokolan" : role === "kasubbag_komdokpim" ? "Kabag · aspek komunikasi" : "Kabag"}
-            satuan="" nilai={iku1.r.nilai}
+            satuan="" nilai={iku1.r.nilai} target={TARGET_IKU1} targetTeks={TARGET_TEKS}
             ket={sp?.galat ? sp.galat
               : `Survei 17 butir yang diisi Wali Kota dan Wakil Wali Kota sekali setahun (skala 1–4 × 25). Yang tampil adalah nilai ${labelPeriode(iku1.kode)}.`}>
             {!sp?.galat && <RincianSurveiPimpinan ambil={ambil} periode={iku1} bolehInput={!!sp?.bolehInput}
