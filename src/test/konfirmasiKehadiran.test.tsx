@@ -18,9 +18,9 @@ const pasang = (ev: Record<string, unknown> = EV) => {
 const tekan = (nama: RegExp) => fireEvent.click(screen.getByRole("button", { name: nama }));
 
 describe("tombol Ubah", () => {
-  it("hanya membuka pilihan; 'Tidak jadi' membiarkan jawaban lama", () => {
+  it("hanya membuka pilihan; 'Batal mengubah' membiarkan jawaban lama", () => {
     const upd = pasang();
-    tekan(/^Ubah$/); tekan(/Tidak jadi/);
+    tekan(/^Ubah$/); tekan(/Batal mengubah/);
     expect(upd).not.toHaveBeenCalled();
     expect(screen.getByText("oleh Sekretaris Daerah")).toBeTruthy();
   });
@@ -35,12 +35,12 @@ describe("tombol Ubah", () => {
     tekan(/^Ubah$/); tekan(/✓\s*Hadir/);
     expect(upd).not.toHaveBeenCalled();
   });
-  it("mengosongkan jawaban perlu dipastikan dan menyebut akibatnya", () => {
+  it("menarik keputusan perlu dipastikan dan menyebut akibatnya", () => {
     const upd = pasang();
-    tekan(/^Ubah$/); tekan(/Kosongkan jawaban/);
+    tekan(/^Ubah$/); tekan(/^Tarik keputusan$/);
     expect(upd).not.toHaveBeenCalled();
-    expect(screen.getByText(/Sekretaris Daerah akan menerima pembatalan/)).toBeTruthy();
-    tekan(/Ya, kosongkan/);
+    expect(screen.getByText(/Penunjukan Sekretaris Daerah dicabut/)).toBeTruthy();
+    tekan(/Ya, tarik keputusan/);
     expect(upd).toHaveBeenCalledWith(1, expect.objectContaining({ statusWK: null }));
   });
 });

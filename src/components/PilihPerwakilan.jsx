@@ -221,12 +221,12 @@ export function BarisJawabanWakil({ ev, sisi, gelap = false, gaya }) {
 export function KonfirmasiKehadiran({ ev, sisi, oleh, upd, showT, gelap = false, saya = false, pesan = "" }) {
   const [lembar, setLembar] = useState(false);
   const [ubah, setUbah] = useState(false);
-  const [kosongkan, setKosongkan] = useState(false);
+  const [tarik, setTarik] = useState(false);
   const status = useStatusDisposisi();
   const st = sisi === "wk" ? ev.statusWK : ev.statusWWK;
   const wakil = namaPerwakilan(ev, sisi);
 
-  const selesaiUbah = () => { setUbah(false); setKosongkan(false); };
+  const selesaiUbah = () => { setUbah(false); setTarik(false); };
   const tetapkan = (s) => {
     selesaiUbah();
     if (s === st) return;
@@ -242,7 +242,7 @@ export function KonfirmasiKehadiran({ ev, sisi, oleh, upd, showT, gelap = false,
   };
 
   const lembarnya = lembar && <LembarPerwakilan ev={ev} untukWaliKota={sisi === "wk"} kini={st === "diwakilkan" ? wakil : ""} onPilih={wakilkan} onTutup={() => setLembar(false)} />;
-  const kecil = (warna) => ({ flex: 1, minHeight: 44, padding: "0 12px", borderRadius: 22, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700,
+  const kecil = (warna) => ({ flex: "1 0 auto", minHeight: 44, padding: "0 12px", borderRadius: 22, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700,
     background: gelap ? "rgba(255,255,255,0.12)" : "#F1F5F9", color: warna || (gelap ? "white" : "#475569") });
 
   if (st && !ubah) {
@@ -287,19 +287,22 @@ export function KonfirmasiKehadiran({ ev, sisi, oleh, upd, showT, gelap = false,
   return (
     <>
       <TigaTombolKehadiran gelap={gelap} ditekan={st || undefined} onHadir={() => tetapkan("hadir")} onTidakHadir={() => tetapkan("tidak_hadir")} onDiwakilkan={() => setLembar(true)} />
-      {st && (kosongkan
+      {st && (tarik
         ? <div style={{ marginTop: 10 }}>
-            <div style={{ fontSize: 13, lineHeight: 1.45, marginBottom: 8, color: gelap ? "white" : "#475569" }}>
-              Kosongkan jawaban ini?{st === "diwakilkan" && wakil ? " " + wakil + " akan menerima pembatalan bila sudah dikabari." : ""}
+            <div style={{ fontSize: 13.5, lineHeight: 1.45, marginBottom: 8, color: gelap ? "white" : "#334155" }}>
+              Agenda ini kembali ke <b>belum dikonfirmasi</b>.{st === "diwakilkan" && wakil ? " Penunjukan " + wakil + " dicabut, dan ia menerima WA pembatalan bila sudah dikabari." : ""}
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-              <button type="button" style={kecil()} onClick={(e) => { e.stopPropagation(); setKosongkan(false); }}>Tidak</button>
-              <button type="button" style={kecil(gelap ? "#FCA5A5" : "#B91C1C")} onClick={(e) => { e.stopPropagation(); selesaiUbah(); upd(ev.id, patchKehadiran(sisi, null, oleh)); }}>Ya, kosongkan</button>
+              <button type="button" style={kecil()} onClick={(e) => { e.stopPropagation(); setTarik(false); }}>Tidak</button>
+              <button type="button" style={kecil(gelap ? "#FCA5A5" : "#B91C1C")} onClick={(e) => { e.stopPropagation(); selesaiUbah(); upd(ev.id, patchKehadiran(sisi, null, oleh)); }}>Ya, tarik keputusan</button>
             </div>
           </div>
-        : <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-            <button type="button" style={kecil()} onClick={(e) => { e.stopPropagation(); selesaiUbah(); }}>Tidak jadi</button>
-            <button type="button" style={kecil()} onClick={(e) => { e.stopPropagation(); setKosongkan(true); }}>Kosongkan jawaban</button>
+        : <div style={{ display: "flex", flexDirection: "column", marginTop: 10 }}>
+            <button type="button" style={kecil()} onClick={(e) => { e.stopPropagation(); selesaiUbah(); }}>Batal mengubah</button>
+            <button type="button" onClick={(e) => { e.stopPropagation(); setTarik(true); }}
+              style={{ alignSelf: "center", minHeight: 44, padding: "0 14px", border: "none", background: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 600, textDecoration: "underline", color: gelap ? "rgba(255,255,255,0.8)" : "#64748B" }}>
+              Tarik keputusan
+            </button>
           </div>)}
       {lembarnya}
     </>
