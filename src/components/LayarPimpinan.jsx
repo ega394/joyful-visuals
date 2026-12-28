@@ -59,8 +59,8 @@ export function KartuPimpinan({ ev, sisi, alat, besar = false, denganTanggal = f
       style={{ flexShrink: 0, minHeight: 44, margin: "-13px -8px", padding: "0 8px", border: "none", background: "none", color: "#1D4ED8", fontSize: 14, fontWeight: 700, whiteSpace: "nowrap" }}>✉️ Undangan</TombolBerkas>
   );
   const lokasi = (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, marginTop: 4 }}>
-      <span style={{ minWidth: 0, fontSize: 13.5, color: "#52607A", lineHeight: 1.35, overflowWrap: "anywhere" }}>{[ev.lokasi || ev.penyelenggara, besar && ev.pakaian].filter(Boolean).join(" · ") || "Tempat menyusul"}</span>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "8px 10px", marginTop: 4 }}>
+      <span style={{ flex: "1 1 125px", minWidth: 0, fontSize: 13.5, color: "#52607A", lineHeight: 1.35, overflowWrap: "anywhere" }}>{[ev.lokasi || ev.penyelenggara, besar && ev.pakaian].filter(Boolean).join(" · ") || "Tempat menyusul"}</span>
       {undangan}
     </div>
   );

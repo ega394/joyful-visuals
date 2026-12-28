@@ -7154,7 +7154,7 @@ function ExpandedDetail({ev,hariEv}){
     setEditId(ev.id);setUsulanMode(true);setTab("form");
   };
   return <div>
-    <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":needsSambutan(ev)?"1fr 1fr":"1fr",gap:"0 24px",marginBottom:14}}>
+    <div style={{display:"grid",gridTemplateColumns:!isMobile&&needsSambutan(ev)?"minmax(0,1fr) minmax(0,1fr)":"minmax(0,1fr)",gap:"0 24px",marginBottom:14}}>
       <div>
         <div style={{display:"flex",flexDirection:"column",gap:5}}>
           {[{i:"Tgl",l:"Tanggal",v:hariEv+", "+fmt(ev.tanggal)},{i:"Jam",l:"Waktu",v:fmtJamWita(ev)},{i:"Org",l:"Penyelenggara",v:ev.penyelenggara},{i:"Tel",l:"Kontak",v:ev.kontak},{i:"No",l:"Bukti Undangan",v:ev.buktiUndangan},{i:"Bj",l:"Pakaian",v:ev.pakaian},{i:"Ket",l:"Catatan",v:ev.catatan}].filter(f=>f.v).map(f=>(
@@ -8901,8 +8901,9 @@ export default function App(){
   const agendaStaf=tab==="tayang"&&!layarPimpinan;
   const agendaPimpinan=tab==="tayang"&&layarPimpinan;
   // Berpindah menu atau baru masuk: mulai dari atas (dulu posisi gulir lama terbawa).
+  // Di ponsel yang bergulir #root (native-feel.css), di layar lebar #isi-layar.
   const akunAktif=user?.username||"";
-  React.useEffect(()=>{if(!akunAktif)return;window.scrollTo?.(0,0);if(layarPimpinan)setExp(null);},[tab,akunAktif]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(()=>{if(!akunAktif)return;window.scrollTo?.(0,0);["root","isi-layar"].forEach(i=>{const w=document.getElementById(i);if(w)w.scrollTop=0;});if(layarPimpinan)setExp(null);},[tab,akunAktif]); // eslint-disable-line react-hooks/exhaustive-deps
   const getVisible=()=>{
     if(tab==="tayang"){
       return events.filter(e=>{
@@ -9348,7 +9349,7 @@ const TH={
        13px, keterangan kecil 11-12px, tombol 40px. Layar pimpinan tidak memakai kelas
        ini; ukurannya ada di components/LayarPimpinan.jsx. Gaya kartu ditulis langsung di elemennya, karena itu
        dipilih lewat atribut style. */
-    .rincian-pimpinan :is([style*="font-size: 12px"],[style*="font-size: 13px"]){font-size:14px!important;}
+    .rincian-pimpinan :is([style*="font-size: 11px"],[style*="font-size: 12px"],[style*="font-size: 13px"]){font-size:14px!important;}
     .rincian-pimpinan :is(button,a)[style*="border-radius"]{min-height:44px;box-sizing:border-box;}
     .rincian-pimpinan a[style*="border-radius"]{display:inline-flex!important;align-items:center;}
     .ios-tab-bar.besar .ios-tab-label{font-size:13px;letter-spacing:0;}
@@ -13255,7 +13256,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
     </>}
 
     {/* ── Content area ── */}
-    <div style={{flex:1,overflowY:"auto",padding:isMobile?"12px 14px calc(env(safe-area-inset-bottom,0px) + 72px)":"24px 32px 48px"}}>
+    <div id="isi-layar" style={{flex:1,overflowY:"auto",padding:isMobile?"12px 14px calc(env(safe-area-inset-bottom,0px) + 72px)":"24px 32px 48px"}}>
       {/* ── Summary bar penugasan — kasubbag protokol & komdokpim di tab tayang ── */}
       {tab==="tayang"&&["kasubbag_protokol","kasubbag_komdokpim"].includes(role)&&(()=>{
         const now=new Date();
