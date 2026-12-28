@@ -205,7 +205,7 @@ export function RincianSurveiPimpinan({ periode, bolehInput, onInput }) {
     <div style={{ marginTop: 10, border: "1px solid " + GARIS, borderRadius: 10, padding: "9px 11px", background: "#FAFBFC" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
         <div style={{ fontSize: 12.5, fontWeight: 800, color: NAVY, flex: 1 }}>{labelPeriode(kode)}</div>
-        <div style={{ fontSize: 13, fontWeight: 800, color: r.nilai == null ? ABU : r.nilai >= 90 ? HIJAU : MERAH }}>{fmtNilai(r.nilai)}{r.mutu ? ` · ${r.mutu.kinerja}` : ""}</div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: r.nilai == null ? ABU : NAVY }}>{fmtNilai(r.nilai)}{r.mutu ? ` · ${r.mutu.kinerja}` : ""}</div>
       </div>
       {menunggu && r.responden < RESPONDEN.length && <div style={{ fontSize: 11.5, color: ABU, marginTop: 2 }}>Formulir di akun Pimpinan dibuka {fmtTanggal(masa.buka)} s.d. {fmtTanggal(masa.tutup)}</div>}
       {dibuka && r.per.map((p) => (
