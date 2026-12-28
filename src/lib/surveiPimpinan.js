@@ -5,13 +5,13 @@
 //
 // Butir diturunkan dari Perwali Tarakan 20/2026 Pasal 19 ayat (3); skala 1–4,
 // konversi ×25, dan mutu mengikuti PermenPAN-RB 14/2017. Responden: Wali Kota
-// dan Wakil Wali Kota (sensus), setiap triwulan. Nilai 0 = TM (tidak menilai)
+// dan Wakil Wali Kota (sensus), sekali setahun. Nilai 0 = TM (tidak menilai)
 // dan tidak ikut dihitung.
 
 import { mutuIKM } from "./survei.js";
 
 export const TARGET = 90;
-export const BATAS_HARI = 15;          // terbuka tgl 1–15 bulan pertama triwulan berikutnya
+export const BATAS_HARI = 15;          // terbuka tgl 1–15 Januari tahun berikutnya
 export const HARI_PENGINGAT = [1, 8, 13];
 export const SARAN_MAKS = 1000;
 export const RESPONDEN = ["walikota", "wakilwalikota"];
@@ -61,48 +61,48 @@ export const SARAN = [
   { kode: "arahan", tanya: "Arahan atau harapan Bapak untuk periode berikutnya" },
 ];
 
-const ROMAWI = ["I", "II", "III", "IV"];
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const p2 = (n) => String(n).padStart(2, "0");
+const tahunDari = (tgl) => Number(String(tgl).slice(0, 4));
 
-/** "2026-T4" → { tahun: 2026, tw: 4 } atau null. */
+/**
+ * Kode periode untuk satu tahun. Survei semula triwulanan; sejak 28 Desember
+ * 2026 diisi sekali setahun. Penilaian setahun disimpan dengan akhiran "-T4",
+ * bentuk yang sudah diterima tabel, sehingga tidak perlu migrasi.
+ */
+export const kodeTahun = (tahun) => `${tahun}-T4`;
+/** "2026-T4" → { tahun: 2026 } atau null. */
 export function uraiPeriode(kode) {
-  const m = /^(\d{4})-T([1-4])$/.exec(String(kode || ""));
-  return m ? { tahun: +m[1], tw: +m[2] } : null;
+  const m = /^(\d{4})-T4$/.exec(String(kode || ""));
+  return m ? { tahun: +m[1] } : null;
 }
-export const labelPeriode = (kode) => { const p = uraiPeriode(kode); return p ? `Triwulan ${ROMAWI[p.tw - 1]} ${p.tahun}` : ""; };
+export const labelPeriode = (kode) => { const p = uraiPeriode(kode); return p ? `Tahun ${p.tahun}` : ""; };
 
-/** Masa pengisian untuk periode: tanggal 1–BATAS_HARI bulan pertama triwulan berikutnya. */
+/**
+ * Masa pengisian penilaian satu tahun:
+ *   buka–tutup : formulir di akun pimpinan, 1–BATAS_HARI Januari tahun berikutnya
+ *   cetak      : kuesioner cetak dapat dimasukkan Kabag sejak 1 Desember tahun itu
+ */
 export function masaIsi(kode) {
   const p = uraiPeriode(kode);
   if (!p) return null;
-  const y = p.tw === 4 ? p.tahun + 1 : p.tahun, m = p.tw === 4 ? 1 : p.tw * 3 + 1;
-  return { buka: `${y}-${p2(m)}-01`, tutup: `${y}-${p2(m)}-${p2(BATAS_HARI)}` };
+  const y = p.tahun + 1;
+  return { buka: `${y}-01-01`, tutup: `${y}-01-${p2(BATAS_HARI)}`, cetak: `${p.tahun}-12-01` };
 }
 export function fmtTanggal(s) {
   const [y, m, d] = String(s || "").split("-").map(Number);
   return d ? `${d} ${BULAN[m - 1]} ${y}` : "";
 }
 
-/** Periode yang terakhir berakhir sebelum tanggal `tgl` (YYYY-MM-DD, WITA). */
-export function periodeSebelum(tgl) {
-  const [y, m] = String(tgl).split("-").map(Number);
-  const tw = Math.floor((m - 1) / 3) + 1;
-  return tw === 1 ? `${y - 1}-T4` : `${y}-T${tw - 1}`;
-}
-
-/** Periode yang sedang terbuka untuk diisi pada tanggal `tgl`, atau null. */
+/** Periode yang sedang terbuka untuk diisi pimpinan pada tanggal `tgl` (YYYY-MM-DD, WITA), atau null. */
 export function periodeTerbuka(tgl) {
-  const kode = periodeSebelum(tgl);
+  const kode = kodeTahun(tahunDari(tgl) - 1);
   const masa = masaIsi(kode);
-  return masa && tgl >= masa.buka && tgl <= masa.tutup ? { kode, label: labelPeriode(kode), ...masa } : null;
+  return tgl >= masa.buka && tgl <= masa.tutup ? { kode, label: labelPeriode(kode), ...masa } : null;
 }
-
 /** Masa isi berikutnya yang belum dibuka (untuk pesan "dibuka lagi tanggal …"). */
 export function masaBerikutnya(tgl) {
-  const [y, m] = String(tgl).split("-").map(Number);
-  const tw = Math.floor((m - 1) / 3) + 1;
-  const kode = `${y}-T${tw}`;
+  const kode = kodeTahun(tahunDari(tgl));
   return { kode, label: labelPeriode(kode), ...masaIsi(kode) };
 }
 
@@ -162,12 +162,5 @@ export function rekapPeriode(baris) {
   return { per, nilai, bagian, mutu: mutuIKM(nilai), responden: per.filter((p) => p.isi).length };
 }
 
-/**
- * Periode survei yang mewakili rentang tampilan Indikator Kinerja:
- * bulan → triwulan yang memuatnya; triwulan → dirinya; tahun → keempat triwulan.
- */
-export function periodeUntuk(jenis, acuan) {
-  const [y, m] = String(acuan).split("-").map(Number);
-  if (jenis === "tahun") return [1, 2, 3, 4].map((t) => `${y}-T${t}`);
-  return [`${y}-T${Math.floor((m - 1) / 3) + 1}`];
-}
+/** Periode survei untuk tampilan Indikator Kinerja: tahun yang memuat tanggal acuan. */
+export const periodeUntuk = (acuan) => kodeTahun(tahunDari(acuan));

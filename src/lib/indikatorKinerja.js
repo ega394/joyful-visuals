@@ -4,7 +4,7 @@
  * Kinerja: Meningkatnya kualitas pelayanan keprotokolan dan komunikasi pimpinan.
  *
  *  IKU 1  Nilai kepuasan pimpinan atas layanan keprotokolan & komunikasi
- *         pimpinan — survei triwulanan WK/WWK (tahap berikutnya).
+ *         pimpinan — survei tahunan WK/WWK (lib/surveiPimpinan.js).
  *  IKU 2  Persentase kegiatan pimpinan yang dilayani sesuai standar
  *         keprotokolan — Kasubbag Protokol. Dihitung di standarProtokol.js.
  *  IKU 3  Persentase layanan komunikasi pimpinan yang diselesaikan tepat
