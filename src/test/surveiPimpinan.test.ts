@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   BUTIR, KODE_BUTIR, periodeTerbuka, uraiPeriode, masaIsi, masaBerikutnya, periksaJawaban,
-  nilaiResponden, rataNilai, rekapPeriode, periodeUntuk, labelPeriode,
+  nilaiResponden, rataNilai, rekapPeriode, kategoriNilai, periodeUntuk, labelPeriode,
 } from "../lib/surveiPimpinan.js";
 
 const isi = (f: (i: number) => number) => Object.fromEntries(KODE_BUTIR.map((k, i) => [k, f(i)]));
@@ -65,6 +65,13 @@ describe("penghitungan nilai (contoh di pedoman)", () => {
     expect(r.per.find((p) => p.responden === "wakilwalikota")?.isi).toBe(false);
     expect(rekapPeriode([]).nilai).toBeNull();
     expect(rataNilai([null, null])).toBeNull();
+  });
+  it("kategori mengikuti pilihan jawaban: semua Baik → Baik", () => {
+    const semua = (v: number) => rekapPeriode([{ responden: "walikota", jawaban: isi(() => v) }]).mutu?.kinerja;
+    expect([4, 3, 2, 1].map(semua)).toEqual(["Sangat baik", "Baik", "Kurang baik", "Tidak baik"]);
+    expect([87.5, 87.49, 62.5, 62.49, 37.5, 37.49].map((n) => kategoriNilai(n)?.mutu)).toEqual(["A", "B", "B", "C", "C", "D"]);
+    expect(kategoriNilai(83.82)?.kinerja).toBe("Baik");
+    expect(kategoriNilai(null)).toBeNull();
   });
   it("butir bernilai 1–2 ditandai perlu tindak lanjut", () => {
     const r = rekapPeriode([{ responden: "walikota", jawaban: isi((i) => (i === 6 ? 2 : 4)) }]);

@@ -3,12 +3,11 @@
 // (scripts/survei-pimpinan-pdf.mjs), formulir di aplikasi, peladen
 // (api/_surveiPimpinan.mjs), dan kartu Indikator Kinerja.
 //
-// Butir diturunkan dari Perwali Tarakan 20/2026 Pasal 19 ayat (3); skala 1–4,
-// konversi ×25, dan mutu mengikuti PermenPAN-RB 14/2017. Responden: Wali Kota
+// Butir diturunkan dari Perwali Tarakan 20/2026 Pasal 19 ayat (3); skala 1–4
+// dan konversi ×25 mengacu PermenPAN-RB 14/2017, sedangkan kategori nilainya
+// ditetapkan sendiri (lihat kategoriNilai). Responden: Wali Kota
 // dan Wakil Wali Kota (sensus), sekali setahun. Nilai 0 = TM (tidak menilai)
 // dan tidak ikut dihitung.
-
-import { mutuIKM } from "./survei.js";
 
 export const TARGET = 90;
 export const BATAS_HARI = 15;          // terbuka tgl 1–15 Januari tahun berikutnya
@@ -125,6 +124,19 @@ export function periksaJawaban(jawaban, saran) {
   return null;
 }
 
+/**
+ * Kategori nilai: sama dengan pilihan jawaban yang paling dekat dengan
+ * rata-ratanya, sehingga jawaban "Baik" di semua butir (75) berkategori Baik.
+ * Penilaian mandiri; tabel PermenPAN-RB 14/2017 tetap dipakai survei ruangan.
+ */
+export const KATEGORI = [
+  { min: 87.5, maks: 100, mutu: "A", kinerja: "Sangat baik" },
+  { min: 62.5, maks: 87.49, mutu: "B", kinerja: "Baik" },
+  { min: 37.5, maks: 62.49, mutu: "C", kinerja: "Kurang baik" },
+  { min: 25, maks: 37.49, mutu: "D", kinerja: "Tidak baik" },
+];
+export const kategoriNilai = (nilai) => nilai == null ? null : KATEGORI.find((k) => nilai >= k.min) || KATEGORI[3];
+
 const bulat2 = (x) => Math.round(x * 100) / 100;
 
 /** Nilai satu responden (0–100) untuk butir `kode` (default semua); TM tidak dihitung. */
@@ -159,7 +171,7 @@ export function rekapPeriode(baris) {
   });
   const nilai = rataNilai(per.filter((p) => p.isi).map((p) => p.nilai));
   const bagian = Object.fromEntries(BAGIAN.map((g) => [g.kode, rataNilai(per.filter((p) => p.isi).map((p) => p.bagian[g.kode]))]));
-  return { per, nilai, bagian, mutu: mutuIKM(nilai), responden: per.filter((p) => p.isi).length };
+  return { per, nilai, bagian, mutu: kategoriNilai(nilai), responden: per.filter((p) => p.isi).length };
 }
 
 /** Periode survei untuk tampilan Indikator Kinerja: tahun yang memuat tanggal acuan. */

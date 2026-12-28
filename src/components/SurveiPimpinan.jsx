@@ -15,7 +15,7 @@
  */
 import React, { useEffect, useState } from "react";
 import {
-  BUTIR, BAGIAN, SKALA, SARAN, SARAN_MAKS, LABEL_RESPONDEN, RESPONDEN, periksaJawaban, fmtTanggal, labelPeriode,
+  BUTIR, BAGIAN, SKALA, SARAN, SARAN_MAKS, LABEL_RESPONDEN, RESPONDEN, periksaJawaban, fmtTanggal, labelPeriode, kategoriNilai,
 } from "../lib/surveiPimpinan.js";
 
 const NAVY = "#0A1628", GOLD = "#C9A84C", ABU = "#64748B", GARIS = "#E4EAF2";
@@ -205,14 +205,19 @@ export function RincianSurveiPimpinan({ periode, bolehInput, onInput }) {
     <div style={{ marginTop: 10, border: "1px solid " + GARIS, borderRadius: 10, padding: "9px 11px", background: "#FAFBFC" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
         <div style={{ fontSize: 12.5, fontWeight: 800, color: NAVY, flex: 1 }}>{labelPeriode(kode)}</div>
-        <div style={{ fontSize: 13, fontWeight: 800, color: r.nilai == null ? ABU : r.nilai >= 90 ? HIJAU : MERAH }}>{fmtNilai(r.nilai)}</div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: r.nilai == null ? ABU : NAVY }}>{fmtNilai(r.nilai)}{r.mutu ? ` · ${r.mutu.kinerja}` : ""}</div>
       </div>
       {menunggu && r.responden < RESPONDEN.length && <div style={{ fontSize: 11.5, color: ABU, marginTop: 2 }}>Formulir di akun Pimpinan dibuka {fmtTanggal(masa.buka)} s.d. {fmtTanggal(masa.tutup)}</div>}
       {dibuka && r.per.map((p) => (
         <div key={p.responden} style={{ fontSize: 11.5, color: "#334155", marginTop: 4, lineHeight: 1.5 }}>
           <b>{LABEL_RESPONDEN[p.responden]}:</b>{" "}
           {p.isi
-            ? <>{fmtNilai(p.nilai)} ({p.n} butir dinilai) · A {fmtNilai(p.bagian.A)} · B {fmtNilai(p.bagian.B)} · C {fmtNilai(p.bagian.C)}</>
+            ? <>{fmtNilai(p.nilai)} · <b>{kategoriNilai(p.nilai)?.kinerja}</b> ({p.n} butir dinilai)
+              {BAGIAN.map((g) => (
+                <span key={g.kode} style={{ display: "block", paddingLeft: 10 }}>
+                  {g.kode}. {g.nama}: {p.bagian[g.kode] == null ? "tidak dinilai" : `${fmtNilai(p.bagian[g.kode])} · ${kategoriNilai(p.bagian[g.kode]).kinerja}`}
+                </span>
+              ))}</>
             : <span style={{ color: KUNING }}>belum mengisi</span>}
           {bolehInput && !p.isi && <button type="button" onClick={() => onInput(kode, p.responden)}
             style={{ display: "block", margin: "6px 0 4px", minHeight: 38, padding: "7px 14px", borderRadius: 9, border: "1px solid #CBD5E1", background: "white", color: NAVY, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>Masukkan kuesioner cetak</button>}
