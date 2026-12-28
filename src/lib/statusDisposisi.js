@@ -133,6 +133,12 @@ export function useJawabanBaru(events, pim, sejak) {
   return useSyncExternalStore((f) => { pendengar.add(f); return () => pendengar.delete(f); }, hitung, hitung);
 }
 
+/** Banyaknya acara yang pejabat penggantinya memberi keterangan, sehingga perlu keputusan lagi. */
+export function useJumlahKeterangan(events, pim) {
+  const hitung = () => (pim ? jawabanDisposisi(events, pim).filter((j) => j.jawaban !== "hadir").length : 0);
+  return useSyncExternalStore((f) => { pendengar.add(f); return () => pendengar.delete(f); }, hitung, hitung);
+}
+
 /** Tautan konfirmasi untuk WA yang diteruskan manual oleh Sespri ("" bila belum tersedia). */
 export async function ambilTautanKonfirmasi(id, pim, ke) {
   try {

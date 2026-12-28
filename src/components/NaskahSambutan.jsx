@@ -282,6 +282,17 @@ export function TombolNaskah({ ev, varian = "baris", showT, gelap = false, jarak
     );
   }
 
+  // Kartu pimpinan: tautan teks di bawah status kehadiran.
+  if (varian === "teks") {
+    return bungkus(
+      <>
+        <button type="button" onClick={klik} aria-label="Buka naskah sambutan"
+          style={{ display: "block", minHeight: 44, margin: "-6px 0 -12px -8px", padding: "0 8px", border: "none", background: "none", color: "#5B21B6", cursor: "pointer", fontFamily: "inherit", fontSize: 14, fontWeight: 700 }}>📄 Baca sambutan</button>
+        {pembaca}
+      </>
+    );
+  }
+
   const keterangan = tahap ? LABEL_STATUS[tahap] : st === STATUS.SAH ? "✓ Disahkan" : "PDF";
   return bungkus(
     <>

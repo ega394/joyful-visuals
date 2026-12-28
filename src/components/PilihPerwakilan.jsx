@@ -216,9 +216,10 @@ export function BarisJawabanWakil({ ev, sisi, gelap = false, gaya }) {
  * Belum ada status: tiga tombol. Sudah ada: lencana + tombol Ubah. "Ubah" hanya
  * membuka pilihan; jawaban lama tetap berlaku sampai yang baru dipilih.
  *   sisi   : "wk" | "wwk"         oleh : nilai statusXX_by ("walikota" | "ajudan" | ...)
+ *   hanyaPerlu : tanpa lencana dan tombol Ubah (kartu ringkas pimpinan; "Ubah" ada di rinciannya)
  *   saya   : lencana "Saya hadir" dan jawaban pejabat yang mewakili (akun pimpinan sendiri)
  */
-export function KonfirmasiKehadiran({ ev, sisi, oleh, upd, showT, gelap = false, saya = false, pesan = "" }) {
+export function KonfirmasiKehadiran({ ev, sisi, oleh, upd, showT, gelap = false, saya = false, hanyaPerlu = false, pesan = "" }) {
   const [lembar, setLembar] = useState(false);
   const [ubah, setUbah] = useState(false);
   const [tarik, setTarik] = useState(false);
@@ -251,7 +252,7 @@ export function KonfirmasiKehadiran({ ev, sisi, oleh, upd, showT, gelap = false,
       : st === "tidak_hadir" ? { bg: "#FEF2F2", bd: "#FCA5A5", c: "#B91C1C", i: "✕", t: "Tidak hadir" }
       : { bg: "#F5F3FF", bd: "#C4B5FD", c: "#5B21B6", i: "↪", t: "Diwakilkan" };
     return (<>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      {!hanyaPerlu && <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 14,
           background: gelap ? "rgba(255,255,255,0.08)" : w.bg, border: "1.5px solid " + w.bd }}>
           <span style={{ fontSize: 18, fontWeight: 900, color: gelap ? w.bd : w.c, flexShrink: 0 }}>{w.i}</span>
@@ -269,9 +270,9 @@ export function KonfirmasiKehadiran({ ev, sisi, oleh, upd, showT, gelap = false,
             background: gelap ? "rgba(255,255,255,0.12)" : "#F1F5F9", color: gelap ? "white" : "#475569" }}>
           Ubah
         </button>
-      </div>
+      </div>}
       {jw && (
-        <div id={jw.lain ? "wakil-" + ev.id : undefined} style={{ marginTop: 8, padding: "10px 14px", borderRadius: 12, background: jw.bg, border: "1.5px solid " + jw.bd, color: jw.c, fontSize: 14, fontWeight: 700, lineHeight: 1.45 }}>
+        <div style={{ marginTop: hanyaPerlu ? 0 : 8, padding: "10px 14px", borderRadius: 12, background: jw.bg, border: "1.5px solid " + jw.bd, color: jw.c, fontSize: 14, fontWeight: 700, lineHeight: 1.45 }}>
           {jw.teks}
           {jw.lain && (
             <button type="button" onClick={(e) => { e.stopPropagation(); setLembar(true); }}
