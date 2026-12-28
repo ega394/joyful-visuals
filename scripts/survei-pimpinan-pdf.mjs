@@ -11,12 +11,12 @@
  *
  * Butir pertanyaan diturunkan dari fungsi Subbagian Protokol, Komunikasi dan
  * Dokumentasi Pimpinan (Perwali Tarakan 20/2026 Pasal 19 ayat (3)); skala,
- * konversi nilai, dan mutu mengikuti PermenPAN-RB 14/2017.
+ * konversi nilai mengacu PermenPAN-RB 14/2017, kategori nilai ditetapkan sendiri.
  */
 import { readFileSync, mkdirSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
-import { BUTIR, BAGIAN as BAGIAN_SURVEI, SARAN, BATAS_HARI, TARGET } from "../src/lib/surveiPimpinan.js";
+import { BUTIR, BAGIAN as BAGIAN_SURVEI, SARAN, BATAS_HARI, TARGET, KATEGORI } from "../src/lib/surveiPimpinan.js";
 
 const UNIT = "BAGIAN UMUM";
 const SUBUNIT = "Subbagian Protokol, Komunikasi dan Dokumentasi Pimpinan";
@@ -96,6 +96,8 @@ Seluruh masukan akan ditindaklanjuti dan hasilnya dilaporkan kembali kepada Bapa
 <div class="ttd">Tarakan, ........................................<br>Responden,<div class="ruang"></div>( ................................................... )</div>`;
 }
 
+const dua = (n) => n.toFixed(2).replace(".", ",");
+
 // ── Pedoman internal ──────────────────────────────────────────────
 function pedoman() {
   let no = 0;
@@ -123,8 +125,8 @@ masukan langsung dari Wali Kota dan Wakil Wali Kota sebagai penerima utama layan
 <h2>B. Dasar Hukum</h2>
 <ol>${dasar}</ol>
 <p class="kecil">Tidak ada peraturan yang secara khusus mengatur survei kepuasan pimpinan. Karena itu butir pertanyaan
-diturunkan dari fungsi Subbagian dalam Perwali 20/2026 Pasal 19 ayat (3), sedangkan skala, konversi nilai, dan mutu
-mengikuti PermenPAN-RB 14/2017 agar hasilnya terukur dan dapat dibandingkan. Hasil survei ini adalah ukuran kinerja
+diturunkan dari fungsi Subbagian dalam Perwali 20/2026 Pasal 19 ayat (3), sedangkan skala dan konversi nilai
+mengacu PermenPAN-RB 14/2017 agar hasilnya terukur dan dapat dibandingkan. Kategori nilai ditetapkan sendiri (huruf F). Hasil survei ini adalah ukuran kinerja
 internal (SAKIP), <b>bukan</b> Indeks Kepuasan Masyarakat yang wajib diumumkan kepada publik.</p>
 
 <h2>C. Responden, Periode, dan Pelaksanaan</h2>
@@ -167,14 +169,13 @@ C (petugas dan sarana), dengan rumus yang sama.</li>
 
 <h2>F. Mutu dan Target</h2>
 <table class="kecil" style="width:70%">
-<thead><tr><th>Nilai</th><th>Mutu</th><th>Kinerja</th></tr></thead>
+<thead><tr><th>Nilai</th><th>Mutu</th><th>Kategori</th></tr></thead>
 <tbody>
-<tr><td class="c">88,31 – 100,00</td><td class="c">A</td><td>Sangat baik</td></tr>
-<tr><td class="c">76,61 – 88,30</td><td class="c">B</td><td>Baik</td></tr>
-<tr><td class="c">65,00 – 76,60</td><td class="c">C</td><td>Kurang baik</td></tr>
-<tr><td class="c">25,00 – 64,99</td><td class="c">D</td><td>Tidak baik</td></tr>
+${KATEGORI.map((k) => `<tr><td class="c">${dua(k.min)} – ${dua(k.maks)}</td><td class="c">${k.mutu}</td><td>${k.kinerja}</td></tr>`).join("")}
 </tbody></table>
-<p style="margin-top:2mm">Target IKU 1: <b>${TARGET}</b> (keputusan Kepala Bagian, 22 Oktober 2026).</p>
+<p style="margin-top:2mm">Kategori mengikuti pilihan jawaban yang paling dekat dengan rata-ratanya, sehingga jawaban
+"Baik" pada semua butir (75,00) berkategori <b>Baik</b>. Kategori ini ditetapkan sendiri karena survei ini penilaian mandiri.</p>
+<p>Target IKU 1: <b>${TARGET}</b> (keputusan Kepala Bagian, 22 Oktober 2026).</p>
 
 <h2>G. Tindak Lanjut</h2>
 <ol>
