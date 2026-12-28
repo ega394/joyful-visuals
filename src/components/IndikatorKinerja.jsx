@@ -262,7 +262,7 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
             </div>
             <FormulirSurvei ambil={ambil} isMobile={isMobile}
               judul={`Masukkan kuesioner cetak — ${LABEL_RESPONDEN[inputCetak.responden]}, ${labelPeriode(inputCetak.periode)}`}
-              sub="Salin jawaban persis seperti pada lembar kuesioner yang ditandai Pimpinan. Lembar aslinya diarsipkan sebagai bukti dukung."
+              sub="Salin jawaban persis seperti pada lembar kuesioner yang ditandai Pimpinan. Sesudah disimpan, lembar aslinya dapat diunggah sebagai bukti dukung."
               ekstra={inputCetak} tombol="Simpan jawaban"
               onTerkirim={() => { setInputCetak(null); setMuatSp((n) => n + 1); }} />
           </div>
@@ -284,14 +284,14 @@ export default function IndikatorKinerja({ events, user, isMobile, allUsers, amb
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit,minmax(280px,1fr))", gap: 12, marginBottom: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0,1fr)" : "repeat(auto-fit,minmax(280px,1fr))", gap: 12, marginBottom: 16 }}>
         {lihat1 && (
           <KartuIndikator no="1" judul="Nilai kepuasan pimpinan atas layanan keprotokolan dan komunikasi pimpinan"
             pj={samaPeran(role, "kasubbag_komdokpim") && role === "kasubbag_protokol" ? "Kabag" : role === "kasubbag_protokol" ? "Kabag · aspek keprotokolan" : role === "kasubbag_komdokpim" ? "Kabag · aspek komunikasi" : "Kabag"}
             satuan="" nilai={iku1.r.nilai}
             ket={sp?.galat ? sp.galat
               : `Survei 17 butir yang diisi Wali Kota dan Wakil Wali Kota sekali setahun (skala 1–4 × 25). Yang tampil adalah nilai ${labelPeriode(iku1.kode)}.`}>
-            {!sp?.galat && <RincianSurveiPimpinan periode={iku1} bolehInput={!!sp?.bolehInput}
+            {!sp?.galat && <RincianSurveiPimpinan ambil={ambil} periode={iku1} bolehInput={!!sp?.bolehInput}
               onInput={(periode, responden) => setInputCetak({ periode, responden })} />}
           </KartuIndikator>
         )}

@@ -48,7 +48,17 @@ export function buatBasis(tabel, { url = "https://contoh.supabase.co", kunciLaya
     if (h.get("apikey") !== kunciLayanan) return jawab({ message: "permission denied" }, 401);
     if (u.pathname.startsWith("/storage/v1/object/upload/sign/"))
       return jawab({ url: u.pathname.replace("/storage/v1", "") + "?token=unggah" });
-    if (u.pathname.startsWith("/storage/v1/object/list/")) return jawab([]);
+    if (u.pathname.startsWith("/storage/v1/object/list/")) {
+      const awal = "/storage/v1/object/upload/sign/" + u.pathname.split("/").pop() + "/" + (JSON.parse(o.body || "{}").prefix || "").replace(/\/$/, "") + "/";
+      return jawab([...st.berkas].filter(([j, x]) => x === "PUT" && j.startsWith(awal) && !j.slice(awal.length).includes("/"))
+        .map(([j]) => ({ id: j, name: j.slice(awal.length), metadata: { size: 1000 } })).sort((a, b) => (a.name > b.name ? 1 : -1)));
+    }
+    if (m === "POST" && u.pathname.startsWith("/storage/v1/object/sign/"))
+      return jawab(JSON.parse(o.body).paths.map((path) => ({ path, error: null, signedURL: "/object/sign/" + u.pathname.split("/").pop() + "/" + path + "?token=baca" })));
+    if (m === "DELETE" && o.body && u.pathname.split("/").length === 5) { // hapus beberapa: { prefixes }
+      for (const p of JSON.parse(o.body).prefixes) { st.berkas.delete("/storage/v1/object/upload/sign/" + u.pathname.split("/").pop() + "/" + p); }
+      return jawab([]);
+    }
     if (u.pathname.startsWith("/storage/")) { st.berkas.set(u.pathname, m); return jawab({}); }
 
     const nama = u.pathname.split("/").pop(), pk = KUNCI[nama] || "id";

@@ -9,6 +9,14 @@
 //            { periode, responden } sejak 1 Desember tahun yang dinilai;
 //            tidak menimpa isian yang dikirim pimpinan sendiri
 //   GET  ?op=survei_pimpinan_hasil&tahun= → rekap (Kabag, Kasubbag, superadmin; termasuk PLH)
+//   GET  ?op=survei_pimpinan_lembar&periode=&responden= → pindaian lembar asli dengan
+//          tautan baca berlaku 1 jam (peran sama dengan rekap)
+//   POST ?op=survei_pimpinan_lembar       → tautan unggah satu berkas (Kabag/PLH/superadmin)
+//   DELETE ?op=survei_pimpinan_lembar&…&nama= → hapus satu berkas (Kabag/PLH/superadmin)
+//
+// Lembar memuat tanda tangan dan nilai yang tertutup, jadi disimpan di bucket
+// PRIVAT `aset-ttd` (migrasi 2026-11-18) di bawah survei-pimpinan/, bukan di
+// bucket undangan yang berkasnya dapat dibuka siapa pun yang memegang alamatnya.
 //
 // Yang diakui sebagai responden hanya pemilik akun berperan walikota /
 // wakilwalikota (peran asli, bukan PLH), karena IKU 1 menilai kepuasan
@@ -16,8 +24,9 @@
 
 import { punyaPeran, hariIniWita } from "../src/lib/plh.js";
 import {
-  RESPONDEN, KODE_BUTIR, SARAN, periksaJawaban, periodeTerbuka, masaBerikutnya, masaIsi, uraiPeriode, labelPeriode, kodeTahun, fmtTanggal,
+  RESPONDEN, KODE_BUTIR, SARAN, periksaJawaban, periodeTerbuka, masaBerikutnya, masaIsi, uraiPeriode, labelPeriode, kodeTahun, fmtTanggal, periksaLembar, LEMBAR_MAKS,
 } from "../src/lib/surveiPimpinan.js";
+import crypto from "node:crypto";
 import basis from "./_basis.js";
 const { fetchDB } = basis;
 
@@ -62,6 +71,75 @@ async function simpan({ periode, responden, jawaban, saran, sumber, username, di
     body: JSON.stringify({ periode, responden, jawaban, saran, sumber, username, diinput_oleh }),
   });
   return r?.[0];
+}
+
+// ── Pindaian lembar asli ──────────────────────────────────────────
+const BUCKET = "aset-ttd", BACA_DETIK = 3600;
+const folderLembar = (periode, responden) => `survei-pimpinan/${uraiPeriode(periode).tahun}/${responden}`;
+const NAMA_LEMBAR = /^\d{13}-[0-9a-f]{6}_[\w.-]{1,90}$/;
+async function simpanan(jalur, isi, method = "POST") {
+  const r = await fetchDB(`${SUPA_URL}/storage/v1/${jalur}`, { method, headers: H(), body: JSON.stringify(isi) });
+  const d = await r.json().catch(() => null);
+  if (r.ok) return d;
+  const pesan = `${r.status} ${JSON.stringify(d).slice(0, 200)}`;
+  throw Object.assign(new Error("penyimpanan: " + pesan), { tanpaBucket: /bucket not found/i.test(pesan) });
+}
+async function daftarLembar(folder) {
+  const d = await simpanan(`object/list/${BUCKET}`, { prefix: folder, limit: 100, offset: 0, sortBy: { column: "name", order: "asc" } });
+  return (d || []).filter((x) => NAMA_LEMBAR.test(x.name));
+}
+async function catat(u, action, target) {
+  try { await sb("audit_log", { method: "POST", body: JSON.stringify({ actor: u.username, action, target }) }); }
+  catch (e) { console.error("[survei_pimpinan] audit:", e?.message || e); }
+}
+
+async function tanganiLembar(req, res, u, lengkap) {
+  const bolehUbah = u.role === "superadmin" || punyaPeran(lengkap, "kabag");
+  if (!bolehUbah && !PERAN_HASIL.some((p) => punyaPeran(lengkap, p))) return res.status(403).json({ error: "Tidak berwenang." });
+  const asal = req.method === "POST" ? req.body || {} : req.query;
+  const periode = String(asal.periode || ""), responden = String(asal.responden || "");
+  if (!uraiPeriode(periode) || !RESPONDEN.includes(responden)) return res.status(400).json({ error: "Periode atau responden tidak sah." });
+  const folder = folderLembar(periode, responden);
+  try {
+    if (req.method === "GET") {
+      const ada = await daftarLembar(folder);
+      const tautan = ada.length ? await simpanan(`object/sign/${BUCKET}`, { expiresIn: BACA_DETIK, paths: ada.map((x) => `${folder}/${x.name}`) }) : [];
+      return res.status(200).json({
+        berkas: ada.map((x) => {
+          const t = (tautan || []).find((y) => y.path === `${folder}/${x.name}`)?.signedURL;
+          return { nama: x.name, judul: x.name.replace(/^[^_]*_/, ""), ukuran: x.metadata?.size ?? null, url: t ? `${SUPA_URL}/storage/v1${t}` : null };
+        }),
+        berlaku_ms: BACA_DETIK * 1000, bolehUbah,
+      });
+    }
+    if (!bolehUbah) return res.status(403).json({ error: "Hanya Kabag yang dapat mengunggah atau menghapus lembar survei." });
+    if (req.method === "POST") {
+      const salah = periksaLembar({ jenis: asal.jenis, ukuran: asal.ukuran });
+      if (salah) return res.status(400).json({ error: salah });
+      if (!(await sb(`survei_pimpinan?periode=eq.${periode}&responden=eq.${responden}&select=responden`))?.length)
+        return res.status(409).json({ error: "Masukkan jawaban kuesionernya lebih dahulu." });
+      if ((await daftarLembar(folder)).length >= LEMBAR_MAKS)
+        return res.status(409).json({ error: `Paling banyak ${LEMBAR_MAKS} berkas. Hapus salah satu lebih dahulu.` });
+      const akhiran = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png" }[asal.jenis];
+      const pokok = String(asal.nama || "").replace(/\.[^.]*$/, "").replace(/[^a-zA-Z0-9-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 70) || "lembar";
+      const nama = `${Date.now()}-${crypto.randomBytes(3).toString("hex")}_${pokok}.${akhiran}`;
+      const d = await simpanan(`object/upload/sign/${BUCKET}/${folder}/${nama}`, {});
+      if (!d?.url) throw new Error("penyimpanan: tautan unggah kosong");
+      await catat(u, "survei_pimpinan.lembar_unggah", `${periode}/${responden}/${nama}`);
+      return res.status(200).json({ upload_url: `${SUPA_URL}/storage/v1${d.url}`, nama });
+    }
+    if (req.method === "DELETE") {
+      const nama = String(asal.nama || "");
+      if (!NAMA_LEMBAR.test(nama)) return res.status(400).json({ error: "Berkas tidak dikenal." });
+      await simpanan(`object/${BUCKET}`, { prefixes: [`${folder}/${nama}`] }, "DELETE");
+      await catat(u, "survei_pimpinan.lembar_hapus", `${periode}/${responden}/${nama}`);
+      return res.status(200).json({ ok: true });
+    }
+  } catch (e) {
+    if (e?.tanpaBucket) return res.status(503).json({ error: "Tempat berkas privat belum ada — jalankan migrasi 2026-11-18_aset_ttd_privat.sql." });
+    throw e;
+  }
+  return res.status(405).json({ error: "Method not allowed" });
 }
 
 /** Responden yang sudah mengisi untuk `periode`; null bila tabel belum ada/gagal dibaca. */
@@ -116,6 +194,11 @@ export async function tanganiSurveiPimpinan(req, res, { verifySession }) {
         return res.status(409).json({ error: "Pimpinan sudah mengisi sendiri melalui aplikasi; isiannya tidak ditimpa." });
       const baris = await simpan({ periode, responden, jawaban, saran, sumber: "cetak", username: null, diinput_oleh: u.username });
       return res.status(200).json({ ok: true, isian: baris });
+    }
+
+    if (query.op === "survei_pimpinan_lembar") {
+      const lengkap = (await sb(`users?username=eq.${encodeURIComponent(u.username)}&select=role,plh_untuk,plh_mulai,plh_selesai`))?.[0] || u;
+      return await tanganiLembar(req, res, u, lengkap);
     }
 
     if (query.op === "survei_pimpinan_hasil" && method === "GET") {

@@ -89,12 +89,18 @@ export const ambilPengguna = async (user) => (await (user ? mintaSebagai(user, "
 /** Unggah berkas: peladen memberi tautan untuk satu jalur, berkasnya dikirim langsung ke penyimpanan. */
 export async function unggahBerkas(bucket, folder, file, nama) {
   const d = await mintaPeladen("data_unggah", { isi: { bucket, folder: String(folder), nama, jenis: file.type || "application/octet-stream", ukuran: file.size } });
+  await kirimKeTautan(d.upload_url, file, nama);
+  return d.public_url;
+}
+/** Kirim berkas ke tautan unggah sekali pakai dari peladen. */
+export async function kirimKeTautan(tautan, file, nama) {
   const fd = new FormData();
   fd.append("cacheControl", "3600");
   fd.append("", file, nama);
-  const r = await fetch(d.upload_url, { method: "PUT", headers: { "x-upsert": "false" }, body: fd });
+  let r;
+  try { r = await fetch(tautan, { method: "PUT", headers: { "x-upsert": "false" }, body: fd }); }
+  catch { throw new Error("Berkas belum terkirim. Periksa sambungan internet, lalu coba lagi."); }
   if (!r.ok) throw new Error("Unggah berkas gagal (HTTP " + r.status + ")");
-  return d.public_url;
 }
 export async function hapusBerkas(bucket, url) {
   const m = String(url || "").match(/\/object\/public\/[^/]+\/([^?#]+)/);
