@@ -66,6 +66,8 @@ Pesan memuat tautan konfirmasi pribadi. Tautan:
 5. tidak berlaku lagi bila kegiatan dibatalkan, sudah lewat, atau penunjukan diganti.
 
 Jawaban diberitahukan di aplikasi kepada Sespri dan kepada pimpinan yang mendisposisi.
+Bila Wakil Wali Kota menunjuk pejabat atas disposisi Wali Kota, Wali Kota ikut diberi tahu.
+Halaman konfirmasi menyebutkan akun pimpinan yang memantau jawaban.
 Kesediaan hadir yang masuk pukul 21.00–06.00 tidak dibunyikan bagi pimpinan.
 
 Jawaban pejabat hanya sah bila lebih baru daripada pembatalan terakhir kepadanya.
