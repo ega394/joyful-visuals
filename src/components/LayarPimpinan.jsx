@@ -40,7 +40,7 @@ function StatusKartu({ ev, sisi, milik, perlu, lewat, hadirOleh, status }) {
 function StatusWawali({ ev, sisi }) {
   if (sisi !== "wk" || ev.delegasiKeWWK || !ev.statusWWK || !(ev.untukPimpinan || []).includes("wakilwalikota")) return null;
   const t = labelKeadaan(keadaanKehadiran(ev, "wwk"));
-  return <Status warna="#475569" tebal={600}>Wakil Wali Kota: {t.charAt(0).toLowerCase() + t.slice(1)}</Status>;
+  return <Status warna="#475569" tebal={600}>Wakil Wali Kota juga diundang: {t.charAt(0).toLowerCase() + t.slice(1)}</Status>;
 }
 
 /**
