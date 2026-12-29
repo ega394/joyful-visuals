@@ -1,5 +1,5 @@
 import React from "react";
-import { susunPeriode, uraiPeriode, periksaRentang, teksBot, csvBot, ROLE_LABEL, labelBulan, tanggalPanjang, namaHari, supervisiMilik, rapikanAcara, sudahTerlaksana } from "./lib/kinerjaHarian.js";
+import { susunPeriode, uraiPeriode, periksaRentang, teksBot, csvBot, ROLE_LABEL, labelBulan, tanggalPanjang, namaHari, supervisiMilik, PERAN_SUPERVISI, rapikanAcara, sudahTerlaksana } from "./lib/kinerjaHarian.js";
 import { rentangPeriode } from "./lib/indikatorKinerja.js";
 import { samaPeran } from "./lib/plh.js";
 import { sesiFetch } from "./roomAuth";
@@ -220,6 +220,7 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
   }, []);
 
   const pegawai = daftar.find(p => p.username === siapa) || daftar[0];
+  const pejabat = PERAN_SUPERVISI.includes(role);
   const { dari, sampai } = jenis === "rentang" ? rentang
     : jenis === "triwulan" ? rentangPeriode("triwulan", tw)
     : /^\d{4}-\d{2}$/.test(bulan) ? rentangPeriode("bulan", bulan + "-01") : { dari: "", sampai: "" };
@@ -319,7 +320,7 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
         {galat && <div role="alert" style={{ marginTop: 10, fontSize: 13, fontWeight: 700, color: "#B45309" }}>{jenis === "bulan" ? "Pilih bulannya dulu." : galat}</div>}
       </div>
 
-      {upd && pegawai && user && pegawai.username === user.username && !galat && (
+      {pejabat && upd && pegawai && user && pegawai.username === user.username && !galat && (
         <DaftarSupervisi events={events} user={user} dari={dari} sampai={sampai} periode={periode} upd={upd} isMobile={isMobile}
           kartu={kartu} label={label} masukan={masukan} tombol={tombol} />
       )}
@@ -434,7 +435,7 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
         </>
       )}
       <div style={{ fontSize: 12, color: "#94A3B8", textAlign: "center", margin: "6px 0 18px" }}>
-        Jam aktivitas di aplikasi diambil dari waktu tombol ditekan (Wita). Jam kegiatan lapangan dari jadwal acara, atau dari jam tiba yang Anda catat pada supervisi lapangan{" "}
+        Jam aktivitas di aplikasi diambil dari waktu tombol ditekan (Wita). Jam kegiatan lapangan dari jadwal acara{pejabat ? ", atau dari jam tiba yang Anda catat pada supervisi lapangan" : ""}{" "}
         <span style={{ color: GOLD }}>·</span> agenda yang dibatalkan tidak dihitung.
       </div>
     </div>
