@@ -50,7 +50,7 @@ export default function KonfirmasiPage() {
   const kecil = { fontSize: 12.5, color: "#64748B", wordBreak: "break-word" };
   const tombol = { width: "100%", padding: "14px 16px", borderRadius: 12, fontSize: 16, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" };
   const j = d && d.jawaban;
-  const akun = d && "akun " + (d.dipantau || d.mewakili) + " Tarakan";
+  const akun = d && "akun " + (d.penerima || d.mewakili) + " Tarakan";
 
   return (
     <div style={{ minHeight: "100vh", background: "#F1F5F9", fontFamily: "var(--font-sans, system-ui, sans-serif)", color: "#0F172A" }}>
@@ -85,14 +85,14 @@ export default function KonfirmasiPage() {
             {j.jawaban === "hadir" ? "✅ Terima kasih, kehadiran Bapak/Ibu tercatat." : "📝 Keterangan Bapak/Ibu tercatat."}
           </div>
           {j.keterangan && <div style={{ marginTop: 8, fontSize: 14, color: "#334155", lineHeight: 1.5 }}>“{j.keterangan}”</div>}
-          <div style={{ marginTop: 8, fontSize: 12.5, color: "#64748B" }}>{jamWita(j.waktu)} · diteruskan kepada Sespri {d.mewakili} dan dipantau langsung oleh {akun}.</div>
+          <div style={{ marginTop: 8, fontSize: 12.5, color: "#64748B" }}>{jamWita(j.waktu)} · sudah tersampaikan ke {akun} dan Sespri {d.mewakili}.</div>
           <button onClick={() => setUbah(true)} style={{ ...tombol, marginTop: 14, fontSize: 14, padding: "11px 14px", border: "1.5px solid #CBD5E1", background: "white", color: "#334155" }}>Ubah jawaban</button>
         </div>}
 
         {d && d.berlaku && (!j || ubah) && <div style={{ ...kartu, display: "grid", gap: 10 }}>
           <div style={{ fontSize: 15, fontWeight: 800 }}>Mohon konfirmasi kehadiran Bapak/Ibu</div>
-          <div style={{ padding: "10px 12px", borderRadius: 12, background: "#EFF6FF", border: "1px solid #BFDBFE", color: "#1E3A8A", fontSize: 14, lineHeight: 1.5 }}>
-            Konfirmasi kehadiran atau keterangan yang Bapak/Ibu sampaikan dipantau langsung oleh <b>{akun}</b>.
+          <div style={{ color: "#334155", fontSize: 14, lineHeight: 1.55, marginBottom: 4 }}>
+            Jawaban Bapak/Ibu langsung terkonfirmasi dan dapat dilihat di <b>{akun}</b>, sehingga kehadiran pada acara ini dapat dipastikan lebih awal. Bila berhalangan, silakan sampaikan keterangannya.
           </div>
           <button disabled={sibuk} onClick={() => kirim("hadir")} style={{ ...tombol, border: "none", background: "#16A34A", color: "white", opacity: sibuk ? 0.6 : 1 }}>✅ Ya, saya hadir</button>
           {mode !== "lain"

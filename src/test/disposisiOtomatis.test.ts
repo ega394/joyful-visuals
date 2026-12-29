@@ -265,7 +265,7 @@ describe("konfirmasi kehadiran lewat tautan", () => {
     const r1 = res();
     await cjs.tanganiDisposisi({ method: "GET", query: { op: "konfirmasi_disposisi", t: tk }, headers: {} }, r1);
     expect(r1.kode).toBe(200);
-    expect(r1.isi).toMatchObject({ berlaku: true, sebutan: "Asisten I", nama: "Dr. Fulan", mewakili: "Wali Kota", dipantau: "Wali Kota", jawaban: null });
+    expect(r1.isi).toMatchObject({ berlaku: true, sebutan: "Asisten I", nama: "Dr. Fulan", mewakili: "Wali Kota", penerima: "Wali Kota", jawaban: null });
     expect(r1.isi).not.toHaveProperty("ev");
     expect(ditulis).toHaveLength(0);
     const r2 = res();
@@ -303,7 +303,7 @@ describe("konfirmasi kehadiran lewat tautan", () => {
       tiruDB({ ...EV, statusWWK: "diwakilkan", perwakilanWWK: "Asisten I", timeline: [t("wwk_diwakilkan", pada(0), { note: "Asisten I" })], ...x });
       const r = res();
       await cjs.tanganiDisposisi({ method: "GET", query: { op: "konfirmasi_disposisi", t: tokenDari(cjs.tautanKonfirmasi(7, "wwk", "Asisten I")) }, headers: {} }, r);
-      return r.isi!.dipantau;
+      return r.isi!.penerima;
     };
     expect(await buka({ statusWK: "diwakilkan", delegasiKeWWK: true })).toBe("Wali Kota dan Wakil Wali Kota");
     expect(await buka({ statusWK: null, delegasiKeWWK: false, untukPimpinan: ["wakilwalikota"] })).toBe("Wakil Wali Kota");

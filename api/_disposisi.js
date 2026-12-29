@@ -818,7 +818,7 @@ async function keadaanKonfirmasi(tk) {
   ]);
   const kabar = [...kabarDariLog(log, ev.id, tk.pim), ...kabarDariJejak(ev, tk.pim)];
   const b = buku.find((x) => x.kunci === normalSebutan(wakil));
-  return { ...dasar, sebutan: wakil, nama: (b && b.nama) || "", berlaku: true, dipantau: pemantauJawaban(ev, tk.pim), berkas: berkasKonfirmasi(ev),
+  return { ...dasar, sebutan: wakil, nama: (b && b.nama) || "", berlaku: true, penerima: penerimaJawaban(ev, tk.pim), berkas: berkasKonfirmasi(ev),
     jawaban: jawabanPejabat(jaw, ev.id, tk.pim, wakil, kabar) };
 }
 
@@ -826,7 +826,7 @@ const PIMPINAN = { wk: "walikota", wwk: "wakilwalikota" };
 /** Acara Wali Kota yang didisposisikan ke Wakil Wali Kota, lalu diwakilkan lagi ke pejabat. */
 const dariWaliKota = (ev, pim) => pim === "wwk" && !!ev.delegasiKeWWK && ev.statusWK === "diwakilkan";
 /** Pimpinan yang melihat jawaban pejabat di akunnya; sama dengan penerima kabarParaPimpinan. */
-const pemantauJawaban = (ev, pim) => (dariWaliKota(ev, pim) ? ["wk", "wwk"] : [pim]).map((p) => LABEL_PIMPINAN[p]).join(" dan ");
+const penerimaJawaban = (ev, pim) => (dariWaliKota(ev, pim) ? ["wk", "wwk"] : [pim]).map((p) => LABEL_PIMPINAN[p]).join(" dan ");
 /**
  * Notifikasi jawaban pejabat bagi pimpinan. Kesediaan hadir yang masuk pukul
  * 21.00-06.00 WITA tidak dibunyikan (null); tetap tampil di lonceng dan kartu.
