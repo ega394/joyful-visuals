@@ -1,5 +1,6 @@
 import React from "react";
 import { susunPeriode, uraiPeriode, periksaRentang, teksBot, csvBot, ROLE_LABEL, labelBulan, tanggalPanjang, namaHari, supervisiMilik, PERAN_SUPERVISI, rapikanAcara, sudahTerlaksana } from "./lib/kinerjaHarian.js";
+import { berkasExcelBot } from "./lib/excelBot.js";
 import { rentangPeriode } from "./lib/indikatorKinerja.js";
 import { samaPeran } from "./lib/plh.js";
 import { sesiFetch } from "./roomAuth";
@@ -231,6 +232,7 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
     return susunPeriode({ jadwal: events || [], pegawai, dari, sampai, opsi: { ringkas, laporanBulanan: laporan, arsip: arsip || {} } });
   }, [events, pegawai, dari, sampai, galat, ringkas, laporan, arsip]);
   React.useEffect(() => { setSemuaBaris(false); }, [dari, sampai, siapa]);
+  const [galatBot, setGalatBot] = React.useState("");
   const banyakBulan = !!hasil && hasil.bulan.length > 1;
   const targetBulan = r => hasil.bulan.filter(b => r.perBulan[b]).map(b => labelBulan(b).slice(0, 3) + " " + r.perBulan[b]).join(" · ");
   const tanpaBukti = hasil ? hasil.baris.filter(x => !x.bukti && sudahTerlaksana(x)).length : 0;
@@ -243,12 +245,20 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
     ...terlaksana.map(x => [x.no, x.aktivitas, tanggalPanjang(x.tanggal), x.mulai + " - " + x.selesai, x.kuantitas, x.satuan, x.noRA + ". " + x.raNama, x.jenis, x.bukti || ""])];
   const tabelRA = () => { const bln = banyakBulan ? hasil.bulan : []; return [["No", "Rencana Aksi", "Jenis Rencana Aksi", "Target Kuantitas", "Satuan Kuantitas", "Target Waktu", "Satuan Waktu", ...bln.map(b => "Target " + labelBulan(b))],
     ...hasil.rencanaAksi.map(r => [r.no, r.nama, r.jenis, r.target, r.satuan, r.targetWaktu, r.satuanWaktu, ...bln.map(b => r.perBulan[b] || 0)])]; };
-  const unduh = (awalan, isi) => {
+  const unduh = (awalan, isi, akhiran = ".csv", tipe = "text/csv;charset=utf-8") => {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([isi], { type: "text/csv;charset=utf-8" }));
-    a.download = awalan + kode + "-" + String(pegawai.nama).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + ".csv";
+    a.href = URL.createObjectURL(new Blob([isi], { type: tipe }));
+    a.download = awalan + kode + "-" + String(pegawai.nama).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + akhiran;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  // Excel dua lembar untuk Bot e-Kinerja myASN: rencana aksi dan kegiatan harian.
+  const unduhExcelBot = async () => {
+    setGalatBot("");
+    try {
+      const isi = await berkasExcelBot({ rencanaAksi: hasil.rencanaAksi, baris: terlaksana });
+      unduh("bot-myasn-", isi, ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    } catch { setGalatBot("Berkas belum bisa dibuat. Periksa sambungan internet, lalu coba lagi."); }
   };
   // Satu berkas untuk Bot Progres Harian, berisi periode yang dipilih.
   const unduhCSVBot = () => unduh("bot-progres-harian-", csvBot(terlaksana));
@@ -334,6 +344,21 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
             ))}
           </div>
 
+          {hasil.baris.length > 0 && <div style={{ ...kartu, borderColor: GOLD }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: NAVY }}>Ekspor ke Bot e-Kinerja myASN</div>
+            <div style={{ fontSize: 13, color: "#475569", margin: "4px 0 10px", lineHeight: 1.5 }}>
+              Satu berkas Excel untuk {periode}: {hasil.rencanaAksi.length} rencana aksi dan {terlaksana.length} kegiatan yang sudah terlaksana, dengan link buktinya.
+              {belumTerlaksana > 0 && " " + belumTerlaksana + " kegiatan yang belum terlaksana tidak dimasukkan."}
+            </div>
+            <button style={{ ...tombol(true), minHeight: 44, width: isMobile ? "100%" : undefined, opacity: terlaksana.length ? 1 : 0.5 }} onClick={unduhExcelBot} disabled={!terlaksana.length}>Unduh Excel untuk bot</button>
+            {galatBot && <div role="alert" style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: "#B45309" }}>{galatBot}</div>}
+            <ol style={{ margin: "12px 0 0", paddingLeft: 20, fontSize: 13, color: "#475569", lineHeight: 1.6, listStyle: "decimal" }}>
+              <li>Di komputer, buka e-Kinerja: SKP, Penilaian, lalu Rencana Aksi pada periode yang sama.</li>
+              <li>Di panel bot, tekan "Pilih berkas Excel" dan pilih berkas ini.</li>
+              <li>Periksa hasil kerja yang dipasangkan bot, lalu tekan "Mulai isi otomatis".</li>
+            </ol>
+          </div>}
+
           <div style={kartu}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
               <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>1. Daftar rencana aksi</div>
@@ -413,7 +438,7 @@ export default function KinerjaHarianGenerator({ events, user, role, allUsers, i
 
           <div style={kartu}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-              <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>4. Bahan untuk bot pengisi</div>
+              <div style={{ fontSize: 14, fontWeight: 800, color: NAVY }}>4. Bahan untuk bot lama (Bot Progres Harian)</div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 <button style={tombol(true)} onClick={unduhCSVBot} disabled={!terlaksana.length}>Unduh CSV bot</button>
                 {!banyakBulan && <button style={tombol(false)} onClick={() => salin(teksBot(terlaksana), setTanda, "bot")} disabled={!terlaksana.length}>{tanda === "bot" ? "Tersalin" : "Salin teks"}</button>}

@@ -79,6 +79,9 @@ describe("layar E-Kinerja", () => {
     expect(nama).toEqual(["bot-progres-harian-TW4-2026-kasubbag.csv", "kinerja-harian-TW4-2026-kasubbag.csv"]);
     const csv = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsText(isi[0]); });
     expect(csv).toContain("2026-10-05"); expect(csv).toContain("2026-12-01"); expect(csv).not.toContain("2026-12-30");
+    fireEvent.click(screen.getByText("Unduh Excel untuk bot"));
+    await vi.waitFor(() => expect(nama).toHaveLength(3));
+    expect(nama[2]).toBe("bot-myasn-TW4-2026-kasubbag.xlsx");
     fireEvent.click(screen.getByRole("button", { name: "Rentang tanggal" }));
     fireEvent.change(screen.getByLabelText("Dari tanggal"), { target: { value: "2026-12-24" } });
     expect(screen.getByRole("alert").textContent).toMatch(/lebih awal/);
