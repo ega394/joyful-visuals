@@ -14,7 +14,7 @@ import React, { useContext, useState } from "react";
 import { createPortal } from "react-dom";
 import { jawabanWawali } from "../lib/jejakKehadiran.js";
 import { useTombolKembali } from "../lib/kembali.js";
-import { kabarAgenda, pilihanPerwakilan, useStatusDisposisi } from "../lib/statusDisposisi.js";
+import { kabarPenunjukan, pilihanPerwakilan, useStatusDisposisi } from "../lib/statusDisposisi.js";
 import { KonteksAgenda, LABEL_TEMU, perluTimbang, tugasLain } from "../lib/tugasPejabat.js";
 import { epochAkhir } from "../lib/zona.js";
 import { BATAS_DAFTAR_PENDEK } from "../lib/jenjangPejabat.js";
@@ -198,11 +198,17 @@ export function jawabanWakil(ev, sisi, st) {
     const hijau = { c: "#047857", bg: "#ECFDF5", bd: "#6EE7B7" }, kuning = { c: "#92400E", bg: "#FFFBEB", bd: "#FCD34D" };
     if (w.status === "hadir") return { teks: "✅ Siap hadir" + (w.waktu ? ", dijawab pukul " + jamWita(w.waktu) : ""), singkat: "✅ Siap hadir", ...hijau };
     if (w.status === "tidak_hadir") return { teks: "Wakil Wali Kota berhalangan, belum ada yang mewakili acara ini.", singkat: "⚠️ Tidak bisa hadir", ...kuning, lain: true };
-    if (w.status === "diwakilkan") { const t = "↪ Menunjuk " + (w.wakil || "pejabat lain, nama belum diisi"); return { teks: t, singkat: t, c: "#5B21B6", bg: "#F5F3FF", bd: "#C4B5FD" }; }
+    if (w.status === "diwakilkan") {
+      // Sampai ke jawaban pejabatnya, supaya jelas siapa yang benar-benar hadir.
+      const t = "↪ Menunjuk " + (w.wakil || "pejabat lain, nama belum diisi");
+      const p = w.wakil ? jawabanWakil(ev, "wwk", st) : null;
+      if (!p) return { teks: t, singkat: t, c: "#5B21B6", bg: "#F5F3FF", bd: "#C4B5FD" };
+      return { ...p, teks: t + ". " + p.teks + (p.lain ? ". Penggantinya diputuskan Wakil Wali Kota." : ""), singkat: t + ", " + p.singkat.replace(/\p{L}/u, (h) => h.toLowerCase()), lain: false };
+    }
     return epochAkhir(ev) < Date.now() ? null : { teks: "⏳ Belum menjawab", singkat: "⏳ Belum menjawab", c: "#475569", bg: "#F8FAFC", bd: "#E2E8F0" };
   }
   if (!st.dimuat) return null;
-  const t = kabarAgenda(ev, sisi, st).find((x) => x.jenis === "penunjukan");
+  const t = kabarPenunjukan(ev, sisi, st);
   if (!t) return null;
   const jw = t.jawaban;
   if (jw && jw.jawaban === "hadir") return { teks: "✅ Siap hadir, dijawab pukul " + jamWita(jw.waktu), singkat: "✅ Siap hadir", c: "#047857", bg: "#ECFDF5", bd: "#6EE7B7" };

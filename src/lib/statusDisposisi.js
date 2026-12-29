@@ -118,26 +118,32 @@ export function kabarAgenda(ev, pim, st = keadaan, sekarang = Date.now()) {
   });
 }
 
+/** Kabar penunjukan yang sedang berlaku (butir kabarAgenda) untuk pejabat yang mewakili `pim`; undefined bila tidak ada. */
+export const kabarPenunjukan = (ev, pim, st = keadaan, sekarang = Date.now()) => kabarAgenda(ev, pim, st, sekarang).find((t) => t.jenis === "penunjukan");
+
 // Jawaban Wakil Wali Kota atas disposisi Wali Kota, dalam bentuk yang sama dengan jawaban pejabat.
-function barisWawali(ev) {
+// Bila beliau menunjuk pejabat dan pejabat itu sudah menjawab, jawaban pejabatnya yang dikabarkan.
+function barisWawali(ev, st, sekarang) {
   const w = jawabanWawali(ev);
   if (!w || !w.status || (w.status === "diwakilkan" && !w.wakil)) return [];
   const ke = "Wakil Wali Kota", dasar = { ev, ke, keterangan: "", waktu: w.waktu || new Date(0).toISOString() };
   if (w.status === "hadir") return [{ ...dasar, jawaban: "hadir" }];
   if (w.status === "tidak_hadir") return [{ ...dasar, jawaban: "lain", judul: ke + " tidak bisa hadir" }];
+  const jp = kabarPenunjukan(ev, "wwk", st, sekarang)?.jawaban;
+  if (jp) return [{ ev, ke: w.wakil, ...jp, jawaban: jp.jawaban === "hadir" ? "hadir" : "wakil", judul: w.wakil + (jp.jawaban === "hadir" ? " siap hadir" : " memberi keterangan") }];
   return [{ ...dasar, jawaban: "wakil", judul: ke + " menunjuk " + w.wakil }];
 }
 
 /**
  * Jawaban atas disposisi `pim` untuk agenda yang belum lewat, terbaru dulu:
  * [{ ev, ke, jawaban, keterangan, waktu, judul? }].
- * jawaban: "hadir" | "lain" (perlu keputusan lagi) | "wakil" (Wakil Wali Kota menunjuk pejabat; cukup diketahui).
+ * jawaban: "hadir" | "lain" (perlu keputusan lagi) | "wakil" (urusan pejabat yang ditunjuk Wakil Wali Kota; cukup diketahui).
  */
 export function jawabanDisposisi(events, pim, st = keadaan, sekarang = Date.now()) {
   if (!pim) return [];
   return (events || [])
     .filter((ev) => ev.alur === "disetujui" && keadaanKehadiran(ev, pim).wakil && !(epochAkhir(ev) < sekarang))
-    .flatMap((ev) => pim === "wk" && ev.delegasiKeWWK ? barisWawali(ev) : !st.jawaban.length ? [] : kabarAgenda(ev, pim, st, sekarang).filter((t) => t.jawaban).map((t) => ({ ev, ke: t.ke, ...t.jawaban })))
+    .flatMap((ev) => pim === "wk" && ev.delegasiKeWWK ? barisWawali(ev, st, sekarang) : !st.jawaban.length ? [] : kabarAgenda(ev, pim, st, sekarang).filter((t) => t.jawaban).map((t) => ({ ev, ke: t.ke, ...t.jawaban })))
     .sort((a, b) => Date.parse(b.waktu) - Date.parse(a.waktu));
 }
 

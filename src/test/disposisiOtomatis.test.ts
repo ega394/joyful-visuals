@@ -282,6 +282,21 @@ describe("konfirmasi kehadiran lewat tautan", () => {
     expect(cjs.kabarPimpinan(k, tk, "hadir", "", pagi)).not.toBeNull();
     expect(cjs.kabarPimpinan(k, tk, "lain", "Berhalangan", malam)).toMatchObject({ title: "⚠️ Asisten I memberi keterangan", body: expect.stringContaining("“Berhalangan”") });
   });
+  it("pejabat yang ditunjuk Wakil Wali Kota atas disposisi Wali Kota: kedua pimpinan dikabari", () => {
+    const acara = { namaAcara: "Pembukaan MTQ", hari: "Senin, 21 Desember 2026", jam: "" };
+    const siang = Date.parse("2026-12-20T10:00:00+08:00"), malam = Date.parse("2026-12-20T22:00:00+08:00");
+    const kabar = (ev: object, jawaban: string, ket = "", kini = siang, pim = "wwk") => cjs.kabarParaPimpinan({ sebutan: "Asisten I", acara, ev }, { id: "7", pim }, jawaban, ket, kini);
+    const dariWali = { statusWK: "diwakilkan", delegasiKeWWK: true };
+    const hadir = kabar(dariWali, "hadir");
+    expect(hadir.map((x) => x[0])).toEqual(["wakilwalikota", "walikota"]);
+    expect(hadir[1][1]).toMatchObject({ title: "✅ Asisten I siap hadir", body: "Pembukaan MTQ · Senin, 21 Desember 2026. Ditunjuk Wakil Wali Kota.", url: "/?agenda=7" });
+    const lain = kabar(dariWali, "lain", "Sakit");
+    expect(lain[0][1].body).toContain("Ketuk untuk memilih pejabat lain");
+    expect(lain[1][1].body).toContain("Penggantinya diputuskan Wakil Wali Kota");
+    expect(kabar(dariWali, "hadir", "", malam)).toEqual([]);
+    expect(kabar({ statusWK: null, delegasiKeWWK: false }, "hadir").map((x) => x[0])).toEqual(["wakilwalikota"]);
+    expect(kabar({ statusWK: "diwakilkan" }, "hadir", "", siang, "wk").map((x) => x[0])).toEqual(["walikota"]);
+  });
   it("penunjukan yang sudah dialihkan: tautan lama tidak berlaku dan tidak dapat dijawab", async () => {
     process.env.SUPABASE_SERVICE_KEY = "kunci-uji";
     const ev = { ...EV, statusWK: "diwakilkan", perwakilanWK: "Sekda", timeline: [t("wk_diwakilkan", pada(0), { note: "Asisten I" }), t("wk_ganti_wakil", pada(9), { from: "Asisten I", to: "Sekda" })] };
