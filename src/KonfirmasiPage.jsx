@@ -85,7 +85,7 @@ export default function KonfirmasiPage() {
             {j.jawaban === "hadir" ? "✅ Terima kasih, kehadiran Bapak/Ibu tercatat." : "📝 Keterangan Bapak/Ibu tercatat."}
           </div>
           {j.keterangan && <div style={{ marginTop: 8, fontSize: 14, color: "#334155", lineHeight: 1.5 }}>“{j.keterangan}”</div>}
-          <div style={{ marginTop: 8, fontSize: 12.5, color: "#64748B" }}>{jamWita(j.waktu)} · sudah tersampaikan ke {akun} dan Sespri {d.mewakili}.</div>
+          <div style={{ marginTop: 8, fontSize: 12.5, color: "#64748B" }}>{jamWita(j.waktu)} · sudah tersampaikan ke {akun}.</div>
           <button onClick={() => setUbah(true)} style={{ ...tombol, marginTop: 14, fontSize: 14, padding: "11px 14px", border: "1.5px solid #CBD5E1", background: "white", color: "#334155" }}>Ubah jawaban</button>
         </div>}
 
