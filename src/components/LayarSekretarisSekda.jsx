@@ -1,6 +1,7 @@
 /**
- * src/components/LayarSekretarisSekda.jsx — satu-satunya layar akun Sekretaris
- * Sekda: acara yang diwakili Sekda, dan tombol konfirmasi kehadirannya.
+ * src/components/LayarSekretarisSekda.jsx — layar utama akun Sekretaris
+ * Sekda: acara yang diwakili Sekda, dan tombol konfirmasi kehadirannya. Agenda
+ * pimpinan selengkapnya ada di menu Agenda Pimpinan (lihat saja).
  *
  * Aturannya di lib/sekda.js dan diperiksa lagi oleh peladen
  * (api/_disposisi.js, op=konfirmasi_sekretaris): tombol terbuka sesudah WA ke

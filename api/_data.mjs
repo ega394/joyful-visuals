@@ -70,11 +70,8 @@ export function kueriJadwal(q, pembaca) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(q.mulai))) throw galat(400, "Tanggal tidak sah.");
     bagian.push("data->>tanggal=gte." + q.mulai);
   }
-  // Mitra kerja hanya melihat agenda yang sudah disetujui.
-  if (pembaca.role === "mitra_kerja") bagian.push("data->>alur=eq.disetujui");
-  // Sekretaris Sekda: hanya agenda yang diwakili Sekda (disaring lagi di layar, src/lib/sekda.js).
-  if (pembaca.role === "sekretaris_sekda") bagian.push("data->>alur=eq.disetujui", "or=(" + ["perwakilanWK", "perwakilanWWK"]
-    .flatMap((k) => ["sekretaris daerah", "sekretaris kota", "sekda", "sekkot"].map((n) => "data->>" + k + ".ilike." + enc('"*' + n + '*"'))).join(",") + ")");
+  // Mitra kerja dan Sekretaris Sekda hanya melihat agenda yang sudah disetujui.
+  if (HANYA_LIHAT.includes(pembaca.role)) bagian.push("data->>alur=eq.disetujui");
   const dari = Math.min(Math.max(parseInt(q.offset, 10) || 0, 0), 200000);
   bagian.push("limit=" + (select === "id" ? HAL_ID : HAL_DATA), "offset=" + dari);
   return bagian.join("&");

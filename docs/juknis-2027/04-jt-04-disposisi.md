@@ -74,8 +74,9 @@ Jawaban pejabat hanya sah bila lebih baru daripada pembatalan terakhir kepadanya
 
 Khusus Sekretaris Daerah, kehadiran juga dapat dikonfirmasi lewat akun **Sekretaris Sekda**:
 
-1. akun ini hanya menampilkan acara yang diwakili Sekretaris Daerah, dan tidak dapat mengubah
-   jadwal, disposisi, atau pejabat yang mewakili;
+1. akun ini dapat melihat seluruh agenda Pimpinan yang sudah tayang, tetapi hanya dapat
+   mengonfirmasi acara yang diwakili Sekretaris Daerah, dan tidak dapat mengubah jadwal,
+   disposisi, atau pejabat yang mewakili;
 2. tombol konfirmasinya terbuka sesudah pesan penunjukan terkirim ke Sekretaris Daerah, atau
    bila pesan itu gagal terkirim;
 3. jawaban yang lebih dulu masuk langsung tercatat; bila berasal dari akun ini, halaman konfirmasi
