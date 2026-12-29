@@ -34,6 +34,19 @@ export function keadaanKehadiran(ev, pim) {
   return { status, wakil };
 }
 
+/**
+ * Jawaban Wakil Wali Kota atas acara yang didisposisikan Wali Kota kepadanya,
+ * atau null bila acaranya tidak didisposisikan ke beliau.
+ * status: "" | "hadir" | "tidak_hadir" | "diwakilkan"; wakil: pejabat yang beliau tunjuk;
+ * waktu: kapan dicatat ("" bila riwayatnya tidak ada).
+ */
+export function jawabanWawali(ev) {
+  if (!ev || !ev.delegasiKeWWK || ev.statusWK !== "diwakilkan") return null;
+  const k = keadaanKehadiran(ev, "wwk");
+  const catat = k.status && (ev.timeline || []).filter((t) => /^wwk_(hadir|tidak_hadir|diwakilkan|ganti_wakil)$/.test(String((t && t.action) || ""))).pop();
+  return { ...k, waktu: (catat && catat.at) || "" };
+}
+
 /** Ringkasan untuk dibaca manusia, mis. "Diwakilkan kepada Sekda". */
 export function labelKeadaan({ status, wakil }) {
   if (status === "hadir") return "Hadir";
@@ -113,6 +126,18 @@ export function isiKabarKehadiran(ev, { pim, jenis, dari, ke }) {
   if (jenis === "ganti_wakil") return { judul: dari.wakil ? "🔁 Perwakilan " + label + " berganti" : "⚠️ Kehadiran " + label, isi: label + " kini diwakilkan kepada " + ke.wakil + (dari.wakil ? " (sebelumnya: " + dari.wakil + ")" : "") };
   const ikon = ke.status === "hadir" ? "✅ " : "⚠️ ";
   return { judul: ikon + "Kehadiran " + label, isi: label + ": " + labelKeadaan(ke) + (dari.status ? " (sebelumnya: " + labelKeadaan(dari) + ")" : "") };
+}
+
+/**
+ * Kabar untuk Wali Kota bila Wakil Wali Kota menjawab atau mengembalikan acara
+ * yang beliau disposisikan: { judul, isi } atau null. `d` satu hasil perubahanKehadiran.
+ */
+export function kabarUntukWaliKota(lama, baru, d, peranPelaku) {
+  if (peranPelaku === "walikota" || !jawabanWawali(lama)) return null;
+  if (d.pim === "wwk" && jawabanWawali(baru)) return isiKabarKehadiran(baru, d);
+  if (d.pim === "wk" && d.jenis === "batal" && /wakilwalikota$/.test(String(peranPelaku || "")))
+    return { judul: "↩️ Disposisi dikembalikan", isi: "Wakil Wali Kota mengembalikan disposisi, mohon keputusan Bapak lagi" };
+  return null;
 }
 
 export const LABEL_PIMPINAN = { wk: PIM.wk.label, wwk: PIM.wwk.label };

@@ -58,7 +58,7 @@ import { PANDUAN, bukaPanduan } from "./lib/panduan.js";
 import { acaraDekat, kunciNomor, penerimaUnik, perubahanMaterial, kanalKehadiran, perluWALapangan } from "./lib/aturanWA.js";
 import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARSIP, KEJUTAN } from "./lib/nuansa.js";
 import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
-import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN, keadaanKehadiran, labelKeadaan } from "./lib/jejakKehadiran.js";
+import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, kabarUntukWaliKota, LABEL_PIMPINAN, keadaanKehadiran, labelKeadaan } from "./lib/jejakKehadiran.js";
 import { PIM_SESPRI, pesanPenunjukan, pesanPencabutan, tautanWA, kabarSespri, aksiTerusan } from "./lib/teruskanDisposisi.js";
 import { buatPemuatJadwal, gudangPerangkat, catatSinkron, lupakanSinkron } from "./lib/simpananJadwal.js";
 import { segarkanStatus, segarkanBilaBasi, kirimOtomatis, kabarAcaraBatal, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus, ambilTautanKonfirmasi, jawabanDisposisi, useJawabanBaru, useJumlahKeterangan } from "./lib/statusDisposisi.js";
@@ -5451,6 +5451,9 @@ function laporKehadiran(lama,baru,pelaku){
     const kabarKhusus=r=>ks&&!bacaStatus().otomatis&&sendPush({targetRole:r,title:ks.judul,body:baru.namaAcara+" · "+(baru.tanggal||"")+" "+fmtJamDuaZona(baru)+": "+ks.isi,url:"/",tag});
     if(d.pim==="wk"||pim.includes("walikota")){sendPush({targetRole:"ajudan_walikota",title:judul,body,url:"/",tag,tanpaSespri:!!ks&&d.pim==="wk"});if(d.pim==="wk")kabarKhusus("sespri_walikota");}
     if(d.pim==="wwk"||pim.includes("wakilwalikota")||baru.delegasiKeWWK){sendPush({targetRole:"ajudan_wakilwalikota",title:judul,body,url:"/",tag,tanpaSespri:!!ks&&d.pim==="wwk"});if(d.pim==="wwk")kabarKhusus("sespri_wakilwalikota");}
+    // Acara yang didisposisikan Wali Kota: beliau ikut tahu jawaban Wakil Wali Kota.
+    const kw=kabarUntukWaliKota(lama,baru,d,pelaku.role);
+    if(kw)sendPush({targetRole:"walikota",title:kw.judul,body:baru.namaAcara+" · "+(baru.tanggal||"")+" "+fmtJamDuaZona(baru)+": "+kw.isi,url:"/",tag:tag+"-"+(d.ke.status||"batal")});
     (baru.personil||[]).filter(un=>un&&un!==pelaku.username).forEach(un=>sendPush({targetUser:un,title:judul,body,url:"/",tag}));
     if(d.jenis==="batal")continue;
     const sLama=d.dari.status==="diwakilkan"&&d.pim==="wk"&&lama.delegasiKeWWK?"delegasi":(d.dari.status||null);
@@ -5988,7 +5991,7 @@ function EventCard({ev}){
   const sisiSaya=role==="walikota"?"wk":role==="wakilwalikota"?"wwk":"";
   const status=useStatusDisposisi();
   const pakaiJawaban=!!sisiSaya&&isUpcoming&&!!jawabanWakil(ev,sisiSaya,status);
-  const hadirStr=hadirOleh(pakaiJawaban?{...ev,[sisiSaya==="wk"?"statusWK":"statusWWK"]:""}:ev);
+  const hadirStr=hadirOleh(pakaiJawaban?{...ev,[sisiSaya==="wk"?"statusWK":"statusWWK"]:"",...(sisiSaya==="wk"&&ev.delegasiKeWWK?{statusWWK:""}:{})}:ev);
   const anyPimpinan=(ev.untukPimpinan||[]).length>0||ev.delegasiKeWWK;
   const showMenungguKehadiran=!hadirStr&&!pakaiJawaban&&anyPimpinan&&isUpcoming;
   return <div id={"ev-"+ev.id} className="ev-card" style={{background:cardBg,borderRadius:16,marginBottom:10,boxShadow:"0 2px 12px rgba(0,0,0,0.07),0 0 0 1px rgba(0,0,0,0.04)",border:"1.5px solid "+borderColor,overflow:"hidden",opacity:cardOpacity}}>
@@ -10726,10 +10729,10 @@ function NotifCenter({events, user, onClose, isMobile, dilihat="", onBuka}){
     // Pimpinan: jawaban pejabat yang ditunjuk mewakili, terbaru dulu; ketuk untuk membuka agendanya.
     const sisi=role==="walikota"?"wk":role==="wakilwalikota"?"wwk":"";
     jawabanDisposisi(events,sisi,status).forEach(j=>list.push({
-      id:"jawab-"+j.ev.id,icon:j.jawaban==="hadir"?"✅":"⚠️",type:j.jawaban==="hadir"?"ok":"warn",hitung:true,buka:j.ev,
+      id:"jawab-"+j.ev.id,icon:j.jawaban==="hadir"?"✅":j.jawaban==="wakil"?"↪":"⚠️",type:j.jawaban==="hadir"?"ok":j.jawaban==="wakil"?"info":"warn",hitung:true,buka:j.ev,
       baru:!(Date.parse(j.waktu)<=Date.parse(dilihat||"")),
-      title:j.ke+(j.jawaban==="hadir"?" siap hadir":" memberi keterangan"),
-      body:(j.jawaban==="hadir"?"":"“"+j.keterangan+"” — ")+j.ev.namaAcara+" · "+fmt(j.ev.tanggal)+" "+fmtJamWita(j.ev)}));
+      title:j.judul||j.ke+(j.jawaban==="hadir"?" siap hadir":" memberi keterangan"),
+      body:(!j.keterangan?"":"“"+j.keterangan+"” — ")+j.ev.namaAcara+" · "+fmt(j.ev.tanggal)+" "+fmtJamWita(j.ev)}));
     todayEvs.forEach(e=>list.push({id:"today-"+e.id,icon:"📅",type:"info",title:"Jadwal Hari Ini",body:e.namaAcara+" · "+fmtJamWita(e),ev:e}));
 
     // Staf & admin_rk: draft lama (>3 hari)
