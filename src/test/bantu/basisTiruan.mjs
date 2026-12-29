@@ -31,9 +31,9 @@ const cocok = (nilai, syarat) => {
 const salahSatu = (baris, v) => (v.slice(1, -1).match(/(?:"[^"]*"|[^,"])+/g) || []).some((x) => {
   const i = x.indexOf("."); return cocok(ambilJalur(baris, x.slice(0, i)), x.slice(i + 1).replace(/"/g, ""));
 });
-const KUNCI = { users: "username", pengaturan_aplikasi: "kunci", push_subscriptions: "endpoint" };
+const KUNCI = { users: "username", pengaturan_aplikasi: "kunci", push_subscriptions: "endpoint", jawaban_disposisi: "kunci", buku_pejabat: "kunci" };
 
-export function buatBasis(tabel, { url = "https://contoh.supabase.co", kunciLayanan = "layanan", tiada = ["sesi"] } = {}) {
+export function buatBasis(tabel, { url = "https://contoh.supabase.co", kunciLayanan = "layanan", tiada = ["sesi"], tanpaKolom = {} } = {}) {
   const st = { tabel, permintaan: [], berkas: new Map(), gangguan: false };
   let nomor = 1;
   const jawab = (isi, status = 200, headers = {}) =>
@@ -80,6 +80,8 @@ export function buatBasis(tabel, { url = "https://contoh.supabase.co", kunciLaya
       return jawab(hasil, /count=exact/.test(h.get("prefer") || "") && hasil.length < total ? 206 : 200, { "content-range": (hasil.length ? dari + "-" + (dari + hasil.length - 1) : "*") + "/" + total });
     }
     const badan = o.body ? JSON.parse(o.body) : null;
+    const asing = badan && Object.keys([].concat(badan)[0] || {}).find((k) => (tanpaKolom[nama] || []).includes(k));   // migrasi belum dijalankan
+    if (asing) return jawab({ code: "PGRST204", message: "Could not find the '" + asing + "' column of '" + nama + "' in the schema cache" }, 400);
     if (m === "POST") {
       for (const b of [].concat(badan)) {
         const baru = { ...b }; if (baru[pk] === undefined) baru[pk] = nomor++;

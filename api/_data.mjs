@@ -31,7 +31,9 @@ const galat = (status, pesan) => Object.assign(new Error(pesan), { status, untuk
 
 const PERAN = ["superadmin", "kabag", "kasubbag_protokol", "kasubbag_komdokpim", "admin_rk", "admin_undangan",
   "staf", "pramu_tamu", "timkom", "ajudan_walikota", "ajudan_wakilwalikota", "walikota", "wakilwalikota",
-  "mitra_kerja", "walpri", "sespri_walikota", "sespri_wakilwalikota"];
+  "mitra_kerja", "walpri", "sespri_walikota", "sespri_wakilwalikota", "sekretaris_sekda"];
+// Akun yang tidak pernah menyimpan agenda atau berkas.
+const HANYA_LIHAT = ["mitra_kerja", "sekretaris_sekda"];
 const NAMA_AKUN = /^[a-z0-9._@-]{2,60}$/;
 
 // ── Kolom pengguna yang dikirim ke peramban ──────────────────
@@ -70,6 +72,9 @@ export function kueriJadwal(q, pembaca) {
   }
   // Mitra kerja hanya melihat agenda yang sudah disetujui.
   if (pembaca.role === "mitra_kerja") bagian.push("data->>alur=eq.disetujui");
+  // Sekretaris Sekda: hanya agenda yang diwakili Sekda (disaring lagi di layar, src/lib/sekda.js).
+  if (pembaca.role === "sekretaris_sekda") bagian.push("data->>alur=eq.disetujui", "or=(" + ["perwakilanWK", "perwakilanWWK"]
+    .flatMap((k) => ["sekretaris daerah", "sekretaris kota", "sekda", "sekkot"].map((n) => "data->>" + k + ".ilike." + enc('"*' + n + '*"'))).join(",") + ")");
   const dari = Math.min(Math.max(parseInt(q.offset, 10) || 0, 0), 200000);
   bagian.push("limit=" + (select === "id" ? HAL_ID : HAL_DATA), "offset=" + dari);
   return bagian.join("&");
@@ -380,7 +385,7 @@ export async function tanganiData(req, res, alat) {
     async data_jadwal_simpan() {
       wajib("POST");
       const u = await sesi();
-      if (u.role === "mitra_kerja") throw galat(403, "Akun mitra hanya dapat melihat agenda.");
+      if (HANYA_LIHAT.includes(u.role)) throw galat(403, "Akun ini hanya dapat melihat agenda.");
       const { id, data } = body;
       if (!/^[\w-]{1,40}$/.test(String(id ?? "")) || !data || typeof data !== "object" || Array.isArray(data))
         throw galat(400, "Data agenda tidak sah.");
@@ -405,7 +410,7 @@ export async function tanganiData(req, res, alat) {
     async data_unggah() {
       wajib("POST");
       const u = await sesi();
-      if (u.role === "mitra_kerja") throw galat(403, "Tidak berwenang.");
+      if (HANYA_LIHAT.includes(u.role)) throw galat(403, "Tidak berwenang.");
       const { bucket } = body;
       const jenis = String(body.jenis || "application/octet-stream"), ukuran = Number(body.ukuran || 0);
       if (!BUCKET_TULIS.includes(bucket)) throw galat(400, "Tempat berkas tidak dikenal.");
@@ -422,7 +427,7 @@ export async function tanganiData(req, res, alat) {
     async data_berkas_hapus() {
       wajib("POST");
       const u = await sesi();
-      if (u.role === "mitra_kerja") throw galat(403, "Tidak berwenang.");
+      if (HANYA_LIHAT.includes(u.role)) throw galat(403, "Tidak berwenang.");
       let jalur = ""; try { jalur = decodeURIComponent(teks(body.jalur, 400)); } catch { /* ditolak di bawah */ }
       if (!BUCKET_TULIS.includes(body.bucket) || !jalurSah(jalur)) throw galat(400, "Berkas tidak dikenal.");
       // Berkas yang masih dirujuk agenda mana pun tidak dihapus. Bila pemeriksaan
