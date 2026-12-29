@@ -6,6 +6,7 @@ import { jawabanDisposisi } from "../lib/statusDisposisi.js";
 import { jawabanWakil } from "../components/PilihPerwakilan.jsx";
 import { BerandaPimpinan, KartuPimpinan } from "../components/LayarPimpinan.jsx";
 import { alamatNotif } from "../lib/arahNotif.js";
+import { sidikPejabat } from "../lib/teruskanDisposisi.js";
 
 vi.mock("../roomAuth", () => ({ sesiFetch: vi.fn(async () => new Response("{}", { status: 500 })), getPenggunaSesi: () => ({ role: "walikota" }) }));
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -60,6 +61,31 @@ describe("jawaban Wakil Wali Kota atas disposisi Wali Kota", () => {
     expect(screen.getByText("Wakil Wali Kota juga diundang: hadir")).toBeTruthy(); unmount();
     render(<KartuPimpinan ev={dua} sisi="wwk" alat={alat()} />);
     expect(screen.queryByText(/juga diundang/)).toBeNull();
+  });
+});
+
+describe("pejabat yang ditunjuk Wakil Wali Kota", () => {
+  const st = (jawaban: string | null, keterangan: string | null = null) => ({ ...kosong, dimuat: true, otomatis: true,
+    buku: [{ sebutan: "Sekretaris Daerah", ada_nomor: true }],
+    kiriman: [{ rujukan: "dsp:3:wwk:p:" + sidikPejabat("Sekretaris Daerah"), berhasil: true, state: "sent", waktu: "2026-10-06T00:26:00Z" }],
+    jawaban: jawaban ? [{ agenda_id: "3", pim: "wwk", sidik: sidikPejabat("Sekretaris Daerah"), jawaban, keterangan, waktu: "2026-10-06T00:30:00Z" }] : [] }) as never;
+  it("jawabannya tertulis di kartu Wali Kota", () => {
+    jam();
+    expect(jawabanWakil(ev(3, LAIN), "wk", st(null))?.singkat).toBe("↪ Menunjuk Sekretaris Daerah, ⏳ belum menjawab");
+    expect(jawabanWakil(ev(3, LAIN), "wk", st("hadir"))).toMatchObject({ singkat: "↪ Menunjuk Sekretaris Daerah, ✅ siap hadir", teks: "↪ Menunjuk Sekretaris Daerah. ✅ Siap hadir, dijawab pukul 08.30" });
+    expect(jawabanWakil(ev(3, LAIN), "wk", kosong as never)?.singkat).toBe("↪ Menunjuk Sekretaris Daerah");
+  });
+  it("keterangan pejabat cukup diketahui Wali Kota; yang memutuskan Wakil Wali Kota", () => {
+    jam();
+    const j = jawabanWakil(ev(3, LAIN), "wk", st("lain", "Dinas luar"));
+    expect(j?.lain).toBe(false);
+    expect(j?.teks).toContain("“Dinas luar”. Penggantinya diputuskan Wakil Wali Kota.");
+    expect(jawabanWakil(ev(3, LAIN), "wwk", st("lain", "Dinas luar"))?.lain).toBe(true);
+    expect(jawabanDisposisi([ev(3, LAIN)], "wk", st("lain", "Dinas luar"), KINI)).toMatchObject([{ jawaban: "wakil", judul: "Sekretaris Daerah memberi keterangan", keterangan: "Dinas luar" }]);
+  });
+  it("lonceng: satu acara satu kabar, yang terbaru", () => {
+    expect(jawabanDisposisi([ev(3, LAIN)], "wk", st("hadir"), KINI)).toMatchObject([{ jawaban: "hadir", judul: "Sekretaris Daerah siap hadir", waktu: "2026-10-06T00:30:00Z" }]);
+    expect(jawabanDisposisi([ev(3, LAIN)], "wk", st(null), KINI)).toMatchObject([{ judul: "Wakil Wali Kota menunjuk Sekretaris Daerah" }]);
   });
 });
 

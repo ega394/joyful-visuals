@@ -826,16 +826,28 @@ const PIMPINAN = { wk: "walikota", wwk: "wakilwalikota" };
 /**
  * Notifikasi jawaban pejabat bagi pimpinan. Kesediaan hadir yang masuk pukul
  * 21.00-06.00 WITA tidak dibunyikan (null); tetap tampil di lonceng dan kartu.
+ * `untukWaliKota`: pejabatnya ditunjuk Wakil Wali Kota atas disposisi Wali Kota.
  */
-function kabarPimpinan(k, tk, jawaban, ket, sekarang = Date.now()) {
+function kabarPimpinan(k, tk, jawaban, ket, sekarang = Date.now(), untukWaliKota = false) {
   const jam = new Date(sekarang + 8 * 3600000).getUTCHours();
   if (jawaban === "hadir" && (jam >= 21 || jam < 6)) return null;
   const acara = k.acara.namaAcara + " · " + k.acara.hari + (k.acara.jam ? ", " + k.acara.jam : "");
   return {
     title: jawaban === "hadir" ? "✅ " + k.sebutan + " siap hadir" : "⚠️ " + k.sebutan + " memberi keterangan",
-    body: jawaban === "hadir" ? acara : "“" + ket + "” — " + acara + ". Ketuk untuk memilih pejabat lain.",
+    body: jawaban === "hadir" ? acara + (untukWaliKota ? ". Ditunjuk Wakil Wali Kota." : "")
+      : "“" + ket + "” — " + acara + (untukWaliKota ? ". Penggantinya diputuskan Wakil Wali Kota." : ". Ketuk untuk memilih pejabat lain."),
     url: "/?agenda=" + encodeURIComponent(tk.id), tag: "konfirmasi-" + tk.id + "-" + tk.pim,
   };
+}
+
+/**
+ * Siapa dikabari apa: [[peran, notifikasi]]. Acara Wali Kota yang didisposisikan ke
+ * Wakil Wali Kota lalu diwakilkan lagi ke pejabat dikabarkan kepada keduanya.
+ */
+function kabarParaPimpinan(k, tk, jawaban, ket, sekarang = Date.now()) {
+  const dariWaliKota = tk.pim === "wwk" && !!k.ev.delegasiKeWWK && k.ev.statusWK === "diwakilkan";
+  return [[PIMPINAN[tk.pim], kabarPimpinan(k, tk, jawaban, ket, sekarang)],
+    ...(dariWaliKota ? [[PIMPINAN.wk, kabarPimpinan(k, tk, jawaban, ket, sekarang, true)]] : [])].filter(([, n]) => n);
 }
 
 async function simpanKonfirmasi(tk, { jawaban, keterangan }) {
@@ -858,10 +870,11 @@ async function simpanKonfirmasi(tk, { jawaban, keterangan }) {
     });
   } catch (e) { console.warn("[disposisi] push konfirmasi:", e && e.message); }
   // Pimpinan yang mendisposisi ikut tahu, kecuali jawabannya sama dengan sebelumnya.
-  const kabar = kabarPimpinan(k, tk, jawaban, ket);
-  if (kabar && !(k.jawaban && k.jawaban.jawaban === jawaban && (k.jawaban.keterangan || "") === (baris.keterangan || ""))) {
-    try { await pushKePeran([PIMPINAN[tk.pim]], kabar); }
-    catch (e) { console.warn("[disposisi] push pimpinan:", e && e.message); }
+  if (!(k.jawaban && k.jawaban.jawaban === jawaban && (k.jawaban.keterangan || "") === (baris.keterangan || ""))) {
+    for (const [peran, kabar] of kabarParaPimpinan(k, tk, jawaban, ket)) {
+      try { await pushKePeran([peran], kabar); }
+      catch (e) { console.warn("[disposisi] push " + peran + ":", e && e.message); }
+    }
   }
   return { jawaban: { jawaban, keterangan: baris.keterangan, waktu: baris.waktu } };
 }
@@ -962,5 +975,5 @@ module.exports = {
   OPS, tanganiDisposisi, kirimDisposisi, prosesDisposisi, sapuAntrean, susulkan, statusDisposisi, simpanBuku, kabarAcaraBatal,
   // untuk uji kesamaan dengan src/lib/teruskanDisposisi.js
   pesanPenunjukan, pesanPencabutan, pesanAcaraBatal, penerimaAcaraBatal, jawabanPejabat,
-  tautanKonfirmasi, bacaTokenKonfirmasi, keadaanKonfirmasi, simpanKonfirmasi, kabarPimpinan, tugasTerusan, jejakWakil, masaPenunjukan, kabarDariLog, kabarDariJejak, rujukanDisposisi, normalSebutan,
+  tautanKonfirmasi, bacaTokenKonfirmasi, keadaanKonfirmasi, simpanKonfirmasi, kabarPimpinan, kabarParaPimpinan, tugasTerusan, jejakWakil, masaPenunjukan, kabarDariLog, kabarDariJejak, rujukanDisposisi, normalSebutan,
 };
