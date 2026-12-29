@@ -47,6 +47,25 @@ describe("Supervisi lapangan: centang banyak agenda sekaligus", () => {
   });
 });
 
+describe("Menu supervisi menurut peran", () => {
+  const buka = async (role: string) => {
+    sessionStorage.clear();
+    const r = render(<KinerjaHarianGenerator events={[]} user={{ username: "x", role, nama: "X" }} role={role} allUsers={[]} isMobile={true} upd={() => {}} />);
+    await act(async () => {});
+    return r;
+  };
+  it.each(["kabag", "kasubbag_protokol", "kasubbag_komdokpim"])("%s: periode triwulanan dan supervisi", async (role) => {
+    await buka(role);
+    expect(screen.getByRole("button", { name: "Triwulanan" })).toBeTruthy();
+    expect(screen.getByText(/Supervisi lapangan saya/)).toBeTruthy();
+  });
+  it.each(["staf", "pramu_tamu", "admin_rk", "timkom", "walpri", "ajudan_walikota", "ajudan_wakilwalikota"])("%s: periode triwulanan tanpa supervisi", async (role) => {
+    const { container } = await buka(role);
+    expect(screen.getByRole("button", { name: "Triwulanan" })).toBeTruthy();
+    expect(container.textContent).not.toMatch(/supervisi/i);
+  });
+});
+
 describe("Teks untuk bot pengisi", () => {
   beforeEach(() => { sessionStorage.clear(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-23T04:00:00Z")); });
 

@@ -134,6 +134,10 @@ const T_SUPERVISI = {
   _: [a => `Melakukan supervisi pelaksanaan kegiatan ${a} di lokasi`],
 };
 
+// Menu supervisi lapangan hanya untuk pejabat struktural; kegiatan lapangan staf
+// dihitung dari penugasannya.
+export const PERAN_SUPERVISI = ["kabag", "kasubbag_protokol", "kasubbag_komdokpim", "superadmin"];
+
 /** Catatan supervisi milik `username` pada satu agenda, atau null. */
 export function supervisiMilik(j, username) {
   let d = j && j.supervisi;

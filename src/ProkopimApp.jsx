@@ -9799,7 +9799,8 @@ const TH={
   const bolehTautan=!["walikota","wakilwalikota","mitra_kerja",PERAN_SEKRETARIS_SEKDA,...PERAN_SESPRI].includes(role);
   // Tab Naskah: Kabag dan Kasubbag Komdokpim (di mode Bagian Umum: Kasubbag gabungan)
   const bolehTabNaskah=punyaTabNaskah(role,user);
-  const bolehEKinerja=!["walikota","wakilwalikota","ajudan_walikota","ajudan_wakilwalikota","admin_undangan","mitra_kerja",PERAN_SEKRETARIS_SEKDA,...PERAN_SESPRI].includes(role);
+  // E-Kinerja: semua pegawai yang pekerjaannya tercatat di aplikasi, termasuk ajudan.
+  const bolehEKinerja=!["walikota","wakilwalikota","admin_undangan","mitra_kerja",PERAN_SEKRETARIS_SEKDA,...PERAN_SESPRI].includes(role);
   const navGroups=[
   {label:"MENU UTAMA",items:menuGabungan([
     ...(bolehTabNaskah?[{key:"naskah",icon:"🎤",label:"Naskah Sambutan"}]:[]),
