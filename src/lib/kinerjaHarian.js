@@ -27,6 +27,7 @@
 // ============================================================
 
 import { hariLibur } from "./hariLibur.js";
+import { rentangPeriode } from "./indikatorKinerja.js";
 
 export const ROLE_LABEL = {
   kabag: "Kepala Bagian",
@@ -380,26 +381,87 @@ export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
     baris.sort((a, b) => (a.tanggal + a.mulai).localeCompare(b.tanggal + b.mulai));
   }
 
-  // Daftar rencana aksi bulan ini
+  return nomori(baris, opsi);
+}
+
+/**
+ * Menyusun daftar rencana aksi dari baris, lalu menomori keduanya. Tanpa
+ * `nomor`, rencana aksi dinomori berurutan; `nomor` { kunci: no } memakai nomor
+ * yang sudah ada.
+ */
+function nomori(baris, opsi = {}, nomor = null) {
   const urutanRA = Object.keys(RA);
   const rekap = new Map();
   for (const b of baris) {
-    const r = rekap.get(b.ra) || { kunci: b.ra, nama: b.raNama, jenis: b.jenis, target: 0, satuan: b.jenis === "Non-Trajectory" ? "Kegiatan" : b.satuan, hari: new Set() };
+    const kunci = b.kunciRA || b.ra;
+    const r = rekap.get(kunci) || { kunci, ra: b.ra, nama: b.raNama, jenis: b.jenis, target: 0, satuan: b.jenis === "Non-Trajectory" ? "Kegiatan" : b.satuan, hari: new Set(), perBulan: {} };
     r.target += b.jenis === "Non-Trajectory" ? 0 : b.kuantitas;
+    const bln = b.tanggal.slice(0, 7);
+    r.perBulan[bln] = b.jenis === "Non-Trajectory" ? 1 : (r.perBulan[bln] || 0) + b.kuantitas;
     r.hari.add(b.tanggal);
-    rekap.set(b.ra, r);
+    rekap.set(kunci, r);
   }
   const rencanaAksi = [...rekap.values()]
-    .sort((a, b) => urutanRA.indexOf(a.kunci) - urutanRA.indexOf(b.kunci))
+    .sort((a, b) => urutanRA.indexOf(a.ra) - urutanRA.indexOf(b.ra) || a.kunci.localeCompare(b.kunci))
     .map((r, i) => ({
-      no: i + 1, kunci: r.kunci, nama: r.nama, jenis: r.jenis,
+      no: (nomor && nomor[r.kunci]) || i + 1, kunci: r.kunci, nama: r.nama, jenis: r.jenis,
       target: r.jenis === "Non-Trajectory" ? 1 : r.target, satuan: r.satuan,
-      targetWaktu: r.hari.size, satuanWaktu: "Hari",
-      rhk: (opsi.rhk && opsi.rhk[r.kunci]) || "",
+      targetWaktu: r.hari.size, satuanWaktu: "Hari", perBulan: r.perBulan,
+      rhk: (opsi.rhk && opsi.rhk[r.ra]) || "",
     }));
   const noRA = Object.fromEntries(rencanaAksi.map(r => [r.kunci, r.no]));
-  baris.forEach((b, i) => { b.no = i + 1; b.noRA = noRA[b.ra]; });
+  baris.forEach((b, i) => { b.no = i + 1; b.noRA = noRA[b.kunciRA || b.ra]; });
   return { baris, rencanaAksi };
+}
+
+// ---------- periode: bulan, triwulan, atau rentang tanggal ----------
+export const MAKS_BULAN = 12;
+
+/** Bulan-bulan ("YYYY-MM") yang tersentuh rentang tanggal, urut. */
+export function bulanDalam(dari, sampai) {
+  const out = [];
+  let [y, m] = dari.split("-").map(Number);
+  for (let b = dari.slice(0, 7); b <= sampai.slice(0, 7); b = y + "-" + pad(m)) { out.push(b); if (++m > 12) { m = 1; y++; } }
+  return out;
+}
+
+/** Alasan rentang tidak bisa dipakai, atau "" bila sah. */
+export function periksaRentang(dari, sampai) {
+  const sah = t => /^20\d{2}-\d{2}-\d{2}$/.test(t || "");
+  if (!sah(dari) || !sah(sampai)) return "Isi tanggal awal dan tanggal akhir.";
+  if (dari > sampai) return "Tanggal akhir lebih awal daripada tanggal awal.";
+  if (bulanDalam(dari, sampai).length > MAKS_BULAN) return "Rentang paling panjang " + MAKS_BULAN + " bulan.";
+  return "";
+}
+
+/** { label, kode } sebuah rentang: bulan penuh, triwulan penuh, atau tanggal awal s.d. akhir. */
+export function uraiPeriode(dari, sampai) {
+  const sama = jenis => { const r = rentangPeriode(jenis, dari); return r.dari === dari && r.sampai === sampai; };
+  if (sama("bulan")) return { label: labelBulan(dari.slice(0, 7)), kode: dari.slice(0, 7) };
+  if (sama("triwulan")) {
+    const n = Math.floor((+dari.slice(5, 7) - 1) / 3), y = dari.slice(0, 4);
+    return { label: "Triwulan " + ["I", "II", "III", "IV"][n] + " " + y, kode: "TW" + (n + 1) + "-" + y };
+  }
+  if (dari === sampai) return { label: tanggalPanjang(dari), kode: dari };
+  const awal = dari.slice(0, 4) === sampai.slice(0, 4) ? tanggalPanjang(dari).slice(0, -5) : tanggalPanjang(dari);
+  return { label: awal + " s.d. " + tanggalPanjang(sampai), kode: dari + "-sd-" + sampai };
+}
+
+/**
+ * Kinerja harian dari `dari` s.d. `sampai` (inklusif). Disusun per bulan dengan
+ * susunKinerjaHarian lalu dipotong, supaya kalimat dan jam sebuah kegiatan sama,
+ * entah ditarik per bulan, per triwulan, atau dalam rentang. Rentang di dalam
+ * satu bulan memakai nomor rencana aksi bulan itu.
+ */
+export function susunPeriode({ jadwal, pegawai, dari, sampai, opsi = {} }) {
+  const bulan = bulanDalam(dari, sampai);
+  const per = bulan.map(b => susunKinerjaHarian({ jadwal, pegawai, bulan: b, opsi }));
+  const satu = bulan.length === 1;
+  const baris = per.flatMap(h => h.baris).filter(b => b.tanggal >= dari && b.tanggal <= sampai);
+  // Laporan bulanan: satu rencana aksi untuk tiap bulannya.
+  if (!satu) baris.forEach(b => { if (b.ra === "laporan") b.kunciRA = "laporan|" + b.tanggal.slice(0, 7); });
+  const nomor = satu ? Object.fromEntries(per[0].rencanaAksi.map(r => [r.kunci, r.no])) : null;
+  return { ...nomori(baris, opsi, nomor), bulan };
 }
 
 /**

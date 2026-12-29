@@ -44,7 +44,7 @@ celah keamanan di kode, dokumen, commit, maupun PR.
 
 ## E-Kinerja (menu E-Kinerja)
 
-- `src/lib/kinerjaHarian.js` menyusun kinerja harian sesuai juknis BKPSDM dari riwayat agenda dan penugasan; tampilannya `src/KinerjaHarianGenerator.jsx`.
+- `src/lib/kinerjaHarian.js` menyusun kinerja harian sesuai juknis BKPSDM dari riwayat agenda dan penugasan; tampilannya `src/KinerjaHarianGenerator.jsx`. Triwulan dan rentang tanggal (`susunPeriode`) disusun dari hasil per bulan, jadi kalimat dan jam sebuah kegiatan sama di semua periode.
 - Nama kegiatan paling panjang 255 karakter. Semua yang disalin atau diunduh hanya memuat kegiatan yang sudah terlaksana (`sudahTerlaksana`).
 - Supervisi lapangan: `supervisi[username]` di agenda, hanya ditandai oleh pegawai itu sendiri. Belum menambah jam di Jam Kerja Tim.
 - Link bukti hanya dari Arsip Prokopim Hibot di Google Drive (`docs/arsip-drive/`), tidak pernah dari alamat penyimpanan Supabase. Perubahan `ArsipProkopim.gs` baru berlaku sesudah ditempel ulang di script.google.com.
