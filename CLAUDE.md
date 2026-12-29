@@ -46,6 +46,7 @@ celah keamanan di kode, dokumen, commit, maupun PR.
 
 - `src/lib/kinerjaHarian.js` menyusun kinerja harian sesuai juknis BKPSDM dari riwayat agenda dan penugasan; tampilannya `src/KinerjaHarianGenerator.jsx`. Triwulan dan rentang tanggal (`susunPeriode`) disusun dari hasil per bulan, jadi kalimat dan jam sebuah kegiatan sama di semua periode.
 - Nama kegiatan paling panjang 255 karakter. Semua yang disalin atau diunduh hanya memuat kegiatan yang sudah terlaksana (`sudahTerlaksana`).
+- Ekspor untuk Bot e-Kinerja myASN: Excel dua lembar (`src/lib/excelBot.js`), kolomnya sama dengan berkas contoh bot versi 1.7.0. CSV tetap ada untuk bot lama.
 - Supervisi lapangan: `supervisi[username]` di agenda, hanya ditandai oleh pegawai itu sendiri. Menunya hanya untuk Kabag dan Kasubbag (`PERAN_SUPERVISI`; keputusan pemilik, 29 Desember 2026); kegiatan lapangan staf dihitung dari penugasannya. Belum menambah jam di Jam Kerja Tim.
 - Link bukti hanya dari Arsip Prokopim Hibot di Google Drive (`docs/arsip-drive/`), tidak pernah dari alamat penyimpanan Supabase. Perubahan `ArsipProkopim.gs` baru berlaku sesudah ditempel ulang di script.google.com.
 - Caption dan rilis **sengaja tidak dihitung** sebagai kinerja harian: AI Newsroom hanya alat bantu.
