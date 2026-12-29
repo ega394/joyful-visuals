@@ -24,7 +24,7 @@ async function siapkan(tabel: Record<string, unknown> = {}, opsi = {}) {
   n++;
   basis = buatBasis({
     users: [akun("seksekda", "sekretaris_sekda"), akun("sespri", "sespri_walikota"), akun("staf1", "staf")],
-    jadwal: [acara(1), acara(2, { perwakilanWK: "Asisten Administrasi Umum", timeline: [] })],
+    jadwal: [acara(1), acara(2, { perwakilanWK: "Asisten Administrasi Umum", timeline: [] }), acara(3, { alur: "menunggu_kabag" })],
     pengaturan_aplikasi: [{ kunci: "disposisi_otomatis", nilai: { aktif: true, jeda_menit: 5 } }],
     buku_pejabat: [{ kunci: "sekretaris daerah", sebutan: "Sekretaris Daerah", nama: "Fulan", nomor: "6281100000001", aktif: true, urutan: 0 }],
     wa_log: [terkirim(1)], jawaban_disposisi: [], antrean_disposisi: [], push_subscriptions: [], ...tabel }, opsi);
@@ -65,11 +65,11 @@ describe("mengenali Sekda", () => {
 });
 
 describe("yang dapat dilihat dan diubah akun Sekretaris Sekda", () => {
-  it("hanya agenda yang diwakili Sekda; tidak dapat menyimpan agenda atau berkas", async () => {
+  it("seluruh agenda yang sudah tayang, bukan usulan; tidak dapat menyimpan agenda atau berkas", async () => {
     const token = await masuk("seksekda");
-    expect((await op("data_jadwal", { lewat: data, token })).d.map((x: any) => x.id)).toEqual([1]);
-    expect((await op("data_jadwal", { lewat: data, token, kueri: { select: "id" } })).d).toEqual([{ id: 1 }]);
-    expect((await op("data_jadwal", { lewat: data, token: await masuk("staf1") })).d).toHaveLength(2);
+    expect((await op("data_jadwal", { lewat: data, token })).d.map((x: any) => x.id)).toEqual([1, 2]);
+    expect((await op("data_jadwal", { lewat: data, token, kueri: { select: "id" } })).d).toEqual([{ id: 1 }, { id: 2 }]);
+    expect((await op("data_jadwal", { lewat: data, token: await masuk("staf1") })).d).toHaveLength(3);
     expect((await op("data_jadwal_simpan", { lewat: data, token, isi: { id: 1, data: { id: 1 } } })).status).toBe(403);
     expect((await op("data_unggah", { lewat: data, token, isi: { bucket: "undangan", ukuran: 10, jenis: "application/pdf", nama: "a.pdf" } })).status).toBe(403);
     expect((await op("disposisi_kirim", { token, isi: { id: 1 } })).status).toBe(403);
@@ -159,6 +159,6 @@ it("notifikasi ke Sekretaris Sekda hanya untuk penunjukan dan pembatalan Sekda",
   expect(kabarSekretaris(ev, [h("penunjukan", "Asisten I"), h("pembatalan", "Kadis PUPR")])).toEqual([]);
   expect(kabarSekretaris(ev, [h("penunjukan", "Sekretaris Daerah")])).toEqual([{ title: "📨 Sekda ditunjuk mewakili Wali Kota",
     body: "Acara 1 · Senin, 21 Desember 2099, 08:00 WITA. Mohon konfirmasi kehadirannya.", url: "/?agenda=1", tag: "disposisi-1-wk" }]);
-  expect(kabarSekretaris(ev, [h("pembatalan", "Sekda")])[0]).toMatchObject({ title: "⛔ Penunjukan Sekda dibatalkan", url: "/?tab=tayang" });
+  expect(kabarSekretaris(ev, [h("pembatalan", "Sekda")])[0]).toMatchObject({ title: "⛔ Penunjukan Sekda dibatalkan", url: "/?tab=sekda" });
   expect(kabarSekretaris(ev, [h("pembatalan", "Sekda")], { acaraBatal: true })[0].title).toBe("⛔ Kegiatan yang diwakili Sekda dibatalkan");
 });

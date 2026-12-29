@@ -1,8 +1,9 @@
 /**
  * src/lib/sekda.js — akun Sekretaris Sekda (peran `sekretaris_sekda`).
  *
- * Akun ini hanya melihat agenda yang diwakili Sekretaris Daerah dan menjawab
- * kehadirannya; tidak mengubah agenda maupun disposisi. Sekda dan sekretarisnya
+ * Akun ini melihat seluruh agenda pimpinan yang sudah tayang, dan menjawab
+ * kehadiran hanya untuk acara yang diwakili Sekretaris Daerah; tidak mengubah
+ * agenda maupun disposisi. Sekda dan sekretarisnya
  * mengisi satu jawaban yang sama: yang lebih dulu tercatat, dan jawaban Sekda
  * sendiri yang terakhir berlaku. Aturan yang sama diperiksa peladen
  * (api/_disposisi.js, disamakan lewat src/test/sekretarisSekda.test.ts).

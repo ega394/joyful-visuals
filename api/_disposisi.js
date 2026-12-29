@@ -668,7 +668,7 @@ function kabarSekretaris(ev, hasil, { acaraBatal = false } = {}) {
       title: acaraBatal ? "⛔ Kegiatan yang diwakili Sekda dibatalkan"
         : batal ? "⛔ Penunjukan Sekda dibatalkan" : "📨 Sekda ditunjuk mewakili " + LABEL_PIMPINAN[t.pim],
       body: acara + (batal ? "" : ". Mohon konfirmasi kehadirannya."),
-      url: batal ? "/?tab=tayang" : "/?agenda=" + encodeURIComponent(ev.id), tag: "disposisi-" + ev.id + "-" + t.pim,
+      url: batal ? "/?tab=sekda" : "/?agenda=" + encodeURIComponent(ev.id), tag: "disposisi-" + ev.id + "-" + t.pim,
     };
   });
 }

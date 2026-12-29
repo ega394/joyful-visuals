@@ -760,8 +760,6 @@ const forDB=ev=>{const d={...ev};if(d.sambutanFile?.startsWith("data:"))d.sambut
 const pemuatJadwal=buatPemuatJadwal({ambil:ambilJadwal,gudang:gudangPerangkat()});
 // Seluruh jadwal terkini; biasanya hanya menarik yang berubah.
 // Jadwal yang sudah dibatalkan tidak pernah masuk ke layar (lib/jadwalBatal.js).
-// Daftar kosong biasanya pertanda gangguan, kecuali bagi Sekretaris Sekda (belum ada acara yang diwakili).
-const layakPakai=rows=>!!rows&&(rows.length>0||getPenggunaSesi()?.role===PERAN_SEKRETARIS_SEKDA);
 const dbLoadAll=async()=>{if(!SUPA_OK)return null;const rows=await pemuatJadwal.muat();catatSinkron();return tanpaBatal(rows);};
 const dbLoadArsipBatal=async()=>(SUPA_OK?(await pemuatJadwal.muat()).filter(sudahBatal):[]);
 // Hanya baris yang berubah. Mengembalikan null bila tidak bisa dipakai,
@@ -6005,7 +6003,7 @@ function EventCard({ev}){
       <span style={{fontSize:12}}>💬</span>{ev.catatanPimpinan}
     </div>}
     {/* Banner penugasan — semua role yang terlibat penugasan */}
-    {["kabag","ajudan_walikota","ajudan_wakilwalikota","kasubbag_protokol","kasubbag_komdokpim","timkom",...PERAN_PETUGAS,"admin_rk","walpri","sespri_walikota","sespri_wakilwalikota"].includes(role)&&ev.alur==="disetujui"&&<PersonilBanner ev={ev} role={role} user={user} setPenugasanEv={setPenugasanEv} setEvaluasiEv={setEvaluasiEv} onCabutPersonil={cabutPersonilSatu}/>}
+    {["kabag","ajudan_walikota","ajudan_wakilwalikota","kasubbag_protokol","kasubbag_komdokpim","timkom",...PERAN_PETUGAS,"admin_rk","walpri","sespri_walikota","sespri_wakilwalikota",PERAN_SEKRETARIS_SEKDA].includes(role)&&ev.alur==="disetujui"&&<PersonilBanner ev={ev} role={role} user={user} setPenugasanEv={setPenugasanEv} setEvaluasiEv={setEvaluasiEv} onCabutPersonil={cabutPersonilSatu}/>}
     <div onClick={()=>setExp(exp?null:ev.id)} style={{padding:"14px",cursor:"pointer",userSelect:"none"}}>
       <div style={{display:"flex",alignItems:"flex-start",gap:11}}>
         {/* Date badge */}
@@ -8377,7 +8375,7 @@ export default function App(){
   // dengan sesi tersimpan (dulu jalur kedua jatuh ke tab "jadwal" yang tidak
   // punya tombol di bilah bawah). Dipanggil dengan peran efektif: PLH Kasubbag
   // langsung membuka Antrian jabatan yang diampunya.
-  const tabAwal=r=>["walikota","wakilwalikota"].includes(r)?"beranda":["ajudan_walikota","ajudan_wakilwalikota"].includes(r)?"ajudan":["kabag","kasubbag_protokol"].includes(r)?"dashboard":r==="admin_rk"?"pantau":r==="admin_undangan"?"undangan":r==="mitra_kerja"?"mitra":"tayang";
+  const tabAwal=r=>["walikota","wakilwalikota"].includes(r)?"beranda":["ajudan_walikota","ajudan_wakilwalikota"].includes(r)?"ajudan":["kabag","kasubbag_protokol"].includes(r)?"dashboard":r==="admin_rk"?"pantau":r==="admin_undangan"?"undangan":r==="mitra_kerja"?"mitra":r===PERAN_SEKRETARIS_SEKDA?"sekda":"tayang";
   // Masuk lewat passkey/Google: peladen sudah memverifikasi dan menerbitkan
   // token sesi; di sini tinggal memasang pengguna seperti masuk dengan sandi.
   const masukDariPeladen=async(d,fase)=>{
@@ -8457,7 +8455,7 @@ export default function App(){
     let batal=false;
     (async()=>{
       let isi,galat="";
-      try{const rows=await dbLoadAll();isi=layakPakai(rows)?rows:seed;}
+      try{const rows=await dbLoadAll();isi=rows&&rows.length>0?rows:seed;}
       catch(err){
         const simpanan=tanpaBatal(await pemuatJadwal.tersimpan().catch(()=>null));
         isi=simpanan||seed;galat=simpanan?"tersimpan":"contoh";
@@ -8472,7 +8470,7 @@ export default function App(){
     if(!user||!dbError)return;
     const coba=async()=>{
       if(document.hidden)return;
-      try{const rows=await dbLoadAll();if(layakPakai(rows)){setEvents(prev=>mergeEvents(prev,rows));setDbError("");}}catch{/* dicoba lagi */}
+      try{const rows=await dbLoadAll();if(rows&&rows.length>0){setEvents(prev=>mergeEvents(prev,rows));setDbError("");}}catch{/* dicoba lagi */}
     };
     const t=setInterval(coba,60000);
     window.addEventListener("online",coba);   // sinyal kembali: langsung dicoba
@@ -8556,7 +8554,7 @@ export default function App(){
   // agar tab Agenda langsung menampilkan jam/tanggal baru tanpa pull-refresh
   const reloadEvents=useCallback(async()=>{
     if(!SUPA_OK)return;
-    try{const rows=await dbLoadAll();if(layakPakai(rows))setEvents(rows);}
+    try{const rows=await dbLoadAll();if(rows&&rows.length>0)setEvents(rows);}
     catch(e){console.warn("reloadEvents:",e?.message||e);}
   },[]);
 
@@ -8586,7 +8584,7 @@ export default function App(){
           // yang berubah — posisi gulir melompat dan tampak seperti aplikasi
           // memuat ulang sendiri. Polling berkala sudah memakai mergeEvents;
           // hanya jalur ini yang tertinggal.
-          try{if(SUPA_OK){const rows=await dbLoadAll();if(layakPakai(rows))setEvents(prev=>mergeEvents(prev,rows));}}catch(e){ok=false;console.error(e);}
+          try{if(SUPA_OK){const rows=await dbLoadAll();if(rows&&rows.length>0)setEvents(prev=>mergeEvents(prev,rows));}}catch(e){ok=false;console.error(e);}
           setTimeout(()=>{setPullRefreshing(false);showT(ok?"Data diperbarui ✓":"⚠ Gagal memperbarui — periksa koneksi",ok?"ok":"error");},600);
         })();
       }
@@ -8613,7 +8611,7 @@ export default function App(){
       terakhir=Date.now();
       try{
         // Jalur hemat: hanya baris yang berubah. Umumnya nol baris.
-        // Sekretaris Sekda: daftarnya pendek dan acara dapat keluar dari daftar, jadi dimuat utuh.
+        // Sekretaris Sekda hanya menerima agenda yang tayang; dbLoadAll juga membuang yang sudah ditarik.
         const berubah=user.role===PERAN_SEKRETARIS_SEKDA?null:await dbLoadChanged();
         if(berubah!==null){
           if(berubah.length) setEvents(prev=>mergeChanged(prev,berubah));
@@ -8624,7 +8622,7 @@ export default function App(){
         // Digabung per baris. Pembanding lama hanya melihat id+alur+alurHapus,
         // sehingga perubahan personil/catatan/kehadiran/naskah tidak pernah
         // tampil sampai refresh manual — sekarang seluruh isi dibandingkan.
-        if(layakPakai(rows)) setEvents(prev=>mergeEvents(prev,rows));
+        if(rows&&rows.length>0) setEvents(prev=>mergeEvents(prev,rows));
       }catch{}
     };
     // Kembali ke tab → satu kali tarik agar data tidak basi setelah lama ditinggal
@@ -8909,7 +8907,7 @@ export default function App(){
   },[updAndSync]);
 
   const layarSekda=role===PERAN_SEKRETARIS_SEKDA;
-  const agendaStaf=tab==="tayang"&&!layarPimpinan&&!layarSekda;
+  const agendaStaf=tab==="tayang"&&!layarPimpinan;
   const agendaPimpinan=tab==="tayang"&&layarPimpinan;
   // Berpindah menu atau baru masuk: mulai dari atas (dulu posisi gulir lama terbawa).
   // Di ponsel yang bergulir #root (native-feel.css), di layar lebar #isi-layar.
@@ -8951,7 +8949,7 @@ export default function App(){
     else if(role==="walpri")base=events.filter(e=>e.alur==="disetujui");
     // Sespri: lihat saja, hanya agenda pimpinannya (seperti cakupan ajudannya).
     else if(PERAN_SESPRI.includes(role))base=events.filter(e=>e.alur==="disetujui"&&agendaSespri(e,role));
-    else if(layarSekda)base=events.filter(agendaSekda);
+    else if(layarSekda)base=events.filter(e=>e.alur==="disetujui");
     else if(role==="kasubbag_protokol")
       base=tab==="jadwal"?events.filter(e=>e.alur==="menunggu_kasubbag"||((e.alurHapus||e.alurEdit)&&e.alur==="disetujui")):events.filter(e=>e.alur==="disetujui");
     else if(role==="kasubbag_komdokpim")
@@ -9079,7 +9077,7 @@ export default function App(){
         try{const rows=await dbLoadAll();if(rows){setEvents(prev=>mergeEvents(prev,rows));ev=cari(rows);}}catch{/* tanpa sinyal: pakai yang ada */}
       }
       if(!ev){showT("Agenda itu sudah dibatalkan atau tidak ada lagi.","warn");return;}
-      const ke=(PERAN_SESPRI.includes(role)&&!agendaSespri(ev,role))||(layarSekda&&!agendaSekda(ev))?null:tabAgenda(ev,{menu,bagian:tujuan.bagian,menunggu:menungguSaya(ev),
+      const ke=PERAN_SESPRI.includes(role)&&!agendaSespri(ev,role)?null:layarSekda&&agendaSekda(ev)?"sekda":tabAgenda(ev,{menu,bagian:tujuan.bagian,menunggu:menungguSaya(ev),
         konfirmasi:perluKonfirmasiAjudan(ev,role)&&tglAcara(ev,"08:00")>=new Date()});
       if(ke==="antrean")bukaAntrean(ev,[ev]);
       else if(ke){setTab(ke);if(ke!=="naskah")bukaAgenda(ev,ke);}
@@ -9768,7 +9766,8 @@ const TH={
     ]:[]),
     // ── Sekretaris Sekda ──
     ...(r===PERAN_SEKRETARIS_SEKDA?[
-      {key:"tayang",icon:"📅", label:"Agenda Sekda"},
+      {key:"sekda", icon:"✅", label:"Agenda Sekda"},
+      {key:"tayang",icon:"📅", label:"Agenda Pimpinan"},
     ]:[]),
     // ── Wali Kota ──
     ...(r==="walikota"?[
@@ -9946,7 +9945,8 @@ const TH={
   ]:[]),
   // ── Sekretaris Sekda ──
   ...(r===PERAN_SEKRETARIS_SEKDA?[
-    {key:"tayang",label:"Agenda Sekda",icon:"📅"},
+    {key:"sekda", label:"Agenda Sekda",icon:"✅"},
+    {key:"tayang",label:"Agenda Pimpinan",icon:"📅"},
   ]:[]),
   // ── Wali Kota ──
   ...(r==="walikota"?[
@@ -13008,7 +13008,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
 
 
   // ==================== MAIN CONTENT ====================
-  const pageTitle=tab==="jam_kerja"?"Jam Kerja Tim":tab==="naskah"?"Naskah Sambutan":tab==="survei_ruangan"?"Survei Kepuasan Ruangan":tab==="survei_pimpinan"?"Survei Layanan":tab==="indikator_kinerja"?"Indikator Kinerja":tab==="beranda"?"Beranda":tab==="monitor_wa"?"Monitor WA":tab==="kalender_bersama"?"Kalender Bersama":tab==="ekinerja"?"Generator E-Kinerja":tab==="tayang"?"Agenda Kegiatan Pimpinan":tab==="pantau"?"Input & Pantau Jadwal":tab==="undangan"?"Generator Undangan Resmi":tab==="form"?"Input Jadwal Baru":tab==="semua"?"Semua Jadwal":tab==="penugasan"?"Penugasan Saya":tab==="audit"?"Riwayat Alur Jadwal":tab==="dashboard"?"Dashboard":tab==="newsroom"?"Newsroom":tab==="tamu"?"Tamu":tab==="ajudan"?"Konfirmasi Kehadiran":tab==="jadwal"?KASUBBAG_ROLES.includes(role)||role==="kabag"?"Antrian Approval":"Jadwal":"Jadwal";
+  const pageTitle=tab==="jam_kerja"?"Jam Kerja Tim":tab==="naskah"?"Naskah Sambutan":tab==="survei_ruangan"?"Survei Kepuasan Ruangan":tab==="survei_pimpinan"?"Survei Layanan":tab==="indikator_kinerja"?"Indikator Kinerja":tab==="beranda"?"Beranda":tab==="sekda"?"Agenda Sekda":tab==="monitor_wa"?"Monitor WA":tab==="kalender_bersama"?"Kalender Bersama":tab==="ekinerja"?"Generator E-Kinerja":tab==="tayang"?"Agenda Kegiatan Pimpinan":tab==="pantau"?"Input & Pantau Jadwal":tab==="undangan"?"Generator Undangan Resmi":tab==="form"?"Input Jadwal Baru":tab==="semua"?"Semua Jadwal":tab==="penugasan"?"Penugasan Saya":tab==="audit"?"Riwayat Alur Jadwal":tab==="dashboard"?"Dashboard":tab==="newsroom"?"Newsroom":tab==="tamu"?"Tamu":tab==="ajudan"?"Konfirmasi Kehadiran":tab==="jadwal"?KASUBBAG_ROLES.includes(role)||role==="kabag"?"Antrian Approval":"Jadwal":"Jadwal";
 
   // ═══════════════════════════════════════════════════════════════
   // FITUR 1: SAPAAN CERDAS + RINGKASAN PAGI
@@ -13459,7 +13459,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
           }
         </>
 
-      :layarSekda&&(tab==="tayang"||tab==="jadwal")
+      :layarSekda&&tab!=="tayang"
         ?<React.Suspense fallback={<_LazyFallback/>}><LayarSekretarisSekda events={events} username={user?.username||""} showT={showT}/></React.Suspense>
 
       /* 11. Pimpinan: Beranda (dan tab lama "jadwal") serta Agenda — components/LayarPimpinan.jsx */
