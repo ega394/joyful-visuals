@@ -43,7 +43,7 @@ describe("jawaban Wakil Wali Kota atas disposisi Wali Kota", () => {
     expect(jawabanWakil(ev(1, HADIR), "wk", kosong as never)?.teks).toBe("✅ Siap hadir, dijawab pukul 08.15");
     expect(jawabanWakil(ev(1, TIDAK), "wk", kosong as never)?.lain).toBe(true);
     render(<KartuPimpinan ev={ev(1, HADIR)} sisi="wk" alat={alat()} />);
-    expect(screen.getByText("Wakil Wali Kota: ✅ Siap hadir")).toBeTruthy();
+    expect(screen.getByText("Mewakili Bapak: Wakil Wali Kota, ✅ siap hadir")).toBeTruthy();
   });
   it("tidak bisa hadir masuk bagian perlu keputusan; menunjuk pejabat cukup diketahui", () => {
     jam();
@@ -57,9 +57,9 @@ describe("jawaban Wakil Wali Kota atas disposisi Wali Kota", () => {
     jam();
     const dua = ev(5, { ...HADIR, untukPimpinan: ["walikota", "wakilwalikota"], delegasiKeWWK: false, statusWK: "hadir" });
     const { unmount } = render(<KartuPimpinan ev={dua} sisi="wk" alat={alat()} />);
-    expect(screen.getByText("Wakil Wali Kota: hadir")).toBeTruthy(); unmount();
+    expect(screen.getByText("Wakil Wali Kota juga diundang: hadir")).toBeTruthy(); unmount();
     render(<KartuPimpinan ev={dua} sisi="wwk" alat={alat()} />);
-    expect(screen.queryByText(/Wakil Wali Kota: /)).toBeNull();
+    expect(screen.queryByText(/juga diundang/)).toBeNull();
   });
 });
 

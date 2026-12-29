@@ -213,11 +213,15 @@ export function jawabanWakil(ev, sisi, st) {
   return { teks, singkat: teks, c: "#475569", bg: "#F8FAFC", bd: "#E2E8F0" };
 }
 
-/** Baris ringkas di kartu agenda pimpinan: "Sekretaris Daerah: ✅ Siap hadir". */
+/** Baris ringkas di kartu agenda. Wali Kota: "Mewakili Bapak: Sekretaris Daerah, ✅ siap hadir"; Wakil: "Sekretaris Daerah: ✅ Siap hadir". */
 export function BarisJawabanWakil({ ev, sisi, gelap = false, gaya }) {
   const j = jawabanWakil(ev, sisi, useStatusDisposisi());
   if (!j) return null;
-  return <div style={{ fontSize: 13, fontWeight: 700, color: gelap ? "white" : j.c, marginTop: 4, lineHeight: 1.4, ...gaya }}>{namaPerwakilan(ev, sisi)}: {j.singkat}</div>;
+  return <div style={{ fontSize: 13, fontWeight: 700, color: gelap ? "white" : j.c, marginTop: 4, lineHeight: 1.4, ...gaya }}>
+    {sisi === "wk"
+      ? "Mewakili Bapak: " + namaPerwakilan(ev, sisi) + ", " + j.singkat.replace(/\p{L}/u, (h) => h.toLowerCase())
+      : namaPerwakilan(ev, sisi) + ": " + j.singkat}
+  </div>;
 }
 
 /**
