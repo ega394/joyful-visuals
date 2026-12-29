@@ -9,7 +9,7 @@ import { useSyncExternalStore } from "react";
 import { sesiFetch } from "../roomAuth";
 import { pejabatPerwakilan } from "./sebutan.js";
 import { epochAkhir } from "./zona.js";
-import { keadaanKehadiran } from "./jejakKehadiran.js";
+import { jawabanWawali, keadaanKehadiran } from "./jejakKehadiran.js";
 import { normalSebutan, tugasTerusan, kabarDariLog, kabarDariJejak, jawabanPejabat, JEDA_BAWAAN_MENIT } from "./teruskanDisposisi.js";
 
 let keadaan = { dimuat: false, otomatis: false, jeda: JEDA_BAWAAN_MENIT, buku: [], kiriman: [], jawaban: [] };
@@ -118,12 +118,26 @@ export function kabarAgenda(ev, pim, st = keadaan, sekarang = Date.now()) {
   });
 }
 
-/** Jawaban pejabat atas disposisi `pim` untuk agenda yang belum lewat, terbaru dulu: [{ ev, ke, jawaban, keterangan, waktu }]. */
+// Jawaban Wakil Wali Kota atas disposisi Wali Kota, dalam bentuk yang sama dengan jawaban pejabat.
+function barisWawali(ev) {
+  const w = jawabanWawali(ev);
+  if (!w || !w.status || (w.status === "diwakilkan" && !w.wakil)) return [];
+  const ke = "Wakil Wali Kota", dasar = { ev, ke, keterangan: "", waktu: w.waktu || new Date(0).toISOString() };
+  if (w.status === "hadir") return [{ ...dasar, jawaban: "hadir" }];
+  if (w.status === "tidak_hadir") return [{ ...dasar, jawaban: "lain", judul: ke + " tidak bisa hadir" }];
+  return [{ ...dasar, jawaban: "wakil", judul: ke + " menunjuk " + w.wakil }];
+}
+
+/**
+ * Jawaban atas disposisi `pim` untuk agenda yang belum lewat, terbaru dulu:
+ * [{ ev, ke, jawaban, keterangan, waktu, judul? }].
+ * jawaban: "hadir" | "lain" (perlu keputusan lagi) | "wakil" (Wakil Wali Kota menunjuk pejabat; cukup diketahui).
+ */
 export function jawabanDisposisi(events, pim, st = keadaan, sekarang = Date.now()) {
-  if (!pim || !st.jawaban.length) return [];
+  if (!pim) return [];
   return (events || [])
     .filter((ev) => ev.alur === "disetujui" && keadaanKehadiran(ev, pim).wakil && !(epochAkhir(ev) < sekarang))
-    .flatMap((ev) => kabarAgenda(ev, pim, st, sekarang).filter((t) => t.jawaban).map((t) => ({ ev, ke: t.ke, ...t.jawaban })))
+    .flatMap((ev) => pim === "wk" && ev.delegasiKeWWK ? barisWawali(ev) : !st.jawaban.length ? [] : kabarAgenda(ev, pim, st, sekarang).filter((t) => t.jawaban).map((t) => ({ ev, ke: t.ke, ...t.jawaban })))
     .sort((a, b) => Date.parse(b.waktu) - Date.parse(a.waktu));
 }
 
@@ -133,9 +147,9 @@ export function useJawabanBaru(events, pim, sejak) {
   return useSyncExternalStore((f) => { pendengar.add(f); return () => pendengar.delete(f); }, hitung, hitung);
 }
 
-/** Banyaknya acara yang pejabat penggantinya memberi keterangan, sehingga perlu keputusan lagi. */
+/** Banyaknya acara yang perlu keputusan lagi: pejabatnya memberi keterangan, atau Wakil Wali Kota tidak bisa hadir. */
 export function useJumlahKeterangan(events, pim) {
-  const hitung = () => (pim ? jawabanDisposisi(events, pim).filter((j) => j.jawaban !== "hadir").length : 0);
+  const hitung = () => (pim ? jawabanDisposisi(events, pim).filter((j) => j.jawaban === "lain").length : 0);
   return useSyncExternalStore((f) => { pendengar.add(f); return () => pendengar.delete(f); }, hitung, hitung);
 }
 

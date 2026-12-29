@@ -9,6 +9,7 @@
 import React, { useState } from "react";
 import { BarisJawabanWakil, KonfirmasiKehadiran, jawabanWakil, namaPerwakilan } from "./PilihPerwakilan.jsx";
 import { TombolBerkas, TombolNaskah } from "./NaskahSambutan.jsx";
+import { keadaanKehadiran, labelKeadaan } from "../lib/jejakKehadiran.js";
 import { naskahTerlihat } from "../lib/naskah.js";
 import { jawabanDisposisi, useStatusDisposisi } from "../lib/statusDisposisi.js";
 import { jamMulaiLayar, jamSelesaiLayar, keteranganSetempat, sedangBerlangsung, sudahSelesai, zonaPerangkat } from "../lib/zona.js";
@@ -33,6 +34,13 @@ function StatusKartu({ ev, sisi, milik, perlu, lewat, hadirOleh, status }) {
       : <Status warna="#5B21B6">Diwakilkan{nama ? ": " + nama : ", nama belum diisi"}</Status>;
   }
   return perlu ? <Status warna="#92400E">Perlu keputusan Bapak</Status> : <Status warna="#64748B" tebal={600}>Kehadiran belum diisi</Status>;
+}
+
+// Acara untuk kedua pimpinan: Wali Kota ikut melihat keputusan Wakil Wali Kota.
+function StatusWawali({ ev, sisi }) {
+  if (sisi !== "wk" || ev.delegasiKeWWK || !ev.statusWWK || !(ev.untukPimpinan || []).includes("wakilwalikota")) return null;
+  const t = labelKeadaan(keadaanKehadiran(ev, "wwk"));
+  return <Status warna="#475569" tebal={600}>Wakil Wali Kota: {t.charAt(0).toLowerCase() + t.slice(1)}</Status>;
 }
 
 /**
@@ -68,6 +76,7 @@ export function KartuPimpinan({ ev, sisi, alat, besar = false, denganTanggal = f
     <div style={{ display: "flex", alignItems: "flex-end", gap: 10 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         {(!buka || !milik) && <StatusKartu ev={ev} sisi={sisi} milik={milik} perlu={perlu} lewat={lewat} hadirOleh={alat.hadirOleh} status={status} />}
+        {milik && <StatusWawali ev={ev} sisi={sisi} />}
         {!buka && <TombolNaskah ev={ev} varian="teks" showT={alat.showT} />}
         {!buka && milik && !lewat && alat.perluNaskah(ev) && !naskahTerlihat(ev, { role: alat.role }) && <Status warna="#475569" tebal={600}>⏳ Sambutan sedang disiapkan</Status>}
         {ev.catatanPimpinan && !buka && <Status warna="#4338CA" tebal={600}>💬 {ev.catatanPimpinan}</Status>}
@@ -141,7 +150,7 @@ const Kosong = ({ children }) => <div style={{ fontSize: 14, color: "#52607A", p
 export function BerandaPimpinan({ events, sisi, alat, isMobile }) {
   const status = useStatusDisposisi();
   const [semua, setSemua] = useState(false);
-  const ganti = jawabanDisposisi(events, sisi, status).filter((j) => j.jawaban !== "hadir").map((j) => j.ev.id);
+  const ganti = jawabanDisposisi(events, sisi, status).filter((j) => j.jawaban === "lain").map((j) => j.ev.id);
   const s = susunBeranda(events, sisi, ganti);
   const n = s.perlu.length + s.perluNanti.length;
   const h = hariIniWita(), b = besokWita();

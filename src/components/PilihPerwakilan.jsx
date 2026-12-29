@@ -12,6 +12,7 @@
  */
 import React, { useContext, useState } from "react";
 import { createPortal } from "react-dom";
+import { jawabanWawali } from "../lib/jejakKehadiran.js";
 import { useTombolKembali } from "../lib/kembali.js";
 import { kabarAgenda, pilihanPerwakilan, useStatusDisposisi } from "../lib/statusDisposisi.js";
 import { KonteksAgenda, LABEL_TEMU, perluTimbang, tugasLain } from "../lib/tugasPejabat.js";
@@ -190,8 +191,16 @@ export function namaPerwakilan(ev, sisi) {
 
 const jamWita = (w) => new Date(w).toLocaleTimeString("id-ID", { timeZone: "Asia/Makassar", hour: "2-digit", minute: "2-digit" }).replace(":", ".");
 
-/** Jawaban pejabat yang mewakili: { teks, c, bg, bd, lain } atau null (tidak ada yang perlu ditampilkan). */
+/** Jawaban pejabat yang mewakili, atau Wakil Wali Kota bila didisposisikan ke beliau: { teks, c, bg, bd, lain } atau null (tidak ada yang perlu ditampilkan). */
 export function jawabanWakil(ev, sisi, st) {
+  const w = sisi === "wk" ? jawabanWawali(ev) : null;
+  if (w) {
+    const hijau = { c: "#047857", bg: "#ECFDF5", bd: "#6EE7B7" }, kuning = { c: "#92400E", bg: "#FFFBEB", bd: "#FCD34D" };
+    if (w.status === "hadir") return { teks: "✅ Siap hadir" + (w.waktu ? ", dijawab pukul " + jamWita(w.waktu) : ""), singkat: "✅ Siap hadir", ...hijau };
+    if (w.status === "tidak_hadir") return { teks: "Wakil Wali Kota berhalangan, belum ada yang mewakili acara ini.", singkat: "⚠️ Tidak bisa hadir", ...kuning, lain: true };
+    if (w.status === "diwakilkan") { const t = "↪ Menunjuk " + (w.wakil || "pejabat lain, nama belum diisi"); return { teks: t, singkat: t, c: "#5B21B6", bg: "#F5F3FF", bd: "#C4B5FD" }; }
+    return epochAkhir(ev) < Date.now() ? null : { teks: "⏳ Belum menjawab", singkat: "⏳ Belum menjawab", c: "#475569", bg: "#F8FAFC", bd: "#E2E8F0" };
+  }
   if (!st.dimuat) return null;
   const t = kabarAgenda(ev, sisi, st).find((x) => x.jenis === "penunjukan");
   if (!t) return null;
