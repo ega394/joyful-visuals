@@ -81,10 +81,13 @@ export default function KonfirmasiPage() {
 
         {d && d.berlaku && j && !ubah && <div style={{ ...kartu, background: j.jawaban === "hadir" ? "#F0FDF4" : "#FFFBEB", borderColor: j.jawaban === "hadir" ? "#BBF7D0" : "#FDE68A" }}>
           <div style={{ fontSize: 17, fontWeight: 800, color: j.jawaban === "hadir" ? "#166534" : "#92400E" }}>
-            {j.jawaban === "hadir" ? "✅ Terima kasih, kehadiran Bapak/Ibu tercatat." : "📝 Keterangan Bapak/Ibu tercatat."}
+            {j.oleh === "sekretaris"
+              ? (j.jawaban === "hadir" ? "✅ Kehadiran sudah dikonfirmasi oleh Sekretaris Sekda melalui aplikasi." : "📝 Keterangan sudah disampaikan oleh Sekretaris Sekda melalui aplikasi.")
+              : j.jawaban === "hadir" ? "✅ Terima kasih, kehadiran Bapak/Ibu tercatat." : "📝 Keterangan Bapak/Ibu tercatat."}
           </div>
           {j.keterangan && <div style={{ marginTop: 8, fontSize: 14, color: "#334155", lineHeight: 1.5 }}>“{j.keterangan}”</div>}
           <div style={{ marginTop: 8, fontSize: 12.5, color: "#64748B" }}>{jamWita(j.waktu)} · sudah tersampaikan ke akun pimpinan.</div>
+          {j.oleh === "sekretaris" && <div style={{ marginTop: 8, fontSize: 14, color: "#334155", lineHeight: 1.5 }}>Bapak/Ibu tetap dapat mengubahnya. Jawaban Bapak/Ibu yang akan berlaku.</div>}
           <button onClick={() => setUbah(true)} style={{ ...tombol, marginTop: 14, fontSize: 14, padding: "11px 14px", border: "1.5px solid #CBD5E1", background: "white", color: "#334155" }}>Ubah jawaban</button>
         </div>}
 

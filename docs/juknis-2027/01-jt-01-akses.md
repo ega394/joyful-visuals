@@ -34,6 +34,7 @@
 | Pramu Tamu | Menyambut tamu Pimpinan; mengisi evaluasi pascakegiatan | Penugasan, Rekap Kinerja Saya |
 | Pimpinan dan Ajudan | Menetapkan atau mencatat disposisi kehadiran; membaca naskah sah | Beranda, Agenda, Konfirmasi |
 | Sespri | Memantau pesan disposisi | Monitor WA |
+| Sekretaris Sekda | Mengonfirmasi kehadiran Sekretaris Daerah yang ditunjuk mewakili Pimpinan | Agenda Sekda |
 | Pengelola Ruangan | Memutus permohonan ruangan | Peminjaman Ruangan, Kalender Ruangan, Survei Kepuasan Ruangan |
 
 ## C. Masuk Aplikasi dan Pemulihan

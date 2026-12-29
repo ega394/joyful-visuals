@@ -3,6 +3,7 @@ import { ZenModeView, AjudanView, StafView, MitraView, SkeletonLoader, EmptyStat
 import { ZenDashboard } from "./ZenModeUI.jsx";
 import { AgendaPimpinan, BerandaPimpinan, SaringPimpinan } from "./components/LayarPimpinan.jsx";
 import { belumDiputuskan, sisiPimpinan } from "./lib/agendaPimpinan.js";
+import { PERAN_SEKRETARIS_SEKDA, agendaSekda } from "./lib/sekda.js";
 import UndanganGenerator from "./UndanganGenerator.jsx";
 // Lazy load modul tamu (publik + dashboard) → bundle awal lebih ringan
 const TamuPage       = React.lazy(() => imporSegar(() => import("./TamuPage.jsx")));
@@ -10,6 +11,7 @@ const GuestDashboard = React.lazy(() => imporSegar(() => import("./GuestDashboar
 const RoomCalendarView = React.lazy(() => imporSegar(() => import("./components/RoomCalendarView.jsx")));
 const DaftarHadirAdmin = React.lazy(() => imporSegar(() => import("./components/DaftarHadirAdmin.jsx")));
 const MonitorWA = React.lazy(() => imporSegar(() => import("./components/MonitorWA.jsx")));
+const LayarSekretarisSekda = React.lazy(() => imporSegar(() => import("./components/LayarSekretarisSekda.jsx")));
 const SurveiKepuasan = React.lazy(() => imporSegar(() => import("./components/SurveiKepuasan.jsx")));
 const SurveiPimpinan = React.lazy(() => imporSegar(() => import("./components/SurveiPimpinan.jsx")));
 const AjakanSurveiPimpinan = React.lazy(() => imporSegar(() => import("./components/SurveiPimpinan.jsx").then((m) => ({ default: m.AjakanSurveiPimpinan }))));
@@ -462,6 +464,7 @@ const ALL_ROLE_DEFS=[
   {key:"walpri",             label:"Walpri",                        icon:"eye"},
   {key:"sespri_walikota",    label:"Sespri Wali Kota",              icon:"eye"},
   {key:"sespri_wakilwalikota",label:"Sespri Wakil Wali Kota",       icon:"eye"},
+  {key:"sekretaris_sekda",   label:"Sekretaris Sekda",              icon:"eye"},
 ];
 // Peran yang boleh ditetapkan dari aplikasi utama (panel Kelola Pengguna milik
 // Kabag). Superadmin hanya diberikan dan dikelola dari konsol /superadmin:
@@ -486,6 +489,7 @@ const ROLE_LABEL={
   mitra_kerja:"Mitra Kerja Pemkot",
   walpri:"Walpri",
   sespri_walikota:"Sespri Wali Kota",sespri_wakilwalikota:"Sespri Wakil Wali Kota",
+  sekretaris_sekda:"Sekretaris Sekda",
 };
 // Peran petugas lapangan yang tugasnya sama persis. Pramu Tamu dibuat sebagai
 // peran tersendiri hanya karena satu pembatasan: ia tidak boleh ditugaskan pada
@@ -756,6 +760,8 @@ const forDB=ev=>{const d={...ev};if(d.sambutanFile?.startsWith("data:"))d.sambut
 const pemuatJadwal=buatPemuatJadwal({ambil:ambilJadwal,gudang:gudangPerangkat()});
 // Seluruh jadwal terkini; biasanya hanya menarik yang berubah.
 // Jadwal yang sudah dibatalkan tidak pernah masuk ke layar (lib/jadwalBatal.js).
+// Daftar kosong biasanya pertanda gangguan, kecuali bagi Sekretaris Sekda (belum ada acara yang diwakili).
+const layakPakai=rows=>!!rows&&(rows.length>0||getPenggunaSesi()?.role===PERAN_SEKRETARIS_SEKDA);
 const dbLoadAll=async()=>{if(!SUPA_OK)return null;const rows=await pemuatJadwal.muat();catatSinkron();return tanpaBatal(rows);};
 const dbLoadArsipBatal=async()=>(SUPA_OK?(await pemuatJadwal.muat()).filter(sudahBatal):[]);
 // Hanya baris yang berubah. Mengembalikan null bila tidak bisa dipakai,
@@ -1426,7 +1432,7 @@ function AuditTimeline({ ev, compact }) {
     kasubbag_komdokpim: "Kasubbag Komdokpim", kabag: "Kabag",
     walikota: "Wali Kota", wakilwalikota: "Wakil Wali Kota",
     ajudan_walikota: "Ajudan WK", ajudan_wakilwalikota: "Ajudan WWK",
-    sespri_walikota: "Sespri WK", sespri_wakilwalikota: "Sespri WWK",
+    sespri_walikota: "Sespri WK", sespri_wakilwalikota: "Sespri WWK", sekretaris_sekda: "Sekretaris Sekda",
     staf: "Staf Protokol", timkom: "Tim Komdok", superadmin: "Super Admin",
   };
   const namaActor = (un) => {
@@ -3903,7 +3909,7 @@ function ImportUsersTab({users,onDaftar,showT}){
   const[preview,setPreview]=React.useState([]);
   const[loading,setLoading]=React.useState(false);
   const[done,setDone]=React.useState(null);
-  const ROLES=[...PERAN_PETUGAS,"admin_rk","kasubbag_protokol","kasubbag_komdokpim","kabag","ajudan_walikota","ajudan_wakilwalikota","timkom","walikota","wakilwalikota","mitra_kerja","walpri","sespri_walikota","sespri_wakilwalikota"];
+  const ROLES=[...PERAN_PETUGAS,"admin_rk","kasubbag_protokol","kasubbag_komdokpim","kabag","ajudan_walikota","ajudan_wakilwalikota","timkom","walikota","wakilwalikota","mitra_kerja","walpri","sespri_walikota","sespri_wakilwalikota","sekretaris_sekda"];
   const parseCSV=(text)=>{
     const lines=text.trim().split('\n').filter(Boolean);
     if(lines.length<2)return[];
@@ -5917,8 +5923,8 @@ function PanelTeruskanSespri({ev,role}){
         const sampai=t.otomatisOk||t.kode==="manual";
         const jw=t.jawaban;
         const konfirmasi=batal||!sampai?null:jw?.jawaban==="hadir"
-          ?<div style={{marginTop:4,fontSize:12.5,fontWeight:700,color:"#166534"}}>🙋 {t.ke} konfirmasi <b>hadir</b> · {jamWITA(jw.waktu)} WITA</div>
-          :jw?<div style={{marginTop:4,fontSize:12.5,fontWeight:700,color:"#92400E",background:"#FFFBEB",border:"1px solid #FDE68A",borderRadius:8,padding:"6px 8px"}}>⚠️ Keterangan {t.ke} ({jamWITA(jw.waktu)}): “{jw.keterangan}” — mohon ditindaklanjuti</div>
+          ?<div style={{marginTop:4,fontSize:12.5,fontWeight:700,color:"#166534"}}>🙋 {t.ke} konfirmasi <b>hadir</b> · {jamWITA(jw.waktu)} WITA{jw.oleh==="sekretaris"?", dijawab Sekretaris Sekda":""}</div>
+          :jw?<div style={{marginTop:4,fontSize:12.5,fontWeight:700,color:"#92400E",background:"#FFFBEB",border:"1px solid #FDE68A",borderRadius:8,padding:"6px 8px"}}>⚠️ Keterangan {t.ke} ({jamWITA(jw.waktu)}{jw.oleh==="sekretaris"?", dari Sekretaris Sekda":""}): “{jw.keterangan}” — mohon ditindaklanjuti</div>
           :<div style={{marginTop:4,fontSize:12,color:"#64748B"}}>⏳ {t.ke} belum konfirmasi kehadiran</div>;
         return <div key={t.jenis+t.ke}>
           {batal&&<div style={{fontSize:13,color:"#B91C1C",marginBottom:4}}>⛔ Disposisi kepada <b>{t.ke}</b> telah dicabut</div>}
@@ -5953,10 +5959,10 @@ function TandaTerusan({ev}){
         :["📨 Belum diteruskan "+sespri+": "+apa,"jingga"];
       const sampai=t.otomatisOk||t.kode==="manual";
       const jw=t.jenis==="penunjukan"&&sampai?t.jawaban:null;
-      const tambah=t.jenis!=="penunjukan"||!sampai?"":jw?.jawaban==="hadir"?" · 🙋 hadir "+jamWITA(jw.waktu):jw?"":" · ⏳ belum konfirmasi";
+      const tambah=t.jenis!=="penunjukan"||!sampai?"":jw?.jawaban==="hadir"?" · 🙋 hadir "+jamWITA(jw.waktu)+(jw.oleh==="sekretaris"?" (Sekretaris Sekda)":""):jw?"":" · ⏳ belum konfirmasi";
       return <React.Fragment key={t.pim+t.jenis+t.ke}>
         <div style={{fontSize:12,fontWeight:700,padding:"4px 8px",borderRadius:8,...gaya[w]}}>{teks}{tambah}</div>
-        {jw&&jw.jawaban==="lain"&&<div style={{fontSize:12,fontWeight:700,padding:"4px 8px",borderRadius:8,...gaya.jingga}}>⚠️ Keterangan {t.ke}: “{jw.keterangan}”</div>}
+        {jw&&jw.jawaban==="lain"&&<div style={{fontSize:12,fontWeight:700,padding:"4px 8px",borderRadius:8,...gaya.jingga}}>⚠️ Keterangan {t.ke}{jw.oleh==="sekretaris"?" (dari Sekretaris Sekda)":""}: “{jw.keterangan}”</div>}
       </React.Fragment>;
     })}
   </div>;
@@ -8451,7 +8457,7 @@ export default function App(){
     let batal=false;
     (async()=>{
       let isi,galat="";
-      try{const rows=await dbLoadAll();isi=rows&&rows.length>0?rows:seed;}
+      try{const rows=await dbLoadAll();isi=layakPakai(rows)?rows:seed;}
       catch(err){
         const simpanan=tanpaBatal(await pemuatJadwal.tersimpan().catch(()=>null));
         isi=simpanan||seed;galat=simpanan?"tersimpan":"contoh";
@@ -8466,7 +8472,7 @@ export default function App(){
     if(!user||!dbError)return;
     const coba=async()=>{
       if(document.hidden)return;
-      try{const rows=await dbLoadAll();if(rows&&rows.length>0){setEvents(prev=>mergeEvents(prev,rows));setDbError("");}}catch{/* dicoba lagi */}
+      try{const rows=await dbLoadAll();if(layakPakai(rows)){setEvents(prev=>mergeEvents(prev,rows));setDbError("");}}catch{/* dicoba lagi */}
     };
     const t=setInterval(coba,60000);
     window.addEventListener("online",coba);   // sinyal kembali: langsung dicoba
@@ -8550,7 +8556,7 @@ export default function App(){
   // agar tab Agenda langsung menampilkan jam/tanggal baru tanpa pull-refresh
   const reloadEvents=useCallback(async()=>{
     if(!SUPA_OK)return;
-    try{const rows=await dbLoadAll();if(rows&&rows.length>0)setEvents(rows);}
+    try{const rows=await dbLoadAll();if(layakPakai(rows))setEvents(rows);}
     catch(e){console.warn("reloadEvents:",e?.message||e);}
   },[]);
 
@@ -8580,7 +8586,7 @@ export default function App(){
           // yang berubah — posisi gulir melompat dan tampak seperti aplikasi
           // memuat ulang sendiri. Polling berkala sudah memakai mergeEvents;
           // hanya jalur ini yang tertinggal.
-          try{if(SUPA_OK){const rows=await dbLoadAll();if(rows&&rows.length>0)setEvents(prev=>mergeEvents(prev,rows));}}catch(e){ok=false;console.error(e);}
+          try{if(SUPA_OK){const rows=await dbLoadAll();if(layakPakai(rows))setEvents(prev=>mergeEvents(prev,rows));}}catch(e){ok=false;console.error(e);}
           setTimeout(()=>{setPullRefreshing(false);showT(ok?"Data diperbarui ✓":"⚠ Gagal memperbarui — periksa koneksi",ok?"ok":"error");},600);
         })();
       }
@@ -8607,7 +8613,8 @@ export default function App(){
       terakhir=Date.now();
       try{
         // Jalur hemat: hanya baris yang berubah. Umumnya nol baris.
-        const berubah=await dbLoadChanged();
+        // Sekretaris Sekda: daftarnya pendek dan acara dapat keluar dari daftar, jadi dimuat utuh.
+        const berubah=user.role===PERAN_SEKRETARIS_SEKDA?null:await dbLoadChanged();
         if(berubah!==null){
           if(berubah.length) setEvents(prev=>mergeChanged(prev,berubah));
           return;
@@ -8617,7 +8624,7 @@ export default function App(){
         // Digabung per baris. Pembanding lama hanya melihat id+alur+alurHapus,
         // sehingga perubahan personil/catatan/kehadiran/naskah tidak pernah
         // tampil sampai refresh manual — sekarang seluruh isi dibandingkan.
-        if(rows&&rows.length>0) setEvents(prev=>mergeEvents(prev,rows));
+        if(layakPakai(rows)) setEvents(prev=>mergeEvents(prev,rows));
       }catch{}
     };
     // Kembali ke tab → satu kali tarik agar data tidak basi setelah lama ditinggal
@@ -8686,7 +8693,7 @@ export default function App(){
   useEffect(()=>{
     if(!user||!SUPA_OK)return;
     segarkanStatus();
-    if(!["walikota","wakilwalikota",...PERAN_SESPRI,...PERAN_PANTAU_DISPOSISI].some(r=>punyaPeran(user,r)))return;
+    if(!["walikota","wakilwalikota",PERAN_SEKRETARIS_SEKDA,...PERAN_SESPRI,...PERAN_PANTAU_DISPOSISI].some(r=>punyaPeran(user,r)))return;
     const t=setInterval(()=>{if(!document.hidden)segarkanStatus();},300000);
     const tampil=()=>{if(!document.hidden)segarkanBilaBasi();};
     document.addEventListener("visibilitychange",tampil);
@@ -8901,7 +8908,8 @@ export default function App(){
     const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.onerror=rej;r.readAsDataURL(file);});updAndSync(evId,{undanganFile:b64,undanganNama:name});
   },[updAndSync]);
 
-  const agendaStaf=tab==="tayang"&&!layarPimpinan;
+  const layarSekda=role===PERAN_SEKRETARIS_SEKDA;
+  const agendaStaf=tab==="tayang"&&!layarPimpinan&&!layarSekda;
   const agendaPimpinan=tab==="tayang"&&layarPimpinan;
   // Berpindah menu atau baru masuk: mulai dari atas (dulu posisi gulir lama terbawa).
   // Di ponsel yang bergulir #root (native-feel.css), di layar lebar #isi-layar.
@@ -8943,6 +8951,7 @@ export default function App(){
     else if(role==="walpri")base=events.filter(e=>e.alur==="disetujui");
     // Sespri: lihat saja, hanya agenda pimpinannya (seperti cakupan ajudannya).
     else if(PERAN_SESPRI.includes(role))base=events.filter(e=>e.alur==="disetujui"&&agendaSespri(e,role));
+    else if(layarSekda)base=events.filter(agendaSekda);
     else if(role==="kasubbag_protokol")
       base=tab==="jadwal"?events.filter(e=>e.alur==="menunggu_kasubbag"||((e.alurHapus||e.alurEdit)&&e.alur==="disetujui")):events.filter(e=>e.alur==="disetujui");
     else if(role==="kasubbag_komdokpim")
@@ -9060,7 +9069,7 @@ export default function App(){
   useEffect(()=>{
     if(!tujuan||!user||!dbReady||loginLoading||!menuRef.current)return;
     setTujuan(null);bersihkanAlamat();
-    if(tujuan.segarkan&&layarPimpinan)segarkanStatus();
+    if(tujuan.segarkan&&(layarPimpinan||layarSekda))segarkanStatus();
     const menu=menuRef.current;
     if(tujuan.tab){if(menu.includes(tujuan.tab))setTab(tujuan.tab);return;}
     (async()=>{
@@ -9070,7 +9079,7 @@ export default function App(){
         try{const rows=await dbLoadAll();if(rows){setEvents(prev=>mergeEvents(prev,rows));ev=cari(rows);}}catch{/* tanpa sinyal: pakai yang ada */}
       }
       if(!ev){showT("Agenda itu sudah dibatalkan atau tidak ada lagi.","warn");return;}
-      const ke=PERAN_SESPRI.includes(role)&&!agendaSespri(ev,role)?null:tabAgenda(ev,{menu,bagian:tujuan.bagian,menunggu:menungguSaya(ev),
+      const ke=(PERAN_SESPRI.includes(role)&&!agendaSespri(ev,role))||(layarSekda&&!agendaSekda(ev))?null:tabAgenda(ev,{menu,bagian:tujuan.bagian,menunggu:menungguSaya(ev),
         konfirmasi:perluKonfirmasiAjudan(ev,role)&&tglAcara(ev,"08:00")>=new Date()});
       if(ke==="antrean")bukaAntrean(ev,[ev]);
       else if(ke){setTab(ke);if(ke!=="naskah")bukaAgenda(ev,ke);}
@@ -9757,6 +9766,10 @@ const TH={
     ...(r==="walpri"||PERAN_SESPRI.includes(r)?[
       {key:"tayang",icon:"📅", label:"Agenda"},
     ]:[]),
+    // ── Sekretaris Sekda ──
+    ...(r===PERAN_SEKRETARIS_SEKDA?[
+      {key:"tayang",icon:"📅", label:"Agenda Sekda"},
+    ]:[]),
     // ── Wali Kota ──
     ...(r==="walikota"?[
       {key:"beranda",icon:"🏠", label:"Beranda"},
@@ -9783,10 +9796,10 @@ const TH={
   ]);
 
   // Tautan formulir audiensi/tamu dan ruangan untuk dibagikan petugas ke tamu (menu Tools).
-  const bolehTautan=!["walikota","wakilwalikota","mitra_kerja",...PERAN_SESPRI].includes(role);
+  const bolehTautan=!["walikota","wakilwalikota","mitra_kerja",PERAN_SEKRETARIS_SEKDA,...PERAN_SESPRI].includes(role);
   // Tab Naskah: Kabag dan Kasubbag Komdokpim (di mode Bagian Umum: Kasubbag gabungan)
   const bolehTabNaskah=punyaTabNaskah(role,user);
-  const bolehEKinerja=!["walikota","wakilwalikota","ajudan_walikota","ajudan_wakilwalikota","admin_undangan","mitra_kerja",...PERAN_SESPRI].includes(role);
+  const bolehEKinerja=!["walikota","wakilwalikota","ajudan_walikota","ajudan_wakilwalikota","admin_undangan","mitra_kerja",PERAN_SEKRETARIS_SEKDA,...PERAN_SESPRI].includes(role);
   const navGroups=[
   {label:"MENU UTAMA",items:menuGabungan([
     ...(bolehTabNaskah?[{key:"naskah",icon:"🎤",label:"Naskah Sambutan"}]:[]),
@@ -9796,9 +9809,9 @@ const TH={
     ]:[]),
   ])},
   {label:"LAPORAN & TOOLS",items:[
-    {key:"action:summary",icon:"💬",label:"Rekap WA Hari Ini"},
-    {key:"action:report", icon:"📄",label:"Cetak Rekap PDF"},
-    ...(role!=="mitra_kerja"?[{key:"action:report_tamu", icon:"📇",label:"Cetak Rekap Tamu"}]:[]),
+    ...(!layarSekda?[{key:"action:summary",icon:"💬",label:"Rekap WA Hari Ini"},
+    {key:"action:report", icon:"📄",label:"Cetak Rekap PDF"}]:[]),
+    ...(role!=="mitra_kerja"&&!layarSekda?[{key:"action:report_tamu", icon:"📇",label:"Cetak Rekap Tamu"}]:[]),
     ...(canReport?[{key:"action:laporan",icon:"📊",label:"Laporan Mingguan/Bulanan"}]:[]),
     ...(bolehRekapTim?[{key:"indikator_kinerja",icon:"🎯",label:"Indikator Kinerja"}]:[]),
     ...(bolehRekapTim?[{key:"jam_kerja",icon:"⏱️",label:"Jam Kerja Tim"}]:[]),
@@ -9930,6 +9943,10 @@ const TH={
   ...(r==="walpri"||PERAN_SESPRI.includes(r)?[
     {key:"tayang",label:"Agenda",icon:"📅"},
   ]:[]),
+  // ── Sekretaris Sekda ──
+  ...(r===PERAN_SEKRETARIS_SEKDA?[
+    {key:"tayang",label:"Agenda Sekda",icon:"📅"},
+  ]:[]),
   // ── Wali Kota ──
   ...(r==="walikota"?[
     {key:"beranda",label:"Beranda",icon:"🏠"},
@@ -10024,9 +10041,9 @@ const TH={
               ...(role==="kabag"?[{key:"newsroom",icon:"📰",label:"Komdok"},{key:"ruangan",icon:"🏛️",label:"Ruangan"}]
                 .filter(t=>!mobTabs.some(m=>m.key===t.key))
                 .map(t=>({icon:t.icon,label:t.label,kelompok:"Pekerjaan",action:()=>{setTab(t.key);setMobMenu(false);}})):[]),
-              {icon:"💬",label:"Rekap WA",kelompok:"Laporan",action:()=>{setShowSummary(true);setMobMenu(false);}},
-              {icon:"📄",label:"Cetak PDF",kelompok:"Laporan",action:()=>{setShowReport(true);setMobMenu(false);}},
-              {icon:"📇",label:"Cetak Tamu",kelompok:"Laporan",action:()=>{setShowReportTamu(true);setMobMenu(false);}},
+              ...(!layarSekda?[{icon:"💬",label:"Rekap WA",kelompok:"Laporan",action:()=>{setShowSummary(true);setMobMenu(false);}}]:[]),
+              ...(!layarSekda?[{icon:"📄",label:"Cetak PDF",kelompok:"Laporan",action:()=>{setShowReport(true);setMobMenu(false);}}]:[]),
+              ...(!layarSekda?[{icon:"📇",label:"Cetak Tamu",kelompok:"Laporan",action:()=>{setShowReportTamu(true);setMobMenu(false);}}]:[]),
               ...(canReport?[{icon:"📊",label:"Laporan",kelompok:"Laporan",action:()=>{setShowLaporan(true);setMobMenu(false);}}]:[]),
               ...(bolehRekapTim?[{icon:"🎯",label:"Indikator Kinerja",kelompok:"Kinerja",action:()=>{setTab("indikator_kinerja");setMobMenu(false);}}]:[]),
               ...(bolehRekapTim?[{icon:"⏱️",label:"Jam Kerja Tim",kelompok:"Kinerja",action:()=>{setTab("jam_kerja");setMobMenu(false);}}]:[]),
@@ -13440,6 +13457,9 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
                 :<TableView evList={daftar}/>}</BatasTampil>
           }
         </>
+
+      :layarSekda&&(tab==="tayang"||tab==="jadwal")
+        ?<React.Suspense fallback={<_LazyFallback/>}><LayarSekretarisSekda events={events} username={user?.username||""} showT={showT}/></React.Suspense>
 
       /* 11. Pimpinan: Beranda (dan tab lama "jadwal") serta Agenda — components/LayarPimpinan.jsx */
       :layarPimpinan&&(tab==="beranda"||tab==="jadwal")

@@ -345,6 +345,11 @@ const PERAN_SETELAN = [...PERAN_KELOLA, "admin_rk"];
 const PERAN_PICU = ["walikota", "wakilwalikota", "ajudan_walikota", "ajudan_wakilwalikota",
   "sespri_walikota", "sespri_wakilwalikota", "kabag", "kasubbag_protokol", "kasubbag_komdokpim", "admin_rk", "superadmin"];
 const SESPRI = { wk: "sespri_walikota", wwk: "sespri_wakilwalikota" };
+// Sekretaris Sekda menjawab untuk Sekda lewat akunnya (aturan: src/lib/sekda.js).
+const SEKRETARIS = "sekretaris_sekda";
+const adalahSekda = (s) =>
+  /^(?:(?:plt|plh|pjs?)\.? ?)?(?:sekretaris (?:daerah|kota)|sekda|sekkot)(?: kota)?(?: tarakan)?$/.test(normalSebutan(s));
+const TUNGGU_WA_MS = 15 * 60000;
 const KUNCI_SETELAN = "disposisi_otomatis";
 const MAKS_PEJABAT = 60;
 
@@ -648,6 +653,24 @@ async function kabariSespri(ev, hasil, { acaraBatal = false } = {}) {
       });
     } catch (e) { console.warn("[disposisi] push Sespri:", e && e.message); }
   }
+  for (const n of kabarSekretaris(ev, hasil, { acaraBatal })) {
+    try { await pushKePeran([SEKRETARIS], n); }
+    catch (e) { console.warn("[disposisi] push Sekretaris Sekda:", e && e.message); }
+  }
+}
+
+/** Notifikasi aplikasi ke Sekretaris Sekda, sesudah WA ke Sekda diproses. */
+function kabarSekretaris(ev, hasil, { acaraBatal = false } = {}) {
+  const acara = (ev.namaAcara || "Agenda") + " · " + (ev.tanggal ? labelHari(ev.tanggal) : "-") + (ev.jam ? ", " + fmtJamDuaZona(ev) : "");
+  return hasil.filter((h) => h.t && adalahSekda(h.t.ke)).map(({ t }) => {
+    const batal = acaraBatal || t.jenis === "pembatalan";
+    return {
+      title: acaraBatal ? "⛔ Kegiatan yang diwakili Sekda dibatalkan"
+        : batal ? "⛔ Penunjukan Sekda dibatalkan" : "📨 Sekda ditunjuk mewakili " + LABEL_PIMPINAN[t.pim],
+      body: acara + (batal ? "" : ". Mohon konfirmasi kehadirannya."),
+      url: batal ? "/?tab=tayang" : "/?agenda=" + encodeURIComponent(ev.id), tag: "disposisi-" + ev.id + "-" + t.pim,
+    };
+  });
 }
 
 // ── Susulan ─────────────────────────────────────────────────────────
@@ -730,7 +753,7 @@ async function bacaTampilan() {
  * Status untuk kartu agenda: setelan, sebutan di buku, kiriman 14 hari.
  * Menyapu antrean dulu (dibatasi SELA_SAPU_MS; `sapu` = pasti menyapu).
  */
-async function statusDisposisi({ lengkap = false, sapu = false } = {}) {
+async function statusDisposisi({ lengkap = false, sekretaris = false, sapu = false } = {}) {
   if (sapu || Date.now() - sapuTerakhir >= SELA_SAPU_MS) {
     sapuTerakhir = Date.now();
     await sapuAntrean().catch((e) => console.warn("[disposisi] sapu:", e.message));
@@ -740,15 +763,18 @@ async function statusDisposisi({ lengkap = false, sapu = false } = {}) {
     bacaTampilan(),
     sbGet("wa_log?select=rujukan,berhasil,state,waktu&rujukan=like.dsp:*&waktu=gte." + sejak + "&order=waktu.asc&limit=2000").catch(() => []),
   ]);
-  // Jawaban konfirmasi pejabat (keterangan bebas): hanya untuk peran yang mengurus disposisi.
-  const jawaban = lengkap
-    ? await sbGet("jawaban_disposisi?select=agenda_id,pim,sidik,jawaban,keterangan,waktu&waktu=gte." + sejak + "&order=waktu.asc&limit=1000").catch(() => [])
+  // Jawaban konfirmasi pejabat (keterangan bebas): hanya untuk peran yang mengurus disposisi;
+  // Sekretaris Sekda hanya menerima jawaban atas nama Sekda. select=*: kolom `oleh` baru ada sesudah migrasi 2026-12-29.
+  const jawaban = lengkap || sekretaris
+    ? (await sbGet("jawaban_disposisi?select=*&waktu=gte." + sejak + "&order=waktu.asc&limit=1000").catch(() => []) || [])
+      .filter((r) => lengkap || adalahSekda(r.sebutan))
+      .map((r) => ({ agenda_id: r.agenda_id, pim: r.pim, sidik: r.sidik, jawaban: r.jawaban, keterangan: r.keterangan, waktu: r.waktu, oleh: r.oleh || null }))
     : [];
   return {
     otomatis: setelan.aktif, jeda_menit: setelan.jeda_menit,
     buku: buku.filter((b) => b.aktif).map((b) => ({ sebutan: b.sebutan, ada_nomor: !!b.nomor })),
     kiriman: (log || []).map((r) => ({ rujukan: r.rujukan, berhasil: !!r.berhasil, state: r.state || null, waktu: r.waktu })),
-    jawaban: jawaban || [],
+    jawaban,
   };
 }
 
@@ -813,13 +839,23 @@ async function keadaanKonfirmasi(tk) {
   }
   const [log, jaw, buku] = await Promise.all([
     sbGet("wa_log?select=rujukan,berhasil,state,waktu&rujukan=like." + encodeURIComponent("dsp:" + ev.id + ":" + tk.pim + ":*") + "&order=waktu.asc&limit=300").catch(() => []),
-    sbGet("jawaban_disposisi?select=agenda_id,pim,sidik,jawaban,keterangan,waktu&kunci=eq." + encodeURIComponent(ev.id + ":" + tk.pim + ":" + tk.sidik)).catch(() => []),
+    sbGet("jawaban_disposisi?select=*&kunci=eq." + encodeURIComponent(ev.id + ":" + tk.pim + ":" + tk.sidik)).catch(() => []),
     bacaBuku().catch(() => []),
   ]);
   const kabar = [...kabarDariLog(log, ev.id, tk.pim), ...kabarDariJejak(ev, tk.pim)];
   const b = buku.find((x) => x.kunci === normalSebutan(wakil));
   return { ...dasar, sebutan: wakil, nama: (b && b.nama) || "", berlaku: true, berkas: berkasKonfirmasi(ev),
-    jawaban: jawabanPejabat(jaw, ev.id, tk.pim, wakil, kabar) };
+    jawaban: jawabanPejabat(jaw, ev.id, tk.pim, wakil, kabar), dalam: { baris: (jaw && jaw[0]) || null, kabar, log: log || [], adaNomor: !!(b && b.aktif && b.nomor) } };
+}
+
+/** WA penunjukan masih akan dikirim ke pejabatnya (masa tenang atau antrean), paling lama 15 menit sesudah waktunya. */
+function menungguWA(k, tk, setelan, sekarang = Date.now()) {
+  if (!setelan.aktif || !k.dalam.adaNomor) return false;
+  const t = tugasTerusan(k.ev, tk.pim, { kabar: k.dalam.kabar, jedaMs: setelan.jeda_menit * 60000 }).find((x) => x.jenis === "penunjukan");
+  if (!t || t.selesai) return false;
+  if (sekarang < (t.tenangPada || 0)) return true;
+  const akhir = k.dalam.log.filter((r) => r.rujukan === t.rujukan).pop();
+  return !(akhir && !akhir.berhasil) && sekarang < (t.tenangPada || 0) + TUNGGU_WA_MS;
 }
 
 const PIMPINAN = { wk: "walikota", wwk: "wakilwalikota" };
@@ -851,22 +887,53 @@ function kabarParaPimpinan(k, tk, jawaban, ket, sekarang = Date.now()) {
     ...(dariWaliKota(k.ev, tk.pim) ? [[PIMPINAN.wk, kabarPimpinan(k, tk, jawaban, ket, sekarang, true)]] : [])].filter(([, n]) => n);
 }
 
-async function simpanKonfirmasi(tk, { jawaban, keterangan }) {
+const tolak = (status, pesan) => Object.assign(new Error(pesan), { status });
+const tanpaKolomOleh = (r, isi) => r.status === 400 && /PGRST204|'(oleh|akun)'/.test(isi);
+
+/**
+ * Simpan jawaban. Sekda dan sekretarisnya mengisi baris yang sama: pejabat
+ * selalu dapat mengganti jawaban; sekretaris hanya bila pejabatnya belum
+ * menjawab sendiri, dan hanya bila barisnya belum berubah sejak dibaca.
+ */
+async function tulisJawaban(baris, k, sekretaris) {
+  const alamat = SUPA_URL + "/rest/v1/jawaban_disposisi", GAGAL = "Jawaban belum dapat disimpan. Silakan coba lagi atau hubungi Protokol.";
+  const isi = { ...baris, oleh: sekretaris ? "sekretaris" : "pejabat", akun: sekretaris || null };
+  if (!sekretaris) {
+    const kirim = (b) => fetchDB(alamat + "?on_conflict=kunci", { method: "POST", headers: H("resolution=merge-duplicates,return=minimal"), body: JSON.stringify(b) });
+    let r = await kirim(isi);
+    if (!r.ok && tanpaKolomOleh(r, await r.text())) r = await kirim(baris);   // migrasi 2026-12-29 belum dijalankan
+    if (!r.ok) throw tolak(503, GAGAL);
+    return;
+  }
+  const lama = k.dalam.baris;
+  const r = lama
+    ? await fetchDB(alamat + "?kunci=eq." + encodeURIComponent(baris.kunci) + "&waktu=eq." + encodeURIComponent(lama.waktu), { method: "PATCH", headers: H("return=representation"), body: JSON.stringify(isi) })
+    : await fetchDB(alamat, { method: "POST", headers: H("return=minimal"), body: JSON.stringify(isi) });
+  const teks = await r.text();
+  if (r.status === 409 || (r.ok && lama && teks.trim() === "[]")) throw tolak(409, "Jawabannya baru saja berubah. Muat ulang untuk melihat yang terbaru.");
+  if (tanpaKolomOleh(r, teks)) throw tolak(503, "Jawaban dari akun ini belum diaktifkan. Hubungi Kabag.");
+  if (!r.ok) throw tolak(503, GAGAL);
+}
+
+/** `sekretaris`: username Sekretaris Sekda bila dijawab lewat akunnya; kosong = pejabat sendiri lewat tautan. */
+async function simpanKonfirmasi(tk, { jawaban, keterangan }, sekretaris = "") {
   if (!["hadir", "lain"].includes(jawaban)) throw Object.assign(new Error("Pilihan jawaban tidak sah."), { status: 400 });
   const ket = String(keterangan || "").replace(/\s+/g, " ").trim().slice(0, 300);
   if (jawaban === "lain" && ket.length < 3) throw Object.assign(new Error("Mohon tuliskan keterangannya."), { status: 400 });
   const k = await keadaanKonfirmasi(tk);
   if (!k.berlaku) throw Object.assign(new Error(k.alasan), { status: 409 });
+  if (sekretaris) {
+    if (k.jawaban && k.jawaban.oleh !== "sekretaris") throw tolak(409, "Sekda sudah menjawab sendiri. Jawaban beliau yang berlaku.");
+    if (menungguWA(k, tk, await bacaSetelan())) throw tolak(409, "WA ke Sekda sedang dikirim. Coba lagi beberapa menit lagi.");
+  }
   const baris = { kunci: tk.id + ":" + tk.pim + ":" + tk.sidik, agenda_id: String(tk.id), pim: tk.pim, sidik: tk.sidik, sebutan: k.sebutan,
     jawaban, keterangan: jawaban === "lain" ? ket : null, waktu: new Date().toISOString() };
-  const r = await fetchDB(SUPA_URL + "/rest/v1/jawaban_disposisi?on_conflict=kunci", {
-    method: "POST", headers: H("resolution=merge-duplicates,return=minimal"), body: JSON.stringify(baris),
-  });
-  if (!r.ok) throw Object.assign(new Error("Jawaban belum dapat disimpan. Silakan coba lagi atau hubungi Protokol."), { status: 503 });
+  await tulisJawaban(baris, k, sekretaris);
   try {
     await pushKePeran([SESPRI[tk.pim]], {
       title: jawaban === "hadir" ? "✅ " + k.sebutan + " konfirmasi hadir" : "⚠️ " + k.sebutan + " memberi keterangan",
-      body: (k.ev.namaAcara || "Agenda") + " · " + (k.ev.tanggal || "") + (jawaban === "lain" ? ": " + ket : " — mewakili " + k.mewakili),
+      body: (k.ev.namaAcara || "Agenda") + " · " + (k.ev.tanggal || "") + (jawaban === "lain" ? ": " + ket : " — mewakili " + k.mewakili) +
+        (sekretaris ? " (dijawab Sekretaris Sekda)" : ""),
       url: "/?agenda=" + encodeURIComponent(tk.id), tag: "konfirmasi-" + tk.id + "-" + tk.pim,
     });
   } catch (e) { console.warn("[disposisi] push konfirmasi:", e && e.message); }
@@ -877,13 +944,30 @@ async function simpanKonfirmasi(tk, { jawaban, keterangan }) {
       catch (e) { console.warn("[disposisi] push " + peran + ":", e && e.message); }
     }
   }
-  return { jawaban: { jawaban, keterangan: baris.keterangan, waktu: baris.waktu } };
+  if (!sekretaris && adalahSekda(k.sebutan)) {
+    try {
+      await pushKePeran([SEKRETARIS], { title: jawaban === "hadir" ? "✅ Sekda menjawab sendiri: hadir" : "📝 Sekda menjawab sendiri",
+        body: (jawaban === "lain" ? "“" + ket + "” — " : "") + k.acara.namaAcara + " · " + k.acara.hari,
+        url: "/?agenda=" + encodeURIComponent(tk.id), tag: "konfirmasi-" + tk.id + "-" + tk.pim });
+    } catch (e) { console.warn("[disposisi] push Sekretaris Sekda:", e && e.message); }
+  }
+  return { jawaban: { jawaban, keterangan: baris.keterangan, waktu: baris.waktu, oleh: sekretaris ? "sekretaris" : null } };
+}
+
+/** Jawaban dari akun Sekretaris Sekda untuk agenda `id`; tidak berlaku untuk pejabat lain. */
+async function konfirmasiSekretaris(u, { id, pim, jawaban, keterangan }) {
+  if (!/^[\w-]{1,40}$/.test(String(id ?? "")) || !["wk", "wwk"].includes(pim)) throw tolak(400, "Permintaan tidak sah.");
+  const ev = await bacaAgenda(String(id));
+  const wakil = ev ? keadaanKehadiran(ev, pim).wakil : "";
+  if (!adalahSekda(wakil)) throw tolak(409, "Sekda tidak lagi ditunjuk untuk acara ini.");
+  return simpanKonfirmasi({ id: String(id), pim, sidik: sidikPejabat(wakil) }, { jawaban, keterangan }, u.username);
 }
 
 /** Tampilan publik halaman konfirmasi (tanpa data agenda mentah). */
-const tampilKonfirmasi = ({ ev, ...k }) => ({ ...k, jawaban: k.jawaban ? { jawaban: k.jawaban.jawaban, keterangan: k.jawaban.keterangan, waktu: k.jawaban.waktu } : null });
+const tampilKonfirmasi = ({ ev, dalam, ...k }) => ({ ...k, jawaban: k.jawaban ? { jawaban: k.jawaban.jawaban, keterangan: k.jawaban.keterangan, waktu: k.jawaban.waktu,
+  oleh: k.jawaban.oleh === "sekretaris" ? "sekretaris" : null } : null });
 
-const OPS = ["buku_pejabat", "buku_pejabat_simpan", "disposisi_kirim", "disposisi_status", "disposisi_tautan", "konfirmasi_disposisi", "disposisi_setelan", "disposisi_sapu"];
+const OPS = ["buku_pejabat", "buku_pejabat_simpan", "disposisi_kirim", "disposisi_status", "disposisi_tautan", "konfirmasi_disposisi", "konfirmasi_sekretaris", "disposisi_setelan", "disposisi_sapu"];
 
 async function tanganiDisposisi(req, res) {
   const op = String((req.query || {}).op || "");
@@ -917,7 +1001,7 @@ async function tanganiDisposisi(req, res) {
       const u = await wajibSesi(req, res);
       if (!u) return;
       return res.status(200).json(await statusDisposisi({
-        lengkap: peranDipegang(u).some((p) => PERAN_PICU.includes(p)), sapu: String((req.query || {}).sapu || "") === "1",
+        lengkap: peranDipegang(u).some((p) => PERAN_PICU.includes(p)), sekretaris: u.role === SEKRETARIS, sapu: String((req.query || {}).sapu || "") === "1",
       }));
     }
     // Halaman konfirmasi pejabat: publik, dijaga tanda HMAC pada tautan.
@@ -928,6 +1012,11 @@ async function tanganiDisposisi(req, res) {
       if (!tk) return res.status(404).json({ error: "Tautan konfirmasi tidak dikenal." });
       if (req.method === "GET") return res.status(200).json(tampilKonfirmasi(await keadaanKonfirmasi(tk)));
       return res.status(200).json(await simpanKonfirmasi(tk, { jawaban: body.jawaban, keterangan: body.keterangan }));
+    }
+    if (op === "konfirmasi_sekretaris" && req.method === "POST") {
+      const u = await wajibSesi(req, res, { peran: [SEKRETARIS] });
+      if (!u) return;
+      return res.status(200).json(await konfirmasiSekretaris(u, body));
     }
     // Tautan konfirmasi untuk WA yang diteruskan manual oleh Sespri.
     if (op === "disposisi_tautan" && req.method === "GET") {
@@ -976,5 +1065,5 @@ module.exports = {
   OPS, tanganiDisposisi, kirimDisposisi, prosesDisposisi, sapuAntrean, susulkan, statusDisposisi, simpanBuku, kabarAcaraBatal,
   // untuk uji kesamaan dengan src/lib/teruskanDisposisi.js
   pesanPenunjukan, pesanPencabutan, pesanAcaraBatal, penerimaAcaraBatal, jawabanPejabat,
-  tautanKonfirmasi, bacaTokenKonfirmasi, keadaanKonfirmasi, simpanKonfirmasi, kabarPimpinan, kabarParaPimpinan, tugasTerusan, jejakWakil, masaPenunjukan, kabarDariLog, kabarDariJejak, rujukanDisposisi, normalSebutan,
+  tautanKonfirmasi, bacaTokenKonfirmasi, keadaanKonfirmasi, simpanKonfirmasi, kabarPimpinan, kabarParaPimpinan, kabarSekretaris, adalahSekda, tugasTerusan, jejakWakil, masaPenunjukan, kabarDariLog, kabarDariJejak, rujukanDisposisi, normalSebutan,
 };
