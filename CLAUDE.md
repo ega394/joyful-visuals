@@ -44,7 +44,7 @@ celah keamanan di kode, dokumen, commit, maupun PR.
 
 ## E-Kinerja (menu E-Kinerja)
 
-- `src/lib/kinerjaHarian.js` menyusun kinerja harian sesuai juknis BKPSDM dari riwayat agenda dan penugasan; tampilannya `src/KinerjaHarianGenerator.jsx`.
+- `src/lib/kinerjaHarian.js` menyusun kinerja harian sesuai juknis BKPSDM dari riwayat agenda dan penugasan; tampilannya `src/KinerjaHarianGenerator.jsx`. Triwulan dan rentang tanggal (`susunPeriode`) disusun dari hasil per bulan, jadi kalimat dan jam sebuah kegiatan sama di semua periode.
 - Nama kegiatan paling panjang 255 karakter. Semua yang disalin atau diunduh hanya memuat kegiatan yang sudah terlaksana (`sudahTerlaksana`).
 - Supervisi lapangan: `supervisi[username]` di agenda, hanya ditandai oleh pegawai itu sendiri. Belum menambah jam di Jam Kerja Tim.
 - Link bukti hanya dari Arsip Prokopim Hibot di Google Drive (`docs/arsip-drive/`), tidak pernah dari alamat penyimpanan Supabase. Perubahan `ArsipProkopim.gs` baru berlaku sesudah ditempel ulang di script.google.com.
@@ -54,7 +54,9 @@ celah keamanan di kode, dokumen, commit, maupun PR.
 
 - Kerjakan di cabang sendiri. Gabungkan ke `main` hanya atas permintaan pemilik; `main` langsung tayang.
 - Beberapa sesi dapat bekerja bersamaan: ambil `origin/main` terbaru sebelum mulai dan periksa PR yang terbuka.
-- Perbaikan tampilan dan kemudahan pakai: layar Wali Kota dan Wakil Wali Kota **tidak diubah dulu** (keputusan pemilik, 24 Desember 2026). Bandingkan tangkapan layarnya sebelum dan sesudah.
+- Perbaikan tampilan dan kemudahan pakai: layar Wali Kota dan Wakil Wali Kota **tidak diubah tanpa persetujuan pemilik** (keputusan 24 Desember 2026). Bandingkan tangkapan layarnya sebelum dan sesudah.
+- Pengecualian yang disetujui pemilik, 28 Desember 2026 (tahap 1): jawaban pejabat tampil di layar dan lonceng pimpinan (`jawabanDisposisi`), peringatan tugas ganda sebelum menunjuk (`src/lib/tugasPejabat.js`), dan "Ubah" yang tidak lagi langsung menghapus jawaban.
+- Perapian layar pimpinan (tahap 2) disetujui pemilik, 28 Desember 2026, dan tayang bersama tahap 1: Beranda dan Agenda ada di `src/components/LayarPimpinan.jsx`, susunannya di `src/lib/agendaPimpinan.js`. Satu acara satu kartu di tiap layar; keputusan langsung di kartu; teks paling kecil 13 px, tombol paling kecil 44 px.
 - Pilihan "Diwakilkan kepada siapa?" di semua akun, termasuk pimpinan, berasal dari Buku Pejabat dan dikelompokkan menurut jenjang jabatan (`src/lib/jenjangPejabat.js`); perubahan ini disetujui pemilik, 25 Desember 2026.
 - Isian formulir yang belum dikirim disimpan otomatis di perangkat lewat `src/lib/drafIsian.js`; pakai modul itu untuk formulir baru.
 - Layar Agenda selain pimpinan (`agendaStaf`, `src/lib/agendaStaf.js`) terbuka di hari ini dan besok, satu baris saringan, dengan pilihan "Lihat timeline". Tombol baru di menu Lainnya diberi `kelompok`.

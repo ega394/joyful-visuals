@@ -43,11 +43,14 @@
 
 1. Bila Pimpinan memutuskan **diwakilkan**, Ajudan memilih jabatan dari Buku Pejabat. Nama dan
    nomor terisi sendiri.
-2. Pesan penunjukan dikirim sesudah **masa tenang** (bawaan 5 menit; IK-16). Bila Ajudan mengganti pejabat atau
+2. Sebelum dipilih, di bawah nama pejabat tampil tugasnya yang lain di sekitar acara itu:
+   **bentrok**, **berdekatan** (jeda kurang dari 1 jam), atau **hari yang sama**. Keterangan ini
+   tidak mengunci pilihan dan hanya mencakup disposisi yang tercatat di aplikasi.
+3. Pesan penunjukan dikirim sesudah **masa tenang** (bawaan 5 menit; IK-16). Bila Ajudan mengganti pejabat atau
    membatalkan dalam masa itu, pesan sebelumnya tidak dikirim.
-3. Pesan ditutup dengan penafian singkat dan nomor Protokol Pemerintah Kota Tarakan
+4. Pesan ditutup dengan penafian singkat dan nomor Protokol Pemerintah Kota Tarakan
    **+62 811-5961-116** untuk pertanyaan.
-4. Bila kegiatan dibatalkan atau penunjukan diganti, aplikasi mengirim pesan pembatalan
+5. Bila kegiatan dibatalkan atau penunjukan diganti, aplikasi mengirim pesan pembatalan
    kepada pejabat yang sudah menerima penunjukan.
 
 ## D. Tautan Konfirmasi
@@ -61,6 +64,9 @@ Pesan memuat tautan konfirmasi pribadi. Tautan:
 4. memuat **Berkas kegiatan**: undangan bila sudah diunggah, dan naskah sambutan bila
    **sudah disahkan**;
 5. tidak berlaku lagi bila kegiatan dibatalkan, sudah lewat, atau penunjukan diganti.
+
+Jawaban diberitahukan di aplikasi kepada Sespri dan kepada pimpinan yang mendisposisi.
+Kesediaan hadir yang masuk pukul 21.00–06.00 tidak dibunyikan bagi pimpinan.
 
 Jawaban pejabat hanya sah bila lebih baru daripada pembatalan terakhir kepadanya.
 

@@ -217,14 +217,14 @@ function PilKartu({ ikon, warnaIkon, label, tambahan, gelap, ringkas = false, be
   // supaya jelas terlihat sebagai tombol bagi pengguna yang tidak terbiasa digital.
   if (besar) {
     return (
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 14px 8px 12px", borderRadius: 999, maxWidth: "100%", minWidth: 0, boxSizing: "border-box",
+      <span style={{ display: "inline-flex", alignItems: "center", gap: ringkas ? 6 : 7, padding: ringkas ? "8px 11px 8px 10px" : "8px 14px 8px 12px", borderRadius: 999, maxWidth: "100%", minWidth: 0, boxSizing: "border-box",
         border: gelap ? "1.5px solid rgba(255,255,255,.45)" : "1.5px solid " + besar.bingkai,
         background: gelap ? "rgba(255,255,255,.16)" : besar.latar,
         color: gelap ? "white" : besar.teks, fontSize: 14.5, fontWeight: 700, lineHeight: 1.2, whiteSpace: "nowrap" }}>
         <span style={{ color: gelap ? "#F5D98B" : warnaIkon, display: "inline-flex", flexShrink: 0 }}>{ikon}</span>
         <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
         {tambahan}
-        <span style={{ display: "inline-flex", flexShrink: 0, opacity: 0.6 }}><Panah ukuran={14} /></span>
+        {!ringkas && <span style={{ display: "inline-flex", flexShrink: 0, opacity: 0.6 }}><Panah ukuran={14} /></span>}
       </span>
     );
   }
@@ -282,6 +282,17 @@ export function TombolNaskah({ ev, varian = "baris", showT, gelap = false, jarak
     );
   }
 
+  // Kartu pimpinan: tautan teks di bawah status kehadiran.
+  if (varian === "teks") {
+    return bungkus(
+      <>
+        <button type="button" onClick={klik} aria-label="Buka naskah sambutan"
+          style={{ display: "block", minHeight: 44, textAlign: "left", margin: "-6px 0 -12px -8px", padding: "0 8px", border: "none", background: "none", color: "#5B21B6", cursor: "pointer", fontFamily: "inherit", fontSize: 14, fontWeight: 700 }}>📄 Baca sambutan</button>
+        {pembaca}
+      </>
+    );
+  }
+
   const keterangan = tahap ? LABEL_STATUS[tahap] : st === STATUS.SAH ? "✓ Disahkan" : "PDF";
   return bungkus(
     <>
@@ -325,11 +336,12 @@ export function PilBerkasKartu({ ev, jarak, gelap = false, showT }) {
   const adaUndangan = !!(ev && ev.undanganFile);
   const adaNaskah = !!ev && naskahTerlihat(ev, getPenggunaSesi());
   if (!adaUndangan && !adaNaskah) return null;
-  // Selalu sebaris (dipasang selebar kartu). Bila keduanya ada, pil diringkas
-  // (tanpa panah) agar label tetap utuh dan tombol Bagikan muat di sebelahnya.
-  const ringkas = adaUndangan && adaNaskah && !akunPimpinan();
+  // Bila keduanya ada, pil diringkas (tanpa panah) agar label tetap utuh. Pil
+  // pimpinan lebih besar: di kartu yang sempit ia turun baris, bukan terpotong.
+  const ringkas = adaUndangan && adaNaskah;
+  const pimpinan = akunPimpinan();
   return (
-    <div style={{ display: "flex", flexWrap: "nowrap", alignItems: "center", gap: akunPimpinan() ? 10 : 6, minWidth: 0, ...jarak }}>
+    <div style={{ display: "flex", flexWrap: pimpinan ? "wrap" : "nowrap", alignItems: "center", gap: pimpinan ? "10px 6px" : 6, minWidth: 0, ...jarak }}>
       <TombolUndangan ev={ev} gelap={gelap} showT={showT} ringkas={ringkas} />
       <TombolNaskah ev={ev} varian="chip" gelap={gelap} showT={showT} ringkas={ringkas} />
     </div>

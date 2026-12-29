@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { ZenModeView, AjudanView, StafView, MitraView, SkeletonLoader, EmptyState, useDynamicTheme } from "./JoyfulInterface.jsx";
 import { ZenDashboard } from "./ZenModeUI.jsx";
+import { AgendaPimpinan, BerandaPimpinan, SaringPimpinan } from "./components/LayarPimpinan.jsx";
+import { belumDiputuskan, sisiPimpinan } from "./lib/agendaPimpinan.js";
 import UndanganGenerator from "./UndanganGenerator.jsx";
 // Lazy load modul tamu (publik + dashboard) → bundle awal lebih ringan
 const TamuPage       = React.lazy(() => imporSegar(() => import("./TamuPage.jsx")));
@@ -59,10 +61,11 @@ import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
 import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, LABEL_PIMPINAN, keadaanKehadiran, labelKeadaan } from "./lib/jejakKehadiran.js";
 import { PIM_SESPRI, pesanPenunjukan, pesanPencabutan, tautanWA, kabarSespri, aksiTerusan } from "./lib/teruskanDisposisi.js";
 import { buatPemuatJadwal, gudangPerangkat, catatSinkron, lupakanSinkron } from "./lib/simpananJadwal.js";
-import { segarkanStatus, segarkanBilaBasi, kirimOtomatis, kabarAcaraBatal, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus, ambilTautanKonfirmasi } from "./lib/statusDisposisi.js";
+import { segarkanStatus, segarkanBilaBasi, kirimOtomatis, kabarAcaraBatal, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus, ambilTautanKonfirmasi, jawabanDisposisi, useJawabanBaru, useJumlahKeterangan } from "./lib/statusDisposisi.js";
+import { KonteksAgenda } from "./lib/tugasPejabat.js";
 import { daftarkanPush, adaLangganan } from "./lib/push.js";
 import { TombolNaskah, TombolBerkas, PembacaBerkas, jenisBerkas, PilBerkasKartu } from "./components/NaskahSambutan.jsx";
-import { KonfirmasiKehadiran, LembarPerwakilan } from "./components/PilihPerwakilan.jsx";
+import { KonfirmasiKehadiran, LembarPerwakilan, KeteranganTugas, BarisJawabanWakil, jawabanWakil } from "./components/PilihPerwakilan.jsx";
 import DaftarPejabat from "./components/DaftarPejabat.jsx";
 import { teksPimpinanKartu } from "./lib/disposisi.js";
 import { createPortal } from "react-dom";
@@ -1558,8 +1561,8 @@ function IsianWakil({nilai,onSimpan,...rest}){
     onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur();}}}/>
     <PeringatanLuarBuku nama={nilai}/></>;
 }
-function DelegateModal({label,onConfirm,onCancel}){
-  return <LembarPerwakilan subjudul={"Mewakili "+label} onPilih={onConfirm} onTutup={onCancel} peringatan={n=><PeringatanLuarBuku nama={n}/>}/>;
+function DelegateModal({ev,label,onConfirm,onCancel}){
+  return <LembarPerwakilan ev={ev} subjudul={"Mewakili "+label} onPilih={onConfirm} onTutup={onCancel} peringatan={n=><PeringatanLuarBuku nama={n}/>}/>;
 }
 
 // ==================== PDF/IMAGE VIEWER MODAL ====================
@@ -5710,7 +5713,7 @@ function AdminRKKehadiran({ev,upd,showT,setDelegTarget}){
           <div style={{fontSize:13,color:"#64748B",marginBottom:5,fontWeight:600}}>Pilih pejabat yang mewakili:</div>
           <div style={{display:"flex",flexDirection:"column",gap:5,marginBottom:7}}>
             <DaftarPejabat daftar={daftarPejabat()} nilai={ev.perwakilanWK||""} jarak={5} tombol={p=><button key={p} onClick={e=>{e.stopPropagation();upd(ev.id,{perwakilanWK:p});showT("Diwakilkan ke "+p);}}
-              style={{padding:"8px 11px",borderRadius:8,border:"1.5px solid "+(ev.perwakilanWK===p?"#0284C7":"#E2E8F0"),background:ev.perwakilanWK===p?"#EFF6FF":"white",color:ev.perwakilanWK===p?"#0284C7":"#334155",cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:ev.perwakilanWK===p?700:400}}>{p}</button>}/>
+              style={{padding:"8px 11px",borderRadius:8,border:"1.5px solid "+(ev.perwakilanWK===p?"#0284C7":"#E2E8F0"),background:ev.perwakilanWK===p?"#EFF6FF":"white",color:ev.perwakilanWK===p?"#0284C7":"#334155",cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:ev.perwakilanWK===p?700:400}}>{p}<KeteranganTugas ev={ev} nama={p} kosong={false}/></button>}/>
             <IsianWakil nilai={ev.perwakilanWK&&!daftarPejabat().includes(ev.perwakilanWK)?ev.perwakilanWK:""} onSimpan={v=>upd(ev.id,{perwakilanWK:v})}
               placeholder="Pejabat lainnya (ketik nama)..." style={{padding:"8px 10px",borderRadius:8,border:"1.5px solid #E2E8F0",fontSize:12}}/>
           </div>
@@ -5744,7 +5747,7 @@ function AdminRKKehadiran({ev,upd,showT,setDelegTarget}){
           <div style={{fontSize:13,color:"#64748B",marginBottom:5,fontWeight:600}}>Pilih pejabat yang mewakili:</div>
           <div style={{display:"flex",flexDirection:"column",gap:5,marginBottom:7}}>
             <DaftarPejabat daftar={daftarPejabat()} nilai={ev.perwakilanWWK||""} jarak={5} tombol={p=><button key={p} onClick={e=>{e.stopPropagation();upd(ev.id,{perwakilanWWK:p});showT("WWK diwakilkan ke "+p);}}
-              style={{padding:"8px 11px",borderRadius:8,border:"1.5px solid "+(ev.perwakilanWWK===p?"#0284C7":"#E2E8F0"),background:ev.perwakilanWWK===p?"#EFF6FF":"white",color:ev.perwakilanWWK===p?"#0284C7":"#334155",cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:ev.perwakilanWWK===p?700:400}}>{p}</button>}/>
+              style={{padding:"8px 11px",borderRadius:8,border:"1.5px solid "+(ev.perwakilanWWK===p?"#0284C7":"#E2E8F0"),background:ev.perwakilanWWK===p?"#EFF6FF":"white",color:ev.perwakilanWWK===p?"#0284C7":"#334155",cursor:"pointer",fontSize:12,textAlign:"left",fontWeight:ev.perwakilanWWK===p?700:400}}>{p}<KeteranganTugas ev={ev} nama={p} kosong={false}/></button>}/>
             <IsianWakil nilai={ev.perwakilanWWK&&!daftarPejabat().includes(ev.perwakilanWWK)?ev.perwakilanWWK:""} onSimpan={v=>upd(ev.id,{perwakilanWWK:v})}
               placeholder="Pejabat lainnya (ketik nama)..." style={{padding:"8px 10px",borderRadius:8,border:"1.5px solid #E2E8F0",fontSize:12}}/>
           </div>
@@ -5980,9 +5983,14 @@ function EventCard({ev}){
   const borderColor=bertugas?"#34D399":isPending?"#F59E0B":isDraft?"#94A3B8":ev.alur==="ditolak"?"#EF4444":isToday&&isUpcoming?NAVY:"transparent";
   const cardBg="white";
   const cardOpacity=isPast?0.72:1;
-  const hadirStr=hadirOleh(ev);
+  // Pimpinan melihat jawaban pejabat yang ditunjuknya, bukan "Hadir: <nama>":
+  // pejabat yang ditunjuk belum tentu bersedia.
+  const sisiSaya=role==="walikota"?"wk":role==="wakilwalikota"?"wwk":"";
+  const status=useStatusDisposisi();
+  const pakaiJawaban=!!sisiSaya&&isUpcoming&&!!jawabanWakil(ev,sisiSaya,status);
+  const hadirStr=hadirOleh(pakaiJawaban?{...ev,[sisiSaya==="wk"?"statusWK":"statusWWK"]:""}:ev);
   const anyPimpinan=(ev.untukPimpinan||[]).length>0||ev.delegasiKeWWK;
-  const showMenungguKehadiran=!hadirStr&&anyPimpinan&&isUpcoming;
+  const showMenungguKehadiran=!hadirStr&&!pakaiJawaban&&anyPimpinan&&isUpcoming;
   return <div id={"ev-"+ev.id} className="ev-card" style={{background:cardBg,borderRadius:16,marginBottom:10,boxShadow:"0 2px 12px rgba(0,0,0,0.07),0 0 0 1px rgba(0,0,0,0.04)",border:"1.5px solid "+borderColor,overflow:"hidden",opacity:cardOpacity}}>
     {ev.catatanPimpinan&&<div style={{background:"linear-gradient(90deg,#EEF2FF,#F5F3FF)",padding:"6px 14px",fontSize:13,color:"#4338CA",fontWeight:600,borderBottom:"1px solid #E0E7FF",display:"flex",alignItems:"center",gap:5}}>
       <span style={{fontSize:12}}>💬</span>{ev.catatanPimpinan}
@@ -6024,6 +6032,7 @@ function EventCard({ev}){
                 ?<span style={{color:"#16A34A",fontWeight:600}}>Hadir: {hadirStr}</span>
                 :<span style={{color:"#B45309",fontWeight:600}}>Menunggu konfirmasi kehadiran pimpinan</span>}
             </div>}
+          {pakaiJawaban&&<BarisJawabanWakil ev={ev} sisi={sisiSaya}/>}
           {/* Naskah sambutan: pil kecil yang tenang; ketuk membuka pembaca layar penuh. */}
         </div>
         {/* Chevron */}
@@ -6090,16 +6099,8 @@ function BatasTampil({ list, awal = 40, langkah = 40, dariAkhir = false, childre
     : <>{children(list.slice(0, n))}{tombol}</>;
 }
 
-function GroupedEventList({ evList, isMobile, viewMode, pimpinan, lipatLalu }) {
-  // Pimpinan: agenda hari ini sudah ada di Sorotan (bisa dibuka di sana), jadi
-  // tidak diulang di sini; agenda yang sudah lewat dilipat.
-  const [lihatLalu, setLihatLalu] = React.useState(!pimpinan && !lipatLalu);
-  const hariIniWITA = new Date(Date.now() + 8*3600000).toISOString().slice(0,10);
-  // Harus sama dengan isi Sorotan (KartuSorotanHariIni, filterPimpinan).
-  const diSorotan = e => e.tanggal === hariIniWITA && (pimpinan !== "wakilwalikota" ||
-    (e.untukPimpinan||[]).includes("wakilwalikota") || e.delegasiKeWWK || e.statusWWK === "hadir" || e.perwakilanWK === "Wakil Wali Kota");
-  const jmlHariIni = pimpinan ? evList.filter(diSorotan).length : 0;
-  if (pimpinan) evList = evList.filter(e => !diSorotan(e));
+function GroupedEventList({ evList, isMobile, viewMode, lipatLalu }) {
+  const [lihatLalu, setLihatLalu] = React.useState(!lipatLalu);
   const NAVY = "#0A1628", GOLD = "#C9A84C";
   // Acara yang sedang berlangsung tetap di "akan datang" sampai selesai.
   // (Dulu tanggal+jam WITA dibandingkan dengan jam UTC.)
@@ -6116,11 +6117,6 @@ function GroupedEventList({ evList, isMobile, viewMode, pimpinan, lipatLalu }) {
 
   return (
     <div>
-      {pimpinan && jmlHariIni > 0 && (
-        <div style={{ fontSize: 12, color: "#64748B", margin: "0 0 10px", textAlign: "center" }}>
-          {jmlHariIni} agenda hari ini ada di Sorotan di atas — ketuk untuk detail.
-        </div>
-      )}
       {/* ── Bagian akan datang ── */}
       {upcoming.length > 0 && <>
         <div style={{
@@ -6182,7 +6178,7 @@ function GroupedEventList({ evList, isMobile, viewMode, pimpinan, lipatLalu }) {
             </button>}
       </>}
 
-      {upcoming.length === 0 && past.length === 0 && !jmlHariIni && (
+      {upcoming.length === 0 && past.length === 0 && (
         <div style={{ textAlign: "center", padding: "40px 20px", color: "#94A3B8" }}>
           <div style={{ fontSize: 32, marginBottom: 8 }}>📭</div>
           <div style={{ fontSize: 13, fontWeight: 600 }}>Belum ada agenda</div>
@@ -6552,7 +6548,7 @@ function WeatherJarak({tanggal, jam, lokasi}) {
 // ── KartuSorotanHariIni ─────────────────────────────────────────────────────
 // Menampilkan agenda hari ini yang belum lewat, dengan cuaca + estimasi jarak
 // Muncul di atas daftar agenda untuk semua role (kecuali role khusus pimpinan)
-function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, showUnconfirmed, santai, bukaDetail, ringkas }) {
+function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, showUnconfirmed, santai, ringkas }) {
   const ctx = React.useContext(AppCtx);
   const WEATHER_KEY = (import.meta?.env?.VITE_OPENWEATHER_KEY) || "";
   const LAT = "3.3169", LON = "117.5765";
@@ -6695,8 +6691,7 @@ function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, 
             );
 
             return (
-              <div key={ev.id} onClick={bukaDetail?()=>ctx.setExp(ctx.expandedId===ev.id?null:ev.id):undefined}
-                style={{ background: "rgba(255,255,255,0.09)", borderRadius: 12, cursor: bukaDetail?"pointer":"default",
+              <div key={ev.id} style={{ background: "rgba(255,255,255,0.09)", borderRadius: 12, 
                 padding: "12px 14px", border: "1px solid "+(isUnconfirmed(ev)?"rgba(251,191,36,0.5)":"rgba(255,255,255,0.12)") }}>
                 {/* Badge belum konfirmasi */}
                 {isUnconfirmed(ev)&&<div style={{display:"inline-flex",alignItems:"center",gap:4,background:"rgba(251,191,36,0.2)",border:"1px solid rgba(251,191,36,0.4)",borderRadius:6,padding:"2px 8px",marginBottom:6,fontSize:12,fontWeight:700,color:"#FDE68A",letterSpacing:0.3}}>
@@ -6725,13 +6720,10 @@ function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, 
                   </div>
                 </div>
 
+                {["walikota","wakilwalikota"].includes(ctx.role)&&<BarisJawabanWakil ev={ev} sisi={ctx.role==="walikota"?"wk":"wwk"} gelap/>}
                 {/* Baris bawah: tombol bagikan */}
-                {/* Undangan & sambutan di barisnya sendiri; bila rincian dibuka, tombolnya sudah ada di rincian. */}
-                {!(bukaDetail&&ctx.expandedId===ev.id)&&<PilBerkasKartu ev={ev} gelap jarak={{marginTop:12}}/>}
+                <PilBerkasKartu ev={ev} gelap jarak={{marginTop:12}}/>
                 <div style={{ marginTop: 10, display: "flex", justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap", rowGap: 4, columnGap: 8 }}>
-                  {bukaDetail&&<span style={{ marginRight: "auto", alignSelf: "center", fontSize: 12, color: "rgba(255,255,255,0.65)", fontWeight: 600 }}>
-                    {ctx.expandedId===ev.id?"▲ Tutup detail":"▼ Ketuk untuk detail"}
-                  </span>}
                   <button
                     onClick={e=>{e.stopPropagation();generateAndShareAgendaCard(ev);}}
                     title="Bagikan kartu agenda"
@@ -6747,11 +6739,6 @@ function KartuSorotanHariIni({ events, filterForRole, filterPimpinan, isMobile, 
                     <ShareIcon /> Bagikan
                   </button>
                 </div>
-                {bukaDetail&&ctx.expandedId===ev.id&&(
-                  <div onClick={e=>e.stopPropagation()} style={{ background: "white", borderRadius: 10, marginTop: 10, color: "#0F1C2E", overflow: "hidden", cursor: "auto" }}>
-                    <ExpandedDetail ev={ev} hariEv={ctx.getHari(ev.tanggal)}/>
-                  </div>
-                )}
               </div>
             );
           })}
@@ -7167,7 +7154,7 @@ function ExpandedDetail({ev,hariEv}){
     setEditId(ev.id);setUsulanMode(true);setTab("form");
   };
   return <div>
-    <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":needsSambutan(ev)?"1fr 1fr":"1fr",gap:"0 24px",marginBottom:14}}>
+    <div style={{display:"grid",gridTemplateColumns:!isMobile&&needsSambutan(ev)?"minmax(0,1fr) minmax(0,1fr)":"minmax(0,1fr)",gap:"0 24px",marginBottom:14}}>
       <div>
         <div style={{display:"flex",flexDirection:"column",gap:5}}>
           {[{i:"Tgl",l:"Tanggal",v:hariEv+", "+fmt(ev.tanggal)},{i:"Jam",l:"Waktu",v:fmtJamWita(ev)},{i:"Org",l:"Penyelenggara",v:ev.penyelenggara},{i:"Tel",l:"Kontak",v:ev.kontak},{i:"No",l:"Bukti Undangan",v:ev.buktiUndangan},{i:"Bj",l:"Pakaian",v:ev.pakaian},{i:"Ket",l:"Catatan",v:ev.catatan}].filter(f=>f.v).map(f=>(
@@ -8503,7 +8490,7 @@ export default function App(){
         if(showRegister){setShowRegister(false);return;}
         if(penugasanEv){setPenugasanEv(null);return;}
         if(evaluasiEv){setEvaluasiEv(null);return;}
-        if(showNotifCenter){setShowNotifCenter(false);return;}
+        if(showNotifCenter){tutupLonceng();return;}
         if(showSearch){setShowSearch(false);setSearchQ("");return;}
       }
       // Ctrl+K atau / → buka search (jika tidak sedang mengetik di input)
@@ -8696,7 +8683,7 @@ export default function App(){
   useEffect(()=>{
     if(!user||!SUPA_OK)return;
     segarkanStatus();
-    if(![...PERAN_SESPRI,...PERAN_PANTAU_DISPOSISI].some(r=>punyaPeran(user,r)))return;
+    if(!["walikota","wakilwalikota",...PERAN_SESPRI,...PERAN_PANTAU_DISPOSISI].some(r=>punyaPeran(user,r)))return;
     const t=setInterval(()=>{if(!document.hidden)segarkanStatus();},300000);
     const tampil=()=>{if(!document.hidden)segarkanBilaBasi();};
     document.addEventListener("visibilitychange",tampil);
@@ -8911,13 +8898,14 @@ export default function App(){
     const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.onerror=rej;r.readAsDataURL(file);});updAndSync(evId,{undanganFile:b64,undanganNama:name});
   },[updAndSync]);
 
-  const agendaStaf=tab==="tayang"&&!["walikota","wakilwalikota"].includes(role);
+  const agendaStaf=tab==="tayang"&&!layarPimpinan;
+  const agendaPimpinan=tab==="tayang"&&layarPimpinan;
   // Berpindah menu atau baru masuk: mulai dari atas (dulu posisi gulir lama terbawa).
+  // Di ponsel yang bergulir #root (native-feel.css), di layar lebar #isi-layar.
   const akunAktif=user?.username||"";
-  React.useEffect(()=>{if(akunAktif&&!["walikota","wakilwalikota"].includes(role))window.scrollTo?.(0,0);},[tab,akunAktif]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(()=>{if(!akunAktif)return;window.scrollTo?.(0,0);["root","isi-layar"].forEach(i=>{const w=document.getElementById(i);if(w)w.scrollTop=0;});if(layarPimpinan)setExp(null);},[tab,akunAktif]); // eslint-disable-line react-hooks/exhaustive-deps
   const getVisible=()=>{
     if(tab==="tayang"){
-      const ws=weekStart(),we=weekEnd();
       return events.filter(e=>{
         if(e.alur!=="disetujui")return false; // Agenda = hanya yang sudah disetujui
         if(PERAN_SESPRI.includes(role)&&!agendaSespri(e,role))return false; // Sespri: agenda pimpinannya saja
@@ -8925,10 +8913,7 @@ export default function App(){
         const hasKonfirmasi=(e.statusWK||e.statusWWK||e.delegasiKeWWK||e.perwakilanWK||e.perwakilanWWK);
         if(agendaFilter==="terkonfirmasi"&&!hasKonfirmasi)return false;
         if(agendaFilter==="menunggu"&&hasKonfirmasi)return false;
-        if(agendaStaf)return true; // tanggalnya disaring di listEvents
-        if(filterDate==="range")return(!filterFrom||e.tanggal>=filterFrom)&&(!filterTo||e.tanggal<=filterTo);
-        if(filterDate==="week")return e.tanggal>=ws&&e.tanggal<=we;
-        if(filterDate)return e.tanggal===filterDate;
+        // Tanggalnya disaring di listEvents.
         return true;
       }).sort((a,b)=>urutAcara(a,b));
     }
@@ -8983,8 +8968,7 @@ export default function App(){
       // Mode Bagian Umum: Kasubbag gabungan juga meninjau caption.
       ||(samaPeran(role,"kasubbag_komdokpim")&&e.captionStatus==="menunggu");if(role==="kabag")return e.alur==="menunggu_kabag"||(e.alurHapus==="menunggu_kabag")||(e.alurEdit==="menunggu_kabag");
     if(role==="timkom")return e.alur==="disetujui"&&!e.sambutanFile&&needsSambutan(e)&&e.tanggal>=localDateStr(new Date());
-    if(role==="walikota"){const evTime=tglAcara(e,"08:00");return e.untukPimpinan.includes("walikota")&&e.alur==="disetujui"&&!e.statusWK&&evTime>=new Date();}
-    if(role==="wakilwalikota"){const evTime=tglAcara(e,"08:00");return e.alur==="disetujui"&&(e.untukPimpinan.includes("wakilwalikota")||e.delegasiKeWWK)&&!e.statusWWK&&evTime>=new Date();}
+    if(layarPimpinan)return belumDiputuskan(e,sisiPimpinan(role));
     return false;
   };
   const pendingList=events.filter(menungguSaya);
@@ -8992,9 +8976,24 @@ export default function App(){
   // dan tanpa acara yang pitanya sudah ditutup.
   const pitaH12=["kasubbag_protokol","kasubbag_komdokpim"].includes(role)&&["dashboard","tayang","jadwal","newsroom"].includes(tab)
     ?notifPenugasan.filter(e=>!pitaDitutup.has(e.id)):[];
+  // Jawaban pejabat atas disposisi pimpinan ini yang belum dilihat di lonceng.
+  const [dilihatLonceng,setDilihatLonceng]=useState("");
+  const kunciLonceng="prokopim:lonceng-dilihat:"+(user?.username||"");
+  useEffect(()=>{try{setDilihatLonceng(localStorage.getItem(kunciLonceng)||"");}catch{setDilihatLonceng("");}},[kunciLonceng]);
+  const jawabanBaru=useJawabanBaru(events,sisiPimpinan(role),dilihatLonceng);
+  // Angka di tab Beranda pimpinan: yang belum diputuskan dan yang diberi keterangan pejabat.
+  const jumlahKeterangan=useJumlahKeterangan(events,sisiPimpinan(role));
+  const jumlahLonceng=notifPenugasan.length+notifSambutan.length+notifSahkan.length+jawabanBaru;
+  const tutupLonceng=()=>{
+    setShowNotifCenter(false);
+    if(!layarPimpinan)return;
+    const kini=new Date().toISOString();
+    setDilihatLonceng(kini);
+    try{localStorage.setItem(kunciLonceng,kini);}catch{/* penyimpanan diblokir */}
+  };
   // Lencana ikon PWA (iPhone/Android): angka yang sama dengan tombol Pending dan lonceng.
   const PERAN_PENDING=["kasubbag_protokol","kasubbag_komdokpim","kabag","walikota","wakilwalikota","admin_rk"];
-  const jumlahLencana=user?hitungLencana({pending:PERAN_PENDING.includes(role)?pendingList.length:0,notif:notifPenugasan.length+notifSambutan.length+notifSahkan.length}):0;
+  const jumlahLencana=user?hitungLencana({pending:PERAN_PENDING.includes(role)?pendingList.length:0,notif:jumlahLonceng}):0;
   useEffect(()=>{
     pasangLencana(jumlahLencana);
     // Saat kembali ke aplikasi, timpa angka yang sempat ditambah push di latar.
@@ -9015,14 +9014,20 @@ export default function App(){
     else if(role==="admin_rk")setTab("pantau");
     else setTab(tabAwal(role));
     setFDate("");
-    setExp(targetId);
+    if(layarPimpinan)bukaTanggal(target);
+    setExp(layarPimpinan?null:targetId); // kartu pimpinan sudah memuat tombolnya
     setPendingExpandTarget(targetId);
     gulirKe(targetId,400);
+  };
+  const bukaTanggal=ev=>{
+    setAgendaFilter("semua");setSearchQ("");setShowSearch(false);setViewMode("cards");
+    const dekat=layarPimpinan&&[hariIniWita(),besokWita()].includes(ev.tanggal);
+    setSaringStaf(dekat?{rentang:"dekat",tanggal:"",dari:"",sampai:""}:{rentang:"tanggal",tanggal:ev.tanggal,dari:"",sampai:""});
   };
   // Layar tujuan bisa baru selesai dimuat sesaat kemudian, jadi dicoba beberapa kali.
   const gulirKe=(id,tunda=300,sisa=8)=>setTimeout(()=>{
     const el=document.getElementById("ev-"+id);
-    if(el)el.scrollIntoView({behavior:"smooth",block:"start"});
+    if(el)el.scrollIntoView({behavior:"smooth",block:layarPimpinan?"center":"start"});
     else if(sisa>0)gulirKe(id,250,sisa-1);
   },tunda);
 
@@ -9044,15 +9049,15 @@ export default function App(){
   const bukaAgenda=(ev,ke)=>{
     if(ke==="pantau")setPendingExpandTarget(ev.id);
     else if(ke!=="ajudan"){
-      setAgendaFilter("semua");setFDate("");setViewMode("cards");
-      setSaringStaf({rentang:"tanggal",tanggal:ev.tanggal,dari:"",sampai:""});setTampilanStaf("cards");
+      setFDate("");bukaTanggal(ev);setTampilanStaf("cards");
     }
-    setExp(ev.id);
+    setExp(layarPimpinan?null:ev.id);
     gulirKe(ev.id);
   };
   useEffect(()=>{
     if(!tujuan||!user||!dbReady||loginLoading||!menuRef.current)return;
     setTujuan(null);bersihkanAlamat();
+    if(tujuan.segarkan&&layarPimpinan)segarkanStatus();
     const menu=menuRef.current;
     if(tujuan.tab){if(menu.includes(tujuan.tab))setTab(tujuan.tab);return;}
     (async()=>{
@@ -9229,7 +9234,7 @@ const TH={
   const isKasubbagAny=KASUBBAG_ROLES.includes(role);
   const listEvents=(()=>{
     const mencari=!!cariTunda.trim();
-    const base=agendaStaf?saringRentang(getVisible(),{...saringStaf,mencari}):getVisible();
+    const base=tab==="tayang"?saringRentang(getVisible(),{...saringStaf,mencari}):getVisible();
     if(!mencari)return base;
     const q=cariTunda.trim().toLowerCase();
     // Isian lama tidak selalu teks: ada nomor surat tersimpan sebagai angka
@@ -9342,8 +9347,13 @@ const TH={
     .ios-tab-label{font-size:10px;font-weight:600;letter-spacing:0.1px;}
     /* Ukuran baca untuk layar petugas (.layar-kerja): teks kartu agenda paling kecil
        13px, keterangan kecil 11-12px, tombol 40px. Layar pimpinan tidak memakai kelas
-       ini dan tidak berubah. Gaya kartu ditulis langsung di elemennya, karena itu
+       ini; ukurannya ada di components/LayarPimpinan.jsx. Gaya kartu ditulis langsung di elemennya, karena itu
        dipilih lewat atribut style. */
+    .rincian-pimpinan :is([style*="font-size: 11px"],[style*="font-size: 12px"],[style*="font-size: 13px"]){font-size:14px!important;}
+    .rincian-pimpinan :is(button,a)[style*="border-radius"]{min-height:44px;box-sizing:border-box;}
+    .rincian-pimpinan a[style*="border-radius"]{display:inline-flex!important;align-items:center;}
+    .ios-tab-bar.besar .ios-tab-label{font-size:13px;letter-spacing:0;}
+    .ios-tab-bar.besar .ios-tab-btn{padding:5px 4px 4px;gap:2px;}
     .layar-kerja .ios-tab-label{font-size:11.5px;letter-spacing:0;white-space:nowrap;}
     .layar-kerja .ios-tab-bar.padat .ios-tab-label{font-size:11px;letter-spacing:-0.2px;}
     .layar-kerja .ios-tab-btn{padding-left:2px;padding-right:2px;}
@@ -9833,7 +9843,7 @@ const TH={
       <button onClick={()=>setShowProfile(true)} style={{width:"100%",background:"rgba(255,255,255,0.09)",borderRadius:11,padding:"10px 12px",display:"flex",alignItems:"center",gap:10,border:"1px solid rgba(255,255,255,0.12)",cursor:"pointer",textAlign:"left",transition:"all 0.15s"}} onMouseOver={e=>e.currentTarget.style.background="rgba(255,255,255,0.16)"} onMouseOut={e=>e.currentTarget.style.background="rgba(255,255,255,0.09)"}>
         <div style={{width:34,height:34,borderRadius:9,background:"rgba(255,255,255,0.12)",border:"1.5px solid "+th.a,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0,color:"white",fontWeight:700}}>{user?.nama?.slice(0,1)}</div>
         <div style={{flex:1,minWidth:0}}><div style={{color:"white",fontSize:12,fontWeight:700,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{user?.nama}</div><div style={{color:"rgba(255,255,255,0.5)",fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{roleInfo.label}</div></div>
-        {(layarPimpinan||!SUPA_OK)&&<div title={SUPA_OK?"DB OK":"Mode Lokal"} style={{width:7,height:7,borderRadius:"50%",background:SUPA_OK?"#34d399":"#f87171",flexShrink:0}}/>}
+        {!SUPA_OK&&<div title="Mode Lokal" style={{width:7,height:7,borderRadius:"50%",background:"#f87171",flexShrink:0}}/>}
       </button>
     </div>
     <nav style={{flex:1,padding:"10px 10px",overflowY:"auto"}}>
@@ -9846,9 +9856,9 @@ const TH={
       </div>)}
     </nav>
     <div style={{padding:"10px",borderTop:"1px solid rgba(255,255,255,0.08)"}}>
-      {pendingList.length>0&&["kasubbag_protokol","kasubbag_komdokpim","kabag","walikota","wakilwalikota","admin_rk"].includes(role)&&<button onClick={goToPending} style={{width:"100%",padding:"10px 14px",borderRadius:10,border:"none",background:role==="walikota"||role==="wakilwalikota"?"linear-gradient(135deg,#0A1628,#1E3A5F)":"linear-gradient(135deg,#ef4444,#dc2626)",color:"white",cursor:"pointer",fontSize:12,fontWeight:700,textAlign:"left",display:"flex",alignItems:"center",gap:10,marginBottom:8,boxShadow:role==="walikota"||role==="wakilwalikota"?"0 4px 12px rgba(10,22,40,0.3)":"0 4px 12px rgba(239,68,68,0.3)"}}>
+      {pendingList.length>0&&["kasubbag_protokol","kasubbag_komdokpim","kabag","admin_rk"].includes(role)&&<button onClick={goToPending} style={{width:"100%",padding:"10px 14px",borderRadius:10,border:"none",background:"linear-gradient(135deg,#ef4444,#dc2626)",color:"white",cursor:"pointer",fontSize:12,fontWeight:700,textAlign:"left",display:"flex",alignItems:"center",gap:10,marginBottom:8,boxShadow:"0 4px 12px rgba(239,68,68,0.3)"}}>
         <span style={{background:"rgba(255,255,255,0.2)",color:"white",borderRadius:"50%",width:18,height:18,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:900,flexShrink:0}}>{pendingList.length}</span>
-        {role==="walikota"||role==="wakilwalikota"?"Perlu Konfirmasi Hadir":role==="kasubbag_komdokpim"?"Caption Menunggu Review":"Pending Approval"}
+        {role==="kasubbag_komdokpim"?"Caption Menunggu Review":"Pending Approval"}
       </button>}
       <button onClick={doLogout} style={{width:"100%",padding:"9px 12px",borderRadius:9,border:"1px solid rgba(255,255,255,0.18)",background:"transparent",color:"rgba(255,255,255,0.65)",cursor:"pointer",fontSize:12,fontWeight:600,textAlign:"left"}}>Keluar</button>
     </div>
@@ -9950,29 +9960,29 @@ const TH={
       <div style={{padding:"10px 16px 10px",display:"flex",alignItems:"center",gap:10,borderBottom:"0.5px solid rgba(255,255,255,0.1)"}}>
         <img src="/logo-kecil.webp" alt="" onClick={ketukLogo} style={{height:32,width:"auto",objectFit:"contain",flexShrink:0,filter:"drop-shadow(0 1px 3px rgba(0,0,0,0.3))"}} onError={e=>e.target.style.display="none"}/>
         <div style={{flex:1,minWidth:0}}>
-          <div style={{color:"white",fontSize:13,fontWeight:800,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",letterSpacing:"-0.2px"}}>{user?.nama}</div>
+          <div style={{color:"white",fontSize:layarPimpinan?14.5:13,fontWeight:800,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",letterSpacing:"-0.2px"}}>{user?.nama}</div>
           {/* Label jabatan panjang (mis. Kasubbag Protokol, Komunikasi, dan Dokumentasi
               Pimpinan) tidak dikapitalkan dan sedikit lebih kecil agar muat 2–3 baris. */}
           <div style={roleInfo.label.length>28
             ?{color:GOLD,fontSize:11.5,fontWeight:600,lineHeight:1.3}
             :{color:GOLD,fontSize:12.5,fontWeight:600,letterSpacing:"0.5px",textTransform:"uppercase"}}>{roleInfo.label}</div>
         </div>
-        {pendingList.length>0&&["kasubbag_protokol","kasubbag_komdokpim","kabag","walikota","wakilwalikota","admin_rk"].includes(role)&&<button onClick={goToPending} className="btn-ios" style={{background:role==="walikota"||role==="wakilwalikota"?"#0A1628":"#EF4444",color:"white",borderRadius:20,padding:"4px 11px",minHeight:layarPimpinan?undefined:40,fontSize:13,fontWeight:800,border:"none",cursor:"pointer",flexShrink:0,boxShadow:role==="walikota"||role==="wakilwalikota"?"0 2px 10px rgba(10,22,40,0.4)":"0 2px 10px rgba(239,68,68,0.5)",display:"flex",alignItems:"center",gap:5}}>
+        {pendingList.length>0&&["kasubbag_protokol","kasubbag_komdokpim","kabag","admin_rk"].includes(role)&&<button onClick={goToPending} className="btn-ios" style={{background:"#EF4444",color:"white",borderRadius:20,padding:"4px 11px",minHeight:40,fontSize:13,fontWeight:800,border:"none",cursor:"pointer",flexShrink:0,boxShadow:"0 2px 10px rgba(239,68,68,0.5)",display:"flex",alignItems:"center",gap:5}}>
           <span style={{background:"rgba(255,255,255,0.25)",borderRadius:"50%",width:16,height:16,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:900}}>{pendingList.length}</span>
-          {role==="walikota"||role==="wakilwalikota"?"Konfirmasi":role==="kasubbag_komdokpim"?"Review":"Pending"}
+          {role==="kasubbag_komdokpim"?"Review":"Pending"}
         </button>}
-        <button aria-label="Notifikasi" onClick={()=>setShowNotifCenter(true)} style={{position:"relative",width:layarPimpinan?32:42,height:layarPimpinan?32:42,borderRadius:layarPimpinan?9:12,border:"1px solid rgba(255,255,255,0.2)",background:"rgba(255,255,255,0.1)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:layarPimpinan?16:19,flexShrink:0}}>
+        <button aria-label="Notifikasi" onClick={()=>setShowNotifCenter(true)} style={{position:"relative",width:layarPimpinan?44:42,height:layarPimpinan?44:42,borderRadius:12,border:"1px solid rgba(255,255,255,0.2)",background:"rgba(255,255,255,0.1)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:19,flexShrink:0}}>
           🔔
-          {(notifPenugasan.length+notifSambutan.length+notifSahkan.length)>0&&<span style={{position:"absolute",top:-3,right:-3,background:"#EF4444",color:"white",borderRadius:"50%",width:layarPimpinan?14:18,height:layarPimpinan?14:18,display:"flex",alignItems:"center",justifyContent:"center",fontSize:layarPimpinan?8:11,fontWeight:900}}>{notifPenugasan.length+notifSambutan.length+notifSahkan.length}</span>}
+          {jumlahLonceng>0&&<span style={{position:"absolute",top:-3,right:-3,background:"#EF4444",color:"white",borderRadius:"50%",width:layarPimpinan?20:18,height:layarPimpinan?20:18,display:"flex",alignItems:"center",justifyContent:"center",fontSize:layarPimpinan?13:11,fontWeight:900}}>{jumlahLonceng}</span>}
         </button>
-        {(layarPimpinan||!SUPA_OK)&&<div title={SUPA_OK?"Terhubung ke Database":"Mode Lokal"} style={{width:8,height:8,borderRadius:"50%",background:SUPA_OK?"#34D399":"#F87171",flexShrink:0,boxShadow:SUPA_OK?"0 0 6px rgba(52,211,153,0.6)":"none"}}/>}
+        {!SUPA_OK&&<div title="Mode Lokal" style={{width:8,height:8,borderRadius:"50%",background:"#F87171",flexShrink:0}}/>}
       </div>
       {nuansa&&<div style={{padding:"5px 16px 7px",fontSize:12,color:"rgba(255,255,255,0.62)",fontStyle:"italic",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{nuansa}</div>}
       <PitaStatus luring={isOffline} galat={dbError} tanya={askConfirm}/>
     </div>
 
     {/* ── iOS BOTTOM TAB BAR ── */}
-    <div className={"ios-tab-bar"+(mobTabs.length>5?" padat":"")} style={{height:TAB_BAR_H+"px"}}>
+    <div className={"ios-tab-bar"+(mobTabs.length>5?" padat":"")+(layarPimpinan?" besar":"")} style={{height:TAB_BAR_H+"px"}}>
       {mobTabs.map(t=>{
         const isActive=t.key==="action:more"?showMobMenu:((tab===t.key||(tab==="jadwal"&&t.key==="dashboard"&&["kabag","kasubbag_protokol"].includes(role)))&&!showMobMenu);
         const handleTab=()=>{
@@ -9981,14 +9991,14 @@ const TH={
           if(t.key==="form"){bukaInputBaru();return;}
           setTab(t.key);
         };
-        return <button key={t.key} className={"ios-tab-btn"+(isActive?" active":"")} onClick={handleTab} style={{color:isActive?NAVY:"#94A3B8"}}>
+        return <button key={t.key} className={"ios-tab-btn"+(isActive?" active":"")} onClick={handleTab} style={{color:isActive?NAVY:layarPimpinan?"#475569":"#94A3B8"}}>
           <span className="ios-tab-icon" style={{filter:isActive?"none":"grayscale(0.3)"}}>{t.icon}</span>
-          <span className="ios-tab-label" style={{fontWeight:isActive?700:500,color:isActive?NAVY:"#94A3B8"}}>{t.label}</span>
+          <span className="ios-tab-label" style={{fontWeight:isActive?700:layarPimpinan?600:500,color:isActive?NAVY:layarPimpinan?"#475569":"#94A3B8"}}>{t.label}</span>
           {t.key==="naskah"&&<LencanaNaskah/>}
           {/* Angka antrean menempel di tab tempat antrean dikerjakan (TAB_ANTREAN),
               atau di "Lainnya" bila tab itu tidak ada. Tombol tab harus relatif; dulu
-              tidak, sehingga angka melayang ke tab tengah. Pimpinan tidak diberi angka
-              di sini — konfirmasinya ada di kepala layar. */}
+              tidak, sehingga angka melayang ke tab tengah. */}
+          {layarPimpinan&&t.key==="beranda"&&pendingList.length+jumlahKeterangan>0&&<span aria-label={pendingList.length+jumlahKeterangan+" perlu keputusan"} style={{position:"absolute",top:3,left:"calc(50% + 6px)",background:"#DC2626",color:"white",borderRadius:10,minWidth:20,height:20,padding:"0 5px",fontSize:13,fontWeight:800,display:"flex",alignItems:"center",justifyContent:"center"}}>{pendingList.length+jumlahKeterangan}</span>}
           {t.key===(mobTabs.some(x=>x.key===TAB_ANTREAN[role])?TAB_ANTREAN[role]:"action:more")&&!showMobMenu&&!["walikota","wakilwalikota"].includes(role)&&(
             (pendingList.length>0?<span style={{position:"absolute",top:6,right:"calc(50% - 14px)",background:"#EF4444",color:"white",borderRadius:"50%",width:16,height:16,fontSize:12,fontWeight:900,display:"flex",alignItems:"center",justifyContent:"center"}}>{pendingList.length}</span>:null)
           )}
@@ -10630,13 +10640,13 @@ function OnboardingModal({role, onClose}){
     ],
     walikota:[
       {icon:"📅",title:"Jadwal Anda",desc:"Semua agenda yang dijadwalkan untuk Bapak/Ibu tampil di halaman utama"},
-      {icon:"✓","title":"Konfirmasi Kehadiran",desc:"Klik kartu agenda → tombol Hadir / Tidak Hadir / Delegasi"},
-      {icon:"💬",title:"Catatan untuk Tim",desc:"Buka kartu → bagian 'Arahan / Catatan' → ketik → Simpan Catatan (Ctrl+Enter)"},
+      {icon:"✓","title":"Konfirmasi Kehadiran",desc:"Tekan Hadir, Diwakilkan, atau Tidak Hadir langsung di kartu acara"},
+      {icon:"💬",title:"Catatan untuk Tim",desc:"Ketuk kartu → bagian 'Catatan untuk Tim' → ketik → Simpan Catatan"},
     ],
     wakilwalikota:[
       {icon:"📅",title:"Jadwal Anda",desc:"Agenda yang dijadwalkan untuk Bapak/Ibu ditampilkan di halaman utama"},
-      {icon:"✓","title":"Konfirmasi Kehadiran",desc:"Klik kartu → tombol Hadir / Tidak Hadir"},
-      {icon:"💬",title:"Catatan untuk Tim",desc:"Buka kartu → bagian 'Catatan' → ketik → Ctrl+Enter untuk simpan cepat"},
+      {icon:"✓","title":"Konfirmasi Kehadiran",desc:"Tekan Hadir, Diwakilkan, atau Tidak Hadir langsung di kartu acara"},
+      {icon:"💬",title:"Catatan untuk Tim",desc:"Ketuk kartu → bagian 'Catatan untuk Tim' → ketik → Simpan Catatan"},
     ],
     kasubbag_komdokpim:[
       {icon:"📝",title:"Upload Sambutan",desc:"Buka kartu jadwal yang disetujui → bagian 'Naskah Sambutan' → upload DOCX"},
@@ -10691,8 +10701,9 @@ function OnboardingModal({role, onClose}){
 // ═══════════════════════════════════════════════════════
 // PUSAT NOTIFIKASI (semua role)
 // ═══════════════════════════════════════════════════════
-function NotifCenter({events, user, onClose, isMobile}){
+function NotifCenter({events, user, onClose, isMobile, dilihat="", onBuka}){
   useTombolKembali(onClose);
+  const status=useStatusDisposisi();
   const NAVY="#0A1628",GOLD="#C9A84C";
   const role=peranEfektif(user);   // ikut berlaku bagi PLH
   const now=new Date();
@@ -10712,6 +10723,13 @@ function NotifCenter({events, user, onClose, isMobile}){
       :role==="wakilwalikota"?(e.untukPimpinan||[]).includes("wakilwalikota")||!!e.delegasiKeWWK
       :(e.untukPimpinan?.length>0);
     const todayEvs=approved.filter(e=>e.tanggal===todayS&&untukSaya(e));
+    // Pimpinan: jawaban pejabat yang ditunjuk mewakili, terbaru dulu; ketuk untuk membuka agendanya.
+    const sisi=role==="walikota"?"wk":role==="wakilwalikota"?"wwk":"";
+    jawabanDisposisi(events,sisi,status).forEach(j=>list.push({
+      id:"jawab-"+j.ev.id,icon:j.jawaban==="hadir"?"✅":"⚠️",type:j.jawaban==="hadir"?"ok":"warn",hitung:true,buka:j.ev,
+      baru:!(Date.parse(j.waktu)<=Date.parse(dilihat||"")),
+      title:j.ke+(j.jawaban==="hadir"?" siap hadir":" memberi keterangan"),
+      body:(j.jawaban==="hadir"?"":"“"+j.keterangan+"” — ")+j.ev.namaAcara+" · "+fmt(j.ev.tanggal)+" "+fmtJamWita(j.ev)}));
     todayEvs.forEach(e=>list.push({id:"today-"+e.id,icon:"📅",type:"info",title:"Jadwal Hari Ini",body:e.namaAcara+" · "+fmtJamWita(e),ev:e}));
 
     // Staf & admin_rk: draft lama (>3 hari)
@@ -10842,7 +10860,7 @@ function NotifCenter({events, user, onClose, isMobile}){
 
     if(list.length===0)list.push({id:"kosong",icon:"✅",type:"ok",title:"Tidak Ada Notifikasi",body:"Semua jadwal berjalan normal"});
     return list;
-  },[events,role,user,todayS]);
+  },[events,role,user,todayS,status,dilihat]);
 
   const colorMap={info:{bg:"#EFF6FF",border:"#BFDBFE",title:"#1D4ED8"},warn:{bg:"#FFFBEB",border:"#FDE68A",title:"#92400E"},error:{bg:"#FFF1F2",border:"#FECDD3",title:"#B91C1C"},ok:{bg:"#F0FDF4",border:"#BBF7D0",title:"#065F46"}};
 
@@ -10853,7 +10871,7 @@ function NotifCenter({events, user, onClose, isMobile}){
         <div style={{background:"linear-gradient(135deg,"+NAVY+" 0%,#1B3360 100%)",padding:"16px 18px 14px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
           <div>
             <div style={{color:"white",fontSize:15,fontWeight:800}}>🔔 Pusat Notifikasi</div>
-            <div style={{color:"rgba(255,255,255,0.55)",fontSize:13,marginTop:2}}>{notifs.filter(n=>n.type!=="ok").length} notifikasi aktif</div>
+            <div style={{color:"rgba(255,255,255,0.55)",fontSize:13,marginTop:2}}>{notifs.filter(n=>n.type!=="ok"||n.hitung).length} notifikasi aktif</div>
           </div>
           <button onClick={onClose} style={{background:"rgba(255,255,255,0.12)",border:"none",color:"white",borderRadius:8,width:30,height:30,cursor:"pointer",fontSize:16,display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button>
         </div>
@@ -10862,11 +10880,12 @@ function NotifCenter({events, user, onClose, isMobile}){
           {notifs.map(n=>{
             const c=colorMap[n.type]||colorMap.info;
             return(
-              <div key={n.id} style={{background:c.bg,border:"1.5px solid "+c.border,borderRadius:12,padding:"12px 14px",marginBottom:10}}>
+              <div key={n.id} {...(n.buka?{role:"button",tabIndex:0,onClick:()=>onBuka(n.buka),onKeyDown:e=>{if(e.key==="Enter")onBuka(n.buka);}}:{})}
+                style={{background:c.bg,border:"1.5px solid "+c.border,borderRadius:12,padding:"12px 14px",marginBottom:10,cursor:n.buka?"pointer":undefined}}>
                 <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
                   <span style={{fontSize:20,flexShrink:0}}>{n.icon}</span>
                   <div style={{flex:1,minWidth:0}}>
-                    <div style={{fontSize:13,fontWeight:800,color:c.title,marginBottom:3}}>{n.title}</div>
+                    <div style={{fontSize:13,fontWeight:800,color:c.title,marginBottom:3}}>{n.title}{n.baru&&<span style={{marginLeft:7,fontSize:12,fontWeight:800,color:"white",background:"#B91C1C",borderRadius:10,padding:"1px 8px"}}>Baru</span>}</div>
                     <div style={{fontSize:12,color:"#475569",lineHeight:1.5}}>{n.body}</div>
                     {n.ev&&<div style={{marginTop:5,fontSize:13,color:"#64748B",fontWeight:600}}>📍 {n.ev.lokasi||n.ev.penyelenggara||"—"}</div>}
                   </div>
@@ -13112,6 +13131,8 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
     getNamaByUsername,
   };
 
+  const alatPimpinan=layarPimpinan?{role,upd,showT,bukaId:expandedId,setBuka:setExp,rincian:ev=><ExpandedDetail ev={ev} hariEv={getHari(ev.tanggal)}/>,
+    hadirOleh,tujuan:tujuanPimpinanLabel,perluNaskah:needsSambutan,terkunci:isKehadiranLocked}:null;
   const daftarStaf=agendaStaf&&<DaftarAgendaStaf daftar={listEvents} rentang={saringStaf.rentang} mencari={!!cariTunda.trim()} isMobile={isMobile}
     tampilan={tampilanStaf} setTampilan={v=>{setTampilanStaf(v);simpanTampilan(v);}}
     onSemua={()=>{setSaringStaf({rentang:"semua",tanggal:"",dari:"",sampai:""});setAgendaFilter("semua");}}/>;
@@ -13155,16 +13176,16 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
     {!isMobile&&<div style={{background:"white",borderBottom:"1px solid #E4EAF2",padding:"14px 32px",display:"flex",alignItems:"center",gap:16,flexShrink:0,boxShadow:"0 1px 8px rgba(0,0,0,0.04)"}}>
       <div style={{flex:1}}>
         <div style={{fontSize:20,fontWeight:800,color:NAVY,letterSpacing:"-0.4px"}}>{pageTitle}</div>
-        <div style={{fontSize:13.5,color:"#64748B",marginTop:2,fontWeight:500}}>{smartGreetText}</div>
+        {!layarPimpinan&&<div style={{fontSize:13.5,color:"#64748B",marginTop:2,fontWeight:500}}>{smartGreetText}</div>}
         {nuansa&&<div style={{fontSize:12.5,color:"#94A3B8",marginTop:2,fontStyle:"italic"}}>{nuansa}</div>}
       </div>
-      {pendingList.length>0&&["kasubbag_protokol","kasubbag_komdokpim","kabag","walikota","wakilwalikota","admin_rk"].includes(role)&&<button onClick={goToPending} className="btn-ios" style={{padding:"9px 16px",borderRadius:10,border:"none",background:role==="walikota"||role==="wakilwalikota"?"linear-gradient(135deg,#0A1628,#1E3A5F)":"linear-gradient(135deg,#EF4444,#DC2626)",color:"white",cursor:"pointer",fontSize:12,fontWeight:700,display:"flex",alignItems:"center",gap:7,boxShadow:role==="walikota"||role==="wakilwalikota"?"0 4px 14px rgba(10,22,40,0.4)":"0 4px 14px rgba(220,38,38,0.35)"}}>
+      {pendingList.length>0&&["kasubbag_protokol","kasubbag_komdokpim","kabag","admin_rk"].includes(role)&&<button onClick={goToPending} className="btn-ios" style={{padding:"9px 16px",borderRadius:10,border:"none",background:"linear-gradient(135deg,#EF4444,#DC2626)",color:"white",cursor:"pointer",fontSize:12,fontWeight:700,display:"flex",alignItems:"center",gap:7,boxShadow:"0 4px 14px rgba(220,38,38,0.35)"}}>
         <span style={{background:"rgba(255,255,255,0.25)",borderRadius:"50%",width:20,height:20,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:900}}>{pendingList.length}</span>
-        {role==="walikota"||role==="wakilwalikota"?"Perlu Konfirmasi":role==="kasubbag_komdokpim"?"Caption Menunggu":"Pending Approval"}
+        {role==="kasubbag_komdokpim"?"Caption Menunggu":"Pending Approval"}
       </button>}
       <button aria-label="Notifikasi" onClick={()=>setShowNotifCenter(true)} style={{position:"relative",width:38,height:38,borderRadius:10,border:"1.5px solid #E2E8F0",background:"white",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}>
         🔔
-        {(notifPenugasan.length+notifSambutan.length+notifSahkan.length)>0&&<span style={{position:"absolute",top:-4,right:-4,background:"#EF4444",color:"white",borderRadius:"50%",width:16,height:16,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:900}}>{notifPenugasan.length+notifSambutan.length+notifSahkan.length}</span>}
+        {jumlahLonceng>0&&<span style={{position:"absolute",top:-4,right:-4,background:"#EF4444",color:"white",borderRadius:"50%",width:16,height:16,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:900}}>{jumlahLonceng}</span>}
       </button>
       {role==="admin_rk"&&tab==="jadwal"&&<button onClick={bukaInputBaru} className="btn-ios" style={{padding:"9px 18px",borderRadius:10,border:"none",background:"linear-gradient(135deg,"+NAVY+",#1E3254)",color:"white",cursor:"pointer",fontSize:13,fontWeight:700,boxShadow:"0 4px 14px rgba(10,22,40,0.3)"}}>+ Input Jadwal Baru</button>}
     </div>}
@@ -13172,7 +13193,9 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
     {/* ── Filters — hanya tampil di tab yang menampilkan list event ── */}
     {agendaStaf&&<BarisSaringAgenda isMobile={isMobile} saring={saringStaf} setSaring={setSaringStaf}
       kehadiran={agendaFilter} setKehadiran={setAgendaFilter} cari={searchQ} setCari={setSearchQ} bukaCari={showSearch} setBukaCari={setShowSearch} jumlah={listEvents.length}/>}
-    {!showForm&&!isPantau&&!agendaStaf&&(tab==="tayang"||tab==="semua"||(tab==="jadwal"&&!["kasubbag_protokol","kasubbag_komdokpim","kabag"].includes(role))||tab==="mitra")&&<>
+    {agendaPimpinan&&<SaringPimpinan isMobile={isMobile} saring={saringStaf} setSaring={setSaringStaf} cari={searchQ} setCari={setSearchQ}
+      bukaCari={showSearch} setBukaCari={setShowSearch} timeline={viewMode==="timeline"} setTimeline={v=>setViewMode(v?"timeline":"cards")}/>}
+    {!showForm&&!isPantau&&tab!=="tayang"&&(tab==="semua"||(tab==="jadwal"&&!["kasubbag_protokol","kasubbag_komdokpim","kabag"].includes(role))||tab==="mitra")&&<>
     {/* Search bar — expandable */}
     <div style={{background:"white",borderBottom:"1px solid #E4EAF2",padding:"8px "+(isMobile?"14px":"32px"),display:"flex",gap:8,alignItems:"center",flexShrink:0}}>
       {showSearch
@@ -13233,26 +13256,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
     </>}
 
     {/* ── Content area ── */}
-    <div style={{flex:1,overflowY:"auto",padding:isMobile?"12px 14px calc(env(safe-area-inset-bottom,0px) + 72px)":"24px 32px 48px"}}>
-      {/* ── Filter Toggle Agenda ── */}
-      {tab==="tayang"&&!agendaStaf&&<div style={{marginBottom:14}}>
-        <div style={{display:"flex",gap:3,background:"#F1F5F9",borderRadius:12,padding:3}}>
-          {[{v:"semua",l:"📋 Semua"},{v:"terkonfirmasi",l:"✅ Terkonfirmasi"},{v:"menunggu",l:"⏳ Menunggu"}].map(f=>(
-            <button key={f.v} onClick={()=>setAgendaFilter(f.v)}
-              style={{flex:1,padding:"8px 4px",borderRadius:9,border:"none",cursor:"pointer",fontWeight:700,fontSize:13,
-                background:agendaFilter===f.v?"#0A1628":"transparent",
-                color:agendaFilter===f.v?"white":"#64748B",transition:"all 0.15s",
-                boxShadow:agendaFilter===f.v?"0 2px 8px rgba(10,22,40,0.25)":"none"}}>
-              {f.l}
-            </button>
-          ))}
-        </div>
-        <div style={{fontSize:12,color:"#94A3B8",textAlign:"center",marginTop:5}}>
-          {(role==="walikota"||role==="wakilwalikota")
-            ?(agendaFilter==="semua"?"Seluruh agenda Pimpinan":agendaFilter==="terkonfirmasi"?"Kehadiran sudah dikonfirmasi":"Kehadiran belum dikonfirmasi")
-            :(agendaFilter==="semua"?"Semua agenda yang sudah disetujui Kabag":agendaFilter==="terkonfirmasi"?"Kehadiran WK/WWK sudah dikonfirmasi":"Kehadiran WK/WWK belum dikonfirmasi")}
-        </div>
-      </div>}
+    <div id="isi-layar" style={{flex:1,overflowY:"auto",padding:isMobile?"12px 14px calc(env(safe-area-inset-bottom,0px) + 72px)":"24px 32px 48px"}}>
       {/* ── Summary bar penugasan — kasubbag protokol & komdokpim di tab tayang ── */}
       {tab==="tayang"&&["kasubbag_protokol","kasubbag_komdokpim"].includes(role)&&(()=>{
         const now=new Date();
@@ -13293,81 +13297,15 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
       {(role==="walikota"||role==="wakilwalikota")&&tab==="tayang"&&
         <React.Suspense fallback={null}><AjakanSurveiPimpinan ambil={sesiFetch} isMobile={isMobile} onBuka={()=>setTab("survei_pimpinan")}/></React.Suspense>}
 
-      {/* ── Quick Confirm WK/WWK — panel konfirmasi cepat tanpa perlu expand kartu ── */}
-      {(role==="walikota"||role==="wakilwalikota")&&tab==="tayang"&&(()=>{
-        const now=new Date();
-        const todayStr=now.toISOString().slice(0,10);
-        const tmrwStr=new Date(Date.now()+86400000).toISOString().slice(0,10);
-        // Acara hari ini dan besok yang untuk pimpinan ini, belum dikonfirmasi
-        const perluKonfirmasi=listEvents.filter(ev=>{
-          if(ev.alur!=="disetujui")return false;
-          if(ev.tanggal!==todayStr&&ev.tanggal!==tmrwStr)return false;
-          if(role==="walikota"){
-            return (ev.untukPimpinan||[]).includes("walikota")&&!ev.delegasiKeWWK&&!ev.statusWK;
-          }else{
-            return ((ev.untukPimpinan||[]).includes("wakilwalikota")||ev.delegasiKeWWK)&&!ev.statusWWK;
-          }
-        });
-        if(!perluKonfirmasi.length)return null;
-        const BULAN=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
-        const fmtTgl=t=>{const[y,m,d]=t.split("-");return d+" "+BULAN[parseInt(m)-1];};
-        const GREEN="#059669";
-        return(
-          <div style={{background:"linear-gradient(135deg,#0A1628,#1A305E)",borderRadius:16,padding:isMobile?"14px 16px":"18px 22px",marginBottom:16,border:"1px solid rgba(201,168,76,0.3)"}}>
-            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}>
-              <span style={{fontSize:18}}>🔔</span>
-              <div>
-                <div style={{fontSize:13,fontWeight:800,color:"white"}}>
-                  {perluKonfirmasi.length===1?"Perlu konfirmasi kehadiran":perluKonfirmasi.length+" agenda perlu konfirmasi kehadiran"}
-                </div>
-                <div style={{fontSize:13,color:"rgba(255,255,255,0.5)",marginTop:2}}>Konfirmasi langsung di bawah — tanpa perlu buka detail</div>
-              </div>
-            </div>
-            <div style={{display:"flex",flexDirection:"column",gap:10}}>
-              {perluKonfirmasi.map(ev=>{
-                const isHariIni=ev.tanggal===todayStr;
-                return(
-                  <div key={ev.id} style={{background:"rgba(255,255,255,0.06)",borderRadius:12,padding:"12px 14px",border:"1px solid rgba(255,255,255,0.1)"}}>
-                    <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:8,marginBottom:10}}>
-                      <div style={{flex:1,minWidth:0}}>
-                        <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:4}}>
-                          <span style={{fontSize:12,fontWeight:800,padding:"2px 8px",borderRadius:20,
-                            background:isHariIni?"rgba(249,115,22,0.25)":"rgba(255,255,255,0.1)",
-                            color:isHariIni?"#FDBA74":"rgba(255,255,255,0.6)"}}>
-                            {isHariIni?"Hari ini":"Besok"} · {fmtJamWita(ev)}
-                          </span>
-                        </div>
-                        <div style={{fontSize:14,fontWeight:800,color:"white",lineHeight:1.3,marginBottom:2}}>{ev.namaAcara}</div>
-                        {ev.lokasi&&<div style={{fontSize:13,color:"rgba(255,255,255,0.5)"}}>📍 {ev.lokasi}</div>}
-                      </div>
-                    </div>
-                    <KonfirmasiKehadiran ev={ev} sisi={role==="walikota"?"wk":"wwk"} oleh={role} gelap upd={upd} showT={showT}/>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })()}
-      {/* ── Kartu Sorotan Hari Ini — cuaca+jarak, tampil semua role ── */}
-      {/* Disembunyikan selama pencarian aktif: dulu hasil cari tertutup kartu
-          agenda hari ini yang tidak berhubungan. Bagi pimpinan, agenda hari ini
-          hanya tampil di sini (bisa diketuk untuk detail), tidak diulang di daftar. */}
-      {(tab==="tayang"||tab==="semua")&&!cariTunda.trim()&&(
-        <KartuSorotanHariIni events={PERAN_SESPRI.includes(role)?events.filter(e=>agendaSespri(e,role)):events} role={role} isMobile={isMobile} santai={bolehSantai(role)}
-          showUnconfirmed={role==="walikota"||role==="wakilwalikota"}
-          filterPimpinan={role==="wakilwalikota"?"wakilwalikota":undefined}
-          bukaDetail={role==="walikota"||role==="wakilwalikota"} ringkas={agendaStaf}/>
-      )}
+      {/* ── Cuaca hari ini — selain pimpinan; disembunyikan selama pencarian ── */}
+      {agendaStaf&&!cariTunda.trim()&&<KartuSorotanHariIni events={[]} ringkas/>}
       {/* ── Morning Summary + Streak ── */}
-      {(tab==="tayang"||tab==="semua")&&!cariTunda.trim()&&<>
-        <MorningSummaryCard/>
-      </>}
-      {tab==="tayang"&&!isMobile&&<div style={{background:"linear-gradient(135deg,"+NAVY+" 0%,#1E3254 100%)",padding:"18px 22px",borderRadius:16,marginBottom:20,display:"flex",alignItems:"center",gap:14,boxShadow:"0 6px 24px rgba(10,22,40,0.22)"}}>
+      {agendaStaf&&!cariTunda.trim()&&<MorningSummaryCard/>}
+      {agendaStaf&&!isMobile&&<div style={{background:"linear-gradient(135deg,"+NAVY+" 0%,#1E3254 100%)",padding:"18px 22px",borderRadius:16,marginBottom:20,display:"flex",alignItems:"center",gap:14,boxShadow:"0 6px 24px rgba(10,22,40,0.22)"}}>
         <div style={{width:46,height:46,borderRadius:14,background:"rgba(212,175,90,0.18)",border:"1.5px solid rgba(212,175,90,0.4)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,flexShrink:0}}>🏛️</div>
         <div>
           <div style={{fontSize:15,fontWeight:800,color:"white",letterSpacing:"-0.2px"}}>Agenda Pimpinan Kota Tarakan</div>
-          <div style={{fontSize:12,color:"rgba(255,255,255,0.55)",marginTop:2}}>{agendaStaf?events.filter(e=>e.alur==="disetujui").length:listEvents.length} kegiatan disetujui · terlihat semua pengguna</div>
+          <div style={{fontSize:12,color:"rgba(255,255,255,0.55)",marginTop:2}}>{events.filter(e=>e.alur==="disetujui").length} kegiatan disetujui · terlihat semua pengguna</div>
         </div>
       </div>}
       {/* ══ CONTENT ROUTING — setiap tab×role HARUS punya handler ══ */}
@@ -13491,7 +13429,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
             :listEvents.length===0
             ?<EmptyState icon="📭" message="Belum ada agenda" sub="Jadwal akan muncul setelah disetujui Kabag."/>
             :(!filterDate||filterDate===""||filterDate==="week")&&!cariTunda.trim()
-              ?<GroupedEventList evList={listEvents} isMobile={isMobile} viewMode={viewMode} pimpinan={role==="walikota"||role==="wakilwalikota"?role:null}/>
+              ?<GroupedEventList evList={listEvents} isMobile={isMobile} viewMode={viewMode}/>
               :<BatasTampil list={listEvents}>{daftar=>viewMode==="timeline"
               ?<TimelineView evList={daftar}/>
               :isMobile
@@ -13500,8 +13438,13 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
           }
         </>
 
-      /* 11. Beranda pimpinan (dan tab lama "jadwal") — ZenDashboard */
-      :(tab==="beranda"||tab==="jadwal")
+      /* 11. Pimpinan: Beranda (dan tab lama "jadwal") serta Agenda — components/LayarPimpinan.jsx */
+      :layarPimpinan&&(tab==="beranda"||tab==="jadwal")
+        ?<BerandaPimpinan events={events} sisi={sisiPimpinan(role)} alat={alatPimpinan} isMobile={isMobile}/>
+      :agendaPimpinan
+        ?<AgendaPimpinan daftar={listEvents} sisi={sisiPimpinan(role)} alat={alatPimpinan} isMobile={isMobile} saring={saringStaf} setSaring={setSaringStaf}
+            mencari={!!cariTunda.trim()} timeline={viewMode==="timeline"} tampilTimeline={d=><TimelineView evList={d}/>}/>
+      :tab==="jadwal"
         ?<ZenDashboard
             events={events} role={role} user={user}
             upd={upd} showT={showT} isMobile={isMobile}
@@ -13523,7 +13466,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
             />
           :(!filterDate||filterDate===""||filterDate==="week")&&!cariTunda.trim()
               // Semua / Minggu Ini — tampilkan dengan pemisah upcoming/past
-              ?<GroupedEventList evList={listEvents} isMobile={isMobile} viewMode={viewMode} pimpinan={role==="walikota"||role==="wakilwalikota"?role:null}/>
+              ?<GroupedEventList evList={listEvents} isMobile={isMobile} viewMode={viewMode}/>
               :<BatasTampil list={listEvents}>{daftar=>viewMode==="timeline"
               ?<TimelineView evList={daftar}/>
               :isMobile
@@ -13547,7 +13490,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
   </div>);
 
   // ==================== RENDER ====================
-  return (<AppCtx.Provider value={_ctxValue}>
+  return (<AppCtx.Provider value={_ctxValue}><KonteksAgenda.Provider value={events}>
   <div className={layarPimpinan?undefined:"layar-kerja"} style={{minHeight:"100vh",width:"100%",background:NAVY,display:"flex"}}>
     <style>{CSS}</style>
     {toast&&<Toast msg={toast.msg} type={toast.type}/>}
@@ -13648,7 +13591,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
       allUsers={loadUsers()}
       allEvents={events}
     />}
-    {showNotifCenter&&<NotifCenter events={events} user={user} onClose={()=>setShowNotifCenter(false)} isMobile={isMobile}/>}
+    {showNotifCenter&&<NotifCenter events={events} user={user} onClose={tutupLonceng} isMobile={isMobile} dilihat={dilihatLonceng} onBuka={ev=>{tutupLonceng();setTujuan({agenda:String(ev.id),bagian:""});}}/>}
     {lembarPasang&&<LembarPasang onTutup={()=>setLembarPasang(false)}/>}
     {showForgot&&<ForgotPasswordModal onClose={()=>setShowForgot(false)}/>}
     {showAI&&<AIModal onFill={d=>{
@@ -13692,7 +13635,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         </div>
       </div>
     )}
-    {delegTarget&&<DelegateModal label={delegTarget.side==="wk"||delegTarget.side==="wk_adminrk"?"Wali Kota":"Wakil Wali Kota"} onConfirm={name=>{const byWK=role==="walikota"?"walikota":role==="admin_rk"?"admin_rk":"ajudan";const byWWK=role==="wakilwalikota"?"wakilwalikota":role==="admin_rk"?"admin_rk":"ajudan";if(delegTarget.side==="wk")upd(delegTarget.id,{statusWK:"diwakilkan",perwakilanWK:name,delegasiKeWWK:false,statusWK_by:byWK});else if(delegTarget.side==="wk_adminrk")upd(delegTarget.id,{statusWK:"diwakilkan",perwakilanWK:name,delegasiKeWWK:false,statusWK_by:"admin_rk"});else upd(delegTarget.id,{statusWWK:"diwakilkan",perwakilanWWK:name,statusWWK_by:byWWK});setDelegTarget(null);showT("Diwakilkan ke "+name);}} onCancel={()=>setDelegTarget(null)}/>}
+    {delegTarget&&<DelegateModal ev={events.find(e=>e.id===delegTarget.id)} label={delegTarget.side==="wk"||delegTarget.side==="wk_adminrk"?"Wali Kota":"Wakil Wali Kota"} onConfirm={name=>{const byWK=role==="walikota"?"walikota":role==="admin_rk"?"admin_rk":"ajudan";const byWWK=role==="wakilwalikota"?"wakilwalikota":role==="admin_rk"?"admin_rk":"ajudan";if(delegTarget.side==="wk")upd(delegTarget.id,{statusWK:"diwakilkan",perwakilanWK:name,delegasiKeWWK:false,statusWK_by:byWK});else if(delegTarget.side==="wk_adminrk")upd(delegTarget.id,{statusWK:"diwakilkan",perwakilanWK:name,delegasiKeWWK:false,statusWK_by:"admin_rk"});else upd(delegTarget.id,{statusWWK:"diwakilkan",perwakilanWWK:name,statusWWK_by:byWWK});setDelegTarget(null);showT("Diwakilkan ke "+name);}} onCancel={()=>setDelegTarget(null)}/>}
     {isMobile
       ?<div style={{width:"100%",minHeight:"100vh",display:"flex",flexDirection:"column",background:"#F0F4FA",paddingTop:"env(safe-area-inset-top,0px)"}}>
         {mobileHeaderJSX}
@@ -13701,5 +13644,5 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
       :<div style={{width:"100%",minHeight:"100vh",display:"flex",background:NAVY}}>{sidebarJSX}{mainContentJSX}</div>
     }
   </div>
-  </AppCtx.Provider>);
+  </KonteksAgenda.Provider></AppCtx.Provider>);
 }

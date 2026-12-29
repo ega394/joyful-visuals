@@ -822,6 +822,22 @@ async function keadaanKonfirmasi(tk) {
     jawaban: jawabanPejabat(jaw, ev.id, tk.pim, wakil, kabar) };
 }
 
+const PIMPINAN = { wk: "walikota", wwk: "wakilwalikota" };
+/**
+ * Notifikasi jawaban pejabat bagi pimpinan. Kesediaan hadir yang masuk pukul
+ * 21.00-06.00 WITA tidak dibunyikan (null); tetap tampil di lonceng dan kartu.
+ */
+function kabarPimpinan(k, tk, jawaban, ket, sekarang = Date.now()) {
+  const jam = new Date(sekarang + 8 * 3600000).getUTCHours();
+  if (jawaban === "hadir" && (jam >= 21 || jam < 6)) return null;
+  const acara = k.acara.namaAcara + " · " + k.acara.hari + (k.acara.jam ? ", " + k.acara.jam : "");
+  return {
+    title: jawaban === "hadir" ? "✅ " + k.sebutan + " siap hadir" : "⚠️ " + k.sebutan + " memberi keterangan",
+    body: jawaban === "hadir" ? acara : "“" + ket + "” — " + acara + ". Ketuk untuk memilih pejabat lain.",
+    url: "/?agenda=" + encodeURIComponent(tk.id), tag: "konfirmasi-" + tk.id + "-" + tk.pim,
+  };
+}
+
 async function simpanKonfirmasi(tk, { jawaban, keterangan }) {
   if (!["hadir", "lain"].includes(jawaban)) throw Object.assign(new Error("Pilihan jawaban tidak sah."), { status: 400 });
   const ket = String(keterangan || "").replace(/\s+/g, " ").trim().slice(0, 300);
@@ -841,6 +857,12 @@ async function simpanKonfirmasi(tk, { jawaban, keterangan }) {
       url: "/?agenda=" + encodeURIComponent(tk.id), tag: "konfirmasi-" + tk.id + "-" + tk.pim,
     });
   } catch (e) { console.warn("[disposisi] push konfirmasi:", e && e.message); }
+  // Pimpinan yang mendisposisi ikut tahu, kecuali jawabannya sama dengan sebelumnya.
+  const kabar = kabarPimpinan(k, tk, jawaban, ket);
+  if (kabar && !(k.jawaban && k.jawaban.jawaban === jawaban && (k.jawaban.keterangan || "") === (baris.keterangan || ""))) {
+    try { await pushKePeran([PIMPINAN[tk.pim]], kabar); }
+    catch (e) { console.warn("[disposisi] push pimpinan:", e && e.message); }
+  }
   return { jawaban: { jawaban, keterangan: baris.keterangan, waktu: baris.waktu } };
 }
 
@@ -940,5 +962,5 @@ module.exports = {
   OPS, tanganiDisposisi, kirimDisposisi, prosesDisposisi, sapuAntrean, susulkan, statusDisposisi, simpanBuku, kabarAcaraBatal,
   // untuk uji kesamaan dengan src/lib/teruskanDisposisi.js
   pesanPenunjukan, pesanPencabutan, pesanAcaraBatal, penerimaAcaraBatal, jawabanPejabat,
-  tautanKonfirmasi, bacaTokenKonfirmasi, keadaanKonfirmasi, simpanKonfirmasi, tugasTerusan, jejakWakil, masaPenunjukan, kabarDariLog, kabarDariJejak, rujukanDisposisi, normalSebutan,
+  tautanKonfirmasi, bacaTokenKonfirmasi, keadaanKonfirmasi, simpanKonfirmasi, kabarPimpinan, tugasTerusan, jejakWakil, masaPenunjukan, kabarDariLog, kabarDariJejak, rujukanDisposisi, normalSebutan,
 };
