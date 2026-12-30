@@ -83,6 +83,8 @@ export async function ambilJadwal(kueri, kirim = sesiFetch) {
 }
 
 export const simpanJadwal = (id, data) => mintaPeladen("data_jadwal_simpan", { isi: { id, data } });
+/** Kirim hanya bagian yang diubah (lib/ubahAgenda.js); jawabannya { data, sebelum }. */
+export const ubahJadwal = (id, isi) => mintaPeladen("data_jadwal_ubah", { isi: { id, ...isi } });
 export const hapusJadwal = (id) => mintaPeladen("data_jadwal_hapus", { isi: { id } });
 export const ambilPengguna = async (user) => (await (user ? mintaSebagai(user, "data_pengguna") : mintaPeladen("data_pengguna"))).daftar || [];
 

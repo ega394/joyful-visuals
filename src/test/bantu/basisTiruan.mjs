@@ -92,7 +92,7 @@ export function buatBasis(tabel, { url = "https://contoh.supabase.co", kunciLaya
       }
       return jawab(/representation/.test(h.get("prefer") || "") ? [].concat(badan) : "", 201);
     }
-    if (m === "PATCH") { hasil.forEach((b) => Object.assign(b, badan)); return jawab(hasil); }
+    if (m === "PATCH") { hasil.forEach((b) => Object.assign(b, badan, nama === "jadwal" ? { updated_at: new Date(Date.now() + nomor++).toISOString() } : {})); return jawab(hasil); }
     if (m === "DELETE") { st.tabel[nama] = isi.filter((b) => !hasil.includes(b)); return jawab(null, 204); }
     return jawab({}, 405);
   };

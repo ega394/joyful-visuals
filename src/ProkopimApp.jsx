@@ -47,7 +47,7 @@ const JamKerjaTim = React.lazy(() => imporSegar(() => import("./components/JamKe
 const EditorNaskah = React.lazy(() => imporSegar(() => import("./components/EditorNaskah.jsx")));
 import { clearAdminToken, adminFetch, sesiFetch, setPenggunaSesi, getPenggunaSesi, simpanTokenSesi } from "./roomAuth";
 import { undanganDitinggalkan, berkasTersimpan } from "./lib/berkasAgenda.js";
-import { mintaPeladen, mintaPublik, pulihkanSesi, ambilJadwal, simpanJadwal, hapusJadwal, unggahBerkas, hapusBerkas, PESAN_SAMBUNGAN } from "./lib/dataPeladen.js";
+import { mintaPeladen, mintaPublik, pulihkanSesi, ambilJadwal, simpanJadwal, ubahJadwal, hapusJadwal, unggahBerkas, hapusBerkas, PESAN_SAMBUNGAN } from "./lib/dataPeladen.js";
 import { passkeyDidukung, dibatalkan, konfigMasuk, masukPasskey, daftarPasskey, daftarCaraMasuk, hapusPasskey, putuskanGoogle, pasangTombolGoogle } from "./lib/caraMasuk.js";
 import { JADWAL_STATUS } from "./lib/statusColors.js";
 import { tanpaBatal, sudahBatal, batalkan, pulihkan } from "./lib/jadwalBatal.js";
@@ -62,7 +62,8 @@ import { PANDUAN, bukaPanduan } from "./lib/panduan.js";
 import { acaraDekat, kunciNomor, penerimaUnik, perubahanMaterial, kanalKehadiran, perluWALapangan } from "./lib/aturanWA.js";
 import { bolehSantai, barisNuansa, KUTIPAN, TEKS_MEMUAT, TEKS_KOSONG, BAITUL_ARSIP, KEJUTAN } from "./lib/nuansa.js";
 import { umurUsulan, bandingUsulan } from "./lib/usulan.js";
-import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, kabarUntukWaliKota, LABEL_PIMPINAN, keadaanKehadiran, labelKeadaan } from "./lib/jejakKehadiran.js";
+import { perubahanKehadiran, entriJejakKehadiran, gabungkanJejak, isiKabarKehadiran, kabarUntukWaliKota, LABEL_PIMPINAN, keadaanKehadiran, labelKeadaan, bedaWaktu, sebabKosong, labelDikosongkan } from "./lib/jejakKehadiran.js";
+import { yangBerbeda, susunUbahan, susunSelisih, berurutan, masihAntre } from "./lib/ubahAgenda.js";
 import { PIM_SESPRI, pesanPenunjukan, pesanPencabutan, tautanWA, kabarSespri, aksiTerusan } from "./lib/teruskanDisposisi.js";
 import { buatPemuatJadwal, gudangPerangkat, catatSinkron, lupakanSinkron } from "./lib/simpananJadwal.js";
 import { segarkanStatus, segarkanBilaBasi, kirimOtomatis, kabarAcaraBatal, useStatusDisposisi, sebutanBuku, kabarAgenda, bacaStatus, ambilTautanKonfirmasi, jawabanDisposisi, useJawabanBaru, useJumlahKeterangan } from "./lib/statusDisposisi.js";
@@ -769,7 +770,23 @@ const dbLoadArsipBatal=async()=>(SUPA_OK?(await pemuatJadwal.muat()).filter(suda
 const dbLoadChanged=async()=>{if(!SUPA_OK)return null;const rows=await pemuatJadwal.berubah();if(rows)catatSinkron();return rows;};
 // Galat dilempar pemanggilnya: perubahan yang tidak tersimpan tidak boleh
 // tampak berhasil di layar.
-async function dbUpsert(ev){if(SUPA_OK)await simpanJadwal(ev.id,forDB(ev));}
+const _belumTersimpan=new Set();   // agenda baru yang belum pernah berhasil disimpan
+async function dbUpsert(ev){
+  if(!SUPA_OK)return;
+  _belumTersimpan.add(String(ev.id));
+  await berurutan(ev.id,async()=>{await simpanJadwal(ev.id,forDB(ev));_belumTersimpan.delete(String(ev.id));});
+}
+// Agenda yang sudah ada: hanya bagian yang berubah yang dikirim, supaya jawaban
+// pimpinan yang belum dimuat layar ini tidak tertimpa. `ev` = isi utuh di layar.
+async function dbUbah(ev,ubahan){
+  if(!SUPA_OK)return null;
+  return berurutan(ev.id,async()=>{
+    if(_belumTersimpan.has(String(ev.id))){await simpanJadwal(ev.id,forDB(ev));_belumTersimpan.delete(String(ev.id));return null;}
+    return ubahJadwal(ev.id,{...ubahan,ubah:forDB(ubahan.ubah)});
+  });
+}
+const GALAT_SIMPAN="⚠ Gagal menyimpan ke server — perubahan mungkin belum tersimpan. Periksa koneksi.";
+const kabarGagalSimpan=e=>{console.error(e);if(_toast.fn)_toast.fn([404,409].includes(e?.status)?"⚠ "+e.message:GALAT_SIMPAN,"error");};
 async function dbDelete(id){if(SUPA_OK)await hapusJadwal(id);}
 
 async function storageUpload(bucket,evId,file,hintNama){
@@ -945,8 +962,7 @@ const FIELD_USULAN=[
 ];
 
 // Perubahan tanggal, jam, atau zona membatalkan kesediaan hadir yang sudah
-// dikonfirmasi, karena kesediaan itu terikat pada waktu acara.
-const FIELD_RESET_KEHADIRAN=["tanggal","jam","zona"];
+// dikonfirmasi, karena kesediaan itu terikat pada waktu acara (`bedaWaktu`).
 // Jadwal lama tidak punya `zona` — kosong dan "WITA" bernilai sama.
 const nilaiField=(obj,k)=>k==="zona"?zonaAcara(obj):(obj||{})[k];
 
@@ -968,8 +984,10 @@ const _labelNilai=(k,v)=>{
 // Sebagian field dibandingkan lewat field lain (`cmp`): berkas undangan
 // dinilai dari tautannya, bukan namanya, supaya penggantian berkas dengan
 // nama file yang kebetulan sama tetap terdeteksi.
-function hitungDiffUsulan(ev,usulan){
-  if(!ev||!usulan)return [];
+function hitungDiffUsulan(ev,usulanAsli){
+  if(!ev||!usulanAsli)return [];
+  // Usulan yang dibuat sebelum zona ikut dikirim: zonanya tidak diubah.
+  const usulan=usulanAsli.zona===undefined?{...usulanAsli,zona:ev.zona}:usulanAsli;
   return FIELD_USULAN
     .map(({k,l,cmp})=>({
       key:k,
@@ -1047,7 +1065,7 @@ function UsulanPantau({ev,labelTahap}){
 // Kartu perbandingan "nilai lama → nilai baru" untuk peninjau.
 function DiffUsulan({ev,rapat}){
   const diff=hitungDiffUsulan(ev,ev&&ev.usulanEdit);
-  const ubahWaktu=FIELD_RESET_KEHADIRAN.some(k=>_labelNilai(k,nilaiField(ev,k))!==_labelNilai(k,nilaiField(ev.usulanEdit||{},k)));
+  const ubahWaktu=!!ev.usulanEdit&&!!bedaWaktu(ev,ev.usulanEdit);
   const sudahKonfirmasi=!!(ev.statusWK||ev.statusWWK);
   return <div style={{borderRadius:9,border:"1.5px solid #BFDBFE",overflow:"hidden",background:"white"}}>
     <div style={{background:"#EFF6FF",padding:"8px 12px",fontSize:12,fontWeight:800,color:"#1D4ED8"}}>
@@ -1446,7 +1464,8 @@ function AuditTimeline({ ev, compact }) {
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {(() => { const firstExecIdx = items.findIndex(x => TIMELINE_PELAKSANAAN[x.action]); return items.map((it, i) => {
-          const meta = TIMELINE_LABEL[it.action] || TIMELINE_LABEL.update_alur;
+          const sebab = sebabKosong(items, i);
+          const meta = sebab ? { label: labelDikosongkan(it.action.split("_")[0], sebab), color: "#B45309", icon: "🕒" } : TIMELINE_LABEL[it.action] || TIMELINE_LABEL.update_alur;
           return (
             <React.Fragment key={i}>
             {i === firstExecIdx && (
@@ -1490,6 +1509,12 @@ const seed=[
   mkEv({id:3,tanggal:TMR,jam:"10:00",namaAcara:"Audiensi DPRD - Pembahasan APBD",penyelenggara:"Sekretariat DPRD",kontak:"Ahmad 0811-2222-3333",buktiUndangan:"No.110/DPRD/2025",pakaian:"PSH",lokasi:"Gedung DPRD Kota Tarakan",jenisKegiatan:"Pengarahan",catatan:"Bawa dokumen APBD",untukPimpinan:["walikota","wakilwalikota"],alur:"menunggu_kasubbag"}),
   mkEv({id:4,tanggal:TMR,jam:"08:00",namaAcara:"Apel Pagi Gabungan",penyelenggara:"Sekretariat Daerah",kontak:"Hendra 0815-1111-2222",buktiUndangan:"Memo No.5/2025",pakaian:"PDH",lokasi:"Halaman Kantor Wali Kota Tarakan",jenisKegiatan:"Menghadiri",catatan:"",untukPimpinan:["walikota"],alur:"menunggu_kabag"}),
 ];
+// Isian formulir dari agenda yang sudah ada. Satu tempat untuk semua tombol
+// ubah: zona yang tidak ikut terisi dulu terbaca sebagai perubahan ke WITA.
+const isianAgenda=ev=>({tanggal:ev.tanggal,jam:ev.jam,jamSelesai:ev.jamSelesai||"",zona:zonaAcara(ev),namaAcara:ev.namaAcara,
+  penyelenggara:ev.penyelenggara||"",kontak:ev.kontak||"",buktiUndangan:ev.buktiUndangan||"",pakaian:ev.pakaian,jenisKegiatan:ev.jenisKegiatan,
+  catatan:ev.catatan||"",lokasi:ev.lokasi||"",untukPimpinan:ev.untukPimpinan||[],besertaIstriWK:ev.besertaIstriWK||false,
+  besertaIstriWWK:ev.besertaIstriWWK||false,undanganFile:ev.undanganFile||null,undanganNama:ev.undanganNama||""});
 const emptyForm={tanggal:"",jam:"",jamSelesai:"",zona:"WITA",namaAcara:"",penyelenggara:"",kontak:"",buktiUndangan:"",pakaian:"PDH",jenisKegiatan:"Menghadiri",catatan:"",lokasi:"",untukPimpinan:["walikota"],besertaIstriWK:false,besertaIstriWWK:false,undanganFile:null,undanganNama:"",personil:[],catatanPenugasan:""};
 
 // ==================== SMALL COMPONENTS ====================
@@ -3344,7 +3369,7 @@ function DraftProgressView({events,user,upd,showT,askConfirm,setTab,isMobile,set
 
             <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
               {(isDraft||isDitolak)&&<button onClick={()=>{
-                 setForm({tanggal:ev.tanggal,jam:ev.jam,jamSelesai:ev.jamSelesai||"",namaAcara:ev.namaAcara,penyelenggara:ev.penyelenggara,kontak:ev.kontak||"",buktiUndangan:ev.buktiUndangan||"",pakaian:ev.pakaian,jenisKegiatan:ev.jenisKegiatan,catatan:ev.catatan||"",lokasi:ev.lokasi||"",untukPimpinan:ev.untukPimpinan||[],besertaIstriWK:ev.besertaIstriWK||false,besertaIstriWWK:ev.besertaIstriWWK||false,undanganFile:ev.undanganFile||null,undanganNama:ev.undanganNama||""});
+                 setForm(isianAgenda(ev));
                  setEditId(ev.id);
                  setTab("form");
               }} style={{padding:"7px 14px",borderRadius:8,border:"1.5px solid "+NAVY,background:"white",color:NAVY,cursor:"pointer",fontSize:12,fontWeight:600}}>✏️ Edit</button>}
@@ -7021,13 +7046,13 @@ function UsulanEditKabag({ev,upd,showT,askConfirm,rejectTexts,setRT,user}){
           const usulan=ev.usulanEdit||{};
           // Kesediaan hadir terikat pada waktu acara. Bila tanggal atau jam
           // bergeser, konfirmasi lama dibatalkan agar ditegaskan ulang.
-          const waktuBerubah=FIELD_RESET_KEHADIRAN.some(k=>String(nilaiField(ev,k)||"")!==String(nilaiField(usulan,k)||""));
+          const waktuBerubah=!!bedaWaktu(ev,usulan);
           askConfirm("Setujui Perubahan Jadwal?",
             waktuBerubah
               ?"Data jadwal akan diperbarui dan konfirmasi kehadiran pimpinan direset — ajudan akan diminta menegaskan ulang."
               :"Data jadwal akan diperbarui dan langsung tayang dengan nilai baru.",
             ()=>{
-              const patch={...usulan,alurEdit:null,usulanEdit:null,alasanEdit:"",catatanEditKasubbag:"",catatanEditKabag:""};
+              const patch={...yangBerbeda(ev,usulan),alurEdit:null,usulanEdit:null,alasanEdit:"",catatanEditKasubbag:"",catatanEditKabag:""};
               if(waktuBerubah){
                 patch.statusWK=null;patch.statusWWK=null;
                 patch.perwakilanWK="";patch.perwakilanWWK="";
@@ -7156,12 +7181,7 @@ function ExpandedDetail({ev,hariEv}){
   const {role,user,isMobile,events,handleUndanganUpload,handleSambutanUpload,commitSambutan,discardSambutan,updAndSync,storageDelete,showT,upd,setDelegTarget,setTab,setForm,setEditId,setUsulanMode,setPenugasanEv,setEvaluasiEv,rejectTexts,setRT,askConfirm,deleteAndSync,batalkanJadwal,getNamaByUsername,setExp}=React.useContext(AppCtx);
   // Membuka form dalam mode usulan, terisi nilai jadwal yang sedang tayang.
   const bukaUsulanEdit=()=>{
-    setForm({tanggal:ev.tanggal,jam:ev.jam,jamSelesai:ev.jamSelesai||"",namaAcara:ev.namaAcara,
-      penyelenggara:ev.penyelenggara||"",kontak:ev.kontak||"",buktiUndangan:ev.buktiUndangan||"",
-      pakaian:ev.pakaian,jenisKegiatan:ev.jenisKegiatan,catatan:ev.catatan||"",lokasi:ev.lokasi||"",
-      untukPimpinan:ev.untukPimpinan||[],besertaIstriWK:ev.besertaIstriWK||false,
-      besertaIstriWWK:ev.besertaIstriWWK||false,undanganFile:ev.undanganFile||null,
-      undanganNama:ev.undanganNama||"",_alasanEdit:""});
+    setForm({...isianAgenda(ev),_alasanEdit:""});
     setEditId(ev.id);setUsulanMode(true);setTab("form");
   };
   return <div>
@@ -7256,7 +7276,7 @@ function ExpandedDetail({ev,hariEv}){
           style={{width:"100%",padding:"12px",borderRadius:10,border:"none",background:NAVY,color:"white",cursor:"pointer",fontSize:13,fontWeight:800,boxShadow:"0 4px 12px rgba(10,22,40,0.25)"}}>
           📤 Kirim ke Kasubbag
         </button>
-        <button onClick={()=>{setForm({tanggal:ev.tanggal,jam:ev.jam,jamSelesai:ev.jamSelesai||"",namaAcara:ev.namaAcara,penyelenggara:ev.penyelenggara,kontak:ev.kontak||"",buktiUndangan:ev.buktiUndangan||"",pakaian:ev.pakaian,jenisKegiatan:ev.jenisKegiatan,catatan:ev.catatan||"",lokasi:ev.lokasi||"",untukPimpinan:ev.untukPimpinan,undanganFile:ev.undanganFile||null,undanganNama:ev.undanganNama||""});setEditId(ev.id);setUsulanMode(false);setTab("form");}}
+        <button onClick={()=>{setForm(isianAgenda(ev));setEditId(ev.id);setUsulanMode(false);setTab("form");}}
           style={{width:"100%",padding:"10px",borderRadius:10,border:"1.5px solid "+NAVY,background:"white",color:NAVY,cursor:"pointer",fontSize:13,fontWeight:700}}>
           ✏️ Edit Jadwal
         </button>
@@ -7277,7 +7297,7 @@ function ExpandedDetail({ev,hariEv}){
             Pilih tindakan untuk jadwal ini:
           </div>
           {/* Opsi 1: Edit & Kirim Ulang */}
-          <button onClick={()=>{setForm({tanggal:ev.tanggal,jam:ev.jam,jamSelesai:ev.jamSelesai||"",namaAcara:ev.namaAcara,penyelenggara:ev.penyelenggara,kontak:ev.kontak||"",buktiUndangan:ev.buktiUndangan||"",pakaian:ev.pakaian,jenisKegiatan:ev.jenisKegiatan,catatan:ev.catatan||"",lokasi:ev.lokasi||"",untukPimpinan:ev.untukPimpinan,besertaIstriWK:ev.besertaIstriWK||false,besertaIstriWWK:ev.besertaIstriWWK||false,undanganFile:ev.undanganFile||null,undanganNama:ev.undanganNama||""});setEditId(ev.id);setUsulanMode(false);setTab("form");}}
+          <button onClick={()=>{setForm(isianAgenda(ev));setEditId(ev.id);setUsulanMode(false);setTab("form");}}
             style={{width:"100%",padding:"14px",border:"none",borderBottom:"1px solid #E2E8F0",background:"white",cursor:"pointer",display:"flex",alignItems:"center",gap:12,textAlign:"left"}}>
             <span style={{width:36,height:36,borderRadius:9,background:"#EFF6FF",display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,flexShrink:0}}>✏️</span>
             <div>
@@ -8713,12 +8733,15 @@ export default function App(){
     adminFetch(user,"/api/room-booking?op=kalender",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})})
       .catch(e=>console.warn("Kalender:",e?.message||e));
   },[user]);
+  // Isi gabungan dari peladen dipasang begitu simpanan terakhir agenda itu selesai.
+  const pasangHasil=useCallback((id,h)=>{if(h?.data&&!masihAntre(id))setEvents(p=>p.some(e=>e.id===id)?mergeChanged(p,[h.data]):p);},[]);
   const updAndSync=useCallback((id,patch)=>{
+    let terkirim=false;   // React boleh menjalankan fungsi di bawah lebih dari sekali
     setEvents(p=>{
       const prev=p.find(e=>e.id===id);
-      let finalPatch=patch;
+      let finalPatch=patch,tlNew=null;
       if(prev&&user){
-        const tlNew=appendTimelineEntries(prev,patch,user);
+        tlNew=appendTimelineEntries(prev,patch,user);
         if(tlNew){finalPatch={...patch,timeline:gabungkanJejak(prev.timeline||[],tlNew)};}
       }
       // `_alasanAkhirPekan` hanya bahan bagi jejak audit di atas — alasannya
@@ -8735,14 +8758,22 @@ export default function App(){
       // Semua kabar (kehadiran, arahan, delegasi ke Wakil) dari SATU tempat,
       // apa pun layar asalnya, dan baru dikirim SESUDAH tersimpan: kabar yang
       // mendahului simpanan gagal membuat WA berbeda dengan isi sistem.
-      const kabari=()=>{if(!prev||!user)return;laporKehadiran(prev,ev,user);laporArahan(prev,ev,user);if(ev.delegasiKeWWK&&!prev.delegasiKeWWK)kabarDelegasiWWK(ev);};
-      // WA otomatis ke pejabat juga menunggu, karena peladen membaca ulang
-      // agenda dari basis data.
-      const ubahWakil=!!(prev&&ev&&["wk","wwk"].some(pim=>kabarSespri({pim,dari:keadaanKehadiran(prev,pim),ke:keadaanKehadiran(ev,pim)})));
-      if(ev)dbUpsert(ev).then(()=>{kabari();buangUndanganLama(prev,ev);if(keKalender)sinkronKalender(id);if(ubahWakil&&SUPA_OK)kirimOtomatis(id);}).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menyimpan ke server — perubahan mungkin belum tersimpan. Periksa koneksi.","error");});
+      // Dibandingkan dengan isi peladen sebelum simpanan ini, bukan isi layar.
+      const kabari=(dulu,kini)=>{if(!prev||!user)return;laporKehadiran(dulu,kini,user);laporArahan(dulu,kini,user);if(kini.delegasiKeWWK&&!dulu.delegasiKeWWK)kabarDelegasiWWK(kini);};
+      if(!ev||!prev||terkirim)return next;
+      terkirim=true;
+      const{timeline:_riwayat,...isiPatch}=finalPatch;
+      dbUbah(ev,{...susunUbahan(prev,isiPatch),catatan:tlNew||[]}).then(h=>{
+        const kini=h?.data||ev,dulu=h?.sebelum?{...prev,...h.sebelum}:prev;
+        pasangHasil(id,h);
+        kabari(dulu,kini);buangUndanganLama(prev,kini);if(keKalender)sinkronKalender(id);
+        // WA otomatis ke pejabat juga menunggu, karena peladen membaca ulang
+        // agenda dari basis data.
+        if(SUPA_OK&&["wk","wwk"].some(pim=>kabarSespri({pim,dari:keadaanKehadiran(dulu,pim),ke:keadaanKehadiran(kini,pim)})))kirimOtomatis(id);
+      }).catch(kabarGagalSimpan);
       return next;
     });
-  },[user,sinkronKalender]);
+  },[user,sinkronKalender,pasangHasil]);
   const askConfirm=(title,body,onConfirm,confirmLabel="Ya, Lanjutkan",confirmColor="#DC2626")=>{
     setConfirmDlg({title,body,onConfirm,confirmLabel,confirmColor});
   };
@@ -8755,12 +8786,12 @@ export default function App(){
   const batalkanJadwal=(id)=>{
     const ev=events.find(e=>e.id===id);if(!ev)return;
     setEvents(p=>p.filter(e=>e.id!==id));
-    (SUPA_OK?kabarAcaraBatal(ev):Promise.resolve()).then(()=>dbUpsert(batalkan(ev,jejakSaya()))).then(()=>sinkronKalender(id))
+    (SUPA_OK?kabarAcaraBatal(ev):Promise.resolve()).then(()=>{const baru=batalkan(ev,jejakSaya());return dbUbah(baru,susunSelisih(ev,baru));}).then(()=>sinkronKalender(id))
       .catch(e=>{console.error(e);setEvents(p=>p.some(x=>x.id===id)?p:[...p,ev]);showT("⚠ Pembatalan gagal disimpan — coba lagi.","error");});
   };
   const pulihkanJadwal=(ev,selesai)=>askConfirm("Pulihkan Jadwal?","Jadwal '"+ev.namaAcara+"' kembali ke antrian persetujuan Anda. Konfirmasi kehadiran pimpinan dikosongkan dan perlu ditegaskan ulang setelah tayang.",async()=>{
     const baru=pulihkan(ev,jejakSaya());
-    try{await dbUpsert(baru);}catch(e){console.error(e);showT("⚠ Gagal memulihkan — coba lagi.","error");return;}
+    try{await dbUbah(baru,susunSelisih(ev,baru));}catch(e){console.error(e);showT("⚠ Gagal memulihkan — coba lagi.","error");return;}
     setEvents(p=>p.some(x=>x.id===ev.id)?p:[...p,baru]);selesai();showT("Jadwal kembali ke antrian persetujuan");
   },"Pulihkan","#1D4ED8");
   const upd=(id,patch)=>updAndSync(id,patch);
@@ -9164,7 +9195,7 @@ const submit = async () => {
       // Hanya field milik form yang ikut diusulkan. Penugasan personil dan
       // catatan penugasan dikelola Kasubbag, jadi sengaja tidak disertakan.
       const usulan={undanganFile:finalUndanganFile};
-      FIELD_USULAN.forEach(({k})=>{usulan[k]=formDataToSave[k];});
+      FIELD_USULAN.forEach(({k})=>{if(formDataToSave[k]!==undefined)usulan[k]=formDataToSave[k];});
 
       const diff=hitungDiffUsulan(evLama,usulan);
       if(diff.length===0){showT("Tidak ada perubahan untuk diajukan.","warn");setGlobalLoading(false);return;}
@@ -9195,7 +9226,10 @@ const submit = async () => {
 
     if(editId!==null){
       const evSebelum=events.find(e=>e.id===editId);
-      setEvents(p=>{const next=p.map(e=>e.id===editId?{...e,...formDataToSave}:e);const u=next.find(e=>e.id===editId);if(u)dbUpsert(u).then(()=>buangUndanganLama(evSebelum,u)).catch(e=>{console.error(e);if(_toast.fn)_toast.fn("⚠ Gagal menyimpan ke server — perubahan mungkin belum tersimpan. Periksa koneksi.","error");});return next;});
+      if(!evSebelum){showT("Jadwal tidak ditemukan. Muat ulang aplikasi.","error");setGlobalLoading(false);return;}
+      const beda=yangBerbeda(evSebelum,formDataToSave),sesudah={...evSebelum,...beda};
+      setEvents(p=>p.map(e=>e.id===editId?{...e,...beda}:e));
+      dbUbah(sesudah,{...susunUbahan(evSebelum,beda),catatan:[]}).then(h=>{pasangHasil(editId,h);buangUndanganLama(evSebelum,h?.data||sesudah);}).catch(kabarGagalSimpan);
       if(evSebelum?.alur==="ditolak"){
         upd(editId,{alur:"menunggu_kasubbag",catatanTolak:"",_requiresEdit:false});
         showT("Jadwal diperbaiki & dikirim ulang ke Kasubbag","ok");

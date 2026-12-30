@@ -29,9 +29,10 @@ describe("undangan yang boleh dibuang", () => {
   });
   it("aplikasi membuang undangan hanya sesudah agenda tersimpan atau terhapus", () => {
     const s = readFileSync("src/ProkopimApp.jsx", "utf8");
-    const baris = s.split("\n").filter((b) => b.includes("buangUndanganLama(") && !b.startsWith("function"));
-    expect(baris).toHaveLength(3);
-    baris.forEach((b) => expect(b).toMatch(/(dbUpsert|dbDelete)\(\w+\)\)?\.then\(.*buangUndanganLama\(/));
+    // Setiap panggilan berada di dalam .then() milik simpanan atau penghapusan.
+    const potong = s.split("buangUndanganLama(").slice(0, -1).filter((b) => !b.endsWith("function "));
+    expect(potong).toHaveLength(3);
+    potong.forEach((b) => expect(b.slice(-420)).toMatch(/(dbUbah|dbDelete)\([^\n]*\.then\([^]*$/));
     expect(s.match(/storageDelete\("undangan"/g)).toHaveLength(1);
   });
 });

@@ -11,12 +11,13 @@
  *   akun_daftar                    pendaftaran akun (publik, menunggu persetujuan)
  *   akun_pendaftaran/_setujui/_tolak, akun_simpan, akun_impor, akun_hapus,
  *   akun_paksa_keluar              pengelolaan akun (Kabag, PLH Kabag, superadmin)
- *   data_pengguna, data_jadwal, data_jadwal_simpan, data_jadwal_hapus,
- *   data_unggah, data_berkas_hapus, data_setelan, data_mode (publik)
+ *   data_pengguna, data_jadwal, data_jadwal_simpan (baris utuh, untuk agenda baru),
+ *   data_jadwal_ubah (bagian yang berubah saja), data_jadwal_hapus, data_unggah, data_berkas_hapus, data_setelan, data_mode (publik)
  *   sa_tabel, sa_hapus, sa_objek, sa_otorisasi, sa_audit   konsol superadmin
  */
 import { randomBytes } from "node:crypto";
 import { punyaPeran } from "../src/lib/plh.js";
+import { ubahanSah, terapkanUbahan, keadaanLama } from "../src/lib/ubahAgenda.js";
 import mw from "./_middleware.js";
 import basis from "./_basis.js";
 import tokenSesi from "./_token.js";
@@ -391,6 +392,27 @@ export async function tanganiData(req, res, alat) {
       }, 20000);
       if (!r.ok) throw new Error("simpan agenda: " + r.status + " " + (await r.text()).slice(0, 160));
       return { ok: true };
+    },
+    // Perubahan diterapkan pada isi terbaru, dan hanya disimpan bila isi itu
+    // belum disunting orang lain sejak dibaca; bila sudah, dibaca ulang.
+    async data_jadwal_ubah() {
+      wajib("POST");
+      const u = await sesi();
+      if (HANYA_LIHAT.includes(u.role)) throw galat(403, "Akun ini hanya dapat melihat agenda.");
+      const ubahan = { ubah: body.ubah || {}, hapus: body.hapus || [], lapis: body.lapis || {}, catatan: body.catatan || [] };
+      if (!/^[\w-]{1,40}$/.test(String(body.id ?? "")) || !ubahanSah(ubahan)) throw galat(400, "Data agenda tidak sah.");
+      const alamat = "jadwal?id=eq." + enc(body.id);
+      const pelaku = { actor: u.username, actor_role: u.role, at: new Date().toISOString() };
+      for (let coba = 0; coba < 6; coba++) {
+        if (coba) await new Promise((r) => setTimeout(r, 40 * coba + Math.random() * 60));
+        const baris = (await sbGet(alamat + "&select=data,updated_at"))?.[0];
+        if (!baris) throw galat(404, "Agenda ini sudah dihapus. Muat ulang aplikasi untuk melihat daftar terbaru.");
+        const kini = baris.data || {};
+        const data = terapkanUbahan(kini, ubahan, pelaku);
+        const hasil = await sbPatch(alamat + "&updated_at=eq." + enc(baris.updated_at) + "&select=id", { data });
+        if (Array.isArray(hasil) && hasil.length) return { ok: true, data, sebelum: keadaanLama(kini) };
+      }
+      throw galat(409, "Agenda ini sedang disimpan oleh beberapa orang sekaligus. Coba lagi sebentar.");
     },
     async data_jadwal_hapus() {
       wajib("POST");
