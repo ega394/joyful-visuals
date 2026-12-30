@@ -64,6 +64,7 @@ celah keamanan di kode, dokumen, commit, maupun PR.
 - Isian formulir yang belum dikirim disimpan otomatis di perangkat lewat `src/lib/drafIsian.js`; pakai modul itu untuk formulir baru.
 - Layar Agenda selain pimpinan (`agendaStaf`, `src/lib/agendaStaf.js`) terbuka di hari ini dan besok, satu baris saringan, dengan pilihan "Lihat timeline". Tombol baru di menu Lainnya diberi `kelompok`.
 - Tombol Kembali perangkat: layar penuh, lembar, atau modal baru memanggil `useTombolKembali(tutup)` dari `src/lib/kembali.js`; jangan memakai `history.pushState` atau `replaceState(null)` sendiri.
+- Arahan pimpinan untuk tim (`catatanPimpinan`) ditulis lewat `src/components/ArahanPimpinan.jsx` di tabel komputer, timeline, dan kartu, serta masuk lonceng (`src/lib/arahanPimpinan.js`). Tampilan agenda baru untuk petugas harus ikut memuatnya.
 - Notifikasi baru: `tag` memuat id agenda (`src/lib/arahNotif.js`) atau `url` berisi `/?agenda=<id>` / `/?tab=<menu>`, supaya ketukan membuka tujuannya.
 - Keadaan aplikasi (tanpa sinyal, gangguan, versi baru) hanya lewat `src/components/PitaStatus.jsx`. Formulir yang menyimpan drafnya sendiri diberi atribut `data-draf`.
 - Ukuran baca layar petugas ada di kelas `.layar-kerja`; layar pimpinan tidak memakainya.

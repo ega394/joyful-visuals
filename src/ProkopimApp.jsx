@@ -4,6 +4,8 @@ import { ZenDashboard } from "./ZenModeUI.jsx";
 import { AgendaPimpinan, BerandaPimpinan, SaringPimpinan } from "./components/LayarPimpinan.jsx";
 import { belumDiputuskan, sisiPimpinan } from "./lib/agendaPimpinan.js";
 import { PERAN_SEKRETARIS_SEKDA, agendaSekda } from "./lib/sekda.js";
+import { arahanUntuk, arahanBaru } from "./lib/arahanPimpinan.js";
+import ArahanPimpinan from "./components/ArahanPimpinan.jsx";
 import UndanganGenerator from "./UndanganGenerator.jsx";
 // Lazy load modul tamu (publik + dashboard) → bundle awal lebih ringan
 const TamuPage       = React.lazy(() => imporSegar(() => import("./TamuPage.jsx")));
@@ -5999,7 +6001,8 @@ function EventCard({ev}){
   const anyPimpinan=(ev.untukPimpinan||[]).length>0||ev.delegasiKeWWK;
   const showMenungguKehadiran=!hadirStr&&!pakaiJawaban&&anyPimpinan&&isUpcoming;
   return <div id={"ev-"+ev.id} className="ev-card" style={{background:cardBg,borderRadius:16,marginBottom:10,boxShadow:"0 2px 12px rgba(0,0,0,0.07),0 0 0 1px rgba(0,0,0,0.04)",border:"1.5px solid "+borderColor,overflow:"hidden",opacity:cardOpacity}}>
-    {ev.catatanPimpinan&&<div style={{background:"linear-gradient(90deg,#EEF2FF,#F5F3FF)",padding:"6px 14px",fontSize:13,color:"#4338CA",fontWeight:600,borderBottom:"1px solid #E0E7FF",display:"flex",alignItems:"center",gap:5}}>
+    {!isPimpinanRole&&<ArahanPimpinan ev={ev} gaya={{border:"none",borderBottom:"1px solid #E0E7FF",borderRadius:0,padding:"7px 14px"}}/>}
+    {isPimpinanRole&&ev.catatanPimpinan&&<div style={{background:"linear-gradient(90deg,#EEF2FF,#F5F3FF)",padding:"6px 14px",fontSize:13,color:"#4338CA",fontWeight:600,borderBottom:"1px solid #E0E7FF",display:"flex",alignItems:"center",gap:5}}>
       <span style={{fontSize:12}}>💬</span>{ev.catatanPimpinan}
     </div>}
     {/* Banner penugasan — semua role yang terlibat penugasan */}
@@ -6322,6 +6325,7 @@ function TableView({evList}){
             <div style={{display:"flex",gap:4,marginTop:3,flexWrap:"wrap"}}>
               <span style={{fontSize:12,padding:"1px 5px",borderRadius:10,background:"#EFF6FF",color:"#1E40AF",fontWeight:700,border:"1px solid #BFDBFE"}}>🎯 {tujuanPimpinanLabel(ev)}</span>
             </div>
+            <ArahanPimpinan ev={ev} gaya={{marginTop:6}}/>
             {ev.alur==="disetujui"&&["kabag","kasubbag_protokol","kasubbag_komdokpim","admin_rk","timkom",...PERAN_PETUGAS].includes(role)&&(
               (ev.personil||[]).length>0
                 ? <div style={{fontSize:12,color:"#065F46",marginTop:4,fontWeight:600,lineHeight:1.4,display:"flex",gap:4,flexWrap:"wrap",alignItems:"flex-start"}}>
@@ -7520,7 +7524,7 @@ function ExpandedDetail({ev,hariEv}){
 // FITUR 3: TIMELINE VISUAL
 // ═══════════════════════════════════════════════════════════════
 function TimelineView({evList}){
-  const {expandedId,setExp,getHari,todayStr}=React.useContext(AppCtx);
+  const {expandedId,setExp,getHari,todayStr,role}=React.useContext(AppCtx);
   const [showPast,setShowPast]=React.useState(false);
   // Waktu nyata (epoch), supaya acara di zona lain dan perangkat di zona
   // mana pun terbandingkan dengan benar.
@@ -7611,6 +7615,7 @@ function TimelineView({evList}){
               borderRadius:4,padding:"2px 7px",fontWeight:800,flexShrink:0,animation:"pulse 2s ease infinite"}}>Berlangsung</span>}
             {isFuture&&<span style={{fontSize:13,color:"#CBD5E1",flexShrink:0}}>▼</span>}
           </div>
+          {role!=="walikota"&&role!=="wakilwalikota"&&<ArahanPimpinan ev={ev} gaya={{marginTop:8}}/>}
           {expandedId!==ev.id&&<PilBerkasKartu ev={ev} jarak={{marginTop:10}}/>}
         </div>
         {expandedId===ev.id&&<div style={{marginTop:4}}><ExpandedDetail ev={ev} hariEv={getHari(ev.tanggal)}/></div>}
@@ -8990,13 +8995,13 @@ export default function App(){
   const [dilihatLonceng,setDilihatLonceng]=useState("");
   const kunciLonceng="prokopim:lonceng-dilihat:"+(user?.username||"");
   useEffect(()=>{try{setDilihatLonceng(localStorage.getItem(kunciLonceng)||"");}catch{setDilihatLonceng("");}},[kunciLonceng]);
+  const jumlahArahan=React.useMemo(()=>arahanUntuk(events,role,akunAktif,localDateStr(new Date())).filter(a=>arahanBaru(a,dilihatLonceng)).length,[events,role,akunAktif,dilihatLonceng]);
   const jawabanBaru=useJawabanBaru(events,sisiPimpinan(role),dilihatLonceng);
   // Angka di tab Beranda pimpinan: yang belum diputuskan dan yang diberi keterangan pejabat.
   const jumlahKeterangan=useJumlahKeterangan(events,sisiPimpinan(role));
-  const jumlahLonceng=notifPenugasan.length+notifSambutan.length+notifSahkan.length+jawabanBaru;
+  const jumlahLonceng=notifPenugasan.length+notifSambutan.length+notifSahkan.length+jawabanBaru+jumlahArahan;
   const tutupLonceng=()=>{
     setShowNotifCenter(false);
-    if(!layarPimpinan)return;
     const kini=new Date().toISOString();
     setDilihatLonceng(kini);
     try{localStorage.setItem(kunciLonceng,kini);}catch{/* penyimpanan diblokir */}
@@ -10751,6 +10756,10 @@ function NotifCenter({events, user, onClose, isMobile, dilihat="", onBuka}){
       baru:!(Date.parse(j.waktu)<=Date.parse(dilihat||"")),
       title:j.judul||j.ke+(j.jawaban==="hadir"?" siap hadir":" memberi keterangan"),
       body:(!j.keterangan?"":"“"+j.keterangan+"” — ")+j.ev.namaAcara+" · "+fmt(j.ev.tanggal)+" "+fmtJamWita(j.ev)}));
+    // Arahan pimpinan untuk tim; ketuk untuk membuka agendanya.
+    arahanUntuk(events,role,user.username,todayS).forEach(a=>list.push({
+      id:"arahan-"+a.ev.id,icon:"💬",type:"warn",buka:a.ev,baru:arahanBaru(a,dilihat),
+      title:"Arahan "+a.dari,body:"“"+a.isi+"” — "+a.ev.namaAcara+" · "+fmt(a.ev.tanggal)+" "+fmtJamWita(a.ev)}));
     todayEvs.forEach(e=>list.push({id:"today-"+e.id,icon:"📅",type:"info",title:"Jadwal Hari Ini",body:e.namaAcara+" · "+fmtJamWita(e),ev:e}));
 
     // Staf & admin_rk: draft lama (>3 hari)
