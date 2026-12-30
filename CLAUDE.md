@@ -31,6 +31,8 @@ celah keamanan di kode, dokumen, commit, maupun PR.
 ## Akses data dan cara masuk
 
 - Peramban **tidak pernah** membaca atau menulis basis data langsung. Akun, agenda, dan berkas lewat `api/_data.mjs` (`/api/room-booking?op=akun_* | data_* | sa_*`), dipanggil dari `src/lib/dataPeladen.js`. Kebutuhan baru dibuat sebagai operasi bernama dengan pemeriksaan peran, bukan kueri bebas; kolom rahasia tidak pernah dikirim.
+- Agenda yang sudah ada disimpan lewat `data_jadwal_ubah`: hanya bagian yang berubah (`src/lib/ubahAgenda.js`), diterapkan peladen pada isi terbaru. Jangan menulis ulang seluruh baris dari layar; `data_jadwal_simpan` hanya untuk agenda baru.
+- Konfirmasi kehadiran hanya kosong bila tanggal, jam, atau zona berubah (`bedaWaktu`), bukan karena lokasi.
 - Sandi diperiksa peladen (`api/_sandi.js`). Sesi berupa token bertanda tangan (`api/_token.js`), berlaku 30 hari dan diperpanjang saat aplikasi dibuka (superadmin 12 jam). Menaikkan `users.session_version` mengeluarkan semua perangkat akun itu.
 - Migrasi `2026-12-26_akses_peladen.sql` (tahap 1) mencabut akses langsung; `_2.sql` (tahap 2, 1-2 hari kerja kemudian) mulai menyimpan sandi dalam bentuk baru dan menutup cara masuk versi lama; pembatalan keduanya di berkas `_BATAL`. Tabel baru: nyalakan RLS dan cabut hak `anon`.
 - Uji memakai basis data tiruan `src/test/bantu/basisTiruan.mjs`; demo tangkapan layar menjalankan peladen sungguhan di atasnya.

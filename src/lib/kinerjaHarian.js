@@ -28,6 +28,7 @@
 
 import { hariLibur } from "./hariLibur.js";
 import { rentangPeriode } from "./indikatorKinerja.js";
+import { sebabKosong } from "./jejakKehadiran.js";
 
 export const ROLE_LABEL = {
   kabag: "Kepala Bagian",
@@ -290,8 +291,10 @@ export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
     const acara = rapikanAcara(j.namaAcara);
 
     // 1) Riwayat alur: apa yang dikerjakan pegawai ini di aplikasi
-    for (const e of j.timeline || []) {
+    for (const [i, e] of (j.timeline || []).entries()) {
       if (!e || e.actor !== user) continue;
+      // Kehadiran yang kosong karena jadwalnya berubah bukan pembatalan oleh pegawai ini.
+      if (sebabKosong(j.timeline, i)) continue;
       const def = peta[e.action];
       if (!def) continue;
       if (def.ra === "konfirmasi" && /^(walikota|wakilwalikota)$/.test(e.actor_role || "")) continue;

@@ -18,6 +18,8 @@
  * perubahan — dari layar mana pun asalnya — untuk riwayat dan untuk kabar.
  */
 
+import { zonaAcara } from "./zona.js";
+
 const PIM = {
   wk:  { status: "statusWK",  wakil: "perwakilanWK",  label: "Wali Kota" },
   wwk: { status: "statusWWK", wakil: "perwakilanWWK", label: "Wakil Wali Kota" },
@@ -56,18 +58,33 @@ export function labelKeadaan({ status, wakil }) {
 }
 
 /**
+ * Bagian waktu yang berbeda antara dua keadaan agenda: "tanggal", "jam",
+ * "zona waktu", gabungannya, atau "". Kesediaan hadir terikat pada waktu
+ * acara. Bagian yang tidak disebut di `baru` dianggap tidak diubah: usulan
+ * lama tidak memuat zona.
+ */
+export function bedaWaktu(lama, baru) {
+  const a = lama || {}, b = baru || {};
+  const beda = [["tanggal", "tanggal"], ["jam", "jam"]].filter(([k]) => b[k] !== undefined && String(a[k] || "") !== String(b[k] || "")).map(([, l]) => l);
+  if (b.zona !== undefined && zonaAcara(a) !== zonaAcara(b)) beda.push("zona waktu");
+  return beda.length > 1 ? beda.slice(0, -1).join(", ") + " dan " + beda[beda.length - 1] : beda[0] || "";
+}
+
+/**
  * Perubahan kehadiran antara dua keadaan agenda.
  * jenis: "status" (status berganti) | "ganti_wakil" (tetap diwakilkan,
- * pejabatnya berganti) | "batal" (konfirmasi dikosongkan).
+ * pejabatnya berganti) | "batal" (konfirmasi dikosongkan; `sebab` terisi bila
+ * dikosongkan karena waktu acaranya berubah, bukan dibatalkan orang).
  */
 export function perubahanKehadiran(lama, baru) {
   const out = [];
+  const sebab = bedaWaktu(lama, baru);
   for (const pim of ["wk", "wwk"]) {
     const a = keadaanKehadiran(lama || {}, pim);
     const b = keadaanKehadiran(baru || {}, pim);
     if (a.status === b.status && a.wakil === b.wakil) continue;
     if (!b.status) {
-      if (a.status) out.push({ pim, jenis: "batal", dari: a, ke: b });
+      if (a.status) out.push({ pim, jenis: "batal", dari: a, ke: b, ...(sebab ? { sebab } : {}) });
     } else if (b.status !== a.status) {
       out.push({ pim, jenis: "status", dari: a, ke: b });
     } else if (b.status === "diwakilkan" && b.wakil) {
@@ -81,9 +98,9 @@ const AKSI_STATUS = { hadir: "_hadir", tidak_hadir: "_tidak_hadir", diwakilkan: 
 
 /** Entri riwayat (`timeline`) untuk perubahan di atas. `base` = {actor, actor_role, at, …}. */
 export function entriJejakKehadiran(perubahan, base) {
-  return perubahan.map(({ pim, jenis, dari, ke }) => {
+  return perubahan.map(({ pim, jenis, dari, ke, sebab }) => {
     if (jenis === "batal") {
-      return { ...base, action: pim + "_batal", from: dari.status, to: null, note: "sebelumnya: " + labelKeadaan(dari) };
+      return { ...base, action: pim + "_batal", from: dari.status, to: null, note: "sebelumnya: " + labelKeadaan(dari), ...(sebab ? { sebab } : {}) };
     }
     if (jenis === "ganti_wakil") {
       return { ...base, action: pim + "_ganti_wakil", from: dari.wakil || null, to: ke.wakil, note: (dari.wakil ? dari.wakil + " → " : "") + ke.wakil };
@@ -91,6 +108,19 @@ export function entriJejakKehadiran(perubahan, base) {
     return { ...base, action: pim + (AKSI_STATUS[ke.status] || "_update"), from: dari.status || null, to: ke.status, note: ke.status === "diwakilkan" ? (ke.wakil || null) : null };
   });
 }
+
+/**
+ * Sebab konfirmasi pada riwayat ke-`i` dikosongkan: "jam", "tanggal", … atau ""
+ * bila memang dibatalkan. Riwayat lama tidak mencatat sebabnya, tetapi dikenali
+ * dari usulan perubahan yang disetujui pada saat yang sama.
+ */
+export function sebabKosong(riwayat, i) {
+  const e = (riwayat || [])[i];
+  if (!e || !/^w?wk_batal$/.test(e.action || "")) return "";
+  if (e.sebab) return e.sebab;
+  return riwayat.some((t) => t && t.action === "usulan_edit_disetujui" && t.at === e.at && t.actor === e.actor) ? "waktu" : "";
+}
+export const labelDikosongkan = (pim, sebab) => "Kehadiran " + PIM[pim].label + " dikosongkan karena " + sebab + " acara berubah";
 
 /**
  * Tambahkan entri baru ke riwayat. Penggantian pejabat oleh orang yang sama
@@ -120,8 +150,9 @@ export function gabungkanJejak(lama, baru, jendelaMs = 3 * 60000) {
  * Isi kabar untuk satu perubahan. kanal: "wa" bila menyangkut persiapan di
  * lapangan dan acaranya dekat (ditentukan pemanggil), selain itu "push".
  */
-export function isiKabarKehadiran(ev, { pim, jenis, dari, ke }) {
+export function isiKabarKehadiran(ev, { pim, jenis, dari, ke, sebab }) {
   const label = PIM[pim].label;
+  if (jenis === "batal" && sebab) return { judul: "🕒 Kehadiran " + label + " perlu ditegaskan ulang", isi: labelDikosongkan(pim, sebab) + " (sebelumnya: " + labelKeadaan(dari) + ")" };
   if (jenis === "batal") return { judul: "↩️ Konfirmasi " + label + " dibatalkan", isi: label + " belum dikonfirmasi lagi (sebelumnya: " + labelKeadaan(dari) + ")" };
   if (jenis === "ganti_wakil") return { judul: dari.wakil ? "🔁 Perwakilan " + label + " berganti" : "⚠️ Kehadiran " + label, isi: label + " kini diwakilkan kepada " + ke.wakil + (dari.wakil ? " (sebelumnya: " + dari.wakil + ")" : "") };
   const ikon = ke.status === "hadir" ? "✅ " : "⚠️ ";
