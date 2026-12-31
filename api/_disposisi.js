@@ -495,6 +495,8 @@ async function sapuAntrean() {
   return baris.length;
 }
 
+// Notifikasi aplikasi tidak menyebut nama agenda terbatas; WA ke pejabat yang ditunjuk tetap lengkap.
+const namaNotif = (ev) => (ev.terbatas === true ? "Kegiatan terbatas" : ev.namaAcara || "Agenda");
 async function bacaAgenda(id) {
   const rows = await sbGet("jadwal?id=eq." + encodeURIComponent(id) + "&select=data");
   const ev = rows && rows[0] && rows[0].data;
@@ -648,7 +650,7 @@ async function kabariSespri(ev, hasil, { acaraBatal = false } = {}) {
         title: acaraBatal
           ? (perluManual.length ? "⛔ Kegiatan dibatalkan — kabari pejabat yang mewakili" : "⛔ Kegiatan dibatalkan — pejabat sudah dikabari otomatis")
           : perluManual.length ? "⚠️ Disposisi perlu diteruskan manual" : "📨 Disposisi terkirim otomatis",
-        body: (ev.namaAcara || "Agenda") + " · " + (ev.tanggal || "") + ": " + baris.join("; "),
+        body: namaNotif(ev) + " · " + (ev.tanggal || "") + ": " + baris.join("; "),
         url: "/?agenda=" + encodeURIComponent(ev.id), tag: "disposisi-" + ev.id + "-" + pim,
       });
     } catch (e) { console.warn("[disposisi] push Sespri:", e && e.message); }
@@ -661,7 +663,7 @@ async function kabariSespri(ev, hasil, { acaraBatal = false } = {}) {
 
 /** Notifikasi aplikasi ke Sekretaris Sekda, sesudah WA ke Sekda diproses. */
 function kabarSekretaris(ev, hasil, { acaraBatal = false } = {}) {
-  const acara = (ev.namaAcara || "Agenda") + " · " + (ev.tanggal ? labelHari(ev.tanggal) : "-") + (ev.jam ? ", " + fmtJamDuaZona(ev) : "");
+  const acara = namaNotif(ev) + " · " + (ev.tanggal ? labelHari(ev.tanggal) : "-") + (ev.jam ? ", " + fmtJamDuaZona(ev) : "");
   return hasil.filter((h) => h.t && adalahSekda(h.t.ke)).map(({ t }) => {
     const batal = acaraBatal || t.jenis === "pembatalan";
     return {
@@ -932,7 +934,7 @@ async function simpanKonfirmasi(tk, { jawaban, keterangan }, sekretaris = "") {
   try {
     await pushKePeran([SESPRI[tk.pim]], {
       title: jawaban === "hadir" ? "✅ " + k.sebutan + " konfirmasi hadir" : "⚠️ " + k.sebutan + " memberi keterangan",
-      body: (k.ev.namaAcara || "Agenda") + " · " + (k.ev.tanggal || "") + (jawaban === "lain" ? ": " + ket : " — mewakili " + k.mewakili) +
+      body: namaNotif(k.ev) + " · " + (k.ev.tanggal || "") + (jawaban === "lain" ? ": " + ket : " — mewakili " + k.mewakili) +
         (sekretaris ? " (dijawab Sekretaris Sekda)" : ""),
       url: "/?agenda=" + encodeURIComponent(tk.id), tag: "konfirmasi-" + tk.id + "-" + tk.pim,
     });

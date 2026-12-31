@@ -153,7 +153,7 @@ export function supervisiMilik(j, username) {
  * Bila berkas itu belum diarsipkan, dicoba berkas yang lain. Tidak ada di arsip: "".
  */
 export function buktiAgenda(j, arsip, ra) {
-  if (!j || !arsip) return "";
+  if (!j || !arsip || j.terbatas === true) return "";
   const ambil = u => (typeof u === "string" && arsip[u] && arsip[u].d) || "";
   const naskah = ra === "naskahSusun" || ra === "naskahSah";
   const utama = naskah ? ambil(j.sambutanFile) : ambil(j.undanganFile);
@@ -288,7 +288,7 @@ export function susunKinerjaHarian({ jadwal, pegawai, bulan, opsi = {} }) {
   const baris = [];
 
   for (const j of jadwal || []) {
-    const acara = rapikanAcara(j.namaAcara);
+    const acara = j.terbatas === true ? "kegiatan terbatas pimpinan" : rapikanAcara(j.namaAcara);
 
     // 1) Riwayat alur: apa yang dikerjakan pegawai ini di aplikasi
     for (const [i, e] of (j.timeline || []).entries()) {

@@ -160,6 +160,7 @@ export default async function handler(req, res) {
     // Filter di server: tanggal dalam rentang, alur disetujui
     let events = rows
       .map(row => ({ id: row.id, ...(row.data || {}) }))
+      .map(ev => (ev.terbatas === true ? { ...ev, namaAcara: "Kegiatan terbatas pimpinan", lokasi: "", penyelenggara: "", catatan: "" } : ev))
       .filter(ev => {
         if (ev.alur !== "disetujui") return false;
         if (!ev.tanggal) return false;

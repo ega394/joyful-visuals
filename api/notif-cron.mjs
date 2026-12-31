@@ -50,6 +50,7 @@
 import webpush from "web-push";
 // Satu sumber aturan PLH untuk peramban maupun peladen.
 import { plhAktif, hariIniWita } from "../src/lib/plh.js";
+import { untukPesan } from "../src/lib/agendaTerbatas.js";
 import { fmtJamDuaZona, urutAcara } from "../src/lib/zona.js";
 import { kalenderAktif, rekonsiliasi } from "./_kalender.mjs";
 import { proyekResmi } from "./_proyek.mjs";
@@ -352,7 +353,7 @@ async function loadJadwal() {
   );
   if (!rows) return [];
   return rows
-    .map(r => r.data)
+    .map(r => r.data && untukPesan(r.data))   // agenda terbatas: tanpa nama dan tempat di semua pesan
     .filter(e => e && e.alur === "disetujui" && e.tanggal >= today);
 }
 
@@ -364,7 +365,7 @@ async function loadJadwalPending() {
   );
   if (!rows) return [];
   return rows
-    .map(r => r.data)
+    .map(r => r.data && untukPesan(r.data))
     .filter(e =>
       e &&
       // "ditolak" = dikembalikan ke Admin RK untuk diperbaiki. Bagi Admin RK

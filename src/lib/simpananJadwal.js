@@ -27,9 +27,11 @@ export function lupakanSinkron() { try { localStorage.removeItem(KUNCI_SINKRON);
 
 /**
  * @param ambil (kueri) → { ok, rows, res } — semua halaman tabel jadwal
+ * @param tanda () → peran pembaca saat ini. Bila berganti (mis. mulai atau selesai menjadi PLH),
+ *   semua dimuat ulang, karena isi yang boleh dilihat ikut berganti (lib/agendaTerbatas.js).
  * @param gudang { baca(), tulis(isi), hapus() } — simpanan perangkat
  */
-export function buatPemuatJadwal({ ambil, gudang, kini = () => Date.now() }) {
+export function buatPemuatJadwal({ ambil, gudang, kini = () => Date.now(), tanda = () => "" }) {
   let isi = null;             // { baris: Map(id → {id,data,updated_at}), terakhir, penuhPada }
   let adaUpdatedAt = null;    // null = belum diketahui (butuh migrasi 2026-08-06)
   let sudahBaca = false;
@@ -37,7 +39,7 @@ export function buatPemuatJadwal({ ambil, gudang, kini = () => Date.now() }) {
   let masa = 0;               // naik saat dikosongkan: jawaban yang datang sesudah pengguna keluar tidak disimpan
 
   const data = () => [...isi.baris.values()].map((b) => b.data);
-  const catat = () => { gudang.tulis({ baris: [...isi.baris.values()], terakhir: isi.terakhir, penuhPada: isi.penuhPada }); };
+  const catat = () => { gudang.tulis({ baris: [...isi.baris.values()], terakhir: isi.terakhir, penuhPada: isi.penuhPada, tanda: isi.tanda }); };
 
   async function bacaGudang() {
     if (sudahBaca || isi) return;
@@ -45,7 +47,7 @@ export function buatPemuatJadwal({ ambil, gudang, kini = () => Date.now() }) {
     const m = masa;
     const g = await gudang.baca();
     if (isi || m !== masa || !g || !Array.isArray(g.baris) || !g.baris.length || !g.terakhir) return;
-    isi = { baris: new Map(g.baris.map((b) => [String(b.id), b])), terakhir: g.terakhir, penuhPada: Number(g.penuhPada) || 0 };
+    isi = { baris: new Map(g.baris.map((b) => [String(b.id), b])), terakhir: g.terakhir, penuhPada: Number(g.penuhPada) || 0, tanda: g.tanda || tanda() };
   }
 
   async function penuh(m) {
@@ -55,7 +57,7 @@ export function buatPemuatJadwal({ ambil, gudang, kini = () => Date.now() }) {
         adaUpdatedAt = true;
         const t = terbaru(h.rows);
         if (m === masa) {
-          isi = t ? { baris: new Map(h.rows.map((b) => [String(b.id), b])), terakhir: t, penuhPada: kini() } : null;
+          isi = t ? { baris: new Map(h.rows.map((b) => [String(b.id), b])), terakhir: t, penuhPada: kini(), tanda: tanda() } : null;
           if (isi) catat();
         }
         return h.rows.map((b) => b.data);
@@ -85,7 +87,7 @@ export function buatPemuatJadwal({ ambil, gudang, kini = () => Date.now() }) {
     const m = masa;
     await bacaGudang();
     const umur = isi ? kini() - isi.penuhPada : Infinity;
-    if (!isi || umur > UMUR_PENUH_MS || umur < 0) return penuh(m);
+    if (!isi || umur > UMUR_PENUH_MS || umur < 0 || (tanda() && isi.tanda !== tanda())) return penuh(m);
     const t = Date.parse(isi.terakhir);
     const baru = await ambilBerubah(Number.isFinite(t) ? new Date(t - TUMPANG_MS).toISOString() : isi.terakhir, m);
     if (!baru) return penuh(m);
@@ -111,7 +113,7 @@ export function buatPemuatJadwal({ ambil, gudang, kini = () => Date.now() }) {
     },
     /** Hanya baris yang berubah; null bila tidak bisa dipakai (pemanggil jatuh ke muat()). */
     async berubah() {
-      if (!isi || adaUpdatedAt === false) return null;
+      if (!isi || adaUpdatedAt === false || (tanda() && isi.tanda !== tanda())) return null;
       const baru = await ambilBerubah(isi.terakhir, masa);
       if (!baru) return null;
       if (baru.length) catat();

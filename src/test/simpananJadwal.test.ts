@@ -38,6 +38,17 @@ describe("pemuat jadwal hemat", () => {
     expect(s.kueri).toEqual(["berubah", "id"]);
     expect(await p.berubah()).toEqual([]);
   });
+  it("peran pembaca berganti (mis. mulai menjadi PLH) → semua dimuat ulang", async () => {
+    const { s, ambil } = peladen([b(1, 0)]);
+    let peran = "staf";
+    const p = buatPemuatJadwal({ ambil, gudang: gudang(), kini: () => T0, tanda: () => peran });
+    await p.muat(); await p.muat();
+    expect(s.kueri.filter((k) => k === "penuh")).toHaveLength(1);
+    peran = "kabag,staf";
+    expect(await p.berubah()).toBeNull();
+    await p.muat();
+    expect(s.kueri.filter((k) => k === "penuh")).toHaveLength(2);
+  });
   it("agenda yang dibuat di antara dua permintaan tidak dikira terhapus", async () => {
     const { s, ambil } = peladen([b(1, 0)]);
     const p = buatPemuatJadwal({ ambil, gudang: gudang(), kini: () => T0 });

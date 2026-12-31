@@ -300,7 +300,8 @@ function hitung(butir) {
  * `cakupan`: [{dari, sampai}] (epoch ms) bila postingannya dari berkas unggahan.
  */
 export function rekapKomunikasi(events, { dari, sampai, sekarang = Date.now(), postingan = null, cakupan = null } = {}) {
-  const dipilih = (events || []).filter((ev) => ev && ev.tanggal && !(dari && ev.tanggal < dari) && !(sampai && ev.tanggal > sampai));
+  // Agenda terbatas memang tidak untuk dipublikasikan: tidak dihitung.
+  const dipilih = (events || []).filter((ev) => ev && ev.terbatas !== true && ev.tanggal && !(dari && ev.tanggal < dari) && !(sampai && ev.tanggal > sampai));
   // `postingan` diisi (walau kosong) = akun Instagram tersambung → mode terbit.
   const terbit = Array.isArray(postingan) ? cocokkanBerita(dipilih.filter((ev) => ev.alur === "disetujui"), postingan) : null;
   const butir = [];

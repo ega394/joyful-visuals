@@ -15,6 +15,7 @@ import { tanggalPanjang } from "../lib/agendaStaf.js";
 import { agendaSekda, menungguWA, sisiSekda } from "../lib/sekda.js";
 import { kabarPenunjukan, segarkanStatus, useStatusDisposisi } from "../lib/statusDisposisi.js";
 import { epochAkhir, jamMulaiLayar, jamSelesaiLayar, keteranganSetempat, sudahSelesai, urutAcara } from "../lib/zona.js";
+import { TandaTerbatas } from "./AksesTerbatas.jsx";
 
 const NAVY = "#0A1628";
 const LABEL = { wk: "Wali Kota", wwk: "Wakil Wali Kota" };
@@ -89,7 +90,7 @@ function Kartu({ ev, st, username, showT }) {
   return <div id={"ev-" + ev.id} style={{ background: "white", borderRadius: 16, padding: 16, marginBottom: 12, border: "1px solid #E2E8F0", boxShadow: "0 2px 10px rgba(10,22,40,0.06)" }}>
     <div style={{ fontSize: 14, fontWeight: 700, color: "#334155" }}>{tanggalPanjang(ev.tanggal)}{jam ? " · " + jam + (selesai ? "–" + selesai : "") + " WITA" : ""}</div>
     {setempat && <div style={{ fontSize: 13, color: "#52607A", marginTop: 2 }}>{setempat}</div>}
-    <div style={{ fontSize: 17, fontWeight: 800, color: "#0F172A", marginTop: 4, lineHeight: 1.35, overflowWrap: "anywhere" }}>{ev.namaAcara}</div>
+    <div style={{ fontSize: 17, fontWeight: 800, color: "#0F172A", marginTop: 4, lineHeight: 1.35, overflowWrap: "anywhere" }}><TandaTerbatas ev={ev} gaya={{ fontSize: 13 }}/>{ev.namaAcara}</div>
     <div style={{ fontSize: 14, color: "#52607A", marginTop: 4, lineHeight: 1.4 }}>{[ev.lokasi || ev.penyelenggara, ev.pakaian].filter(Boolean).join(" · ") || "Tempat menyusul"}</div>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: ev.undanganFile || ev.sambutanFile ? 10 : 0 }}>
       <TombolBerkas url={ev.undanganFile} nama={ev.undanganNama} judul="Berkas Undangan" subjudul={ev.namaAcara} showT={showT} style={pil}>✉️ Undangan</TombolBerkas>

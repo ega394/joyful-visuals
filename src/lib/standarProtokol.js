@@ -155,7 +155,7 @@ export function daftarPengingatEvaluasi(events, users, sekarang = Date.now()) {
   const hariIni = tglWita(sekarang);
   const per = new Map();
   for (const ev of events || []) {
-    if (!ev || ev.alur !== "disetujui" || ev.standarProtokol?.jenis === "tanpa_pendamping" || kehadiranPimpinan(ev) === "tidak") continue;
+    if (!ev || ev.alur !== "disetujui" || ev.terbatas === true || ev.standarProtokol?.jenis === "tanpa_pendamping" || kehadiranPimpinan(ev) === "tidak") continue;
     const selesai = epochSelesai(ev);
     if (Number.isNaN(epochMulai(ev)) || sekarang < selesai) continue;
     const tenggat = batasEvaluasi(selesai);
@@ -227,7 +227,7 @@ export function rekapStandar(events, { dari, sampai, sekarang = Date.now(), user
   const daftarPeran = new Map((users || []).map((u) => [u.username, u.role]));
   const opsi = { sekarang, peran: (u) => daftarPeran.get(u), hadirMenurutBerita };
   const butir = (events || [])
-    .filter((ev) => ev && ev.tanggal && !(dari && ev.tanggal < dari) && !(sampai && ev.tanggal > sampai))
+    .filter((ev) => ev && ev.terbatas !== true && ev.tanggal && !(dari && ev.tanggal < dari) && !(sampai && ev.tanggal > sampai))
     .map((ev) => nilaiStandar(ev, opsi)).filter(Boolean)
     .sort((a, b) => epochMulai(b.ev) - epochMulai(a.ev));
   const c = { sesuai: 0, tidak: 0, berjalan: 0, tak_terukur: 0, tanpa_kehadiran: 0, dikecualikan: 0 };

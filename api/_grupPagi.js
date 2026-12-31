@@ -106,7 +106,7 @@ function teksRekapWA(pub, { label, bagianSingkat, waktu = Date.now() }) {
  */
 function susunPesanGrup(jadwal, tanggal, { bagianSingkat = "Protokol & Komunikasi Pimpinan", uji = false, waktu = Date.now() } = {}) {
   const pub = (jadwal || [])
-    .filter((e) => e && e.tanggal === tanggal && e.alur === "disetujui" && !e.tersembunyi)
+    .filter((e) => e && e.tanggal === tanggal && e.alur === "disetujui" && !e.tersembunyi && e.terbatas !== true)
     .sort((a, b) => (Number.isNaN(epochMulai(a)) ? -Infinity : epochMulai(a)) - (Number.isNaN(epochMulai(b)) ? -Infinity : epochMulai(b)) || 0);
   const tanda = uji ? "🧪 _Uji coba kirim otomatis_\n\n" : "";
   if (!pub.length) {

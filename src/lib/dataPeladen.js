@@ -89,9 +89,9 @@ export const hapusJadwal = (id) => mintaPeladen("data_jadwal_hapus", { isi: { id
 export const ambilPengguna = async (user) => (await (user ? mintaSebagai(user, "data_pengguna") : mintaPeladen("data_pengguna"))).daftar || [];
 
 /** Unggah berkas: peladen memberi tautan untuk satu jalur, berkasnya dikirim langsung ke penyimpanan. */
-export async function unggahBerkas(bucket, folder, file, nama) {
-  const d = await mintaPeladen("data_unggah", { isi: { bucket, folder: String(folder), nama, jenis: file.type || "application/octet-stream", ukuran: file.size } });
-  await kirimKeTautan(d.upload_url, file, nama);
+export async function unggahBerkas(bucket, folder, file, nama, terbatas = false) {
+  const d = await mintaPeladen("data_unggah", { isi: { bucket, folder: String(folder), nama, jenis: file.type || "application/octet-stream", ukuran: file.size, ...(terbatas ? { terbatas: true } : {}) } });
+  await kirimKeTautan(d.upload_url, file, terbatas ? "berkas" : nama);
   return d.public_url;
 }
 /** Kirim berkas ke tautan unggah sekali pakai dari peladen. */

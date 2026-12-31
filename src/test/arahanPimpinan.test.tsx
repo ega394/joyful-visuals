@@ -40,7 +40,7 @@ describe("Arahan pimpinan untuk tim", () => {
     expect(html).toContain("Arahan Wali Kota: Siapkan data stunting");
     expect(renderToStaticMarkup(<ArahanPimpinan ev={ev("a", { catatanPimpinan: "" })} />)).toBe("");
     const kode = fs.readFileSync("src/ProkopimApp.jsx", "utf8");
-    for (const f of ["TableView", "TimelineView", "EventCard"]) {
+    for (const f of ["TableView", "TimelineView", "EventCardPenuh"]) {
       const mulai = kode.indexOf(`function ${f}(`);
       expect(kode.slice(mulai, kode.indexOf("\n}\n", mulai))).toContain("<ArahanPimpinan ev={ev}");
     }
