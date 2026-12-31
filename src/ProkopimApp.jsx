@@ -34,7 +34,7 @@ import { imporSegar } from "./lib/imporSegar.js";
 import RekapPenugasanBulanan from "./RekapPenugasanBulanan.jsx"
 import KinerjaHarianGenerator from "./KinerjaHarianGenerator.jsx"
 import { isTerbatas, bolehLihatAgenda, catatanAkses, susunAkses, daftarBawaan, samarkanWA, untukPesan, ISI_NOTIFIKASI } from "./lib/agendaTerbatas.js";
-import { TandaTerbatas, KartuTertutup, BlokTerbatas, AturTerbatas } from "./components/AksesTerbatas.jsx";
+import { TandaTerbatas, KartuTertutup, BlokTerbatas, AturTerbatas, LayarTerbatas } from "./components/AksesTerbatas.jsx";
 import { agendaTerdekat, saringRentang, tanggalPanjang, hariIniWita, besokWita, bacaTampilan, simpanTampilan, kelompokkanMenu } from "./lib/agendaStaf.js"
 import { useDrafJadwal, bacaDraf, tulisDraf, hapusDraf, hapusSemuaDraf, waktuDraf, kunciDrafJadwal, kunciDrafEvaluasi } from "./lib/drafIsian.js"
 import IndikatorKinerja from "./components/IndikatorKinerja.jsx";
@@ -4886,9 +4886,9 @@ const fld=(k,l,type="text",full=false)=>(
       {/* Header */}
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16}}>
         <h2 style={{margin:0,color:NAVY2,fontSize:isMobile?15:18,fontWeight:800}}>
-          {usulanMode?"Ajukan Perubahan Jadwal":editId?"Edit Jadwal":"Input Jadwal Baru"}
+          {usulanMode?"Ajukan Perubahan Jadwal":(form.terbatas?"🔒 ":"")+(editId?"Edit Jadwal":form.terbatas?"Input Agenda Terbatas":"Input Jadwal Baru")}
         </h2>
-        {!editId&&<button type="button" onClick={onOpenAI}
+        {!editId&&!form.terbatas&&<button type="button" onClick={onOpenAI}
           style={{padding:"8px 14px",borderRadius:9,border:"none",
             background:"linear-gradient(135deg,#6366f1,#8b5cf6)",color:"white",
             cursor:"pointer",fontSize:12,fontWeight:700,display:"flex",alignItems:"center",gap:6,
@@ -7268,7 +7268,7 @@ function ExpandedDetail({ev,hariEv}){
             Bagikan
           </button>}
         </div>
-        {!["walikota","wakilwalikota"].includes(role)&&!ev.alurHapus&&<AturTerbatas ev={ev} users={loadUsers()} user={user} onSimpan={isi=>{upd(ev.id,isi);showT(isi.terbatas?"Daftar yang boleh melihat disimpan":"Agenda dibuka kembali untuk semua pegawai");}}/>}
+        {isTerbatas(ev)&&!["walikota","wakilwalikota"].includes(role)&&<AturTerbatas ev={ev} users={loadUsers()} user={user} onSimpan={isi=>{upd(ev.id,isi);showT(isi.terbatas?"Daftar yang boleh melihat disimpan":"Agenda dibuka kembali untuk semua pegawai");}}/>}
       </div>
       {needsSambutan(ev)&&<div>
         <BlokBerkasNaskah ev={ev}/>
@@ -9358,10 +9358,13 @@ const TH={
   // menunjuknya sebagai PLH justru menghentikan pemasukan jadwal.
   const bolehInputJadwal=punyaPeran(user,"admin_rk");
   const showForm=tab==="form"&&bolehInputJadwal;
-  const kunciDrafForm=user?kunciDrafJadwal(user.username,editId,usulanMode):null;
+  // Isian agenda terbatas yang belum disimpan dipisahkan dari isian agenda biasa.
+  const kunciDrafForm=user?kunciDrafJadwal(user.username+(editId===null&&form.terbatas?":terbatas":""),editId,usulanMode):null;
   const drafJadwal=useDrafJadwal({aktif:showForm,kunci:kunciDrafForm,putaran:putaranForm,form,setForm});
   // Satu pintu untuk membuka input jadwal baru; isian yang belum disimpan dipulihkan di sana.
   const bukaInputBaru=()=>{setForm(emptyForm);setEditId(null);setUsulanMode(false);setPutaranForm(n=>n+1);setTab("form");};
+  const bukaInputTerbatas=()=>{bukaInputBaru();setForm({...emptyForm,terbatas:true});};
+  const bolehMenuTerbatas=["kabag","kasubbag_protokol","admin_rk"].some(r=>punyaPeran(user,r));
   const isPantau=tab==="pantau"&&bolehInputJadwal;
   const showPenugasan=tab==="penugasan";
 
@@ -9927,6 +9930,7 @@ const TH={
     ...(bolehKalenderRuangan?[{key:"kalender_ruangan",icon:"🏛️",label:"Kalender Ruangan"}]:[]),
     ...(DAFTAR_HADIR_ROLES.includes(role)?[{key:"daftar_hadir",icon:"✍️",label:"Daftar Hadir Digital"}]:[]),
     ...(bolehMonitorWA?[{key:"monitor_wa",icon:"📊",label:"Monitor WA"}]:[]),
+    ...(bolehMenuTerbatas?[{key:"agenda_terbatas",icon:"🔒",label:"Agenda Terbatas"}]:[]),
     ...(bolehAturKalender?[{key:"kalender_bersama",icon:"📆",label:"Tampilan Kalender Bersama"}]:[]),
     ...(role==="kabag"?[{key:"plh",icon:"🛡️",label:"Pelaksana Harian"}]:[]),
   ]},
@@ -10154,6 +10158,7 @@ const TH={
               ...(bolehKalenderRuangan?[{icon:"🏛️",label:"Kalender Ruangan",action:()=>{setTab("kalender_ruangan");setMobMenu(false);}}]:[]),
               ...(DAFTAR_HADIR_ROLES.includes(role)?[{icon:"✍️",label:"Daftar Hadir",action:()=>{setTab("daftar_hadir");setMobMenu(false);}}]:[]),
               ...(bolehMonitorWA?[{icon:"📊",label:"Monitor WA",kelompok:"Pengaturan",action:()=>{setTab("monitor_wa");setMobMenu(false);}}]:[]),
+              ...(bolehMenuTerbatas?[{icon:"🔒",label:"Agenda Terbatas",kelompok:"Pengaturan",action:()=>{setTab("agenda_terbatas");setMobMenu(false);}}]:[]),
               ...(bolehAturKalender?[{icon:"📆",label:"Kalender Bersama",kelompok:"Pengaturan",action:()=>{setTab("kalender_bersama");setMobMenu(false);}}]:[]),
               ...(role==="kabag"?[{icon:"🛡️",label:"Pelaksana Harian",kelompok:"Pengaturan",action:()=>{setTab("plh");setMobMenu(false);}}]:[]),
               {icon:"📘",label:"Buku Petunjuk",kelompok:"Pengaturan",action:()=>{bukaPanduan("aplikasi");setMobMenu(false);}},
@@ -13109,7 +13114,7 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
 
 
   // ==================== MAIN CONTENT ====================
-  const pageTitle=tab==="jam_kerja"?"Jam Kerja Tim":tab==="naskah"?"Naskah Sambutan":tab==="survei_ruangan"?"Survei Kepuasan Ruangan":tab==="survei_pimpinan"?"Survei Layanan":tab==="indikator_kinerja"?"Indikator Kinerja":tab==="beranda"?"Beranda":tab==="sekda"?"Agenda Sekda":tab==="monitor_wa"?"Monitor WA":tab==="kalender_bersama"?"Kalender Bersama":tab==="ekinerja"?"Generator E-Kinerja":tab==="tayang"?"Agenda Kegiatan Pimpinan":tab==="pantau"?"Input & Pantau Jadwal":tab==="undangan"?"Generator Undangan Resmi":tab==="form"?"Input Jadwal Baru":tab==="semua"?"Semua Jadwal":tab==="penugasan"?"Penugasan Saya":tab==="audit"?"Riwayat Alur Jadwal":tab==="dashboard"?"Dashboard":tab==="newsroom"?"Newsroom":tab==="tamu"?"Tamu":tab==="ajudan"?"Konfirmasi Kehadiran":tab==="jadwal"?KASUBBAG_ROLES.includes(role)||role==="kabag"?"Antrian Approval":"Jadwal":"Jadwal";
+  const pageTitle=tab==="agenda_terbatas"?"Agenda Terbatas":tab==="jam_kerja"?"Jam Kerja Tim":tab==="naskah"?"Naskah Sambutan":tab==="survei_ruangan"?"Survei Kepuasan Ruangan":tab==="survei_pimpinan"?"Survei Layanan":tab==="indikator_kinerja"?"Indikator Kinerja":tab==="beranda"?"Beranda":tab==="sekda"?"Agenda Sekda":tab==="monitor_wa"?"Monitor WA":tab==="kalender_bersama"?"Kalender Bersama":tab==="ekinerja"?"Generator E-Kinerja":tab==="tayang"?"Agenda Kegiatan Pimpinan":tab==="pantau"?"Input & Pantau Jadwal":tab==="undangan"?"Generator Undangan Resmi":tab==="form"?"Input Jadwal Baru":tab==="semua"?"Semua Jadwal":tab==="penugasan"?"Penugasan Saya":tab==="audit"?"Riwayat Alur Jadwal":tab==="dashboard"?"Dashboard":tab==="newsroom"?"Newsroom":tab==="tamu"?"Tamu":tab==="ajudan"?"Konfirmasi Kehadiran":tab==="jadwal"?KASUBBAG_ROLES.includes(role)||role==="kabag"?"Antrian Approval":"Jadwal":"Jadwal";
 
   // ═══════════════════════════════════════════════════════════════
   // FITUR 1: SAPAAN CERDAS + RINGKASAN PAGI
@@ -13517,6 +13522,10 @@ function PimpinanView({events, role, user, onDisposisi, onCatatanSave, setDelegT
         ?<ApprovalQueueView events={events} role={role} user={user} upd={upd} showT={showT} askConfirm={askConfirm} batalkanJadwal={batalkanJadwal} isMobile={isMobile}/>
 
       /* 8b. Peminjaman Ruangan — dashboard admin */
+      :tab==="agenda_terbatas"&&bolehMenuTerbatas
+        ?<LayarTerbatas events={events} users={loadUsers()} user={user} hariIni={todayStr()} onInput={bolehInputJadwal?bukaInputTerbatas:null}
+          ket={ev=>[tanggalPanjang(ev.tanggal),ev.jam&&fmtJamDuaZona(ev),tujuanPimpinanLabel(ev),ev.alur==="disetujui"?"":{draft:"Draft",ditolak:"Dikembalikan",menunggu_kasubbag:"Di Kasubbag",menunggu_kabag:"Di Kabag"}[ev.alur]].filter(Boolean).join(" · ")}
+          onSimpan={(ev,isi)=>{upd(ev.id,isi);showT(isi.terbatas?"Daftar yang boleh melihat disimpan":"Agenda dibuka kembali untuk semua pegawai");}}/>
       :tab==="kalender_bersama"&&bolehAturKalender
         ?<KalenderBersamaView events={agendaUmum} upd={upd} showT={showT} isMobile={isMobile}/>
       :tab==="plh"&&(role==="kabag"||role==="superadmin")
