@@ -158,13 +158,15 @@ module.exports = async (req, res) => {
 
     // ── SEND: kirim push ke role tertentu ──
     if (action === "send" && notify) {
-      const { title, body, url, targetRole, targetUser, tag, tanpaSespri } = notify;
+      const { title, body, url, targetRole, targetUser, tag, tanpaSespri, hanya } = notify;
       // Tanpa sasaran sama sekali, getSubs() akan mengambil SELURUH langganan
       // dan menyiarkannya ke semua orang. Ditolak, bukan dibiarkan lolos.
       if (!targetUser && !targetRole) {
         return res.status(400).json({ error: "Butuh targetUser atau targetRole" });
       }
-      const subs = await getSubs(targetRole, targetUser, tanpaSespri === true);
+      let subs = await getSubs(targetRole, targetUser, tanpaSespri === true);
+      // Agenda terbatas: dari pemegang peran itu, hanya yang boleh melihatnya.
+      if (Array.isArray(hanya)) subs = subs.filter((s) => hanya.includes(s.username));
       if (!subs.length) return res.status(200).json({ ok: true, sent: 0 });
 
       // Hanya tautan di dalam aplikasi ("/…", bukan "//host").

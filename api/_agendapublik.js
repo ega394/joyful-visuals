@@ -9,7 +9,7 @@
 //    catatan, personil, maupun berkas.
 //  - Acara yang diwakilkan tetap tampil dengan keterangan "Diwakili …".
 // Agenda yang ditandai tidak tampil di kalender bersama (`sembunyiKalender`)
-// atau disembunyikan di Rekap WA (`tersembunyi`) ikut disaring. Pimpinan yang
+// atau disembunyikan di Rekap WA (`tersembunyi`), dan agenda terbatas, ikut disaring. Pimpinan yang
 // dinyatakan tidak hadir tanpa perwakilan tidak dicantumkan pada acara itu.
 
 const { fmtJamDuaZona, epochMulai, epochSelesai } = require("./_zona.js");
@@ -35,7 +35,7 @@ function pimpinanPublik(e) {
 function agendaPublik(daftar) {
   const hasil = [];
   for (const e of daftar || []) {
-    if (!e || e.alur !== "disetujui" || e.sembunyiKalender || e.tersembunyi) continue;
+    if (!e || e.alur !== "disetujui" || e.sembunyiKalender || e.tersembunyi || e.terbatas === true) continue;
     const pimpinan = pimpinanPublik(e);
     if (!pimpinan.length) continue;
     const mulai = epochMulai(e);

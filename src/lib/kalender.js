@@ -57,7 +57,7 @@ export function pimpinanHadir(ev) {
 
 /** Apakah jadwal ini semestinya ada di kalender pada `hariIni` (YYYY-MM-DD WITA). */
 export function perluAda(ev, hariIni) {
-  return !!ev && ev.alur === "disetujui" && !ev.sembunyiKalender
+  return !!ev && ev.alur === "disetujui" && !ev.sembunyiKalender && ev.terbatas !== true
     && typeof ev.tanggal === "string" && ev.tanggal >= hariIni;
 }
 

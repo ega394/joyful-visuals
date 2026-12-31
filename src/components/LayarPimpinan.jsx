@@ -15,6 +15,7 @@ import { jawabanDisposisi, useStatusDisposisi } from "../lib/statusDisposisi.js"
 import { jamMulaiLayar, jamSelesaiLayar, keteranganSetempat, sedangBerlangsung, sudahSelesai, zonaPerangkat } from "../lib/zona.js";
 import { agendaTerdekat, besokWita, hariIniWita, tanggalPanjang } from "../lib/agendaStaf.js";
 import { belumDiputuskan, kelompokHari, milikPimpinan, salamWaktu, sisaWaktu, statusPimpinan, susunBeranda } from "../lib/agendaPimpinan.js";
+import { TandaTerbatas } from "./AksesTerbatas.jsx";
 
 const NAVY = "#0A1628";
 const titik = (j) => String(j || "").replace(":", ".");
@@ -95,7 +96,7 @@ export function KartuPimpinan({ ev, sisi, alat, besar = false, denganTanggal = f
           {lewat && <span style={{ fontSize: 13, fontWeight: 700, borderRadius: 8, padding: "2px 8px", background: "#E2E8F0", color: "#475569" }}>Selesai</span>}
         </div>
       )}
-      <div style={{ fontSize: besar ? 18 : 15.5, fontWeight: 800, color: NAVY, lineHeight: 1.3, overflowWrap: "anywhere" }}>{ev.namaAcara}</div>
+      <div style={{ fontSize: besar ? 18 : 15.5, fontWeight: 800, color: NAVY, lineHeight: 1.3, overflowWrap: "anywhere" }}><TandaTerbatas ev={ev} gaya={{ fontSize: 13 }}/>{ev.namaAcara}</div>
       {lokasi}
       {bawah}
     </>

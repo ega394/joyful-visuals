@@ -69,6 +69,7 @@ async function daftarBerkas(q) {
   const offset = angka(q.offset, 0, 1000000);
   const r = await fetchDB(SUPA_URL + "/rest/v1/jadwal?select=id,tanggal:data->>tanggal,nama:data->>namaAcara,url:data->>" + kolom
     + "&data->>alur=eq.disetujui&data->>tanggal=gte." + sejak + "&data->>tanggal=lt." + hariIniWita()
+    + "&or=(data->>terbatas.is.null,data->>terbatas.neq.true)"   // berkas agenda terbatas tidak diarsipkan
     + (sambutan ? "&data->>sambutanSah=eq.true" : "")
     + "&data->>" + kolom + "=like." + encodeURIComponent(SUPA_URL + "/storage/*")
     + "&order=id.asc&limit=" + HALAMAN_BERKAS + "&offset=" + offset, { headers: H() }, 20000);

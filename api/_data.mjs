@@ -18,6 +18,7 @@
 import { randomBytes } from "node:crypto";
 import { punyaPeran } from "../src/lib/plh.js";
 import { ubahanSah, terapkanUbahan, keadaanLama } from "../src/lib/ubahAgenda.js";
+import { bolehLihatAgenda, galatAkses, isTerbatas, untukPembaca, NAMA_SAMARAN } from "../src/lib/agendaTerbatas.js";
 import mw from "./_middleware.js";
 import basis from "./_basis.js";
 import tokenSesi from "./_token.js";
@@ -73,10 +74,18 @@ export function kueriJadwal(q, pembaca) {
   }
   // Mitra kerja dan Sekretaris Sekda hanya melihat agenda yang sudah disetujui.
   if (HANYA_LIHAT.includes(pembaca.role)) bagian.push("data->>alur=eq.disetujui");
+  // Mitra kerja (pihak luar) tidak menerima agenda terbatas, juga samarannya.
+  if (pembaca.role === "mitra_kerja") bagian.push("or=(data->>terbatas.is.null,data->>terbatas.neq.true)");
   const dari = Math.min(Math.max(parseInt(q.offset, 10) || 0, 0), 200000);
   bagian.push("limit=" + (select === "id" ? HAL_ID : HAL_DATA), "offset=" + dari);
   return bagian.join("&");
 }
+/** Samarkan agenda terbatas yang tidak boleh dilihat `pembaca`. Halaman tanpa agenda terbatas diteruskan apa adanya. */
+export function saringTerbatas(isi, pembaca) {
+  if (!/"terbatas"\s*:\s*true/.test(isi)) return isi;
+  return JSON.stringify(JSON.parse(isi).map((b) => (b && b.data ? { ...b, data: untukPembaca(pembaca, b.data) } : b)));
+}
+const PESAN_TERBATAS = "Agenda ini terbatas. Anda tidak termasuk yang boleh melihat atau mengubahnya.";
 /** Potong halaman yang melebihi batas jawaban; pemanggil melanjutkan dari baris terakhir yang diterima. */
 export function muatkan(isi, batas = BATAS_BALASAN) {
   if (Buffer.byteLength(isi) <= batas) return isi;
@@ -377,7 +386,7 @@ export async function tanganiData(req, res, alat) {
         res.status([400, 416].includes(r.status) ? r.status : 502).send(JSON.stringify({ error: "Agenda belum dapat dimuat." }));
         return undefined;
       }
-      res.status(200).send(muatkan(isi));
+      res.status(200).send(muatkan(saringTerbatas(isi, u)));
       return undefined;
     },
     async data_jadwal_simpan() {
@@ -387,6 +396,10 @@ export async function tanganiData(req, res, alat) {
       const { id, data } = body;
       if (!/^[\w-]{1,40}$/.test(String(id ?? "")) || !data || typeof data !== "object" || Array.isArray(data))
         throw galat(400, "Data agenda tidak sah.");
+      const ada = (await sbGet("jadwal?id=eq." + enc(id) + "&select=data"))?.[0]?.data || {};
+      if (data.tertutup || !bolehLihatAgenda(u, ada)) throw galat(403, PESAN_TERBATAS);
+      const tolak = galatAkses(u, ada, data);
+      if (tolak) throw galat(403, tolak);
       const r = await fetchDB(SUPA_URL + "/rest/v1/jadwal", {
         method: "POST", headers: { ...H(), Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ id, data }),
       }, 20000);
@@ -408,9 +421,12 @@ export async function tanganiData(req, res, alat) {
         const baris = (await sbGet(alamat + "&select=data,updated_at"))?.[0];
         if (!baris) throw galat(404, "Agenda ini sudah dihapus. Muat ulang aplikasi untuk melihat daftar terbaru.");
         const kini = baris.data || {};
+        if (!bolehLihatAgenda(u, kini)) throw galat(403, PESAN_TERBATAS);
         const data = terapkanUbahan(kini, ubahan, pelaku);
+        const tolak = galatAkses(u, kini, data);
+        if (tolak) throw galat(403, tolak);
         const hasil = await sbPatch(alamat + "&updated_at=eq." + enc(baris.updated_at) + "&select=id", { data });
-        if (Array.isArray(hasil) && hasil.length) return { ok: true, data, sebelum: keadaanLama(kini) };
+        if (Array.isArray(hasil) && hasil.length) return { ok: true, data: untukPembaca(u, data), sebelum: keadaanLama(kini) };
       }
       throw galat(409, "Agenda ini sedang disimpan oleh beberapa orang sekaligus. Coba lagi sebentar.");
     },
@@ -420,10 +436,11 @@ export async function tanganiData(req, res, alat) {
       if (!/^[\w-]{1,40}$/.test(String(body.id ?? ""))) throw galat(400, "Nomor agenda tidak sah.");
       const ev = (await sbGet("jadwal?id=eq." + enc(body.id) + "&select=data"))?.[0]?.data;
       if (!ev) return { ok: true };
+      if (!bolehLihatAgenda(u, ev)) throw galat(403, PESAN_TERBATAS);
       const boleh = ["kabag", "kasubbag_protokol", "kasubbag_komdokpim", "admin_rk", "superadmin"].some((p) => punyaPeran(u, p));
       if (!boleh && ev.submittedBy !== u.username) throw galat(403, "Hanya pengusul, Admin RK, Kasubbag, atau Kabag yang dapat menghapus agenda ini.");
       await sbDelete("jadwal?id=eq." + enc(body.id));
-      audit(u, "jadwal.hapus", String(body.id), { namaAcara: teks(ev.namaAcara, 200), tanggal: ev.tanggal || null, alur: ev.alur || null });
+      audit(u, "jadwal.hapus", String(body.id), { namaAcara: isTerbatas(ev) ? NAMA_SAMARAN : teks(ev.namaAcara, 200), tanggal: ev.tanggal || null, alur: ev.alur || null });
       return { ok: true };
     },
     async data_unggah() {
@@ -437,7 +454,9 @@ export async function tanganiData(req, res, alat) {
       if (!(ukuran > 0) || ukuran > BERKAS_MAKS) throw galat(400, "Ukuran berkas maksimal 25 MB.");
       const rapi = (s, n) => teks(s, n).replace(/[^a-zA-Z0-9._-]/g, "_");
       const folder = teks(body.folder, 80).split("/").map((b) => rapi(b, 60)).filter((b) => b && !/^\.+$/.test(b)).join("/") || "lain";
-      const jalur = folder + "/" + Date.now() + "_" + (rapi(body.nama, 120) || "berkas");
+      // Berkas agenda terbatas diberi nama acak: alamatnya tidak dapat ditebak dan tidak menyebut isinya.
+      const akhiran = (/\.[a-z0-9]{2,5}$/i.exec(rapi(body.nama, 120)) || [""])[0].toLowerCase();
+      const jalur = folder + "/" + (body.terbatas === true ? randomBytes(16).toString("hex") + akhiran : Date.now() + "_" + (rapi(body.nama, 120) || "berkas"));
       const r = await fetchDB(SUPA_URL + "/storage/v1/object/upload/sign/" + bucket + "/" + jalur, { method: "POST", headers: H(), body: "{}" });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.url) { console.error("[data_unggah]", r.status, JSON.stringify(d).slice(0, 200)); throw galat(502, "Layanan unggah berkas sedang bermasalah. Coba lagi beberapa saat."); }
